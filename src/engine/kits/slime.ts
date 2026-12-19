@@ -47,6 +47,7 @@ export const slimeKit: UnitKit = {
         life: secToTicks(0.3),
         maxLife: secToTicks(0.3),
         color: getUnitDef(unit.defId).accent,
+        look: "summon", // sound only: the goo fling (engine/SummonFx) is the look
       });
     }
   },

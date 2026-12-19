@@ -15,7 +15,32 @@ import {
   fieldTransform,
 } from "@/utils/constants";
 import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
-import { dir8Index } from "@/assets/imageSprites";
+import { dir8Index, hasPixelArt } from "@/assets/imageSprites";
+import {
+  corpseMotion,
+  motionParticles,
+  observeMotion,
+  shakeOffset,
+  unitMotion,
+} from "@/engine/MotionFx";
+import {
+  drawSpellGround,
+  drawSpellOverlay,
+  drawSpellProjectile,
+  drawUnitBack,
+  drawUnitFront,
+  observeSpells,
+  projectileArc,
+  unitSpell,
+} from "@/engine/SpellFx";
+import {
+  drawSummonBack,
+  drawSummonGround,
+  drawSummonOverlay,
+  observeSummons,
+  unitSummon,
+  type SummonTint,
+} from "@/engine/SummonFx";
 import { drawStatusIcon, hasStatusIcon } from "@/assets/statusIcons";
 import { getUnitDef } from "@/data/units";
 import {
@@ -636,57 +661,179 @@ function drawAura(ctx: Ctx, u: Unit, front: boolean): void {
  */
 export const __auraTest = { AURA_BY_ID, drawAura };
 
-function drawUnit(ctx: Ctx, u: Unit, dir8: number): void {
-  // Fully faded dead units draw NOTHING — their corpse decal (ground pass)
-  // owns the spot. Without this, sprites that set globalAlpha internally
-  // (slime jelly, zombie rot, wisp glows) stomp the fade and linger forever.
-  if (u.state === "dead" && u.deathFade >= 1) return;
+// One reusable offscreen for tinting a body: the white hit flash, a heal's
+// glow, a caster's charge. The body is drawn into it, washed with each tint
+// using source-atop (so only the sprite's own pixels change colour), and
+// composited back. Grows to the largest body seen, never shrinks.
+let flashCanvas: HTMLCanvasElement | null = null;
+
+/**
+ * Draw `draw` (a sprite in world space under `ctx`'s transform) washed by each
+ * tint in turn (`a` 0..1; later tints sit on top). `cx/cy` + the half extents
+ * bound the sprite in world px. The transform is translate + uniform scale (the
+ * field transform), so the world box maps to an axis-aligned device box.
+ * A tint with a `band` washes only a soft horizontal stripe at that world y
+ * (the Mirror Image's shimmer) instead of the whole body.
+ */
+function drawTinted(
+  ctx: Ctx,
+  cx: number,
+  cy: number,
+  halfW: number,
+  up: number,
+  down: number,
+  tints: SummonTint[],
+  draw: (c: Ctx) => void
+): void {
+  const m = ctx.getTransform();
+  const left = Math.floor(m.a * (cx - halfW) + m.e);
+  const top = Math.floor(m.d * (cy - up) + m.f);
+  const w = Math.ceil(m.a * halfW * 2) + 2;
+  const h = Math.ceil(m.d * (up + down)) + 2;
+  if (w <= 0 || h <= 0) return;
+  if (!flashCanvas) flashCanvas = document.createElement("canvas");
+  if (flashCanvas.width < w) flashCanvas.width = w;
+  if (flashCanvas.height < h) flashCanvas.height = h;
+  const f = flashCanvas.getContext("2d");
+  if (!f) {
+    draw(ctx);
+    return;
+  }
+  f.setTransform(1, 0, 0, 1, 0, 0);
+  f.globalAlpha = 1;
+  f.globalCompositeOperation = "source-over";
+  f.clearRect(0, 0, w, h);
+  f.setTransform(m.a, m.b, m.c, m.d, m.e - left, m.f - top);
+  draw(f);
+  f.setTransform(1, 0, 0, 1, 0, 0);
+  f.globalCompositeOperation = "source-atop";
+  for (const t of tints) {
+    if (t.a <= 0) continue;
+    f.globalAlpha = Math.min(1, t.a);
+    if (t.band) {
+      const yc = m.d * t.band.y + m.f - top;
+      const hh = Math.max(1, m.d * t.band.h);
+      const g = f.createLinearGradient(0, yc - hh, 0, yc + hh);
+      g.addColorStop(0, `rgba(${t.band.rgb},0)`);
+      g.addColorStop(0.5, `rgba(${t.band.rgb},1)`);
+      g.addColorStop(1, `rgba(${t.band.rgb},0)`);
+      f.fillStyle = g;
+      f.fillRect(0, yc - hh, w, hh * 2);
+    } else {
+      f.fillStyle = t.color;
+      f.fillRect(0, 0, w, h);
+    }
+  }
+  f.globalCompositeOperation = "source-over";
+  f.globalAlpha = 1;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(flashCanvas, 0, 0, w, h, left, top, w, h);
+  ctx.restore();
+}
+
+function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
+  const polymorphed = u.effects.some((e) => e.type === "polymorph");
+  const pixel = !polymorphed && getSettings().pixelArt && hasPixelArt(u.defId);
+  // Called every frame even mid-freeze: it keeps learning the swing period.
+  const phase = animPhaseOf(u);
+  const mo = unitMotion(u, dir8, phase, pixel, now);
+  // A fallen body that has finished fading draws NOTHING — its corpse decal
+  // (ground pass) owns the spot. Without this, sprites that set globalAlpha
+  // internally (slime jelly, zombie rot, wisp glows) stomp the fade and linger.
+  if (mo.hidden) return;
+  // A summon's entrance (engine/SummonFx): its rift, crate or sprout stands in
+  // the unit's depth slot behind the body, and the body may not be out yet.
+  drawSummonBack(ctx, u, now);
+  const sf = unitSummon(u, now, pixel);
+  if (sf.hidden) return;
   ctx.save();
   const stealthed = u.effects.some((e) => e.type === "stealth");
   if (u.state === "dead") {
-    ctx.globalAlpha = Math.max(0, 1 - u.deathFade);
-    ctx.translate(0, u.deathFade * 4);
+    ctx.globalAlpha = mo.alpha;
   } else if (stealthed) {
     // Ghostly while vanished — faintly visible to the player, untargetable to foes.
     ctx.globalAlpha = 0.3;
   }
+  ctx.globalAlpha *= sf.alpha;
+  // Knockback slides the whole body, shadow and aura included — and so does
+  // an entrance's run-in, fling or slide.
+  ctx.translate(mo.dx + sf.dx, mo.dy + sf.dy);
+  // Rising out of the ground (a grave, a crate, a flower): clip at the feet
+  // line, then sink the body below it.
+  const feet = u.pos.y + SPRITE_FEET;
+  if (sf.sink > 0) {
+    ctx.beginPath();
+    ctx.rect(u.pos.x - 120, feet - 400, 240, 402);
+    ctx.clip();
+  }
+  if (sf.sink !== 0) ctx.translate(0, sf.sink);
+  // Growing into place (the imp out of its rift), about the feet.
+  if (sf.scale !== 1) {
+    ctx.translate(u.pos.x, feet);
+    ctx.scale(sf.scale, sf.scale);
+    ctx.translate(-u.pos.x, -feet);
+  }
 
-  drawAura(ctx, u, false); // wisps behind the body
-  drawUnitSprite(ctx, u, u.pos.x, u.pos.y, {
-    battle: true,
-    dir8,
-    animPhase: animPhaseOf(u),
-    displacing: isDisplacing(u),
-  });
-  drawAura(ctx, u, true); // one faint wisp drifting in front
+  // Spell effects on this body (engine/SpellFx): a caster floats while it
+  // charges, a slam bounces its victim, heals and casts tint the sprite.
+  const sp = unitSpell(u, now);
+  const lift = mo.lift + sp.lift + sf.lift;
 
-  // Boss VFX overlays scale with the enlarged sprite and ride its raised body
-  // centre; normal units (bs === 1) keep the original radius-relative circles.
   const bs = bossScaleOf(u);
-  const bodyY = u.pos.y - SPRITE_FEET * (bs - 1);
+  ctx.save();
+  ctx.translate(0, -lift);
+  drawAura(ctx, u, false); // wisps behind the body
+  drawUnitBack(ctx, u, now); // stun stars on the far side of the head
+  ctx.restore();
 
-  // Red damage flash overlay (not while stealthed).
-  if (u.hitFlash > 0 && u.state !== "dead" && !stealthed) {
-    ctx.globalAlpha = (u.hitFlash / 4) * 0.5;
-    ctx.fillStyle = "#ff3030";
-    ctx.beginPath();
-    ctx.arc(u.pos.x, bodyY - 4, u.radius * 0.7 * bs, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = stealthed ? 0.3 : 1;
+  // A hit-stop holds the procedural pose by holding its clock.
+  const body = mo.animTime === null ? u : { ...u, animTime: mo.animTime };
+  const opts = {
+    battle: true,
+    dir8: mo.dir8,
+    animPhase: mo.animPhase,
+    displacing: isDisplacing(u),
+    motion:
+      sp.lift || sf.lift || sf.sx !== 1 || sf.sy !== 1
+        ? {
+            ...mo.sprite,
+            lift,
+            sx: (mo.sprite.sx ?? 1) * sf.sx,
+            sy: (mo.sprite.sy ?? 1) * sf.sy,
+          }
+        : mo.sprite,
+  };
+  // Entrance and spell tints first, the white hit flash on top (it must
+  // always read).
+  const tints: SummonTint[] = [...sf.tints, ...sp.tints];
+  if (mo.white > 0) tints.push({ color: "#ffffff", a: mo.white });
+  if (tints.length > 0 && !stealthed) {
+    drawTinted(
+      ctx,
+      u.pos.x,
+      u.pos.y,
+      52 * bs,
+      72 * bs + lift,
+      38 * bs,
+      tints,
+      (c) => drawUnitSprite(c, body, u.pos.x, u.pos.y, opts)
+    );
+  } else {
+    drawUnitSprite(ctx, body, u.pos.x, u.pos.y, opts);
   }
 
-  // Shield ring.
-  if (u.effects.some((e) => e.type === "shield")) {
-    ctx.strokeStyle = "rgba(226,232,240,0.8)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(u.pos.x, bodyY - 2, u.radius * 0.9 * bs, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  ctx.save();
+  ctx.translate(0, -lift);
+  drawAura(ctx, u, true); // one faint wisp drifting in front
+  // The shield bubble (it replaced the flat ring) and the near stun stars.
+  drawUnitFront(ctx, u, now);
+  ctx.restore();
 
   ctx.restore();
 
-  if (u.state !== "dead") {
+  // Mid-entrance (still in the ground, still flying in) the bar waits.
+  if (u.state !== "dead" && sf.bars) {
     drawHealthBar(ctx, u);
     drawStatusIcons(ctx, u);
   }
@@ -892,47 +1039,25 @@ function drawFloorChestBody(ctx: Ctx, c: FloorChest): void {
   ctx.restore();
 }
 
+/** A basic shot (an arrow). Fireball and Frost Blast are drawn by SpellFx;
+ *  every shot flies on the same shallow arc, nose along its path. */
 function drawProjectile(ctx: Ctx, p: BattleSnapshot["projectiles"][number]): void {
+  const arc = projectileArc(p);
   ctx.save();
-  ctx.translate(p.pos.x, p.pos.y);
-  ctx.rotate(p.angle);
-  if (p.ability === "fireball") {
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(0, 0, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "#fff7";
-    ctx.beginPath();
-    ctx.arc(-2, 0, 2, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (p.ability === "frost_blast") {
-    ctx.fillStyle = p.color;
-    ctx.shadowColor = p.color;
-    ctx.shadowBlur = 8;
-    ctx.beginPath();
-    ctx.moveTo(7, 0);
-    ctx.lineTo(0, 4);
-    ctx.lineTo(-7, 0);
-    ctx.lineTo(0, -4);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    // basic arrow
-    ctx.strokeStyle = p.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(-6, 0);
-    ctx.lineTo(6, 0);
-    ctx.stroke();
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.moveTo(6, 0);
-    ctx.lineTo(2, -2);
-    ctx.lineTo(2, 2);
-    ctx.fill();
-  }
+  ctx.translate(p.pos.x, p.pos.y - arc.lift);
+  ctx.rotate(arc.angle);
+  ctx.strokeStyle = p.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-6, 0);
+  ctx.lineTo(6, 0);
+  ctx.stroke();
+  ctx.fillStyle = p.color;
+  ctx.beginPath();
+  ctx.moveTo(6, 0);
+  ctx.lineTo(2, -2);
+  ctx.lineTo(2, 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -1082,6 +1207,26 @@ export function renderBattle(
   const bufW = ctx.canvas.width;
   const bufH = ctx.canvas.height;
   const { scale, offsetX, offsetY } = fieldTransform(bufW, bufH);
+  const now = performance.now() / 1000;
+
+  // Battle motion (engine/MotionFx): read this snapshot's hits, kills, turns
+  // and arrivals before anything draws. Then the spell effects (engine/SpellFx):
+  // heals landing, casts charging and going off, impacts, shields, stuns. Then
+  // the summon entrances (engine/SummonFx): skeletons rising, imps through rifts.
+  observeMotion(snap, now);
+  observeSpells(snap, now);
+  observeSummons(snap, now);
+
+  // Screen shake on kills and crits shifts the whole frame. The background is
+  // painted once unshifted first, so the strip the shake uncovers at the edge
+  // shows arena rather than the last frame.
+  const shake = shakeOffset(now);
+  const shaking = shake.x !== 0 || shake.y !== 0;
+  if (shaking) {
+    ctx.drawImage(getBackground(theme), 0, 0, FIELD_WIDTH, FIELD_HEIGHT, 0, 0, bufW, bufH);
+  }
+  ctx.save();
+  if (shaking) ctx.translate(shake.x * scale, shake.y * scale);
 
   // --- Fill layer: background + ambient accents + zones span the WHOLE buffer,
   // so the arena reaches the screen edges with no black letterbox bars. The
@@ -1115,20 +1260,22 @@ export function renderBattle(
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
 
-  const now = performance.now() / 1000;
-
   // Corpse decals: every dead unit leaves thematic remains where it fell
   // (bone pile, slime pool, ash…). Drawn with the ground clutter, UNDER the
-  // living, and crossfaded IN as the dying sprite fades out (deathFade). Dead
-  // units persist in the snapshot all match, so this is pure presentation —
-  // no sim state, no determinism impact. Kind lookup + art in assets/corpseArt.
+  // living, and crossfaded IN as the fallen body fades out (MotionFx keeps the
+  // body down a moment first). Dead units persist in the snapshot all match,
+  // so this is pure presentation — no sim state, no determinism impact. Kind
+  // lookup + art in assets/corpseArt.
   for (const u of snap.units) {
-    if (u.state !== "dead" || u.deathFade <= 0) continue;
+    if (u.state !== "dead") continue;
+    const cm = corpseMotion(u, now);
+    if (cm.alpha <= 0) continue;
     const def = getUnitDef(u.defId);
     ctx.save();
-    // Anchor near the sprite's foot line so the remains sit where it stood.
-    ctx.translate(u.pos.x, u.pos.y + 18);
-    ctx.globalAlpha = Math.min(1, u.deathFade);
+    // Anchor near the sprite's foot line so the remains sit where it stood
+    // (or where the killing blow knocked it).
+    ctx.translate(u.pos.x + cm.dx, u.pos.y + 18 + cm.dy);
+    ctx.globalAlpha = cm.alpha;
     drawCorpse(ctx, CORPSE_KIND_BY_ID[u.defId] ?? "generic", {
       color: def.color,
       accent: def.accent,
@@ -1171,9 +1318,18 @@ export function renderBattle(
   // rescanning the roster (and without the sim having to store a direction).
   const posByUid = new Map(snap.units.map((u) => [u.uid, u.pos]));
   pruneSwingTicks(new Set(posByUid.keys()));
+
+  // Landing and toppling dust lies on the ground, under every body.
+  const particles = motionParticles(now);
+  for (const d of particles.dusts) drawDust(ctx, d.x, d.y, d.p);
+  // So do rune circles, scorch marks, frost, cracks and the shadows of shots.
+  drawSpellGround(ctx, snap, now);
+  // And the summon entrances' marks: graves, rift glow, skids, puddles, petals.
+  drawSummonGround(ctx, now);
+
   const drawList: { y: number; draw: () => void }[] = snap.units.map((u) => ({
     y: u.pos.y,
-    draw: () => drawUnit(ctx, u, facingOf(u, posByUid)),
+    draw: () => drawUnit(ctx, u, facingOf(u, posByUid), now),
   }));
   if (camp) {
     drawList.push({
@@ -1184,10 +1340,65 @@ export function renderBattle(
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
 
-  for (const v of snap.vfx) drawVfx(ctx, v);
-  for (const p of snap.projectiles) drawProjectile(ctx, p);
+  // Hit sparks burst in front of the bodies.
+  for (const s of particles.sparks) drawSpark(ctx, s.x, s.y, s.p);
+  // Heal light, casting energy, impact embers and shards, slam dust.
+  drawSpellOverlay(ctx, now);
+  // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
+  drawSummonOverlay(ctx, now);
+
+  // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
+  // for its sound).
+  for (const v of snap.vfx) if (!v.look) drawVfx(ctx, v);
+  for (const p of snap.projectiles) {
+    if (!drawSpellProjectile(ctx, p, now)) drawProjectile(ctx, p);
+  }
   for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
 
+  ctx.restore(); // world layer
+  ctx.restore(); // screen shake
+}
+
+/** A hit spark: a white core and eight rays flying outward, `p` 0..1. */
+function drawSpark(ctx: Ctx, x: number, y: number, p: number): void {
+  const k = 1 - p;
+  ctx.save();
+  ctx.strokeStyle = `rgba(255,246,200,${k})`;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4 + 0.3;
+    const r0 = 3 + p * 5;
+    const r1 = 6 + p * 11;
+    ctx.moveTo(x + Math.cos(a) * r0, y + Math.sin(a) * r0);
+    ctx.lineTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1);
+  }
+  ctx.stroke();
+  ctx.fillStyle = `rgba(255,255,255,${k})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 5 * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** A ground dust puff kicked up by a landing or a fall; `y` is the unit's
+ *  position, the puff sits at its feet. `p` 0..1. */
+function drawDust(ctx: Ctx, x: number, y: number, p: number): void {
+  const k = 1 - p;
+  const feet = y + SPRITE_FEET - 2;
+  ctx.save();
+  ctx.fillStyle = `rgba(185,170,145,${0.3 * k})`;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const side = i % 2 ? 1 : -1;
+    const spread = 4 + i * 3 + p * 25;
+    const px = x + side * spread;
+    const py = feet - p * 4 - (i % 3);
+    const r = 2 + p * 5;
+    ctx.moveTo(px + r, py);
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+  }
+  ctx.fill();
   ctx.restore();
 }
 

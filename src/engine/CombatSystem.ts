@@ -230,6 +230,8 @@ export interface SimState {
     items?: ItemCarry;
     /** Creator's Summoner's Sigil bonus — spawned units get +frac stats. */
     sigilPct?: number;
+    /** Creator's uid, stamped on the spawn as `spawnedBy` (presentation only). */
+    from?: string;
     init?: (u: Unit) => void;
   }[];
   /** Boss-floor telegraph banner (rare catalyst / boss incoming), or null. Set
@@ -795,7 +797,9 @@ function makeHealer(
   state: SimState,
   makeKitCtx: (subject: Unit, damageContext?: boolean) => KitCtx
 ) {
-  return function heal(target: Unit, amount: number): void {
+  // `tick` marks a heal-over-time tick — presentation only (it tags the floating
+  // number so the Renderer can give it a soft glow); the heal itself is identical.
+  return function heal(target: Unit, amount: number, tick = false): void {
     if (target.state === "dead" || amount <= 0) return;
     const kit = getKit(target.defId);
     // [seam] kit incoming-heal modifier (Druid bear form 1.5x). Identity while
@@ -815,7 +819,7 @@ function makeHealer(
       target.shieldHpMax = Math.max(target.shieldHpMax, target.shieldHp);
     }
     const gained = target.hp - before;
-    if (gained > 0) spawnFloatingText(state, target, `+${gained}`, "heal");
+    if (gained > 0) spawnFloatingText(state, target, `+${gained}`, "heal", tick);
   };
 }
 
@@ -852,7 +856,8 @@ function spawnFloatingText(
   state: SimState,
   unit: Unit,
   value: string,
-  kind: FloatingText["kind"]
+  kind: FloatingText["kind"],
+  tick = false
 ): void {
   state.floatingTexts.push({
     id: nextId(state, "ft"),
@@ -861,6 +866,8 @@ function spawnFloatingText(
     kind,
     life: FLOAT_TEXT_TICKS,
     maxLife: FLOAT_TEXT_TICKS,
+    uid: unit.uid,
+    ...(tick ? { tick: true } : {}),
   });
 }
 
@@ -1110,6 +1117,8 @@ function flushSpawns(
       summoned.damage = Math.round(summoned.damage * (1 + summonPct));
     }
     spawn.init?.(summoned); // stamp deterministic starting state (blob anchor / rebirth HP)
+    // Who made it — read only by the Renderer's summon entrances (SummonFx).
+    if (spawn.from) summoned.spawnedBy = spawn.from;
     state.units.push(summoned);
     byUid.set(summoned.uid, summoned);
     getKit(summoned.defId)?.onSpawn?.(summoned); // [seam] spawn hook (both spawn paths)
@@ -1137,7 +1146,7 @@ export function stepSimulation(state: SimState): void {
   // from *inside* dealDamage/heal captures) can reference them. Both are assigned
   // immediately below, before any tick logic — and thus any hook — runs.
   let dealDamage!: (target: Unit, amount: number, source: Unit) => void;
-  let heal!: (target: Unit, amount: number) => void;
+  let heal!: (target: Unit, amount: number, tick?: boolean) => void;
 
   // Build the context a kit hook receives. `damageContext` routes a kit's summons
   // to the same-tick damageSpawns queue (on-damage / on-death hooks re-enter the
@@ -1167,6 +1176,7 @@ export function stepSimulation(state: SimState): void {
           level: subject.level, // summons inherit their creator's level
           items: subject.latentItems, // carried gear (inert unless owner-defId)
           sigilPct: subject.itemMods?.summonStatPct,
+          from: subject.uid,
           init,
         }),
       spawnTrap: (t) => state.traps.push(t),
@@ -1234,7 +1244,7 @@ export function stepSimulation(state: SimState): void {
     const source = src ? byUid.get(src.source) ?? unit : unit;
     dealDamage(unit, damage, source);
   }
-  for (const { unit, amount } of hots) heal(unit, amount);
+  for (const { unit, amount } of hots) heal(unit, amount, true);
 
   // Recompute living after DoT (some may have died).
   const alive = state.units.filter((u) => u.state !== "dead");
@@ -1424,6 +1434,7 @@ export function stepSimulation(state: SimState): void {
           level: unit.level, // summons inherit their creator's level
           items: unit.latentItems, // carried gear (inert unless owner-defId)
           sigilPct: unit.itemMods?.summonStatPct,
+          from: unit.uid,
           init,
         }),
       spawnTrap: (t) => state.traps.push(t),

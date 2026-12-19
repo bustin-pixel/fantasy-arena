@@ -1089,6 +1089,53 @@ Specs: `meta/__tests__/blacksmith.test.ts`.
   separately (feared units flee in MovementSystem, can't acquire targets).
 - **The renderer only reads state, never mutates it.** Presentation-only fields
   (hitFlash, animTime, deathFade) are advanced by AnimationSystem.
+- **Battle motion lives in `engine/MotionFx.ts`** (hit-stop, white hit flash,
+  knockback, hit hops, sparks, kill/crit screen shake, toppling deaths,
+  drop-in arrivals). Turns stay an instant flip — a paper-flip turn was built
+  and removed at the user's request; don't bring it back. It diffs consecutive
+  snapshots on the wall clock and never writes them. Gotchas: a hit is read
+  off `hitFlash` RISING at a new tick (the killing blow zeroes it, so a kill
+  is read off the `state` change instead); a burn/poison tick is told apart
+  by its effect's `tickCountdown` having just re-armed, and gets a soft flash
+  with no knock.
+  A fallen body now lingers ~2.1s before fading, so the body fade and corpse
+  decal are timed by MotionFx, NOT `deathFade` (which still drives the pixel
+  death clip's phase). Vector-only effects (squash, topple) skip pixel art.
+  Spec: `__tests__/motionFx.test.ts`; variants: `docs/sprite-motion-mockups.md`.
+- **Spell effects live in `engine/SpellFx.ts`** (heal light + ribbons, heal-over-time
+  glow, cast rune circles / release flashes, arcing shots, Fireball / Frost Blast
+  impacts, ground slams, shield bubbles, stun stars). Same rules as MotionFx:
+  reads snapshots on the wall clock, never writes them. The sim only TAGS what it
+  already spawns: `Vfx.look` + `uid`/`fromUid`, and `FloatingText.uid`/`tick`.
+  Gotchas: (1) when tagging a new vfx with a `look`, KEEP its `kind` — the sound
+  (`audio/sfx`) keys off `kind`, and the Renderer stops drawing the flat shape
+  for any vfx with a `look`. (2) A new heal source gets the heal look only if it
+  tags its vfx `look: "heal"` (cast) or `"heal_hot"` (HoT laid on); HoT ticks
+  are tagged by the heal funnel's `tick` flag from the regen loop. Lifesteal is
+  deliberately untagged (the wisps were rejected). (3) The bubble follows
+  `shieldHp` (and the legacy `shield` status), so ANY absorb grant shows one.
+  (4) A cast "release" is a cast bar ending with the caster alive and not
+  stunned/feared/polymorphed — kits that own their cast pipeline (Necromancer,
+  Seraph) get it for free as long as they use `castTicks`/`castTicksMax`.
+  Spec: `__tests__/spellFx.test.ts`; variants: `docs/spell-effects-mockups.md`.
+- **Summon entrances live in `engine/SummonFx.ts`** (skeletons rise from graves,
+  imps step out of a fire rift, wolves form from leaves, the boar charges in, the
+  turret's crate drops and bursts, slime splits are flung out, the Mirror Image
+  slides off the Archmage, the Dire Alpha's pack runs in, the Wildheart's dryads
+  rise from flowers). Same rules as MotionFx/SpellFx. The sim only stamps
+  `Unit.spawnedBy` (the spawner's uid) in `flushSpawns`, for every kit
+  `spawnUnit`; nothing in the sim reads it. Gotchas: (1) the entrance is picked
+  by defId (`ENTRANCE_BY_ID`), only mid-battle, and only for real summons
+  (`SUMMONED_UNIT_IDS`) or a unit with `spawnedBy` — so a WAVE's dire wolves and
+  dryads still drop in. A new summon gets MotionFx's generic pop until it is
+  added to `ENTRANCE_BY_ID`. (2) MotionFx skips its pop/drop for anything
+  `entranceOf` claims — change the two together. (3) The kits' own summon
+  flashes (Warlock rift ring, Engineer slam, Druid/Slime/Bloater/Archmage
+  frost) are tagged `look: "summon"`: no shape drawn, the sound still plays.
+  (4) Every body motion settles in ~0.5s because summons fight from their first
+  tick; the HP bar waits until then. Pixel art skips the imp's scale and the
+  squashes. Spec: `__tests__/summonFx.test.ts`; notes:
+  `docs/summon-entrances-mockups.md`.
 
 ## Reusable systems now available for future units
 - **Cast-time abilities** (the cast bar): give an active ability `castTimeSec` in

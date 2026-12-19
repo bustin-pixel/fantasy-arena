@@ -4,8 +4,10 @@
 // hit-flash and death-fade timers. It NEVER affects combat outcomes, so the
 // simulation stays deterministic even if rendering is skipped (headless replay).
 //
-// The renderer reads animTime/animState/hitFlash/deathFade to pick poses,
-// apply the red damage flash, the moving bounce, and the death fade-out.
+// The renderer reads animTime/animState/hitFlash/deathFade to pick poses and
+// the moving bounce; engine/MotionFx reads hitFlash rising to drive the hit
+// flash and knockback. deathFade paces the pixel death clip (the fallen body's
+// fade-out itself is timed by MotionFx).
 // ============================================================================
 
 import type { Unit } from "@/types";

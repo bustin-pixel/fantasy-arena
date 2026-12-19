@@ -48,6 +48,7 @@ export const engineerKit: UnitKit = {
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: getUnitDef(unit.defId).accent,
+      look: "summon", // sound only: the crate drop (engine/SummonFx) is the look
     });
     return true;
   },

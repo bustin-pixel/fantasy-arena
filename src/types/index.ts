@@ -283,6 +283,12 @@ export interface Unit {
    *  (never acquires a target, never attacks); MovementSystem walks it home and the
    *  blob's kit resolves arrival. Null/absent for every normal unit. */
   homeAnchor?: Vec2 | null;
+  /** uid of the unit whose kit spawned this one mid-battle (a summon, a split,
+   *  a howl's wolves, a death's dryads). Presentation only: the Renderer's
+   *  summon entrances (engine/SummonFx) read it to know what just arrived and
+   *  where it came from. No sim logic reads it. Absent for deployed units and
+   *  wave arrivals. */
+  spawnedBy?: string;
   /** Mystic Archer's stance: "light" (single-target) or "dark" (chain AoE). */
   mysticForm: "light" | "dark";
   /** Mystic Archer Momentum: stacks gained per form shift (capped at 5 =
@@ -399,7 +405,7 @@ export interface Unit {
   effects: ActiveStatusEffect[];
 
   // ---- presentation-only fields (read by renderer, ignored by sim logic) --
-  /** Ticks of red-flash remaining. */
+  /** Ticks of hit-flash remaining (the Renderer flashes the sprite white). */
   hitFlash: number;
   /** Animation phase accumulator (seconds), advanced by AnimationSystem. */
   animTime: number;
@@ -561,7 +567,28 @@ export interface FloatingText {
   /** ticks remaining */
   life: number;
   maxLife: number;
+  /** Presentation only: the unit the number is on (SpellFx finds it by this). */
+  uid?: string;
+  /** Presentation only: a heal-over-time tick (SpellFx gives it a soft glow;
+   *  untagged heals — lifesteal, item regen — stay a bare number). */
+  tick?: boolean;
 }
+
+/**
+ * Presentation only: asks the Renderer (engine/SpellFx) for a richer look than
+ * the vfx `kind`'s flat shape. The `kind` stays as it was so its sound still
+ * plays (audio/sfx keys off `kind`).
+ *   heal        — a cast heal: a ribbon of light from the healer, a shaft of
+ *                 light, a glow and sparkles on the target
+ *   heal_hot    — a heal-over-time laid on: a ribbon, then a soft green pulse
+ *   fireball    — Fireball impact: flash, ring of fire, embers, smoke, scorch
+ *   frost_blast — Frost Blast impact: shards that bounce, a frosty patch
+ *   ground_slam — a slam into the floor: shockwave, cracks, dust, debris, and
+ *                 the struck unit (`uid`) bounces
+ *   summon      — the flash a kit made as it summoned. Draws nothing: the
+ *                 summon's own entrance (engine/SummonFx) is the visual now
+ */
+export type VfxLook = "heal" | "heal_hot" | "fireball" | "frost_blast" | "ground_slam" | "summon";
 
 export type VfxKind =
   | "slam"
@@ -580,6 +607,11 @@ export interface Vfx {
   life: number;
   maxLife: number;
   color: string;
+  /** Presentation only — see VfxLook. When set, the flat `kind` shape is not drawn. */
+  look?: VfxLook;
+  /** Presentation only: the unit the effect lands on, and who sent it. */
+  uid?: string;
+  fromUid?: string;
 }
 
 export type MatchPhase = "deployment" | "battle" | "victory" | "defeat" | "draw";

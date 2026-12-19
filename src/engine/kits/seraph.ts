@@ -77,13 +77,16 @@ function fallenHero(ctx: KitCtx): Unit | null {
   return best;
 }
 
-function healVfx(ctx: KitCtx, target: Unit): void {
+// `heal` adds the Renderer's cast-heal look (Divine Light, Resurrection);
+// Sanctuary's shield grant keeps the plain ring. Presentation only.
+function healVfx(ctx: KitCtx, target: Unit, heal = false): void {
   ctx.spawnVfx({
     kind: "shield_pop",
     pos: { x: target.pos.x, y: target.pos.y - 4 },
     life: secToTicks(0.5),
     maxLife: secToTicks(0.5),
     color: getUnitDef(ctx.unit.defId).accent,
+    ...(heal ? { look: "heal" as const, uid: target.uid, fromUid: ctx.unit.uid } : {}),
   });
 }
 
@@ -107,7 +110,7 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
         const corpse = ctx.unitsByUid.get(unit.castTargetUid);
         if (corpse && corpse.state === "dead") {
           ctx.revive(corpse, RESURRECT_HP_FRAC);
-          healVfx(ctx, corpse);
+          healVfx(ctx, corpse, true);
         }
       } else {
         // Divine Light: 100 HP into every living teammate, then the renewing
@@ -123,7 +126,7 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
               durationSec: RENEWING_DURATION_SEC,
             })
           );
-          healVfx(ctx, ally);
+          healVfx(ctx, ally, true);
         }
       }
       unit.castTicksMax = 0;

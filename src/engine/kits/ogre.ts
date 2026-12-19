@@ -56,6 +56,9 @@ export const ogreKit: UnitKit = {
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: getUnitDef(unit.defId).accent,
+      look: "ground_slam", // shockwave + cracks; the target bounces (presentation)
+      uid: target.uid,
+      fromUid: unit.uid,
     });
     return true;
   },

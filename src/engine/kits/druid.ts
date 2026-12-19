@@ -88,6 +88,9 @@ function rejuvenate(ctx: KitCtx): boolean {
     life: secToTicks(0.5),
     maxLife: secToTicks(0.5),
     color: "#a3e635",
+    look: "heal_hot",
+    uid: best.uid,
+    fromUid: unit.uid,
   });
   return true;
 }
@@ -149,6 +152,7 @@ export const druidKit: UnitKit = {
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: getUnitDef(unit.defId).accent,
+      look: "summon", // sound only: the wolf's spirit bloom (engine/SummonFx) is the look
     });
     return true;
   },
