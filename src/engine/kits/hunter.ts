@@ -88,6 +88,9 @@ export const hunterKit: UnitKit = {
       life: secToTicks(0.5),
       maxLife: secToTicks(0.5),
       color: "#a3e635",
+      look: "heal_hot",
+      uid: boar.uid,
+      fromUid: ctx.unit.uid,
     });
     return true;
   },

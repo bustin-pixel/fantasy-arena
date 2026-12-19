@@ -35,6 +35,9 @@ export const holyKnightKit: UnitKit = {
         life: secToTicks(0.5),
         maxLife: secToTicks(0.5),
         color: getUnitDef(unit.defId).accent,
+        look: "heal",
+        uid: ally.uid,
+        fromUid: unit.uid,
       });
     }
     return true;

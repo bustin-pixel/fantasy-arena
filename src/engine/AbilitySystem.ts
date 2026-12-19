@@ -224,6 +224,8 @@ export function onProjectileHit(
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: proj.color,
+      look: "fireball", // Renderer's burst + scorch (presentation only)
+      uid: target.uid,
     });
   } else if (proj.ability === "frost_blast") {
     applyEffect(
@@ -240,6 +242,8 @@ export function onProjectileHit(
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: proj.color,
+      look: "frost_blast", // Renderer's shatter + frosty patch (presentation only)
+      uid: target.uid,
     });
   } else if (proj.ability === "arcane_barrage") {
     // Arcane Barrage missiles are pure burst; just a small impact pop.

@@ -220,6 +220,29 @@ interface DrawOpts {
    *  Selects the walk_attack strip during an attack; units without that art
    *  fall back to the plain attack strip inside getPixelFrame. */
   displacing?: boolean;
+  /** Battle motion layered on by the Renderer (engine/MotionFx, SpellFx): hit
+   *  hops, toppling deaths, drop-in landings, a caster's float. Absent =
+   *  identity, which is every portrait and card. */
+  motion?: SpriteMotion;
+}
+
+/**
+ * Per-frame body motion for one battlefield sprite. Presentation only.
+ *
+ * The SHADOW stays on the ground: `lift` raises the body and shrinks the
+ * shadow under it, which is what sells the height. Squash, stretch and the
+ * topple are vector-only — pixel art cannot be rotated or non-uniformly scaled
+ * without smearing (and `blitPixelFrame` would ignore it anyway).
+ */
+export interface SpriteMotion {
+  /** Body raised off the ground, world px (the shadow stays down). */
+  lift?: number;
+  /** Squash/stretch about the feet, procedural sprites only. */
+  sx?: number;
+  sy?: number;
+  /** Fall angle about the feet, radians, procedural sprites only. Positive
+   *  tips the body BACKWARD (away from where it faces). */
+  topple?: number;
 }
 
 /** Ground-shadow ellipse at the humanoid foot line — the default for most units. */
@@ -404,6 +427,7 @@ export function drawUnitSprite(
   ctx.translate(cx, cy - bob - sh.y * (bossScale - 1));
 
   // Facing flip + attack lunge toward facing direction.
+  const mo = opts.motion;
   const dirX = unit.facing;
   ctx.translate(dirX * lunge, 0);
   ctx.scale(dirX * scale, scale);
@@ -413,15 +437,36 @@ export function drawUnitSprite(
   const light = withShade(body, 40);
   const accent = def.accent;
 
-  // Shadow.
+  // Shadow. Drawn BEFORE the body motion below, so it stays on the ground
+  // while a hop or drop-in lifts the body, shrinking as the body rises.
+  const lift = mo?.lift ?? 0;
   if (!opts.staticPose) {
+    const shrink = Math.max(0.4, 1 - lift / 80);
     ctx.save();
-    ctx.globalAlpha = 0.25;
+    ctx.globalAlpha = 0.25 * shrink;
     ctx.fillStyle = "#000";
     ctx.beginPath();
-    ctx.ellipse(0, sh.y, sh.rx, sh.ry, 0, 0, PI2);
+    ctx.ellipse(0, sh.y, sh.rx * shrink, sh.ry * shrink, 0, 0, PI2);
     ctx.fill();
     ctx.restore();
+  }
+
+  // Body motion (engine/MotionFx). Lift applies to every body; squash/stretch
+  // and the topple pivot on the feet and are vector-only, because pixel art
+  // cannot rotate or stretch without smearing.
+  if (mo) {
+    if (lift) ctx.translate(0, -lift / scale);
+    const sx = mo.sx ?? 1;
+    const sy = mo.sy ?? 1;
+    const topple = mo.topple ?? 0;
+    if (!frame && (sx !== 1 || sy !== 1 || topple !== 0)) {
+      ctx.translate(0, sh.y);
+      // Local space is mirrored by the facing, so a NEGATIVE local angle
+      // always tips the head away from the way the unit faces.
+      if (topple) ctx.rotate(-topple);
+      ctx.scale(sx, sy);
+      ctx.translate(0, -sh.y);
+    }
   }
 
   // A polymorphed unit draws as a harmless sheep regardless of its def id.

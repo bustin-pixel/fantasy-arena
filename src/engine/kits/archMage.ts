@@ -118,6 +118,7 @@ function summonMirrorImage(ctx: KitCtx): boolean {
     life: secToTicks(0.4),
     maxLife: secToTicks(0.4),
     color: getUnitDef("mirror_image").accent,
+    look: "summon", // sound only: the image's split-off (engine/SummonFx) is the look
   });
   return true;
 }

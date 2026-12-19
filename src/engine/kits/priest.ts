@@ -56,13 +56,18 @@ function woundedTarget(ctx: KitCtx): Unit | null {
   return bestMissing > 0 ? best : null;
 }
 
-function healVfx(ctx: KitCtx, target: Unit): void {
+// `look` picks the Renderer's heal effect: a cast heal (Flash Heal) or a
+// heal-over-time laid on (Renew). Presentation only.
+function healVfx(ctx: KitCtx, target: Unit, look: "heal" | "heal_hot"): void {
   ctx.spawnVfx({
     kind: "shield_pop",
     pos: { x: target.pos.x, y: target.pos.y - 4 },
     life: secToTicks(0.5),
     maxLife: secToTicks(0.5),
     color: getUnitDef(ctx.unit.defId).accent,
+    look,
+    uid: target.uid,
+    fromUid: ctx.unit.uid,
   });
 }
 
@@ -79,7 +84,7 @@ export const priestKit: UnitKit = {
     const best = woundedTarget(ctx);
     if (!best) return false;
     ctx.heal(best, FLASH_HEAL_AMOUNT);
-    healVfx(ctx, best);
+    healVfx(ctx, best, "heal");
     return true;
   },
 
@@ -104,7 +109,7 @@ export const priestKit: UnitKit = {
             durationSec: RENEW_DURATION_SEC,
           })
         );
-        healVfx(ctx, best);
+        healVfx(ctx, best, "heal_hot");
         unit.renewCooldown = abilityCooldownTicks("renew");
       }
     }

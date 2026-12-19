@@ -35,13 +35,14 @@ export const warlockKit: UnitKit = {
         y: clamp(unit.pos.y + dy, 40, FIELD_HEIGHT - 40),
       });
     }
-    // The rift itself — one pulse in the Warlock's pact-blue.
+    // The rift's sound. Its look is the imps' own entrance (engine/SummonFx).
     ctx.spawnVfx({
       kind: "shield_pop",
       pos: { x: unit.pos.x + offsetX, y: unit.pos.y },
       life: secToTicks(0.5),
       maxLife: secToTicks(0.5),
       color: getUnitDef(unit.defId).accent,
+      look: "summon",
     });
     return true;
   },

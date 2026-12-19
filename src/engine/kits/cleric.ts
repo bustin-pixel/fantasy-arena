@@ -60,6 +60,9 @@ export const clericKit: UnitKit = {
       life: secToTicks(0.5),
       maxLife: secToTicks(0.5),
       color: getUnitDef(ctx.unit.defId).accent,
+      look: "heal",
+      uid: best.uid,
+      fromUid: ctx.unit.uid,
     });
     return true;
   },
