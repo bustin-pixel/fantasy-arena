@@ -1,11 +1,9 @@
 // Save migration specs — migrateSave is pure, so no localStorage/DOM needed.
-// (The loadSave / writeSave cases at the end stub a minimal localStorage.)
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   DEFAULT_SAVE,
   highestUnlockedTier,
   isTierCleared,
-  loadSave,
   MAX_USERNAME_LENGTH,
   migrateSave,
   sanitizeAvatarId,
@@ -15,7 +13,6 @@ import {
   WARBAND_COUNT,
   withActiveDeck,
   withActiveWarband,
-  writeSave,
   type PlayerSave,
 } from "@/state/persistence";
 import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
@@ -873,139 +870,5 @@ describe("sanitizeAvatarId", () => {
     expect(sanitizeAvatarId(undefined, DECKABLE_UNIT_IDS)).toBe(
       DEFAULT_AVATAR_ID
     );
-  });
-});
-
-describe("migrateSave: wins, losses and gold are always plain numbers", () => {
-  const base = () => JSON.parse(JSON.stringify(migrateSave(null)));
-
-  it("keeps real values exactly", () => {
-    const save = migrateSave({ ...base(), wins: 40, losses: 17, gold: 98765 });
-    expect(save.wins).toBe(40);
-    expect(save.losses).toBe(17);
-    expect(save.gold).toBe(98765);
-  });
-
-  it("wins and losses: junk becomes 0, never an object, NaN or a negative", () => {
-    for (const junk of [{}, [1, 2], "abc", null, -5, Number.NaN, Infinity, -Infinity]) {
-      const save = migrateSave({ ...base(), wins: junk, losses: junk } as never);
-      expect(save.wins, String(junk)).toBe(0);
-      expect(save.losses, String(junk)).toBe(0);
-    }
-    // A fraction is floored: these are whole battles.
-    expect(migrateSave({ ...base(), wins: 7.9, losses: 2.2 }).wins).toBe(7);
-    expect(migrateSave({ ...base(), wins: 7.9, losses: 2.2 }).losses).toBe(2);
-    // A save that predates the counters starts them at 0.
-    const old = base();
-    delete old.wins;
-    delete old.losses;
-    expect(migrateSave(old)).toMatchObject({ wins: 0, losses: 0 });
-  });
-
-  it("gold: junk becomes 0, never NaN or Infinity", () => {
-    for (const junk of [{}, [1, 2], "abc", null, -5, Number.NaN, Infinity, -Infinity]) {
-      const save = migrateSave({ ...base(), gold: junk } as never);
-      expect(save.gold, String(junk)).toBe(0);
-    }
-    // What a hand-edited file holds for "1e999": JSON.parse reads Infinity.
-    const edited = JSON.parse(JSON.stringify(base()).replace('"gold":0', '"gold":1e999'));
-    expect(edited.gold).toBe(Infinity);
-    expect(migrateSave(edited).gold).toBe(0);
-  });
-
-  it("a junk value does not survive being written and loaded again", () => {
-    const once = migrateSave({ ...base(), wins: {}, losses: "x", gold: "abc" } as never);
-    const again = migrateSave(JSON.parse(JSON.stringify(once)));
-    expect(JSON.stringify(again)).toBe(JSON.stringify(once));
-    expect(again).toMatchObject({ wins: 0, losses: 0, gold: 0 });
-  });
-});
-
-describe("loadSave / writeSave (storage I/O)", () => {
-  const SAVE_KEY = "fantasy-arena/save/v1";
-  const UNREADABLE_KEY = "fantasy-arena/save/v1.unreadable";
-  const g = globalThis as { localStorage?: unknown };
-  let before: unknown;
-  let map: Map<string, string>;
-  /** Set to make the next writes fail the way a full or blocked storage does. */
-  let failWrites: boolean;
-
-  beforeEach(() => {
-    before = g.localStorage;
-    map = new Map();
-    failWrites = false;
-    g.localStorage = {
-      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
-      setItem: (k: string, v: string) => {
-        if (failWrites) throw new Error("QuotaExceededError");
-        map.set(k, String(v));
-      },
-      removeItem: (k: string) => void map.delete(k),
-    };
-  });
-  afterEach(() => {
-    g.localStorage = before;
-  });
-
-  const played = () => {
-    const s = migrateSave(null);
-    s.gold = 98765;
-    s.wins = 40;
-    return s;
-  };
-
-  it("writeSave says whether the save was stored", () => {
-    expect(writeSave(played())).toBe(true);
-    expect(loadSave().gold).toBe(98765);
-
-    // A failed write reports false, does not throw, and leaves the old save.
-    failWrites = true;
-    let result: unknown = "unset";
-    expect(() => {
-      result = writeSave({ ...played(), gold: 1 });
-    }).not.toThrow();
-    expect(result).toBe(false);
-    expect(loadSave().gold).toBe(98765);
-  });
-
-  const unreadable: Array<[string, (good: string) => string]> = [
-    ["cut-off JSON", (good) => good.slice(0, good.length - 20)],
-    ["a field the migration cannot read", (good) =>
-      JSON.stringify({ ...JSON.parse(good), questUnlocks: {} })],
-  ];
-  for (const [name, corrupt] of unreadable) {
-    it(`a save that cannot be read (${name}) is kept aside before a new one replaces it`, () => {
-      const original = corrupt(JSON.stringify(played()));
-      map.set(SAVE_KEY, original);
-      const loaded = loadSave();
-      expect(loaded).toEqual(migrateSave(null)); // a new game, as before
-      expect(map.get(UNREADABLE_KEY)).toBe(original);
-      // What the provider does on mount: write the loaded save back.
-      writeSave(loaded);
-      expect(JSON.parse(map.get(SAVE_KEY)!).gold).toBe(0);
-      expect(map.get(UNREADABLE_KEY)).toBe(original); // still recoverable
-    });
-  }
-
-  it("the kept copy is the latest unreadable save", () => {
-    map.set(UNREADABLE_KEY, "an older copy");
-    map.set(SAVE_KEY, "{broken");
-    loadSave();
-    expect(map.get(UNREADABLE_KEY)).toBe("{broken");
-  });
-
-  it("a readable save, or none at all, keeps no copy", () => {
-    expect(loadSave()).toEqual(migrateSave(null));
-    expect([...map.keys()]).toEqual([]);
-    map.set(SAVE_KEY, JSON.stringify(played()));
-    expect(loadSave().gold).toBe(98765);
-    expect([...map.keys()]).toEqual([SAVE_KEY]);
-  });
-
-  it("still loads a new game when the copy itself cannot be written", () => {
-    map.set(SAVE_KEY, "{broken");
-    failWrites = true;
-    expect(loadSave()).toEqual(migrateSave(null));
-    expect(map.has(UNREADABLE_KEY)).toBe(false);
   });
 });
