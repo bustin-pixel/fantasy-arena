@@ -56,7 +56,13 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
     }
     // Written and reloaded in one go, so the running game cannot write its
     // own save back over the restored one.
-    writeSave(result.save);
+    if (!writeSave(result.save)) {
+      // Nothing was stored, so a reload would only bring the old save back.
+      playSfx("uiTap");
+      setRestoreError("This browser couldn't store the backup. Your save is unchanged.");
+      setRestoreArmed(false);
+      return;
+    }
     window.location.reload();
   };
 
@@ -117,6 +123,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 <button
                   key={v}
                   className={`settings-seg-btn${s.defaultSpeed === v ? " active" : ""}`}
+                  aria-pressed={s.defaultSpeed === v}
                   onClick={() => { playSfx("uiSelect", 1 + (v - 1) * 0.1); set({ defaultSpeed: v }); }}
                 >
                   {v}×

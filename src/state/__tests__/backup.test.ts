@@ -58,4 +58,35 @@ describe("save backup", () => {
     const newer = { ...played(), version: DEFAULT_SAVE.version + 1 };
     expect(bad(encodeBackup(newer))).toMatch(/newer version/);
   });
+
+  it("reports a code the migration cannot read, instead of throwing", () => {
+    // Valid base64, valid JSON, a version: but a field whose shape makes
+    // migrateSave throw. That must come back as an error, not an exception.
+    const codeOf = (obj: unknown) => "FA1:" + btoa(JSON.stringify(obj));
+    // (btoa is Latin-1 only, so a plain new save rather than played().)
+    const base = JSON.parse(JSON.stringify(migrateSave(null)));
+    for (const junk of [
+      { ...base, questUnlocks: 5 },
+      { ...base, unlockedUnits: "knight" },
+      { version: DEFAULT_SAVE.version, unlockedUnits: {} },
+    ]) {
+      expect(decodeBackup(codeOf(junk))).toEqual({
+        ok: false,
+        error: "That code is damaged or incomplete.",
+      });
+    }
+  });
+
+  it("never hands back junk in wins, losses or gold", () => {
+    const codeOf = (obj: unknown) => "FA1:" + btoa(JSON.stringify(obj));
+    // (btoa is Latin-1 only, so a plain new save rather than played().)
+    const base = JSON.parse(JSON.stringify(migrateSave(null)));
+    const back = decodeBackup(codeOf({ ...base, wins: {}, losses: [1, 2], gold: "abc" }));
+    expect(back.ok).toBe(true);
+    if (back.ok) {
+      expect(back.save.wins).toBe(0);
+      expect(back.save.losses).toBe(0);
+      expect(back.save.gold).toBe(0);
+    }
+  });
 });

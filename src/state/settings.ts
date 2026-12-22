@@ -75,8 +75,12 @@ function load(): GameSettings {
   let loaded: Partial<GameSettings> = {};
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) loaded = JSON.parse(raw) as Partial<GameSettings>;
-    else if (localStorage.getItem(LEGACY_MUTE_KEY) === "1") loaded = { muted: true };
+    if (raw) {
+      // Anything that parses to a non-object (`null`, a number…) is not a
+      // settings object: keep the defaults.
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") loaded = parsed as Partial<GameSettings>;
+    } else if (localStorage.getItem(LEGACY_MUTE_KEY) === "1") loaded = { muted: true };
   } catch {
     /* corrupt/unavailable storage — fall back to defaults */
   }

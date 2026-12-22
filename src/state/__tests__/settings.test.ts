@@ -120,3 +120,30 @@ describe("the settings added with Graphics: Low", () => {
     expect(junk.getSettings()).toMatchObject({ graphics: "high", screenShake: true, keepAwake: true });
   });
 });
+
+describe("a stored value that is not a settings object", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("falls back to the defaults, the JSON literal null included", async () => {
+    // `null` parses fine and used to be read as the settings object, so every
+    // getSettings threw (and updateSettings with it: nothing could repair it).
+    for (const raw of ["null", "5", "true", '"text"', "[]", "[null]", "{not json"]) {
+      const map = installStorage({ [KEY]: raw, [MARKER]: "1" });
+      const { getSettings, lowGraphics, updateSettings } = await freshSettings();
+      expect(() => getSettings(), raw).not.toThrow();
+      expect(getSettings(), raw).toMatchObject({
+        musicVol: 0.8,
+        sfxVol: 0.8,
+        muted: false,
+        defaultSpeed: 1,
+        graphics: "high",
+      });
+      expect(lowGraphics()).toBe(false);
+      // The next change writes a real object over the bad value.
+      expect(updateSettings({ muted: true }).muted).toBe(true);
+      expect(JSON.parse(map.get(KEY)!).muted).toBe(true);
+    }
+  });
+});
