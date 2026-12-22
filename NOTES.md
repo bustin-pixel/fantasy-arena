@@ -1104,15 +1104,19 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
   panel: tendency, XP, stats, abilities, gear slots) → Gear, when a piece is
   owned (the panel's last card is about gear slots, so the Bag comes next) →
   Warbands and recruits (`roster`: Remove and drag, three warbands, the All
-  chip) → Legendaries (`legend`: tap the Slime Knight, tap Info, the rumor at
-  the bottom of its panel). Each follows the one before; `roster` also
-  follows `unit` for a player with nothing to equip, and Gear is listed
-  first so it wins when both could. `roster`'s first card selects a unit
-  itself when none is selected (after Gear), so the bar it points at is up.
-  `legend` only plays while the Slime Knight's rumor is showing (not owned,
-  quest not done) — `GuideSaveSlice` reads `unlockedUnits` and
-  `questUnlocks` for that. `GuideLayer` keeps the last finished guide in
-  `lastDone` until another starts.
+  chip, then a tap on the Home tab that sends the player back for the next
+  battle). Each follows the one before; `roster` also follows `unit` for a
+  player with nothing to equip, and Gear is listed first so it wins when
+  both could. `roster`'s first card selects a unit itself when none is
+  selected (after Gear), so the bar it points at is up. `GuideLayer` keeps
+  the last finished guide in `lastDone` until another starts.
+- **Legendaries (`legend`) is not part of that run** (the user's call): it
+  plays when the player taps ANY Legendary that is still a rumor, and
+  explains the system on that unit — one card on the tapped card, then its
+  panel opens by itself on the rumor. Its root is the tapped card
+  (`.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)`;
+  `ArmouryCard` sets `data-rarity`), which is also its own place, so it can
+  play in a Collection visit that has had its guide.
 - **Two first-run scripts** (asked for by the user), both read in
   `BattleScreen` from pure helpers in `meta/guides.ts`:
   `firstItemOwed` — until a new player owns a piece (and has not had Gear),

@@ -73,10 +73,6 @@ export interface GuideSaveSlice {
   talents: TalentAllocation;
   dungeons: Record<string, { highestClearedFloor: number } | undefined>;
   quests: QuestSaveState;
-  /** Units the player owns. */
-  unlockedUnits: string[];
-  /** Quest-gated units whose quest is done (buyable, no rumor any more). */
-  questUnlocks: string[];
 }
 
 /** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
@@ -162,6 +158,11 @@ function starUp(key: string): string {
 // Guides
 // ---------------------------------------------------------------------------
 
+/** A Legendary the player has just tapped in the grid, while it is still a
+ *  rumor (locked, with a padlock and no price). ArmouryCard sets data-rarity. */
+const TAPPED_LEGENDARY =
+  '.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)';
+
 /** Where a visit starts and ends, for "one guide per visit": once a guide has
  *  finished in a place, no other starts there until this selector has gone
  *  away and come back. */
@@ -170,6 +171,7 @@ export const PLACES: Record<string, string> = {
   atlas: ".dungeon-atlas",
   collection: ".pager-tab:nth-child(1).active",
   unit: ".detail-stats",
+  legendary: TAPPED_LEGENDARY,
   quests: ".quest-board",
   shop: ".shop-screen, .shop-card",
   forge: ".smith-screen",
@@ -211,17 +213,12 @@ const DUNGEON_BOOK =
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
 /** Info on the bar under a selected pedestal unit (always its first button). */
 const INFO_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
-/** The Legendary the Collection shows a new player. Its card in the grid, and
- *  Info on the bar under it once tapped (a rumor-locked card has only Info). */
-const SHOWN_LEGENDARY = "slime_knight";
-const LEGENDARY_CARD = '.armoury-card[aria-label="Slime Knight, locked"]';
+/** Info on the bar under a tapped grid card (always its first button). */
 const CARD_INFO_BUTTON = ".armoury-card.big .armoury-bar-row > button:first-child";
-/** Its panel still shows the rumor: not owned, and its quest not done. */
-const rumorShowing = (s: GuideSaveSlice) =>
-  !s.unlockedUnits.includes(SHOWN_LEGENDARY) &&
-  !s.questUnlocks.includes(SHOWN_LEGENDARY);
 /** The first pedestal unit, only while none is selected (no bar is up). */
 const NO_SELECTION_STAND = ".armoury:not(:has(.armoury-bar-anchor)) .armoury-stand";
+/** The Home tab on the page bar. */
+const HOME_TAB = ".pager-tab:nth-child(2)";
 /** The ✕ of an open unit panel. */
 const UNIT_PANEL_CLOSE = ".detail-modal:has(.detail-stats) > .detail-close";
 
@@ -288,6 +285,29 @@ export const GUIDES: readonly GuideDef[] = [
         text: "Three gear slots: weapon, armor, trinket. Tap one to fill it.",
         anchor: ".art-slot",
         all: true,
+      },
+    ],
+  },
+  {
+    // Starts when the player taps a Legendary that is still a rumor, whichever
+    // one it is. Its own place (the tapped card), so it can play in a
+    // Collection visit that has already had its guide.
+    id: "legend",
+    title: "Legendaries",
+    place: "legendary",
+    root: TAPPED_LEGENDARY,
+    settle: 350,
+    steps: () => [
+      {
+        text: "This is a <b>Legendary</b>: the rarest units, and only one can stand in a warband. They can't simply be bought: each has to be earned first.",
+        anchor: TAPPED_LEGENDARY,
+      },
+      {
+        text: "Every Legendary has a rumor like this at the bottom of its panel. It hints at how to earn that unit. The rest is yours to discover.",
+        anchor: ".detail-lockhint",
+        // Open the tapped unit's panel, where its rumor is.
+        pre: [CARD_INFO_BUTTON],
+        settle: 350,
       },
     ],
   },
@@ -563,36 +583,11 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: '[data-guide="chip-all"]',
         tap: true,
       },
-    ],
-  },
-  {
-    // Straight on from the All tap: one Legendary, and the rumor at the
-    // bottom of its panel that says how such units are earned.
-    id: "legend",
-    title: "Legendaries",
-    place: "collection",
-    root: PLACES.collection,
-    settle: 650,
-    when: rumorShowing,
-    follows: ["roster"],
-    steps: () => [
       {
-        text: "Meet a <b>Legendary</b>: the <b>Slime Knight</b>. Legendaries can't simply be bought: each has to be earned first. Tap it.",
-        anchor: LEGENDARY_CARD,
+        // The end of the Collection's run: back to Home for the next battle.
+        text: "That's your Collection. Tap <b>Home</b> and head back down for your next battle.",
+        anchor: HOME_TAB,
         tap: true,
-        // On a later visit the grid may be back on Owned.
-        pre: ['[data-guide="chip-all"]'],
-        settle: 350,
-      },
-      {
-        text: "Tap <b>Info</b>.",
-        anchor: CARD_INFO_BUTTON,
-        tap: true,
-        settle: 250,
-      },
-      {
-        text: "Every Legendary has a rumor like this at the bottom of its panel. It hints at how to earn that unit. The rest is yours to discover.",
-        anchor: ".detail-lockhint",
         settle: 350,
       },
     ],

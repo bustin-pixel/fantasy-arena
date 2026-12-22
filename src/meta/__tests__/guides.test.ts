@@ -289,11 +289,9 @@ describe("which guide starts", () => {
     // Nothing is selected after Gear: the first card selects a unit itself,
     // so the bar with Remove on it is there to point at.
     expect(GUIDE_BY_ID.roster.steps(geared)[0].pre?.join()).toContain(".armoury-stand");
+    // After those the visit is over: their last step sends the player Home.
     const carded = withGuidesSeen(geared, ["roster"]);
-    expect(nextGuide(carded, here, visited, "roster")?.id).toBe("legend");
-    // After the Legendary the visit is over.
-    const shown = withGuidesSeen(carded, ["legend"]);
-    expect(nextGuide(shown, here, visited, "legend")).toBeNull();
+    expect(nextGuide(carded, here, visited, "roster")).toBeNull();
     // With nothing to equip, the cards follow the panel directly.
     const none = withGuidesSeen(played(1), ["warband", "unit"]);
     expect(nextGuide(none, here, visited, "unit")?.id).toBe("roster");
@@ -317,21 +315,37 @@ describe("which guide starts", () => {
     expect(firstPathsOwed(withGuidesSeen(fresh(), [DELVE.paths]))).toBe(false);
   });
 
-  it("the All tap leads to the Slime Knight and the rumor in its panel", () => {
+  it("the Collection's run ends by sending the player Home", () => {
+    const steps = GUIDE_BY_ID.roster.steps(played(1));
+    const last = steps.slice(-1)[0];
+    expect(last.tap).toBe(true);
+    expect(last.anchor).toContain(".pager-tab");
+    expect(last.text).toMatch(/Home.*next battle/);
+    // The All tap is still there, just before it.
+    expect(steps.slice(-2)[0].anchor).toContain("chip-all");
+  });
+
+  it("Legendaries plays when any Legendary that is still a rumor is tapped", () => {
+    const def = GUIDE_BY_ID.legend;
+    // Any Legendary, not one by name; only while locked with no price.
+    expect(def.root).toContain('[data-rarity="legendary"]');
+    expect(def.root).toContain(".locked.big");
+    expect(def.root).toContain(".lock-only");
+    expect(def.root).not.toMatch(/slime/i);
+    // Nothing leads the player to it: it does not run on from another guide.
+    expect(def.follows).toBeUndefined();
     const here = only(GUIDE_BY_ID.warband.root);
-    const visited = new Set(["collection", "unit"]);
-    const s = withGuidesSeen(played(1), ["warband", "unit", "roster"]);
-    expect(GUIDE_BY_ID.roster.steps(s).slice(-1)[0].anchor).toContain("chip-all");
-    expect(nextGuide(s, here, visited, "roster")?.id).toBe("legend");
-    const steps = GUIDE_BY_ID.legend.steps(s);
-    expect(steps[0].anchor).toContain("Slime Knight");
-    expect(steps[0].tap && steps[1].tap).toBe(true);
-    expect(steps[2].anchor).toBe(".detail-lockhint");
-    expect(steps[2].text).toMatch(/Legendary.*rumor/);
-    // Owned, or its quest done: the panel shows no rumor, so no guide.
-    const owned = { ...s, unlockedUnits: [...s.unlockedUnits, "slime_knight"] };
-    expect(nextGuide(owned, here, visited, "roster")).toBeNull();
-    expect(nextGuide({ ...s, questUnlocks: ["slime_knight"] }, here, visited, "roster")).toBeNull();
+    const s = withGuidesSeen(played(1), ["warband", "unit", "gear", "roster"]);
+    expect(nextGuide(s, here, new Set())).toBeNull();
+    // Its own place: it can play in a visit that has had the Collection's guide.
+    const tapped = only(GUIDE_BY_ID.warband.root, def.root);
+    expect(nextGuide(s, tapped, new Set(["collection", "unit"]))?.id).toBe("legend");
+    // Explains the system, then opens that unit's panel on its rumor.
+    const steps = def.steps(s);
+    expect(steps.some((x) => x.tap)).toBe(false);
+    expect(steps[0].text).toMatch(/Legendary.*one.*warband.*earned/);
+    expect(steps[1].pre?.join()).toContain(".armoury-card.big");
+    expect(steps[1].anchor).toBe(".detail-lockhint");
   });
 
   it("the unit's panel guide explains tendencies", () => {

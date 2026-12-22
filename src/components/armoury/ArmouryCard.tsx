@@ -49,6 +49,8 @@ export function ArmouryCard({
       tabIndex={0}
       aria-pressed={selected}
       aria-label={`${def.name}${owned ? "" : ", locked"}`}
+      // For the Legendaries guide, which starts when one of these is tapped.
+      data-rarity={def.rarity}
       className={`armoury-card${owned ? "" : " locked"}${selected ? " big" : ""}${
         placing ? " placing" : ""
       }${flash ? " just" : ""}`}
