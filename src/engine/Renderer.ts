@@ -1142,6 +1142,9 @@ function drawVfx(ctx: Ctx, v: BattleSnapshot["vfx"][number]): void {
   ctx.restore();
 }
 
+/** Settings → Screen shake off. */
+const NO_SHAKE = { x: 0, y: 0 };
+
 function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number]): void {
   const t = 1 - ft.life / ft.maxLife;
   ctx.save();
@@ -1220,7 +1223,7 @@ export function renderBattle(
   // Screen shake on kills and crits shifts the whole frame. The background is
   // painted once unshifted first, so the strip the shake uncovers at the edge
   // shows arena rather than the last frame.
-  const shake = shakeOffset(now);
+  const shake = getSettings().screenShake ? shakeOffset(now) : NO_SHAKE;
   const shaking = shake.x !== 0 || shake.y !== 0;
   if (shaking) {
     ctx.drawImage(getBackground(theme), 0, 0, FIELD_WIDTH, FIELD_HEIGHT, 0, 0, bufW, bufH);
@@ -1243,7 +1246,7 @@ export function renderBattle(
   // otherwise the flame drifts off its candle when the arena widens. Kept in
   // the original order (over the zone tints, under the units) so the blend is
   // byte-identical to before once the buffer is 480×720.
-  if (getSettings().ambientFx) {
+  if (getSettings().graphics === "high") {
     ctx.save();
     ctx.scale(bufW / FIELD_WIDTH, bufH / FIELD_HEIGHT);
     theme.accents?.(ctx, performance.now() / 1000);
@@ -1353,7 +1356,9 @@ export function renderBattle(
   for (const p of snap.projectiles) {
     if (!drawSpellProjectile(ctx, p, now)) drawProjectile(ctx, p);
   }
-  for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
+  if (getSettings().damageNumbers) {
+    for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
+  }
 
   ctx.restore(); // world layer
   ctx.restore(); // screen shake

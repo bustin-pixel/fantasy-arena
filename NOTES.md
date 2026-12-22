@@ -1369,3 +1369,37 @@ the pager's slide:
 
 None of this is measured on a phone. What still repaints every frame on Home
 is small: the flames, sparks, dust motes, banner sway and glows.
+
+## Settings added 2026-12-22 (Graphics, motion, backup)
+
+All in `state/settings.ts` (own storage key, so a save reset or a restored
+backup never touches them). Three are mirrored as classes on `<html>` by
+`applyRootClasses` for CSS: `gfx-low`, `reduce-motion`, `large-text`.
+
+- **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
+  `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
+  battle canvas (`BattleScreen`), the battlefield PAINTED 30 times a second
+  (`useBattleEngine`; the sim and the sounds keep their pace), 1x Forge and
+  hand-drawn Shop scenes, and `html.gfx-low` rules that hide Home's dust and
+  sparks and the atlas's drifting fx, and stop the mist and torchlight. The
+  pixel Shop scene keeps its resolution (fractional scaling ruins pixel art).
+- **`reduceMotion`** is the device's reduced-motion setting, asked for in the
+  game: `utils/motion.ts` `prefersReducedMotion()` is true for either, and
+  `html.reduce-motion` repeats the global `animation: none` rule. Anything
+  new that moves from JS must keep checking `prefersReducedMotion()`.
+- **`screenShake`, `damageNumbers`** are read in `Renderer` only.
+- **`keepAwake`** → `hooks/useWakeLock` in `BattleScreen`. The browser may
+  refuse (it does in the desktop preview pane); the game carries on.
+- **`largeText`** scales the root font size to 112.5%. It only reaches sizes
+  written in rem (most of the sheet); px sizes and SVG labels stay.
+- **Save backup** (`state/backup.ts`, pure): `FA1:` + base64 of the save JSON.
+  A pasted code goes through `migrateSave`; a newer-version code is refused.
+  The panel writes it and reloads in the same click, because the running game
+  would otherwise write its own save back.
+- **The slow-device offer** (`meta/perfWatch.ts` + `components/PerfOffer`):
+  three 4s windows in a row averaging over 26ms a frame, gaps over 250ms thrown
+  away, and it stops after 3 minutes. Asked once (`lowGfxOffered`), on the hub
+  only. Picking a Graphics level in Settings also settles it.
+- **Build line** at the bottom of Settings: `vite.config.ts` defines
+  `__BUILD_INFO__` (Netlify's `COMMIT_REF`, else `git rev-parse`, and the
+  build date); `utils/buildInfo.ts` formats it.

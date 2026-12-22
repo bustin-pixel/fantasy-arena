@@ -10,6 +10,8 @@ import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { DelveGuide } from "@/components/guide/DelveGuide";
 import { FloorLootReveal } from "@/components/FloorLootReveal";
 import { prefersReducedMotion } from "@/utils/motion";
+import { getSettings, lowGraphics } from "@/state/settings";
+import { useWakeLock } from "@/hooks/useWakeLock";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -173,6 +175,8 @@ export function BattleScreen({
           !suppressQuestRare
         )
   );
+  // A battle plays itself: keep the phone from dimming or locking mid-fight.
+  useWakeLock(getSettings().keepAwake);
   const {
     canvasRef,
     ui,
@@ -435,7 +439,11 @@ export function BattleScreen({
     const apply = () => {
       const r = wrap.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
-      const dpr = Math.min(2, Math.max(1, Math.floor(window.devicePixelRatio || 1)));
+      // Low graphics paints the field at 1x: a quarter of the pixels on most
+      // phones.
+      const dpr = lowGraphics()
+        ? 1
+        : Math.min(2, Math.max(1, Math.floor(window.devicePixelRatio || 1)));
       const w = Math.max(1, Math.round(r.width * dpr));
       const h = Math.max(1, Math.round(r.height * dpr));
       // Assigning canvas.width clears the canvas, so only touch it on a real

@@ -39,12 +39,16 @@ import { getUnitDef } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
 import { DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
 import { generateSeed } from "@/utils/rng";
-import { getSettings } from "@/state/settings";
+import { getSettings, lowGraphics } from "@/state/settings";
 import type {
   CommanderMods,
   SpellId as CommanderSpellId,
 } from "@/meta/commander";
 import { prefersReducedMotion } from "@/utils/motion";
+
+/** Low graphics: the least time between two paints of the battlefield. A
+ *  little under 1000/30 so a 60Hz frame that lands a hair early still counts. */
+const LOW_PAINT_MS = 1000 / 30 - 4;
 
 /** Battle mode. Solo allows client-side fast-forward; PVP is server-paced at 1×
  *  (a real-time match can't let one client run the sim faster than the other).
@@ -389,6 +393,7 @@ export function useBattleEngine(
     const ctrl = controllerRef.current;
     if (!ctrl) return;
     let uiThrottle = 0;
+    let lastPaint = -Infinity;
 
     const loop = (now: number) => {
       const c = controllerRef.current;
@@ -435,7 +440,12 @@ export function useBattleEngine(
       // deaths/attacks/casts/deploys — render-side, never touching the sim.
       const canvas = canvasRef.current;
       const frameSnap = c.snapshot();
-      if (canvas) {
+      // Low graphics paints 30 times a second (every other frame at 60Hz).
+      // Only the painting: the simulation above and the sounds below keep
+      // their own pace.
+      const paint = !lowGraphics() || now - lastPaint >= LOW_PAINT_MS;
+      if (paint) lastPaint = now;
+      if (canvas && paint) {
         const ctx = canvas.getContext("2d");
         if (ctx)
           renderBattle(ctx, frameSnap, themeRef.current, {
