@@ -217,21 +217,64 @@ describe("which guide starts", () => {
     expect(nextGuide(s, nowhere, new Set())).toBeNull();
     expect(nextGuide(s, only(GUIDE_BY_ID.warband.root), new Set())?.id).toBe("warband");
     const after = withGuidesSeen(s, ["warband"]);
-    expect(nextGuide(after, only(GUIDE_BY_ID.warband.root), new Set())).toBeNull();
+    expect(nextGuide(after, only(GUIDE_BY_ID.warband.root), new Set())?.id).not.toBe("warband");
   });
 
-  it("one guide per visit: Gear does not follow Your warband in the same visit", () => {
+  it("one guide per visit: nothing follows Your warband in the Collection itself", () => {
     const s = played(1, { items: { [makeItemKey("soldiers_blade", "rare", 1)]: 1 } });
     const here = only(GUIDE_BY_ID.warband.root);
     expect(nextGuide(s, here, new Set())?.id).toBe("warband");
     const after = withGuidesSeen(s, ["warband"]);
-    expect(nextGuide(after, here, new Set(["collection"]))).toBeNull();
-    expect(nextGuide(after, here, new Set())?.id).toBe("gear"); // next visit
+    expect(nextGuide(after, here, new Set(["collection"]), "warband")).toBeNull();
+    expect(nextGuide(after, here, new Set())?.id).toBe("roster"); // next visit
+  });
+
+  it("Your warband ends on the Info tap, and the unit's panel takes over", () => {
+    const steps = GUIDE_BY_ID.warband.steps(played(1));
+    expect(steps).toHaveLength(2);
+    expect(steps.every((x) => x.tap)).toBe(true);
+    expect(steps[1].text).toContain("Info");
+    // The panel is its own place, so its guide may start in the same visit.
+    const after = withGuidesSeen(played(1), ["warband"]);
+    const open = only(GUIDE_BY_ID.warband.root, GUIDE_BY_ID.unit.root);
+    expect(nextGuide(after, open, new Set(["collection"]), "warband")?.id).toBe("unit");
+  });
+
+  it("the Remove, warbands and All cards run straight on from the unit's panel", () => {
+    const here = only(GUIDE_BY_ID.warband.root);
+    const visited = new Set(["collection", "unit"]);
+    const s = withGuidesSeen(played(1), ["warband", "unit"]);
+    expect(nextGuide(s, here, visited, "unit")?.id).toBe("roster");
+    const steps = GUIDE_BY_ID.roster.steps(s);
+    expect(steps.map((x) => x.text).join(" ")).toMatch(/Remove.*three warbands.*All/);
+    // Its first step puts the panel away before pointing at the Collection.
+    expect(steps[0].pre?.join()).toContain(".detail-close");
+    // Only straight on from the panel: after anything else the visit is over.
+    expect(nextGuide(s, here, visited, "warband")).toBeNull();
+    expect(nextGuide(s, here, visited)).toBeNull();
+  });
+
+  it("with a piece in the Bag, Gear follows those cards in the same visit", () => {
+    const blade = { [makeItemKey("soldiers_blade", "rare", 1)]: 1 };
+    const here = only(GUIDE_BY_ID.warband.root);
+    const visited = new Set(["collection", "unit"]);
+    const owns = withGuidesSeen(played(1, { items: blade }), ["warband", "unit"]);
+    // The cards come first, even though Gear could follow the panel too.
+    expect(nextGuide(owns, here, visited, "unit")?.id).toBe("roster");
+    const carded = withGuidesSeen(owns, ["roster"]);
+    expect(nextGuide(carded, here, visited, "roster")?.id).toBe("gear");
+    expect(GUIDE_BY_ID.gear.steps(carded)[0].pre?.join()).toContain(".detail-close");
+    // A player with nothing to equip stops after the cards.
+    const none = withGuidesSeen(played(1), ["warband", "unit", "roster"]);
+    expect(nextGuide(none, here, visited, "roster")).toBeNull();
+    // After Gear the visit is over.
+    const geared = withGuidesSeen(carded, ["gear"]);
+    expect(nextGuide(geared, here, visited, "gear")).toBeNull();
   });
 
   it("Gear and the Forge wait for a piece of gear; the atlas for a second visit", () => {
     const empty = played(1);
-    expect(nextGuide(withGuidesSeen(empty, ["warband"]), only(GUIDE_BY_ID.gear.root), new Set())).toBeNull();
+    expect(nextGuide(withGuidesSeen(empty, ["warband", "roster"]), only(GUIDE_BY_ID.gear.root), new Set())).toBeNull();
     expect(nextGuide(empty, only(".smith-screen"), new Set())).toBeNull();
     expect(nextGuide(played(0), only(".atlas-enter"), new Set())).toBeNull();
     expect(nextGuide(empty, only(".atlas-enter"), new Set())?.id).toBe("atlas2");
@@ -276,7 +319,10 @@ describe("walking a guide", () => {
     const r = run();
     expect(guideStep(r, { kind: "arrived" })).toEqual({ run: r });
     expect(guideStep(r, { kind: "timeout", anchorPresent: true })).toEqual({ run: r });
-    const read: GuideRun = { ...r, index: 1 }; // a Next step
+    const panel = startGuide(GUIDE_BY_ID.unit, played(1));
+    if (!("run" in panel)) throw new Error("did not start");
+    const read = panel.run; // a Next step
+    expect(read.steps[0].tap).toBeUndefined();
     expect(guideStep(read, { kind: "tapped" })).toEqual({ run: read });
     const waiting: GuideRun = { ...r, phase: "wait" };
     expect(guideStep(waiting, { kind: "next" })).toEqual({ run: waiting });

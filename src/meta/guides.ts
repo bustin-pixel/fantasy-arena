@@ -190,6 +190,10 @@ export interface GuideDef {
   gift?: "quest" | "forge";
   /** Extra condition on the save. */
   when?: (s: GuideSaveSlice) => boolean;
+  /** Guides this one runs straight on from: when one of them was the last
+   *  guide to finish, this one may start even in a place that has already had
+   *  its guide this visit. The one exception to "one guide per visit". */
+  follows?: string[];
   /** The steps for this player right now (gifts change them). */
   steps: (s: GuideSaveSlice) => GuideStep[];
   /** First launch: starts on a plain Home, and is not in the replay list. */
@@ -201,6 +205,10 @@ const seen = (s: GuideSaveSlice, id: string) => s.guides.seen.includes(id);
 const DUNGEON_BOOK =
   '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"])';
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
+/** Info on the bar under a selected pedestal unit (always its first button). */
+const INFO_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
+/** The ✕ of an open unit panel. */
+const UNIT_PANEL_CLOSE = ".detail-modal:has(.detail-stats) > .detail-close";
 
 /** In start order: when two could start at once the earlier wins, so the
  *  panels that open OVER a place come before the place itself. */
@@ -246,6 +254,11 @@ export const GUIDES: readonly GuideDef[] = [
     // unrecruited hero, where "three gear slots" would be untrue.
     root: ".art-slot",
     steps: () => [
+      {
+        text: "Every battle earns your units <b>XP</b>. Each level adds health and damage.",
+        anchor: ".detail-xp",
+        fallback: ".detail-head",
+      },
       {
         text: "Health, damage, speed and reach. Bonuses from gear show beside each number.",
         anchor: ".detail-stats",
@@ -422,6 +435,8 @@ export const GUIDES: readonly GuideDef[] = [
     root: PLACES.collection,
     settle: 650,
     intro: "i-warband",
+    // Two taps and out: the Info tap opens the unit's panel, where "Unit
+    // details" takes over (its own place, so it may follow at once).
     steps: () => [
       {
         text: "These four are your warband, the ones who fight. <b>Tap one.</b>",
@@ -429,9 +444,32 @@ export const GUIDES: readonly GuideDef[] = [
         tap: true,
       },
       {
-        text: "<b>Info</b> shows what it can do. <b>Remove</b> takes it off the pedestal. Hold and drag to swap two.",
-        anchor: ".armoury-bar",
+        text: "<b>Info</b> shows what it can do. Tap <b>Info</b>.",
+        anchor: INFO_BUTTON,
+        tap: true,
         settle: 250,
+      },
+    ],
+  },
+  {
+    // What "Your warband" used to end on, before it handed over to the unit's
+    // panel. It runs straight on from the panel, back in the Collection. It
+    // is listed before Gear so that it goes first when both could follow.
+    id: "roster",
+    title: "Warbands and recruits",
+    place: "collection",
+    root: PLACES.collection,
+    settle: 650,
+    follows: ["unit"],
+    steps: () => [
+      {
+        text: "<b>Remove</b> takes it off the pedestal. Hold and drag to swap two.",
+        // The unit tapped earlier is still selected, so its bar is up.
+        anchor: ".armoury-bar-anchor .armoury-bar",
+        fallback: ".armoury-stand",
+        // Arriving from "Unit details": put its panel away first.
+        pre: [UNIT_PANEL_CLOSE],
+        settle: 350,
       },
       {
         text: "You can keep <b>three warbands</b>. The lit number is the one that goes to battle.",
@@ -452,11 +490,18 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 650,
     intro: "i-gear",
     when: (s) => totalItems(s) > 0,
+    // Straight on from those cards (or from the panel, when they have been
+    // seen): a player who already owns a piece learns where to put it in the
+    // same sitting.
+    follows: ["roster", "unit"],
     steps: (s) => [
       {
         text: "This is your <b>Bag</b>. Everything you find lands here. Open it.",
         anchor: ".armoury-satchel",
         tap: true,
+        // Arriving from "Unit details": put its panel away first.
+        pre: [UNIT_PANEL_CLOSE],
+        settle: 350,
       },
       {
         text: "Weapons, Armor and Trinkets. Each piece shows how many you own and how many are <b>unworn</b>: free to hand out.",
@@ -871,18 +916,21 @@ export function nextIntro(s: GuideSaveSlice): IntroDef | null {
 
 /** The guide to start now, or null. `present` answers "is this selector on
  *  screen"; `blocked` holds the places a guide already finished in this
- *  visit (one guide per visit). */
+ *  visit (one guide per visit); `lastDone` is the guide that finished most
+ *  recently, which lets a guide that `follows` it start in a blocked place. */
 export function nextGuide(
   s: GuideSaveSlice,
   present: (selector: string) => boolean,
-  blocked: ReadonlySet<string>
+  blocked: ReadonlySet<string>,
+  lastDone: string | null = null
 ): GuideDef | null {
   const firstLaunch = !seen(s, "welcome");
   for (const g of GUIDES) {
     if (seen(s, g.id)) continue;
     // Until the first battle starts, nothing but the Welcome pointers.
     if (firstLaunch !== (g.firstLaunch === true)) continue;
-    if (blocked.has(g.place)) continue;
+    const runsOn = lastDone != null && g.follows?.includes(lastDone) === true;
+    if (blocked.has(g.place) && !runsOn) continue;
     if (!present(g.root)) continue;
     if (g.when && !g.when(s)) continue;
     return g;
@@ -1126,6 +1174,7 @@ const REPLAY_ORDER = [
   "atlas2",
   "warband",
   "unit",
+  "roster",
   "quests",
   "shop",
   "gear",

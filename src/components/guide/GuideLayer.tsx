@@ -91,6 +91,9 @@ export function GuideLayer() {
   const candidate = useRef<{ id: string; since: number } | null>(null);
   /** Places a guide already finished in this visit (one guide per visit). */
   const blocked = useRef(new Set<string>());
+  /** The guide that finished most recently, until another starts: a guide
+   *  that `follows` it may run straight on, even in a blocked place. */
+  const lastDone = useRef<string | null>(null);
   const introMem = useRef({
     id: null as string | null,
     away: false,
@@ -149,6 +152,7 @@ export function GuideLayer() {
         if (out.done === "finished") {
           markGuidesSeen([cur.id]);
           blocked.current.add(GUIDE_BY_ID[cur.id].place);
+          lastDone.current = cur.id;
         }
         setRun(null);
         return;
@@ -177,6 +181,7 @@ export function GuideLayer() {
       return;
     }
     candidate.current = null;
+    lastDone.current = null;
     const out = startGuide(def, s);
     // Walking in uses up the place's introduction, card up or not.
     const ids = def.intro ? [def.intro] : [];
@@ -239,7 +244,7 @@ export function GuideLayer() {
       return;
     }
 
-    const def = nextGuide(s, isPresent, blocked.current);
+    const def = nextGuide(s, isPresent, blocked.current, lastDone.current);
     if (def) {
       setIntro(null);
       const c = candidate.current;

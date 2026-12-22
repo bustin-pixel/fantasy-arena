@@ -1097,7 +1097,15 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
   `guides.introAt`), each only when its `ready(save)` holds, earliest first.
   Putting a card away never uses it up; only opening the place does.
 - One guide per visit to a place (`PLACES`); a book, the unit panel and the
-  dungeon are their own places.
+  dungeon are their own places. **One exception, asked for by the user:** a
+  guide may name the guides it `follows`, and then runs straight on from them
+  even in a place that has had its guide. It gives the first Collection
+  visit its run: Your warband (tap a unit, tap Info) → Unit details (the
+  panel) → Warbands and recruits (`roster`: Remove and drag, three warbands,
+  the All chip) → Gear, when a piece is already owned. `roster` follows
+  `unit`; Gear follows `roster` (or `unit`, when `roster` has been seen), and
+  `roster` is listed first so it wins when both could follow. `GuideLayer`
+  keeps the last finished guide in `lastDone` until another starts.
 - **No Skip, and never a trap.** A try-it step whose control is missing
   becomes a Next button; a tap that leads nowhere is forgiven once, then the
   guide moves on; if the place closes under a guide it is dropped unseen.
