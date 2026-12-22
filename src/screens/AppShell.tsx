@@ -58,6 +58,10 @@ export function AppShell({
   const hallFrontRef = useRef<HTMLDivElement>(null);
   // Pending "restore scroll-snap" timeout from the last drag (see endDrag).
   const snapTimer = useRef<number | null>(null);
+  // The backdrop, and the timer that lets its animations run again once a
+  // slide has come to rest on Home (see holdScene).
+  const bgRef = useRef<HTMLDivElement>(null);
+  const sceneTimer = useRef<number | null>(null);
   const [page, setPage] = useState(1); // land on Home (center)
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
@@ -92,6 +96,31 @@ export function AppShell({
     if (hallFrontRef.current) hallFrontRef.current.style.transform = t;
   };
 
+  // The Gatehouse's fire, mist and dust animate INSIDE two page-sized SVGs,
+  // so every frame of them repaints the whole scene. That is fine standing
+  // still on Home, but it competes with a slide (and is wasted work while
+  // another page is showing). So the scene holds still while the pager moves
+  // and while Home is off screen, and picks up where it left off after.
+  // Class only, no React state: a slide must not re-render anything.
+  const SCENE_REST_MS = 140;
+  const holdScene = () => {
+    bgRef.current?.classList.add("still");
+    if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
+    sceneTimer.current = window.setTimeout(() => {
+      sceneTimer.current = null;
+      const track = trackRef.current;
+      if (!track) return;
+      const onHome = Math.abs(track.scrollLeft - track.clientWidth) < 2;
+      bgRef.current?.classList.toggle("still", !onHome);
+    }, SCENE_REST_MS);
+  };
+  useEffect(
+    () => () => {
+      if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
+    },
+    []
+  );
+
   // Jump to Home on mount without animating (direct scrollLeft, not scrollTo).
   useEffect(() => {
     const track = trackRef.current;
@@ -105,6 +134,7 @@ export function AppShell({
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
+    holdScene();
     syncHall(track.scrollLeft);
     const idx = Math.round(track.scrollLeft / (track.clientWidth || 1));
     setPage((p) => (p === idx ? p : idx));
@@ -247,7 +277,7 @@ export function AppShell({
           onClose={closeAtlas}
         />
       )}
-      <div className="shell-bg" aria-hidden="true">
+      <div className="shell-bg" ref={bgRef} aria-hidden="true">
         {/* One continuous hall (3 pages wide) panned 1:1 with the pager. Brick
             spans it all; the Gatehouse (floor, gate, props) lives in the middle
             (Home) third. HomeScreen lays its tap targets over this art. */}

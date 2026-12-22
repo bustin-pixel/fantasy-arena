@@ -105,6 +105,8 @@ export function GuideLayer() {
 
   /** The ringed control's box as last measured (null = nothing ringed). */
   const boxRef = useRef<Box | null>(null);
+  /** What the last frame placed, so an unchanged frame writes nothing. */
+  const placedKey = useRef("");
   const holeRef = useRef<HTMLDivElement>(null);
   const ringRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -388,6 +390,15 @@ export function GuideLayer() {
       return;
     }
     boxRef.current = box;
+    // Nothing moved since the last frame: leave the page alone. (Writing the
+    // same positions again every frame still costs a phone a layout pass.)
+    const key = box
+      ? `${box.l},${box.t},${box.w},${box.h},${window.innerWidth},${window.innerHeight}`
+      : "none";
+    // The card's own height too: a late font can change it without a render.
+    const cardH = cardRef.current?.offsetHeight ?? 0;
+    if (`${key}|${cardH}` === placedKey.current) return;
+    placedKey.current = `${key}|${cardH}`;
     if (!!box !== anchoredRef.current) {
       anchoredRef.current = !!box;
       setAnchored(!!box);
@@ -416,6 +427,8 @@ export function GuideLayer() {
   // every frame: Home's tap targets move while the pager scrolls, sheets
   // slide in, the atlas pans.
   useLayoutEffect(() => {
+    // A render may have changed the card or what is drawn: place it afresh.
+    placedKey.current = "";
     measureRef.current();
   });
   const active = showing || intro != null;

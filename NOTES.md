@@ -1117,6 +1117,10 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
   (`.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)`;
   `ArmouryCard` sets `data-rarity`), which is also its own place, so it can
   play in a Collection visit that has had its guide.
+- **A guide frame that moved nothing writes nothing.** `measure` runs every
+  frame while a card is up; it now skips the style writes when the ringed
+  box, the window and the card's height are unchanged (`placedKey`, reset on
+  every render).
 - **Two first-run scripts** (asked for by the user), both read in
   `BattleScreen` from pure helpers in `meta/guides.ts`:
   `firstItemOwed` — until a new player owns a piece (and has not had Gear),
@@ -1328,3 +1332,23 @@ When testing a new unit, copy the `arcaneMage.test.ts` pattern: build a
 `battleState`, `place` the unit + a `makeDummy` target, step, and assert. Dummy
 gotcha: don't use a unit whose ability grants a shield (e.g. the Knight) — the
 shield silently soaks the damage you're trying to measure.
+
+## Hub slide performance (2026-12-22)
+
+The Gatehouse's fire, mist and dust are ~35 CSS animations on elements INSIDE
+two page-sized SVGs in `.shell-bg`. An animated SVG child cannot be composited
+on its own, so each frame repaints the whole scene. Two rules keep that off
+the pager's slide:
+
+- `AppShell.holdScene` adds `.shell-bg.still` (animations paused) on every
+  pager scroll event, and lifts it 140ms after the last one only if the pager
+  rests on Home. So the scene is frozen mid-slide and while Collection or
+  Compendium is showing. Class only, no React state.
+- Where supported (`@supports (animation-timeline: scroll())`), `.hall` is
+  panned by the pager's scroll timeline (`hall-pan`) on the compositor. The
+  scroll handler's `syncHall` stays as the fallback (Firefox, old Safari,
+  reduced motion — whose global `animation: none` switches `hall-pan` off).
+
+Not measured on a phone. If the Home scene still stutters standing still, the
+real fix is moving the mist and flames out of the SVG into their own
+transform/opacity-animated elements.

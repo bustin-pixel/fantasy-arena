@@ -453,6 +453,40 @@ body {
   bottom: 0;
   width: 33.3333%;
 }
+/* The scene holds still while the pager slides and while Home is off screen
+   (AppShell.holdScene): its animations live inside page-sized SVGs, so each
+   frame of them repaints the whole scene. */
+.shell-bg.still * {
+  animation-play-state: paused;
+}
+/* Where the browser can, the hall is panned by the pager's own scroll
+   position on the compositor, in step with the pages, instead of a frame
+   behind from the scroll handler (which stays as the fallback, and is what
+   reduced motion gets: the rule below switches this animation off). */
+@supports (animation-timeline: scroll()) and (timeline-scope: --pager) {
+  .app-shell {
+    timeline-scope: --pager;
+  }
+  .pager {
+    scroll-timeline: --pager x;
+  }
+  .hall {
+    animation: hall-pan 1ms linear both;
+    animation-timeline: --pager;
+  }
+  /* Never paused with the scene: this IS the slide. */
+  .shell-bg.still .hall {
+    animation-play-state: running;
+  }
+  @keyframes hall-pan {
+    from {
+      transform: translate3d(0, 0, 0);
+    }
+    to {
+      transform: translate3d(-66.6667%, 0, 0);
+    }
+  }
+}
 .dungeon-wall {
   position: absolute;
   inset: 0;
