@@ -67,6 +67,8 @@ interface CardProps {
   /** "next"/"done" draw the button; "try" the Try it label; none = no foot. */
   action?: "next" | "done" | "try";
   onNext?: () => void;
+  /** A tap on the card itself, outside its button. */
+  onTap?: () => void;
   /** Does not take taps (the dungeon cards sit beside the game). */
   passive?: boolean;
 }
@@ -79,6 +81,7 @@ export function GuideCard({
   index = 0,
   action,
   onNext,
+  onTap,
   passive,
 }: CardProps) {
   const dots = steps > 1;
@@ -88,6 +91,7 @@ export function GuideCard({
       ref={cardRef}
       role="status"
       aria-live="polite"
+      onClick={onTap}
     >
       <div className="guide-card-top">
         <div className="guide-medal">
@@ -110,7 +114,15 @@ export function GuideCard({
           <span className="guide-spacer" />
           {action === "try" && <span className="guide-try">Try it</span>}
           {(action === "next" || action === "done") && (
-            <button type="button" className="guide-next" onClick={onNext}>
+            <button
+              type="button"
+              className="guide-next"
+              onClick={(e) => {
+                // The card's own tap handler must not count this twice.
+                e.stopPropagation();
+                onNext?.();
+              }}
+            >
               {action === "done" ? "Got it" : "Next"}
             </button>
           )}

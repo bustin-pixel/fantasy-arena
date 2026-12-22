@@ -63,6 +63,8 @@ const TICK_MS = 100;
 /** Home must sit plain this long before an introduction appears (lets a
  *  page swipe or a closing sheet settle). */
 const INTRO_SETTLE_MS = 700;
+/** How long a Next / Got it card is up before a tap anywhere moves it on. */
+const TAP_ON_AFTER_MS = 350;
 
 export function GuideLayer() {
   const { save, markGuidesSeen, grantWelcomeQuest, grantForgeGift } =
@@ -428,6 +430,18 @@ export function GuideLayer() {
     return () => cancelAnimationFrame(raf);
   }, [active]);
 
+  // A card with a Next / Got it button also moves on with a tap anywhere.
+  // Not in its first moments, so the tap that brought it up (or a double
+  // tap) cannot carry straight through it.
+  const shownAt = useRef(0);
+  useEffect(() => {
+    if (showing) shownAt.current = performance.now();
+  }, [showing, step]);
+  const tapOn = () => {
+    if (performance.now() - shownAt.current < TAP_ON_AFTER_MS) return;
+    apply({ kind: "next" });
+  };
+
   /** A tap on a locked-out part of the screen: the ring answers with a quick
    *  pulse, so the player sees where to tap instead of nothing happening. */
   const nudge = () => {
@@ -466,7 +480,7 @@ export function GuideLayer() {
           <div
             className="guide-block full"
             onClick={
-              showing && step.anyTap ? () => apply({ kind: "next" }) : nudge
+              !showing ? undefined : step.anyTap ? () => apply({ kind: "next" }) : tapOn
             }
           />
         )}
@@ -481,6 +495,7 @@ export function GuideLayer() {
               live ? "try" : step.anyTap ? undefined : last ? "done" : "next"
             }
             onNext={() => apply({ kind: "next" })}
+            onTap={live ? undefined : tapOn}
             passive={step.anyTap}
           />
         )}

@@ -73,6 +73,10 @@ export interface GuideSaveSlice {
   talents: TalentAllocation;
   dungeons: Record<string, { highestClearedFloor: number } | undefined>;
   quests: QuestSaveState;
+  /** Units the player owns. */
+  unlockedUnits: string[];
+  /** Quest-gated units whose quest is done (buyable, no rumor any more). */
+  questUnlocks: string[];
 }
 
 /** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
@@ -207,6 +211,15 @@ const DUNGEON_BOOK =
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
 /** Info on the bar under a selected pedestal unit (always its first button). */
 const INFO_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
+/** The Legendary the Collection shows a new player. Its card in the grid, and
+ *  Info on the bar under it once tapped (a rumor-locked card has only Info). */
+const SHOWN_LEGENDARY = "slime_knight";
+const LEGENDARY_CARD = '.armoury-card[aria-label="Slime Knight, locked"]';
+const CARD_INFO_BUTTON = ".armoury-card.big .armoury-bar-row > button:first-child";
+/** Its panel still shows the rumor: not owned, and its quest not done. */
+const rumorShowing = (s: GuideSaveSlice) =>
+  !s.unlockedUnits.includes(SHOWN_LEGENDARY) &&
+  !s.questUnlocks.includes(SHOWN_LEGENDARY);
 /** The ✕ of an open unit panel. */
 const UNIT_PANEL_CLOSE = ".detail-modal:has(.detail-stats) > .detail-close";
 
@@ -254,6 +267,12 @@ export const GUIDES: readonly GuideDef[] = [
     // unrecruited hero, where "three gear slots" would be untrue.
     root: ".art-slot",
     steps: () => [
+      {
+        text: "Beside its role is its <b>tendency</b>: who it chooses to fight. The line under it says how. Every unit has one.",
+        anchor: ".detail-role, .detail-tendency-blurb",
+        all: true,
+        fallback: ".detail-head",
+      },
       {
         text: "Every battle earns your units <b>XP</b>. Each level adds health and damage.",
         anchor: ".detail-xp",
@@ -483,6 +502,38 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
+    // Straight on from the All tap: one Legendary, and the rumor at the
+    // bottom of its panel that says how such units are earned.
+    id: "legend",
+    title: "Legendaries",
+    place: "collection",
+    root: PLACES.collection,
+    settle: 650,
+    when: rumorShowing,
+    follows: ["roster"],
+    steps: () => [
+      {
+        text: "Meet a <b>Legendary</b>: the <b>Slime Knight</b>. Legendaries can't simply be bought: each has to be earned first. Tap it.",
+        anchor: LEGENDARY_CARD,
+        tap: true,
+        // On a later visit the grid may be back on Owned.
+        pre: ['[data-guide="chip-all"]'],
+        settle: 350,
+      },
+      {
+        text: "Tap <b>Info</b>.",
+        anchor: CARD_INFO_BUTTON,
+        tap: true,
+        settle: 250,
+      },
+      {
+        text: "Every Legendary has a rumor like this at the bottom of its panel. It hints at how to earn that unit. The rest is yours to discover.",
+        anchor: ".detail-lockhint",
+        settle: 350,
+      },
+    ],
+  },
+  {
     id: "gear",
     title: "Gear",
     place: "collection",
@@ -490,16 +541,16 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 650,
     intro: "i-gear",
     when: (s) => totalItems(s) > 0,
-    // Straight on from those cards (or from the panel, when they have been
-    // seen): a player who already owns a piece learns where to put it in the
-    // same sitting.
-    follows: ["roster", "unit"],
+    // Straight on from whichever of the Collection's guides came last: a
+    // player who already owns a piece learns where to put it in the same
+    // sitting.
+    follows: ["legend", "roster", "unit"],
     steps: (s) => [
       {
         text: "This is your <b>Bag</b>. Everything you find lands here. Open it.",
         anchor: ".armoury-satchel",
         tap: true,
-        // Arriving from "Unit details": put its panel away first.
+        // Arriving with a unit's panel still open: put it away first.
         pre: [UNIT_PANEL_CLOSE],
         settle: 350,
       },
@@ -1175,6 +1226,7 @@ const REPLAY_ORDER = [
   "warband",
   "unit",
   "roster",
+  "legend",
   "quests",
   "shop",
   "gear",

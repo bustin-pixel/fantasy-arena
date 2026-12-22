@@ -1101,11 +1101,19 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
   guide may name the guides it `follows`, and then runs straight on from them
   even in a place that has had its guide. It gives the first Collection
   visit its run: Your warband (tap a unit, tap Info) → Unit details (the
-  panel) → Warbands and recruits (`roster`: Remove and drag, three warbands,
-  the All chip) → Gear, when a piece is already owned. `roster` follows
-  `unit`; Gear follows `roster` (or `unit`, when `roster` has been seen), and
-  `roster` is listed first so it wins when both could follow. `GuideLayer`
-  keeps the last finished guide in `lastDone` until another starts.
+  panel, starting with its tendency line) → Warbands and recruits (`roster`:
+  Remove and drag, three warbands, the All chip) → Legendaries (`legend`: tap
+  the Slime Knight, tap Info, the rumor at the bottom of its panel) → Gear,
+  when a piece is already owned. Each follows the one before; Gear follows any
+  of the three, and they are listed in that order so the earlier wins when two
+  could follow. `legend` only plays while the Slime Knight's rumor is showing
+  (not owned, quest not done) — `GuideSaveSlice` reads `unlockedUnits` and
+  `questUnlocks` for that. `GuideLayer` keeps the last finished guide in
+  `lastDone` until another starts.
+- **A tap anywhere moves a Next / Got it card on** (asked for by the user),
+  the card itself included; the button stays. Not in the card's first 350 ms
+  (`TAP_ON_AFTER_MS`), so a double tap cannot skip a card unread. A try-it
+  step still wants its ringed control: a tap elsewhere only pulses the ring.
 - **No Skip, and never a trap.** A try-it step whose control is missing
   becomes a Next button; a tap that leads nowhere is forgiven once, then the
   guide moves on; if the place closes under a guide it is dropped unseen.
