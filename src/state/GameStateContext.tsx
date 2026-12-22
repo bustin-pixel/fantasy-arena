@@ -16,15 +16,16 @@ import {
 import {
   DEFAULT_SAVE,
   loadSave,
-  sanitizeDeck,
   sanitizeUsername,
+  withActiveDeck,
+  withActiveWarband,
   writeSave,
   type PlayerSave,
 } from "./persistence";
 import { isAvatarUnlocked } from "@/meta/avatars";
 import { earnedTitleIds } from "@/meta/bestiaryRewards";
 import { UNLOCK_PRICES } from "@/meta/economy";
-import { canEquip, combineFold } from "@/meta/inventory";
+import { canEquip, combineFold, giveItem } from "@/meta/inventory";
 import {
   commissionFold,
   commissionManyFold,
@@ -105,7 +106,10 @@ export interface DevCheats {
 
 interface GameStateValue {
   save: PlayerSave;
+  /** Replace the ACTIVE warband (sanitized; `save.deck` mirrors it). */
   setDeck: (deck: string[]) => void;
+  /** Switch to saved warband `index` (0..WARBAND_COUNT-1); no-op otherwise. */
+  setActiveWarband: (index: number) => void;
   setUsername: (name: string) => void;
   /** Change the profile icon. No-op unless the avatar is unlocked. */
   setAvatar: (avatarId: string) => void;
@@ -125,6 +129,9 @@ interface GameStateValue {
   equipItem: (defId: string, key: ItemKey) => void;
   /** Clear one of a unit's item slots. */
   unequipItem: (defId: string, slot: ItemSlot) => void;
+  /** The Armoury bag: give `key` to an owned unit — a free copy, or MOVE it
+   *  off its wearer when every copy is worn (meta/inventory.giveItem). */
+  giveItemTo: (defId: string, key: ItemKey) => void;
   /** Merge two copies of `key` into the next star/quality, paying the
    *  gold/shard fee. No-op when blocked (copies/fee/cap) — the Forge disables
    *  the button with the reason, this is belt-and-braces. */
@@ -209,8 +216,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // Belt-and-braces: the deck ⊆ unlocked invariant is enforced at the state
   // boundary, not just in the UI.
-  const setDeck = (deck: string[]) =>
-    setSave((s) => ({ ...s, deck: sanitizeDeck(deck, s.unlockedUnits) }));
+  // `deck` mirrors the active warband; both helpers write the two together.
+  const setDeck = (deck: string[]) => setSave((s) => withActiveDeck(s, deck));
+  const setActiveWarband = (index: number) =>
+    setSave((s) => withActiveWarband(s, index));
   // Commit point for name edits: the sheet passes raw input; sanitize lives
   // here (and in migrateSave) so no unclean name can reach the save file.
   // Empty/whitespace input keeps the current name.
@@ -276,6 +285,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           [defId]: { ...s.loadouts[defId], [p.line.slot]: key },
         },
       };
+    });
+
+  // The Armoury bag's item-first equip: a free copy if there is one, else the
+  // copy MOVES off its current wearer in the same write (meta/inventory).
+  const giveItemTo = (defId: string, key: ItemKey) =>
+    setSave((s) => {
+      if (!UNITS[defId] || !s.unlockedUnits.includes(defId)) return s;
+      const out = giveItem(s, defId, key);
+      return out ? { ...s, loadouts: out.loadouts } : s;
     });
 
   const unequipItem = (defId: string, slot: ItemSlot) =>
@@ -453,6 +471,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       value={{
         save,
         setDeck,
+        setActiveWarband,
         setUsername,
         setAvatar,
         recordResult,
@@ -461,6 +480,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         purchaseUnit,
         equipItem,
         unequipItem,
+        giveItemTo,
         combineItems,
         salvageItem,
         commissionItem,

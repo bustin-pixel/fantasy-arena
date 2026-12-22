@@ -163,6 +163,48 @@ export function canEquip(
   return availableCount(slice.items, slice.loadouts, key) >= 1;
 }
 
+/** Units wearing `key`, in sorted defId order (the order a move takes from). */
+export function holdersOf(loadouts: ItemLoadouts, key: ItemKey): string[] {
+  return Object.keys(loadouts)
+    .filter((d) => {
+      const l = loadouts[d];
+      return l.weapon === key || l.armor === key || l.trinket === key;
+    })
+    .sort();
+}
+
+/** Item-first equip (the Armoury's Bag): give `key` to `to`. Equips a free
+ *  copy if one exists; if every copy is worn, MOVES one off its wearer (the
+ *  first other holder, sorted) in the same step. A move never changes the
+ *  number of references, so references ≤ counts still holds. Whatever `to`
+ *  wore in that slot simply comes off (it stays in the bag). Returns the new
+ *  loadouts and who the copy came from (null = a free copy), or null when it
+ *  can't happen: bad key, no copies owned, or `to` already wears it in that
+ *  slot. Whether `to` is owned is the caller's check (GameStateContext). */
+export function giveItem(
+  slice: Pick<InventorySlice, "items" | "loadouts">,
+  to: string,
+  key: ItemKey
+): { loadouts: ItemLoadouts; from: string | null } | null {
+  const slot = slotOf(key);
+  if (!slot || (slice.items[key] ?? 0) < 1) return null;
+  if (slice.loadouts[to]?.[slot] === key) return null;
+  let from: string | null = null;
+  const loadouts: ItemLoadouts = { ...slice.loadouts };
+  if (availableCount(slice.items, slice.loadouts, key) < 1) {
+    from = holdersOf(slice.loadouts, key).find((d) => d !== to) ?? null;
+    if (!from) return null;
+    const rest = { ...loadouts[from] };
+    delete rest[slot];
+    if (rest.weapon || rest.armor || rest.trinket) loadouts[from] = rest;
+    else delete loadouts[from];
+  }
+  loadouts[to] = { ...loadouts[to], [slot]: key };
+  // Defensive: never hand back a state that breaks the invariant.
+  if (countReferences(loadouts, key) > (slice.items[key] ?? 0)) return null;
+  return { loadouts, from };
+}
+
 // ---------------------------------------------------------------------------
 // Save sanitizers — defensive rebuilds for migrateSave (hand-edited or
 // corrupted payloads must never violate the invariant).

@@ -9,9 +9,13 @@ import {
   sanitizeAvatarId,
   sanitizeDeck,
   sanitizeUsername,
+  sanitizeWarbandIndex,
+  WARBAND_COUNT,
+  withActiveDeck,
+  withActiveWarband,
   type PlayerSave,
 } from "@/state/persistence";
-import { DECKABLE_UNIT_IDS } from "@/data/units";
+import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
 import { QUEST_LOCKED_UNITS } from "@/data/dungeons";
 import { DEFAULT_AVATAR_ID } from "@/meta/avatars";
 import { BESTIARY_REWARDS, STARTER_UNIT_IDS } from "@/meta/economy";
@@ -48,7 +52,9 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(18);
+    expect(save.version).toBe(19);
+    expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
+    expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
     expect(save.weeklyQuests).toEqual({
       week: -1,
@@ -442,6 +448,161 @@ describe("migrateSave", () => {
       DEFAULT_SAVE.deck.filter((id) => save.unlockedUnits.includes(id))
     );
     expect(save.deck.length).toBeGreaterThan(0);
+    expect(save.warbands[0]).toEqual(save.deck);
+  });
+
+  // ---- v19: three saved warbands -------------------------------------------
+  // Starters (always owned): knight, archer, warrior, mage.
+
+  it("v19: a v18 deck becomes warband 1; warbands 2 and 3 start empty", () => {
+    const save = migrateSave({
+      version: 18,
+      deck: ["ogre", "warrior"],
+      unlockedUnits: ["ogre"],
+    });
+    expect(save.version).toBe(19);
+    expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
+    expect(save.activeWarband).toBe(0);
+    expect(save.deck).toEqual(["ogre", "warrior"]);
+  });
+
+  it("v19: keeps all three warbands and the active index", () => {
+    const save = migrateSave({
+      version: 19,
+      unlockedUnits: ["ogre", "summoner"],
+      warbands: [["warrior"], ["ogre", "summoner"], ["mage"]],
+      activeWarband: 1,
+      deck: ["ogre", "summoner"],
+    });
+    expect(save.warbands).toEqual([["warrior"], ["ogre", "summoner"], ["mage"]]);
+    expect(save.activeWarband).toBe(1);
+    expect(save.deck).toEqual(["ogre", "summoner"]);
+  });
+
+  it("v19: an empty ACTIVE warband stays empty across a reload (no refill)", () => {
+    const save = migrateSave({
+      version: 19,
+      warbands: [["warrior", "knight"], [], []],
+      activeWarband: 1,
+      deck: [],
+    });
+    expect(save.activeWarband).toBe(1);
+    expect(save.deck).toEqual([]);
+    expect(save.warbands[0]).toEqual(["warrior", "knight"]);
+  });
+
+  it("v19: deck always mirrors the active warband, never a stale deck on disk", () => {
+    const save = migrateSave({
+      version: 19,
+      warbands: [["warrior"], ["mage"], []],
+      activeWarband: 0,
+      deck: ["mage", "archer"], // stale / hand-edited
+    });
+    expect(save.deck).toEqual(["warrior"]);
+  });
+
+  it("v19: sanitizes every warband (locked, unknown, dupes, one Legendary, max 4)", () => {
+    const legendaries = DECKABLE_UNIT_IDS.filter((id) => UNITS[id].rarity === "legendary");
+    expect(legendaries.length).toBeGreaterThanOrEqual(2);
+    const [l1, l2] = legendaries;
+    const save = migrateSave({
+      version: 19,
+      unlockedUnits: ["ogre", "summoner", l1, l2],
+      warbands: [
+        ["ogre", "ogre", "not_a_unit", "summoner"],
+        [l1, l2, "archer"],
+        ["warrior", "knight", "archer", "mage", "ogre"],
+      ],
+      activeWarband: 2,
+    });
+    expect(save.warbands[0]).toEqual(["ogre", "summoner"]);
+    expect(save.warbands[1]).toEqual([l1, "archer"]);
+    expect(save.warbands[2]).toEqual(["warrior", "knight", "archer", "mage"]);
+    expect(save.deck).toEqual(save.warbands[2]);
+    // Locked units are dropped per warband, too.
+    const locked = migrateSave({
+      version: 19,
+      unlockedUnits: [],
+      warbands: [[], ["summoner", "warrior"], []],
+      activeWarband: 1,
+    });
+    expect(locked.warbands[1]).toEqual(["warrior"]);
+  });
+
+  it("v19: pads/truncates to three warbands and repairs junk shapes and indices", () => {
+    const short = migrateSave({ version: 19, warbands: [["warrior"]], activeWarband: 2 });
+    expect(short.warbands).toEqual([["warrior"], [], []]);
+    expect(short.activeWarband).toBe(2);
+    expect(short.deck).toEqual([]);
+    const long = migrateSave({
+      version: 19,
+      warbands: [["warrior"], [], [], ["mage"]],
+      activeWarband: 0,
+    });
+    expect(long.warbands).toEqual([["warrior"], [], []]);
+    expect(long.warbands).toHaveLength(WARBAND_COUNT);
+    const junk = migrateSave({
+      version: 19,
+      warbands: ["oops", null, [3, "mage"]] as unknown as string[][],
+      activeWarband: 7,
+    });
+    expect(junk.warbands).toEqual([[], [], ["mage"]]);
+    expect(junk.activeWarband).toBe(0);
+    expect(junk.deck).toEqual([]);
+    for (const bad of [-1, 1.5, NaN, "1", null, undefined]) {
+      expect(sanitizeWarbandIndex(bad)).toBe(0);
+    }
+  });
+
+  it("v19: two migrations never share a warbands reference", () => {
+    const a = migrateSave(null);
+    a.warbands[0].push("summoner");
+    a.warbands[1].push("ogre");
+    const b = migrateSave(null);
+    expect(b.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
+    expect(DEFAULT_SAVE.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
+    const raw = { version: 19, warbands: [["warrior"], [], []], activeWarband: 0 };
+    const c = migrateSave(raw);
+    c.warbands[0].push("knight");
+    c.deck.push("archer");
+    expect(raw.warbands[0]).toEqual(["warrior"]);
+    expect(migrateSave(raw).warbands[0]).toEqual(["warrior"]);
+  });
+
+  it("v19: withActiveDeck writes the active warband and deck together, sanitized", () => {
+    const base = migrateSave({
+      version: 19,
+      warbands: [["warrior"], ["mage"], []],
+      activeWarband: 1,
+    });
+    const next = withActiveDeck(base, ["knight", "knight", "summoner", "archer"]);
+    expect(next.warbands).toEqual([["warrior"], ["knight", "archer"], []]);
+    expect(next.deck).toEqual(["knight", "archer"]);
+    expect(next.deck).not.toBe(next.warbands[1]); // no aliasing
+    expect(base.warbands[1]).toEqual(["mage"]); // pure
+    // Emptying the active warband is allowed (a valid interactive state).
+    expect(withActiveDeck(base, []).deck).toEqual([]);
+  });
+
+  it("v19: withActiveWarband switches deck to that warband; bad indices are a no-op", () => {
+    const base = migrateSave({
+      version: 19,
+      warbands: [["warrior"], ["mage", "knight"], []],
+      activeWarband: 0,
+    });
+    const two = withActiveWarband(base, 1);
+    expect(two.activeWarband).toBe(1);
+    expect(two.deck).toEqual(["mage", "knight"]);
+    const three = withActiveWarband(two, 2);
+    expect(three.deck).toEqual([]);
+    // Each warband keeps its own four through a round trip.
+    const back = withActiveWarband(three, 0);
+    expect(back.deck).toEqual(["warrior"]);
+    expect(back.warbands).toEqual(base.warbands);
+    for (const bad of [-1, 3, 1.5, NaN]) {
+      expect(withActiveWarband(base, bad)).toBe(base);
+    }
+    expect(withActiveWarband(base, 0)).toBe(base);
   });
 
   it("fills avatarId for a pre-v4 save and keeps a valid owned one", () => {

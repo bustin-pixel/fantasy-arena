@@ -4,7 +4,7 @@ import { HomeScreen } from "@/screens/HomeScreen";
 import { CompendiumScreen } from "@/screens/CompendiumScreen";
 import { DungeonWall } from "@/components/DungeonWall";
 import { DungeonVines } from "@/components/DungeonVines";
-import { DungeonGate } from "@/components/DungeonGate";
+import { GatehouseBack, GatehouseFront } from "@/components/gatehouse/GatehouseScene";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { QuestBoardSheet } from "@/components/QuestBoardSheet";
 import { DungeonAtlas } from "@/components/atlas/DungeonAtlas";
@@ -54,6 +54,8 @@ export function AppShell({
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
   const hallRef = useRef<HTMLDivElement>(null);
+  // The Gatehouse's front layer (floor props over the vignette) pans with it.
+  const hallFrontRef = useRef<HTMLDivElement>(null);
   // Pending "restore scroll-snap" timeout from the last drag (see endDrag).
   const snapTimer = useRef<number | null>(null);
   const [page, setPage] = useState(1); // land on Home (center)
@@ -85,8 +87,9 @@ export function AppShell({
   // Pan the dungeon "hall" 1:1 with the pager so swiping feels like walking down
   // the corridor — the gate lives at the Home position; swipe away to plain brick.
   const syncHall = (scrollLeft: number) => {
-    if (hallRef.current)
-      hallRef.current.style.transform = `translate3d(${-scrollLeft}px,0,0)`;
+    const t = `translate3d(${-scrollLeft}px,0,0)`;
+    if (hallRef.current) hallRef.current.style.transform = t;
+    if (hallFrontRef.current) hallFrontRef.current.style.transform = t;
   };
 
   // Jump to Home on mount without animating (direct scrollLeft, not scrollTo).
@@ -124,7 +127,12 @@ export function AppShell({
     if (!track) return;
     // Elements with their own horizontal drag (deck reorder) or a modal own the
     // gesture — don't hijack it for a page swipe.
-    if ((e.target as HTMLElement).closest(".deck-slot, .detail-overlay")) return;
+    if (
+      (e.target as HTMLElement).closest(
+        ".deck-slot, .detail-overlay, .armoury-stand, .armoury-sheet-overlay"
+      )
+    )
+      return;
     // Arm a *potential* drag only — do NOT capture the pointer or disable snap
     // yet. Capturing on press redirects the trailing click to the pager and
     // steals it from buttons/cards. We commit to a drag in onPointerMove, once
@@ -238,7 +246,8 @@ export function AppShell({
       )}
       <div className="shell-bg" aria-hidden="true">
         {/* One continuous hall (3 pages wide) panned 1:1 with the pager. Brick
-            spans it all; the gate lives in the middle (Home) third. */}
+            spans it all; the Gatehouse (floor, gate, props) lives in the middle
+            (Home) third. HomeScreen lays its tap targets over this art. */}
         <div className="hall" ref={hallRef}>
           <DungeonWall />
           <div className="hall-third" style={{ left: "0%" }}>
@@ -246,10 +255,16 @@ export function AppShell({
           </div>
           <div className="hall-third" style={{ left: "33.3333%" }}>
             <DungeonVines />
-            <DungeonGate />
+            <GatehouseBack />
           </div>
           <div className="hall-third" style={{ left: "66.6667%" }}>
             <DungeonVines />
+          </div>
+        </div>
+        {/* The Gatehouse's floor props, above the shell vignette (as mocked). */}
+        <div className="hall hall-front" ref={hallFrontRef}>
+          <div className="hall-third" style={{ left: "33.3333%" }}>
+            <GatehouseFront />
           </div>
         </div>
       </div>

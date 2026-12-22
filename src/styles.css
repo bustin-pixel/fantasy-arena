@@ -686,25 +686,7 @@ body {
 .dv-right {
   right: 0;
 }
-.dungeon-gate {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-.dungeon-gate > svg {
-  /* Width-driven so the torches sit at a consistent ~12% from each edge on any
-     screen width (height-driven made the gate too wide on narrow phones and
-     cropped the torches). Capped so it doesn't balloon on desktop. */
-  width: 112%;
-  max-width: 560px;
-  height: auto;
-  flex-shrink: 0;
-}
+/* The gate is drawn by the Gatehouse scene now (components/gatehouse). */
 /* Torch flicker (globally disabled by the prefers-reduced-motion rule below). */
 @keyframes dgate-flick {
   0%,
@@ -6579,4 +6561,1334 @@ body.modal-open .pager-nav {
 .smith-panel-note .game-icon {
   width: 1.35em;
   height: 1.35em;
+}
+
+/* ==========================================================================
+   The Armoury (Collection page) — the active warband on stone pedestals, the
+   bag satchel, the collection grid below, the Bag sheet and item-first equip.
+   Ported from the approved mockup (variant 3 of collection-bag.html). Every
+   rule is prefixed `armoury-` (or scoped under .armoury) so nothing else in
+   the game changes. Idle loops live on elements that never remount and never
+   lose their `animation` on a state change (selection lifts a WRAPPER), so a
+   tap never makes them jump.
+   ========================================================================== */
+.hub.armoury {
+  min-height: 100%;
+  padding-top: 0;
+  gap: 0;
+}
+.armoury-scene {
+  position: relative;
+  height: 240px;
+  margin: 0 -16px;
+  flex: none;
+}
+.armoury-title {
+  position: absolute;
+  left: 14px;
+  top: 14px;
+  font-size: 31px;
+  line-height: 34px;
+}
+.armoury-wbsel {
+  position: absolute;
+  right: 12px;
+  top: 18px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  z-index: 2;
+}
+.armoury-wbsel small {
+  font-size: 10.5px;
+  color: var(--stone);
+  margin-right: 2px;
+}
+.armoury-wbt {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  border: 1.5px solid #57432c;
+  background: #17100a;
+  color: #b9ae9a;
+  font: 700 15px/1 var(--font-display);
+  padding: 0 0 1px;
+  cursor: pointer;
+}
+.armoury-wbt:hover {
+  border-color: var(--gold-soft);
+}
+.armoury-wbt.on {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--ink);
+  box-shadow: 0 0 12px rgba(245, 179, 1, 0.35);
+}
+.armoury-tip {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: 60px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  pointer-events: none;
+}
+/* The pedestals + satchel live on a fixed 360px stage, centred. */
+.armoury-stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 360px;
+  height: 240px;
+  margin-left: -180px;
+  transform-origin: 50% 0;
+}
+@media (max-width: 345px) {
+  .armoury-stage {
+    transform: scale(0.9);
+  }
+}
+.armoury-slot {
+  display: contents;
+}
+.armoury-tglow {
+  position: absolute;
+  top: 52px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 176, 102, 0.34),
+    rgba(200, 90, 30, 0.1) 45%,
+    transparent 70%
+  );
+  animation: armoury-glowp 1.6s ease-in-out infinite;
+}
+@keyframes armoury-glowp {
+  0%,
+  100% {
+    opacity: 0.95;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+.armoury-ped {
+  position: absolute;
+  top: 141px;
+  pointer-events: none;
+}
+.armoury-ped.over {
+  filter: drop-shadow(0 0 7px rgba(245, 179, 1, 1));
+}
+.armoury-stand {
+  position: absolute;
+  top: 95px;
+  width: 62px;
+  height: 62px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: grab;
+  /* Claim the whole gesture for hold-and-drag (see .deck-slot.filled: pan-y let
+     mobile browsers cancel the drag as a scroll). */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.armoury-stand:hover {
+  filter: brightness(1.2);
+}
+.armoury-stand-lift {
+  display: block;
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.armoury-stand-bob {
+  display: block;
+  animation: armoury-bob 2.4s ease-in-out infinite;
+}
+.armoury-stand canvas {
+  display: block;
+}
+@keyframes armoury-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+.armoury-stand.sel .armoury-stand-lift {
+  transform: translateY(-7px) scale(1.14);
+  filter: drop-shadow(0 0 7px rgba(245, 179, 1, 0.85));
+}
+.armoury-stand.blocked canvas {
+  filter: grayscale(0.7) brightness(0.6);
+}
+.armoury-stand.lifted {
+  opacity: 0.22;
+}
+.armoury-scene.dragging,
+.armoury-scene.dragging * {
+  cursor: grabbing !important;
+}
+.armoury-dragghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 62px;
+  height: 62px;
+  z-index: 60;
+  pointer-events: none;
+  transform: translate3d(-200px, -200px, 0);
+  filter: drop-shadow(0 8px 7px rgba(0, 0, 0, 0.65))
+    drop-shadow(0 0 7px rgba(245, 179, 1, 0.85));
+}
+.armoury-plaque {
+  position: absolute;
+  top: 181px;
+  width: 66px;
+  text-align: center;
+  border-radius: 6px;
+}
+.armoury-plaque b {
+  display: block;
+  font-size: 11px;
+  line-height: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.armoury-plaque.empty b {
+  color: #7d7566;
+  font-weight: 400;
+}
+.armoury-empty {
+  position: absolute;
+  top: 104px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1.5px dashed #8a7650;
+  background: rgba(0, 0, 0, 0.28);
+  color: #c9b381;
+  font-family: inherit;
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 0 2px;
+  cursor: pointer;
+  animation: armoury-glowp 1.8s ease-in-out infinite;
+}
+.armoury-bar-anchor {
+  position: absolute;
+  top: 213px;
+  width: 99px;
+  z-index: 5;
+}
+.armoury-satchel {
+  position: absolute;
+  left: 288px;
+  top: 84px;
+  width: 60px;
+  height: 96px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.armoury-satchel svg {
+  display: block;
+}
+.armoury-satchel:hover {
+  filter: brightness(1.2) drop-shadow(0 0 6px rgba(245, 179, 1, 0.6));
+}
+.armoury-satchel em {
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 19px;
+  border-radius: 10px;
+  background: #17100a;
+  border: 1.2px solid #7a5c28;
+  font: 700 14px/17px var(--font-display);
+  color: var(--gold);
+  font-style: normal;
+  text-align: center;
+}
+.armoury-count {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: var(--ink);
+  font: 700 10.5px/19px "Trebuchet MS", sans-serif;
+  font-style: normal;
+  text-align: center;
+  border: 2px solid #17100a;
+  box-sizing: content-box;
+}
+
+/* ---- the two-button bar (identical on a pedestal and under a card) ------- */
+@keyframes armoury-popin {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.armoury-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(180deg, #2f2417, #191209);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.7);
+  animation: armoury-popin 0.15s ease;
+  cursor: default;
+}
+.armoury-bar-row {
+  display: flex;
+  gap: 4px;
+}
+.armoury-bar-prompt {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--parchment);
+  text-align: center;
+  line-height: 13px;
+}
+.armoury-bar button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid #57432c;
+  background: #17100a;
+  color: var(--parchment);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 0;
+  cursor: pointer;
+}
+.armoury-bar button:hover {
+  border-color: var(--gold-soft);
+}
+.armoury-bar button.gold {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: var(--ink);
+}
+.armoury-bar button.off {
+  color: #8d8577;
+  border-color: #3f3122;
+}
+
+/* ---- the collection below the pedestals ------------------------------------ */
+.armoury-roster-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 14px 0 8px;
+}
+.armoury-roster-head h3 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--parchment);
+}
+.armoury-roster-head .roster-count {
+  margin-left: 5px;
+}
+.armoury-note {
+  font-size: 11px;
+  color: var(--stone);
+}
+.armoury-filter {
+  gap: 5px;
+  margin-bottom: 8px;
+  align-items: center;
+}
+.armoury-filter .filter-chip {
+  font-size: 10.5px;
+  padding: 4px 9px;
+}
+.armoury-goldpill {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid #7a5c28;
+  background: #17100a;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.armoury-goldpill i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffe08a, #f5b301 55%, #a8760a);
+  box-shadow: 0 0 0 1px #5a3f08;
+}
+.armoury-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  /* Room for the bar under a bottom-row card. */
+  padding-bottom: 44px;
+}
+.armoury-grid-empty {
+  grid-column: 1 / -1;
+  margin: 10px 2px;
+  font-size: 12px;
+  color: var(--stone);
+}
+.armoury-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 4px 2px 6px;
+  border-radius: 6px;
+  border: 2px solid var(--rc, #57432c);
+  background: linear-gradient(180deg, #2c2118, #1a140d);
+  box-shadow: inset 0 3px 0 rgba(236, 227, 207, 0.06), 0 3px 0 #0b0704,
+    0 6px 10px rgba(0, 0, 0, 0.5);
+  text-align: center;
+  cursor: pointer;
+}
+.armoury-card:hover {
+  filter: brightness(1.15);
+}
+.armoury-card:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.armoury-card-art {
+  display: block;
+}
+.armoury-card-lv {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  font-size: 8.5px;
+  font-weight: 700;
+  color: var(--parchment);
+  background: rgba(0, 0, 0, 0.6);
+  border-radius: 5px;
+  padding: 1px 4px;
+}
+.armoury-card-name {
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 13px;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.armoury-card-rarity {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--rc);
+  text-transform: uppercase;
+}
+.armoury-card.locked .armoury-card-art {
+  filter: grayscale(1) brightness(0.45);
+}
+.armoury-card.locked .armoury-card-name {
+  opacity: 0.7;
+}
+.armoury-price {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+  height: 12px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.armoury-price .game-icon {
+  width: 12px;
+  height: 12px;
+}
+.armoury-price.no {
+  color: #b98a7a;
+}
+.armoury-price.lock-only {
+  color: #6b6254;
+}
+@keyframes armoury-grow {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+.armoury-card.big {
+  z-index: 4;
+  transform: scale(1.1);
+  animation: armoury-grow 0.14s ease-out;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 1px var(--gold), 0 10px 22px rgba(0, 0, 0, 0.75),
+    0 0 20px rgba(245, 179, 1, 0.35);
+  filter: none;
+}
+.armoury-card.placing {
+  border-color: var(--gold);
+  outline: 2px dashed var(--gold);
+  outline-offset: 1px;
+}
+/* The card is enlarged 1.1x; the bar undoes that so it matches the pedestal one. */
+.armoury-card > .armoury-bar {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 50%;
+  width: 99px;
+  margin-left: -49.5px;
+  scale: calc(1 / 1.1);
+  transform-origin: 50% 0;
+  z-index: 5;
+}
+@keyframes armoury-just {
+  0% {
+    box-shadow: 0 0 0 0 rgba(127, 210, 138, 0.9);
+    border-color: #7fd28a;
+  }
+  70% {
+    border-color: #7fd28a;
+  }
+  100% {
+    box-shadow: 0 0 0 14px rgba(127, 210, 138, 0);
+  }
+}
+.armoury-card.just,
+.armoury-plaque.just,
+.armoury-urow.just {
+  animation: armoury-just 0.9s ease-out 2;
+}
+
+/* ---- gear pips (weapon ◆, armor ⬟, trinket ●) ------------------------------ */
+.gear-pips {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  margin-top: 5px;
+  height: 10px;
+  align-items: center;
+}
+.gear-pip {
+  width: 9px;
+  height: 9px;
+  background: #0d0a07;
+  box-shadow: inset 0 0 0 1px #4a3d2c;
+}
+.gear-pip.on {
+  background: var(--c);
+  box-shadow: 0 0 6px var(--c);
+}
+.gear-pip.weapon {
+  transform: rotate(45deg);
+  border-radius: 1.5px;
+  width: 8px;
+  height: 8px;
+}
+.gear-pip.armor {
+  clip-path: polygon(0 0, 100% 0, 100% 55%, 50% 100%, 0 55%);
+}
+.gear-pip.armor:not(.on) {
+  background: #4a3d2c;
+}
+.gear-pip.trinket {
+  border-radius: 50%;
+}
+
+/* ---- notifications: their own lane just above the tab bar ----------------- */
+.armoury-toast-lane {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  margin-top: auto;
+  z-index: 9;
+  pointer-events: none;
+}
+.armoury-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translate(-50%, 6px);
+  max-width: min(332px, calc(100vw - 28px));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(180deg, #2f2417, #191209);
+  color: var(--parchment);
+  border: 1.5px solid var(--gold);
+  border-radius: 999px;
+  padding: 7px 15px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+  pointer-events: none;
+}
+.armoury-toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.armoury-toast.warn {
+  border-color: #b8663f;
+  color: #f0a27c;
+}
+
+/* ---- the Bag sheet ------------------------------------------------------------ */
+.armoury-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(0, 0, 0, 0.58);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+@keyframes armoury-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.armoury-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  height: min(486px, 78dvh);
+  border-radius: 18px 18px 0 0;
+  border-top: 2px solid #b87a4a;
+  background: linear-gradient(180deg, #4b2f1b, #22140a);
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  animation: armoury-up 0.22s ease;
+  box-shadow: 0 -14px 30px rgba(0, 0, 0, 0.6);
+}
+.armoury-sheet::before {
+  content: "";
+  position: absolute;
+  inset: 5px 5px auto 5px;
+  height: 100%;
+  border: 1px dashed rgba(236, 227, 207, 0.22);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  pointer-events: none;
+}
+.armoury-sheet-grab {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: #57432c;
+  margin: 0 auto 6px;
+}
+.armoury-sheet-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.armoury-sheet-head b {
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--gold);
+}
+.armoury-sheet-head span {
+  font-size: 11px;
+  color: var(--stone);
+  flex: 1;
+}
+.armoury-sheet-x {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid #57432c;
+  background: #17100a;
+  color: var(--parchment);
+  font-size: 13px;
+  cursor: pointer;
+}
+.armoury-sheet-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.armoury-sheet-tabs button {
+  flex: 1;
+  padding: 7px 0;
+  border-radius: 9px;
+  border: 1px solid #57432c;
+  background: #17100a;
+  color: #b9ae9a;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.armoury-sheet-tabs button.on {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: radial-gradient(80% 120% at 50% 0%, rgba(245, 179, 1, 0.14), #17100a 75%);
+}
+.armoury-tiles {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  align-content: start;
+}
+.armoury-tiles-empty {
+  grid-column: 1 / -1;
+  margin: 12px 4px;
+  font-size: 12px;
+  color: var(--stone);
+  line-height: 1.4;
+}
+.armoury-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 4px 7px;
+  border-radius: 11px;
+  border: 1.5px solid #6b4426;
+  background: rgba(20, 10, 4, 0.45);
+  color: var(--parchment);
+  font-family: inherit;
+  cursor: pointer;
+}
+.armoury-tile:hover {
+  border-color: var(--gold-soft);
+  background: rgba(245, 179, 1, 0.06);
+}
+.armoury-tile b {
+  font-size: 10.5px;
+  line-height: 12px;
+  text-align: center;
+  min-height: 24px;
+  display: grid;
+  place-items: center;
+}
+.armoury-tile-own {
+  font-size: 9.5px;
+  color: var(--stone);
+}
+.armoury-tile-own.none {
+  color: #c98a6a;
+}
+.armoury-tile-holders {
+  display: flex;
+  gap: 3px;
+  height: 22px;
+  align-items: center;
+}
+.armoury-tile-holders canvas {
+  border-radius: 50%;
+  border: 1px solid #7a5c28;
+  background: #2c2118;
+}
+.armoury-tile-holders em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #d8cdb6;
+}
+.armoury-tile-holders i {
+  font-style: normal;
+  font-size: 9px;
+  color: #6b6254;
+}
+.armoury-sheet-foot {
+  position: relative;
+  margin: 8px 2px 0;
+  font-size: 10.5px;
+  color: var(--stone);
+  line-height: 1.35;
+}
+
+/* ---- equip mode: the sticky "Equipping" banner and a row per unit -------- */
+.armoury-equip {
+  padding-top: 8px;
+  padding-bottom: 40px;
+}
+.armoury-hold {
+  position: sticky;
+  top: 8px;
+  z-index: 3;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin: 12px -6px 4px;
+  padding: 8px;
+  border-radius: 13px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(180deg, #2f2417, #191209);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.65), 0 0 18px rgba(245, 179, 1, 0.18);
+}
+.armoury-hold-tx {
+  flex: 1;
+  min-width: 0;
+}
+.armoury-hold small {
+  display: block;
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--stone);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.armoury-hold b {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 19px;
+}
+.armoury-hold-tx span {
+  display: block;
+  font-size: 10.5px;
+  color: #d8cdb6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.armoury-hold-left {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.armoury-hold-done {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid #7a5c28;
+  background: #17100a;
+  color: var(--parchment);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.armoury-equip-hint {
+  margin: 8px 2px;
+  font-size: 11px;
+  color: var(--stone);
+}
+.armoury-urow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border-radius: 11px;
+  border: 1.5px solid #57432c;
+  background: rgba(14, 10, 7, 0.86);
+  color: var(--parchment);
+  font-family: inherit;
+  cursor: pointer;
+}
+.armoury-urow:hover:not(:disabled) {
+  border-color: var(--gold-soft);
+}
+.armoury-urow.worn {
+  opacity: 0.75;
+  cursor: default;
+}
+.armoury-urow-pt {
+  flex: 0 0 auto;
+  border-radius: 9px;
+  border: 1.5px solid var(--rc);
+  overflow: hidden;
+}
+.armoury-urow-pt canvas {
+  display: block;
+}
+.armoury-urow-info {
+  flex: 1;
+  min-width: 0;
+}
+.armoury-urow-l1 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.armoury-urow-l1 b {
+  font-size: 13px;
+}
+.armoury-urow-l1 em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: var(--stone);
+}
+.armoury-tag {
+  font-style: normal;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border: 1px solid #7a5c28;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.armoury-urow-cur {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #b9ae9a;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.armoury-delta {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7fd28a;
+  margin-top: 1px;
+}
+.armoury-delta.down {
+  color: #e0936a;
+}
+.armoury-go {
+  flex: 0 0 auto;
+  font-weight: 700;
+  font-size: 11px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: var(--gold);
+  color: var(--ink);
+}
+.armoury-urow.worn .armoury-go {
+  background: none;
+  color: #7fd28a;
+  border: 1px solid #2f5a36;
+}
+
+/* ==========================================================================
+   The Gatehouse (Home page) — Home as a place: tap the gate, the banner, the
+   board and the props on the floor. The art lives in the shell's hall
+   (components/gatehouse/GatehouseScene) so it pans with the wall; the page
+   lays invisible buttons over it (components/gatehouse/layout.ts).
+   ========================================================================== */
+/* The floor props sit ABOVE the shell vignette (.shell-bg::after), as mocked. */
+.hall-front {
+  z-index: 1;
+}
+.gatehouse-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.gatehouse {
+  max-width: none;
+  height: 100%;
+  overflow: hidden;
+  align-items: center;
+  /* Clears the wallet + settings cluster floating at the top right. */
+  padding: 46px 16px 0;
+}
+.gatehouse-title {
+  position: relative;
+  z-index: 2;
+  font-size: 28px;
+  line-height: 34px;
+  text-align: center;
+  text-shadow: 0 0 18px rgba(245, 179, 1, 0.28), 0 2px 4px rgba(0, 0, 0, 0.6);
+}
+.gatehouse .profile-plate {
+  position: relative;
+  z-index: 2;
+  margin-top: 5px;
+}
+.gatehouse-hint {
+  position: relative;
+  z-index: 2;
+  margin: 6px 0 0;
+  padding: 3px 11px;
+  font-size: 10.5px;
+  color: #d8cdb6;
+  white-space: nowrap;
+  background: rgba(8, 6, 4, 0.72);
+  border: 1px solid #57432c;
+  border-radius: 999px;
+}
+/* Invisible tap targets over the art (positioned in px by HomeScreen). */
+.gatehouse-hits {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.gatehouse-hit {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.gatehouse-hit:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.gatehouse-hit[aria-disabled="true"] {
+  cursor: default;
+}
+.gatehouse-toast {
+  position: absolute;
+  left: 50%;
+  top: 166px; /* under the plate and the empty-warband hint */
+  z-index: 3;
+  transform: translateX(-50%);
+  max-width: calc(100% - 32px);
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(8, 6, 4, 0.92);
+  border: 1px solid var(--gold);
+  border-radius: 999px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  pointer-events: none;
+}
+.gatehouse-toast.show {
+  opacity: 1;
+}
+
+/* The small plate: face, name, record, and the Commander crest. */
+.profile-plate.compact {
+  max-width: 280px;
+  height: 44px;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  background: rgba(8, 6, 4, 0.62);
+  border-color: #57432c;
+  box-shadow: inset 0 1px 0 rgba(236, 227, 207, 0.08), 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.profile-plate-edit {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.profile-plate.compact .profile-plate-main {
+  gap: 1px;
+}
+.profile-plate.compact .profile-name {
+  font-size: 14px;
+}
+.profile-record {
+  font-size: 10.5px;
+  color: var(--stone);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile-record .profile-title {
+  display: inline;
+  font-size: inherit;
+  letter-spacing: 0.02em;
+}
+.profile-crest {
+  flex: 0 0 auto;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 12px 0 9px;
+  border: 0;
+  border-left: 1px solid #57432c;
+  background: none;
+  color: var(--gold);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.profile-crest-icon .game-icon {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8));
+}
+.profile-crest-pip {
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1a140d;
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  animation: gh-pip 1.6s ease-in-out infinite;
+}
+.profile-plate-edit:focus-visible,
+.profile-crest:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+
+/* ---- Scene art (SVG) ---- */
+.gh-lbl-t {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 14px;
+  fill: var(--gold);
+  text-anchor: middle;
+}
+.gh-lbl-s {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 8.5px;
+  fill: var(--stone);
+}
+.gh-count {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 9px;
+  fill: #1a140d;
+  text-anchor: middle;
+}
+.gh-sign-t {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 21px;
+  fill: var(--gold);
+  text-anchor: middle;
+}
+.gh-sign-s {
+  font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  font-size: 9.5px;
+  fill: #d8cdb6;
+  text-anchor: middle;
+}
+.gh-hot {
+  transition: filter 0.15s ease;
+}
+.gh-lit {
+  filter: brightness(1.22) drop-shadow(0 0 5px rgba(245, 179, 1, 0.55));
+}
+.gh-dim {
+  filter: saturate(0.3) brightness(0.62);
+}
+.gh-dim .gh-pitbeam {
+  opacity: 0.18;
+  animation: none;
+}
+@keyframes gh-flick {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1, 1);
+  }
+  30% {
+    opacity: 0.86;
+    transform: scale(1.06, 0.9);
+  }
+  60% {
+    opacity: 0.96;
+    transform: scale(0.95, 1.07);
+  }
+}
+.gh-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: gh-flick 1.1s ease-in-out infinite;
+}
+@keyframes gh-glowp {
+  0%,
+  100% {
+    opacity: 0.9;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+.gh-glow {
+  animation: gh-glowp 1.5s ease-in-out infinite;
+}
+.gh-pulse {
+  animation: gh-glowp 2.6s ease-in-out infinite;
+}
+/* Mist: each band slides by exactly one noise period, so the loop is seamless. */
+@keyframes gh-mist {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(var(--tile));
+  }
+}
+.gh-mist {
+  animation: gh-mist linear infinite;
+}
+@keyframes gh-fadein {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+/* The mist is painted after first paint; let it roll in rather than pop. */
+.gh-mist-in {
+  animation: gh-fadein 1.4s ease-out both;
+}
+@keyframes gh-sway {
+  0%,
+  100% {
+    transform: rotate(-1.8deg);
+  }
+  50% {
+    transform: rotate(1.8deg);
+  }
+}
+.gh-sway {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: gh-sway 4.6s ease-in-out infinite;
+}
+@keyframes gh-blink {
+  0%,
+  91%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+.gh-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: gh-blink 4.2s infinite;
+}
+@keyframes gh-spark {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--dx, 6px), -36px);
+    opacity: 0;
+  }
+}
+.gh-spark {
+  opacity: 0;
+  animation: gh-spark 1.7s linear infinite;
+}
+@keyframes gh-eyes {
+  0%,
+  52%,
+  74%,
+  100% {
+    opacity: 0;
+  }
+  58%,
+  70% {
+    opacity: 0.9;
+  }
+}
+.gh-eyes {
+  opacity: 0;
+  animation: gh-eyes 9s infinite;
+}
+@keyframes gh-pip {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.25);
+  }
+}
+.gh-pip {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gh-pip 1.6s ease-in-out infinite;
+}
+@keyframes gh-mote {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.75;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate(var(--mx, 14px), -150px);
+    opacity: 0;
+  }
+}
+.gh-mote {
+  fill: #ffd9a0;
+  opacity: 0;
+  animation: gh-mote linear infinite;
 }
