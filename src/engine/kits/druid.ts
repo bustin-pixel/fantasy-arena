@@ -15,6 +15,7 @@
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
+import { abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
@@ -31,11 +32,7 @@ const REJUV_DURATION_SEC = 8;
 function transformToBear(unit: Unit, ctx: KitCtx): void {
   unit.transformed = true;
   unit.range = 48; // melee
-  // Bigger claws: 26 at base, carrying the same level / item scaling the
-  // caster form had (26 exactly at level 1 with no gear).
-  unit.damage = Math.round(
-    (26 * unit.baseDamage) / getUnitDef(unit.defId).damage
-  );
+  unit.damage = 26; // bigger claws
   unit.attackSpeed = 1.1; // faster than caster form
   unit.moveSpeed = 78; // charges in
   unit.damageTakenMult = 0.2; // thick hide — takes only 20% damage…
@@ -111,11 +108,7 @@ export const druidKit: UnitKit = {
       unit.bearGuardTimer--;
       if (unit.bearGuardTimer === 0) unit.damageTakenMult = 1;
     }
-    if (
-      !unit.transformed &&
-      unit.state !== "dead" && // a corpse must not shapeshift (same-tick kill)
-      unit.hp <= unit.maxHp * 0.3
-    ) {
+    if (!unit.transformed && unit.hp <= unit.maxHp * 0.3) {
       transformToBear(unit, ctx);
     }
   },
@@ -133,7 +126,7 @@ export const druidKit: UnitKit = {
       !isSilenced(unit)
     ) {
       if (rejuvenate(ctx)) {
-        unit.rejuvCooldown = ctx.cooldownTicks("rejuvenation");
+        unit.rejuvCooldown = abilityCooldownTicks("rejuvenation");
       }
     }
   },

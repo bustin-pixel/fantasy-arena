@@ -207,12 +207,6 @@ export class EndlessController {
   private killStackPct = 0;
   /** uids of the pets summoned last wave, cleared + respawned each wave. */
   private petUids = new Set<string>();
-  /** Warband units that died and reformed as a new unit (see adoptReborn)
-   *  since the last Momentum check — each one was a death that wave. */
-  private rebornDeaths = 0;
-  /** Corpses that already broke a wave's Momentum, so a reform that only
-   *  completes in the NEXT wave is not charged as a second death. */
-  private chargedCorpses = new Set<string>();
 
   // -- Stall detection (see ENDLESS_STALL_TIME_SEC) ---------------------------
   /** Ticks elapsed in the current wave, for the absolute hard cap. */
@@ -493,18 +487,10 @@ export class EndlessController {
 
     // Momentum: a clean wave (no warband death) grants a permanent damage bump.
     // Checked before the heal so a dead unit still counts as a death this wave.
-    // A unit that died and reformed (Slime Knight) is alive again by now, so
-    // it is counted separately — it was still a death. A corpse is charged
-    // once: if its reform only lands next wave, that is not a second death.
-    const band = this.warbandUnits(state); // adopts any reform first
-    const cleanWave =
-      this.rebornDeaths === 0 && band.every((u) => u.state !== "dead");
-    this.rebornDeaths = 0;
-    for (const u of band) {
-      if (u.state === "dead") this.chargedCorpses.add(u.uid);
-      else this.chargedCorpses.delete(u.uid);
-    }
-    if (this.momentumActive && cleanWave) {
+    if (
+      this.momentumActive &&
+      this.warbandUnits(state).every((u) => u.state !== "dead")
+    ) {
       // ADDITIVE stacking: total bonus is +5% × stacks, not ×1.05^stacks — the
       // compounding version eventually outruns the horde's own curve and makes
       // runs literally unkillable. Fold in the ratio that moves the team mult
@@ -522,8 +508,8 @@ export class EndlessController {
     // phoenixed warband correctly stops forcing Second Chance into the offer.
     if (this.phoenixHpPct > 0) {
       if (this.phoenixAll) {
-        for (const u of this.fallen(state)) {
-          reviveUnit(state, u, this.phoenixHpPct);
+        for (const u of this.warbandUnits(state)) {
+          if (u.state === "dead") reviveUnit(state, u, this.phoenixHpPct);
         }
       } else {
         this.reviveLowest(state, this.phoenixHpPct);
@@ -537,7 +523,7 @@ export class EndlessController {
       if (missing > 0) metaHeal(state, u, Math.round(missing * this.intermissionHealPct));
     }
 
-    const hasDead = this.fallen(state).length > 0;
+    const hasDead = this.warbandUnits(state).some((u) => u.state === "dead");
     this.offers = rollBoonOffers(
       this.wave,
       this.rng,
@@ -566,7 +552,7 @@ export class EndlessController {
     if (this.phase !== "intermission" || !this.offers) return false;
     if (this.rerollsLeft <= 0) return false;
     this.rerollsLeft--;
-    const hasDead = this.fallen(state).length > 0;
+    const hasDead = this.warbandUnits(state).some((u) => u.state === "dead");
     this.offers = rollBoonOffers(
       this.wave,
       this.rng,
@@ -766,7 +752,8 @@ export class EndlessController {
   }
 
   private reviveLowest(state: SimState, hpFrac: number): void {
-    const dead = this.fallen(state)
+    const dead = this.warbandUnits(state)
+      .filter((u) => u.state === "dead")
       .sort((a, b) => (a.uid < b.uid ? -1 : 1));
     if (dead.length > 0) reviveUnit(state, dead[0], hpFrac);
   }
@@ -910,63 +897,7 @@ export class EndlessController {
   private warbandUnits(state: SimState): Unit[] {
     const uids = this.warbandUids;
     if (!uids) return [];
-    this.adoptReborn(state, uids);
     return state.units.filter((u) => uids.has(u.uid));
-  }
-
-  /** A warband unit that dies and reforms (the Slime Knight) comes back as a
-   *  NEW unit with a new uid, leaving its corpse behind. Hand the warband slot
-   *  to the reformed unit: otherwise it gets no intermission heals or boons,
-   *  and the abandoned corpse keeps reading as a fallen ally — forcing Second
-   *  Chance into every offer and letting a revive raise a second knight.
-   *  Lineage test, no defId literal: a live, untracked player unit of the same
-   *  defId as a tracked corpse, further along the rebirth chain. Deterministic
-   *  (list order) and idempotent. */
-  private adoptReborn(state: SimState, uids: Set<string>): void {
-    for (const reborn of state.units) {
-      if (
-        reborn.team !== "player" ||
-        reborn.state === "dead" ||
-        reborn.rebornStage <= 0 ||
-        uids.has(reborn.uid) ||
-        this.petUids.has(reborn.uid)
-      ) {
-        continue;
-      }
-      const corpse = state.units.find(
-        (c) =>
-          uids.has(c.uid) &&
-          c.state === "dead" &&
-          c.defId === reborn.defId &&
-          c.rebornStage < reborn.rebornStage
-      );
-      if (!corpse) continue;
-      uids.delete(corpse.uid);
-      uids.add(reborn.uid);
-      // Still a death for Momentum — unless this corpse was already charged
-      // at the end of an earlier wave (its reform just landed late).
-      if (!this.chargedCorpses.delete(corpse.uid)) this.rebornDeaths++;
-    }
-  }
-
-  /** Warband units that are down and STAYING down — the ones a revive (Phoenix
-   *  Pact, Second Chance) may raise and that make Second Chance worth offering.
-   *  A corpse whose reform is still under way (live units homing on its exact
-   *  spot — the Slime Knight's blobs) is excluded: raising it too would field
-   *  two of the unit once the reform completes. */
-  private fallen(state: SimState): Unit[] {
-    return this.warbandUnits(state).filter(
-      (u) =>
-        u.state === "dead" &&
-        !state.units.some(
-          (h) =>
-            h.state !== "dead" &&
-            h.team === u.team &&
-            h.homeAnchor != null &&
-            h.homeAnchor.x === u.pos.x &&
-            h.homeAnchor.y === u.pos.y
-        )
-    );
   }
 
   private enemiesAlive(state: SimState): number {
@@ -997,9 +928,7 @@ export class EndlessController {
     // carry note in dealDamage. Set together with the mitigation, always.
     unit.carryDamage = true;
     unit.damage = Math.round(unit.damage * mult.dmg);
-    unit.baseDamage = unit.damage;
     state.units.push(unit);
-    getKit(unit.defId)?.onSpawn?.(unit); // [seam] spawn hook, as in WaveController
     this.bestiary.add(defId);
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
   }

@@ -17,6 +17,7 @@
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
+import { abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
@@ -109,7 +110,7 @@ export const priestKit: UnitKit = {
           })
         );
         healVfx(ctx, best, "heal_hot");
-        unit.renewCooldown = ctx.cooldownTicks("renew");
+        unit.renewCooldown = abilityCooldownTicks("renew");
       }
     }
   },

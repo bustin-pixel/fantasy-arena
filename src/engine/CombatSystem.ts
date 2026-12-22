@@ -232,10 +232,6 @@ export interface SimState {
     sigilPct?: number;
     /** Creator's uid, stamped on the spawn as `spawnedBy` (presentation only). */
     from?: string;
-    /** A unit coming back as ITSELF (the Slime Knight reforming), not a summon:
-     *  exempt from the summon cap (a full board must not delete the knight) and
-     *  from the summon stat bonus. */
-    rebirth?: boolean;
     init?: (u: Unit) => void;
   }[];
   /** Boss-floor telegraph banner (rare catalyst / boss incoming), or null. Set
@@ -1094,7 +1090,7 @@ function flushSpawns(
     const teamCount = state.units.filter(
       (u) => u.team === spawn.team && u.state !== "dead"
     ).length;
-    if (!spawn.rebirth && teamCount >= cap) continue;
+    if (teamCount >= cap) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1112,15 +1108,13 @@ function flushSpawns(
     // stat bonus, applied before `init` (like the level bake) so maxHp-derived
     // inits scale. A self-respawn that reactivated its own gear is not a
     // "summon" — skip it (both sources).
-    const summonPct =
-      summoned.itemMods || spawn.rebirth
+    const summonPct = summoned.itemMods
       ? 0
       : (spawn.sigilPct ?? 0) + state.teamMods[spawn.team].summonStatPct;
     if (summonPct > 0) {
       summoned.hp = Math.round(summoned.hp * (1 + summonPct));
       summoned.maxHp = summoned.hp;
       summoned.damage = Math.round(summoned.damage * (1 + summonPct));
-      summoned.baseDamage = summoned.damage;
     }
     spawn.init?.(summoned); // stamp deterministic starting state (blob anchor / rebirth HP)
     // Who made it — read only by the Renderer's summon entrances (SummonFx).
@@ -1129,35 +1123,6 @@ function flushSpawns(
     byUid.set(summoned.uid, summoned);
     getKit(summoned.defId)?.onSpawn?.(summoned); // [seam] spawn hook (both spawn paths)
   }
-}
-
-/** An ability's cooldown for `unit`: Chrono Amulet item + commander Keen Focus
- *  (both ×1 by default; they stack multiplicatively). The one formula — the
- *  engine's cast seam and every kit-owned timer (ctx.cooldownTicks) share it. */
-function scaledCooldownTicks(
-  state: SimState,
-  unit: Unit,
-  abilityId: Unit["ability"]
-): number {
-  return Math.round(
-    abilityCooldownTicks(abilityId) *
-      (unit.itemMods?.cooldownMult ?? 1) *
-      state.teamMods[unit.team].abilityCooldownMult
-  );
-}
-
-/** An ability's wind-up for `unit`: commander Swift Incantation (×1 default).
- *  Floors at 1 tick so a cast-time ability can never collapse into an instant
- *  (castTime > 0 is the "has a cast bar" discriminator). 0 stays 0. */
-function scaledCastTicks(
-  state: SimState,
-  unit: Unit,
-  abilityId: Unit["ability"]
-): number {
-  const base = abilityCastTimeTicks(abilityId);
-  return base > 0
-    ? Math.max(1, Math.round(base * state.teamMods[unit.team].castTimeMult))
-    : 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1203,7 +1168,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init, opts) =>
+      spawnUnit: (defId, team, pos, init) =>
         (damageContext ? state.damageSpawns : pendingSpawns).push({
           defId,
           team,
@@ -1212,14 +1177,11 @@ export function stepSimulation(state: SimState): void {
           items: subject.latentItems, // carried gear (inert unless owner-defId)
           sigilPct: subject.itemMods?.summonStatPct,
           from: subject.uid,
-          rebirth: opts?.rebirth,
           init,
         }),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
-      cooldownTicks: (id) => scaledCooldownTicks(state, subject, id),
-      castTicks: (id) => scaledCastTicks(state, subject, id),
     };
   };
 
@@ -1277,11 +1239,10 @@ export function stepSimulation(state: SimState): void {
 
   // 1. Status effect timers + DoT / HoT.
   const { dots, hots } = tickEffects(living);
-  // Credit each tick to whoever applied THAT effect (tickEffects captures the
-  // uid before expiry filtering, so the last tick and Curse are credited too).
-  // Falls back to the victim only when the applier is no longer in the match.
-  for (const { unit, damage, source: sourceUid } of dots) {
-    dealDamage(unit, damage, byUid.get(sourceUid) ?? unit);
+  for (const { unit, damage } of dots) {
+    const src = unit.effects.find((e) => e.type === "burn" || e.type === "poison");
+    const source = src ? byUid.get(src.source) ?? unit : unit;
+    dealDamage(unit, damage, source);
   }
   for (const { unit, amount } of hots) heal(unit, amount, true);
 
@@ -1465,7 +1426,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init, opts) =>
+      spawnUnit: (defId, team, pos, init) =>
         pendingSpawns.push({
           defId,
           team,
@@ -1474,14 +1435,11 @@ export function stepSimulation(state: SimState): void {
           items: unit.latentItems, // carried gear (inert unless owner-defId)
           sigilPct: unit.itemMods?.summonStatPct,
           from: unit.uid,
-          rebirth: opts?.rebirth,
           init,
         }),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
-      cooldownTicks: (id) => scaledCooldownTicks(state, unit, id),
-      castTicks: (id) => scaledCastTicks(state, unit, id),
     };
     const abilityKit = getKit(unit.defId);
 

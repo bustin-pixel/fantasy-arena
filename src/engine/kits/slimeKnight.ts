@@ -184,16 +184,10 @@ export const slimeBlobKit: UnitKit = {
 
     const stage = unit.rebornStage;
     // Reincarnate at reduced HP, carrying the stage forward (fewer blobs next death).
-    ctx.spawnUnit(
-      "slime_knight",
-      unit.team,
-      { x: corpse.x, y: corpse.y },
-      (k) => {
-        k.hp = Math.max(1, Math.round(k.maxHp * REBORN_HP_FRAC));
-        k.rebornStage = stage;
-      },
-      { rebirth: true } // the knight itself returning — never a capped summon
-    );
+    ctx.spawnUnit("slime_knight", unit.team, { x: corpse.x, y: corpse.y }, (k) => {
+      k.hp = Math.max(1, Math.round(k.maxHp * REBORN_HP_FRAC));
+      k.rebornStage = stage;
+    });
     ctx.spawnVfx({
       kind: "shield_pop",
       pos: { x: corpse.x, y: corpse.y - 4 },

@@ -1,8 +1,8 @@
 // Apex Beast — the rare Wilds catalyst. A colossal predator, no longer a reskinned
 // Ogre:
 //   Pounce — its very first strike lands with crushing force, stunning the prey
-//     for 1s (onBeforeAttack, one-shot gated on bossPhase — the arm/spend lives
-//     entirely in the swing; it predates monsters getting onSpawn).
+//     for 1s (onBeforeAttack, one-shot gated on bossPhase — WaveController-spawned
+//     monsters don't get onSpawn, so the arm/spend lives entirely in the swing).
 //   Apex Frenzy — every kill feeds it: a PERMANENT +12% attack speed per kill
 //     (capped +72%), stacking as the fight thins your ranks (onKill + onTick).
 import type { UnitKit } from "./UnitKit";
