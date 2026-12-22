@@ -58,7 +58,27 @@ export function AppShell({
   const hallFrontRef = useRef<HTMLDivElement>(null);
   // Pending "restore scroll-snap" timeout from the last drag (see endDrag).
   const snapTimer = useRef<number | null>(null);
-  const [page, setPage] = useState(1); // land on Home (center)
+  // The backdrop, and the timer that lets its animations run again once a
+  // slide has come to rest on Home (see holdScene).
+  const bgRef = useRef<HTMLDivElement>(null);
+  const sceneTimer = useRef<number | null>(null);
+  // Which page the pager rests on (lands on Home, the centre). A ref, not
+  // state: it flips halfway through every slide, and re-rendering the shell
+  // (all three screens) right then costs the slide a frame. showPage updates
+  // the two things that show it, the tab bar and the wallet cluster.
+  const pageRef = useRef(1);
+  const clusterRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const showPage = (idx: number) => {
+    if (pageRef.current === idx) return;
+    pageRef.current = idx;
+    clusterRef.current?.classList.toggle("off-home", idx !== 1);
+    navRef.current?.querySelectorAll(".pager-tab").forEach((tab, i) => {
+      tab.classList.toggle("active", i === idx);
+      tab.setAttribute("aria-current", String(i === idx));
+    });
+  };
+  const page = pageRef.current;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
   // The Dungeon Atlas overlay (always opens on the world map now): tapped open
@@ -92,6 +112,31 @@ export function AppShell({
     if (hallFrontRef.current) hallFrontRef.current.style.transform = t;
   };
 
+  // The Gatehouse's fire, mist and dust animate INSIDE two page-sized SVGs,
+  // so every frame of them repaints the whole scene. That is fine standing
+  // still on Home, but it competes with a slide (and is wasted work while
+  // another page is showing). So the scene holds still while the pager moves
+  // and while Home is off screen, and picks up where it left off after.
+  // Class only, no React state: a slide must not re-render anything.
+  const SCENE_REST_MS = 140;
+  const holdScene = () => {
+    bgRef.current?.classList.add("still");
+    if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
+    sceneTimer.current = window.setTimeout(() => {
+      sceneTimer.current = null;
+      const track = trackRef.current;
+      if (!track) return;
+      const onHome = Math.abs(track.scrollLeft - track.clientWidth) < 2;
+      bgRef.current?.classList.toggle("still", !onHome);
+    }, SCENE_REST_MS);
+  };
+  useEffect(
+    () => () => {
+      if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
+    },
+    []
+  );
+
   // Jump to Home on mount without animating (direct scrollLeft, not scrollTo).
   useEffect(() => {
     const track = trackRef.current;
@@ -105,9 +150,10 @@ export function AppShell({
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
+    holdScene();
     syncHall(track.scrollLeft);
     const idx = Math.round(track.scrollLeft / (track.clientWidth || 1));
-    setPage((p) => (p === idx ? p : idx));
+    showPage(idx);
   };
 
   const goTo = (idx: number) => {
@@ -119,6 +165,9 @@ export function AppShell({
   // --- Desktop click-and-drag to swipe. Touch/pen keep native scroll-snap. ---
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return; // touch/pen: let native scroll handle it
+    // A new-player guide is up: the page must not be dragged out from under
+    // it (GuideLayer sets the class; styles.css stops the touch scroll).
+    if (document.body.classList.contains("guide-on")) return;
     const d = drag.current;
     d.moved = false;
     d.active = false;
@@ -219,7 +268,7 @@ export function AppShell({
       {/* Wallet + settings gear. Shown on the HOME page only (per the design) —
           faded out (not unmounted) elsewhere so a mid-swipe doesn't pop
           elements in and out. (Items live behind the Forge FAB on Home.) */}
-      <div className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
+      <div ref={clusterRef} className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
         <ShardPill />
         <GoldPill />
         <button
@@ -244,7 +293,7 @@ export function AppShell({
           onClose={closeAtlas}
         />
       )}
-      <div className="shell-bg" aria-hidden="true">
+      <div className="shell-bg" ref={bgRef} aria-hidden="true">
         {/* One continuous hall (3 pages wide) panned 1:1 with the pager. Brick
             spans it all; the Gatehouse (floor, gate, props) lives in the middle
             (Home) third. HomeScreen lays its tap targets over this art. */}
@@ -294,7 +343,7 @@ export function AppShell({
           <CompendiumScreen />
         </section>
       </div>
-      <nav className="pager-nav" aria-label="Pages">
+      <nav className="pager-nav" aria-label="Pages" ref={navRef}>
         {PAGES.map((label, i) => (
           <button
             key={label}

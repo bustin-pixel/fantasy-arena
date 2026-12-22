@@ -19,6 +19,8 @@ import { questRequiredUnits, questUnlockIds } from "@/data/depths";
 import {
   assignOmens,
   OMEN_META,
+  omenFor,
+  showcaseOmens,
   type EncounterKind,
   type Omen,
   type OmenArrow,
@@ -312,6 +314,30 @@ describe("assignOmens — the exit-arrow paths", () => {
       const omens = assignOmens(seed, depths, 3, false, false);
       expect(kindsOf(omens)).not.toContain("rare_spawn");
     }
+  });
+});
+
+describe("showcaseOmens — a new player's first choice of path", () => {
+  it("offers one of each kind, honestly signed, for every seed", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      const o = showcaseOmens(seed);
+      const arrows = Object.values(o);
+      expect(arrows.map((a) => a.kind).sort()).toEqual([
+        "cursed",
+        "normal",
+        "treasure_room",
+      ]);
+      expect(arrows.map((a) => a.omen).sort()).toEqual([
+        "ominous",
+        "safe",
+        "treasure",
+      ]);
+      for (const a of arrows) expect(a.omen).toBe(omenFor(a.kind));
+    }
+  });
+
+  it("is deterministic for a given seed", () => {
+    expect(showcaseOmens(777)).toEqual(showcaseOmens(777));
   });
 });
 

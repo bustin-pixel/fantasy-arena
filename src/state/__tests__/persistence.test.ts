@@ -52,7 +52,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(19);
+    expect(save.version).toBe(20);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -460,7 +460,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(19);
+    expect(save.version).toBe(20);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);

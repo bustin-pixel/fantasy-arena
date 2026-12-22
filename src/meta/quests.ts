@@ -391,6 +391,7 @@ export function applyClaimQuest<S extends QuestClaimSlice>(
 /** One-line ask for a notice/active card. The "N×" form dodges pluralizing
  *  monster names ("Grizzlys"…). */
 export function describeQuest(q: QuestNotice): string {
+  if (q.id === WELCOME_QUEST_ID) return WELCOME_QUEST_ASK;
   switch (q.kind) {
     case "arena_wins":
       return `Win ${q.goal} Arena battles`;
@@ -404,6 +405,15 @@ export function describeQuest(q: QuestNotice): string {
       return `Reach wave ${q.goal} in one Endless run`;
   }
 }
+
+/** Grubbins' welcome quest — the new-player guides' gift on the board, pinned
+ *  already complete by meta/guides.withWelcomeQuest. It is an ordinary
+ *  accepted quest in every way but its wording and where it comes from (it is
+ *  never rolled onto the board). The id and wording live here so this file
+ *  does not import meta/guides (which imports this one). */
+export const WELCOME_QUEST_ID = "q:welcome";
+export const WELCOME_QUEST_TITLE = "Grubbins' Welcome";
+export const WELCOME_QUEST_ASK = "Win your first battle";
 
 function targetName(q: QuestNotice): string {
   return q.targetId && UNITS[q.targetId] ? getUnitDef(q.targetId).name : "???";
@@ -454,7 +464,9 @@ export function sanitizeQuests(raw: unknown): QuestSaveState {
     for (const entry of r.active) {
       const q = sanitizeActiveQuest(entry);
       if (q) active.push(q);
-      if (active.length >= QUEST_ACTIVE_MAX) break;
+      // The welcome quest is a gift, not one of the player's three slots.
+      const taken = active.filter((a) => a.id !== WELCOME_QUEST_ID).length;
+      if (taken >= QUEST_ACTIVE_MAX) break;
     }
   }
   return { day, refreshes, taken, active };

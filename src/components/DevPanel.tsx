@@ -88,6 +88,9 @@ export function DevPanel() {
           <button style={btn} onClick={dev.grantAllItems}>
             Grant all items
           </button>
+          <button style={btn} onClick={dev.resetGuides}>
+            Reset guides (and gifts)
+          </button>
           <button
             style={{ ...btn, borderColor: "#b91c1c", background: "#451a1a" }}
             onClick={() => {

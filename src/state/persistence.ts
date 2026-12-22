@@ -21,6 +21,12 @@ import {
   type WeeklyQuestState,
 } from "@/meta/questCycles";
 import type { PendingPick } from "@/meta/rewards";
+import {
+  freshGuides,
+  sanitizeGuides,
+  veteranGuides,
+  type GuideSaveState,
+} from "@/meta/guides";
 import { DEFAULT_AVATAR_ID, isAvatarUnlocked } from "@/meta/avatars";
 import {
   computeRetroBestiaryRewards,
@@ -219,6 +225,11 @@ export interface PlayerSave {
    *  than one slot so a second Reliquary can't overwrite an unclaimed pick.
    *  (Save v18.) */
   pendingPicks: PendingPick[];
+  /** New-player guides: which introductions / guides / dungeon cards have been
+   *  seen, how many battles the player has come back from, and the gifts still
+   *  owed. Rules in meta/guides. In the save (not a side key) so "Reset all
+   *  progress" replays everything. (Save v20.) */
+  guides: GuideSaveState;
 }
 
 // The key names the storage SLOT, not the schema — the version lives inside
@@ -229,7 +240,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 19,
+  version: 20,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -258,6 +269,7 @@ export const DEFAULT_SAVE: PlayerSave = {
   weeklyQuests: { week: -1, quests: [], claimed: [], sweepClaimed: false },
   monthlySaga: { month: -1, stage: 0, progress: 0 },
   pendingPicks: [],
+  guides: freshGuides(),
 };
 
 export function loadSave(): PlayerSave {
@@ -410,6 +422,17 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.weeklyQuests = sanitizeWeeklyQuests(parsed.weeklyQuests);
   merged.monthlySaga = sanitizeMonthlySaga(parsed.monthlySaga);
   merged.pendingPicks = sanitizePendingPicks(parsed.pendingPicks);
+
+  // v20: new-player guides. A save from before they existed is never
+  // interrupted: everything reads as seen and no gift is owed (the guides are
+  // still replayable from Settings). Only a brand-new save (the null branch
+  // above) starts with nothing seen and the three gifts owed.
+  const battlesSoFar =
+    Math.max(0, Number(parsed.wins) || 0) + Math.max(0, Number(parsed.losses) || 0);
+  merged.guides =
+    (parsed.version ?? 1) < 20
+      ? veteranGuides(battlesSoFar)
+      : sanitizeGuides(parsed.guides, battlesSoFar);
 
   // Grandfathering: saves from before the unlock system keep every unit that
   // exists today — EXCEPT quest-locked ones, whose purchase must always be
@@ -569,6 +592,11 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
       ...p,
       options: [...p.options],
     })),
+    guides: {
+      ...save.guides,
+      seen: [...save.guides.seen],
+      gifts: { ...save.guides.gifts },
+    },
   };
 }
 

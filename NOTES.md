@@ -1070,6 +1070,118 @@ that it adds NO save state:
 
 Specs: `meta/__tests__/blacksmith.test.ts`.
 
+### 12. New-player guides (save v20) — a layer over the game, not in it
+
+Grubbins teaches the menus. Nothing is locked or hidden except the first
+launch; the guides only explain. The whole thing sits OUTSIDE the screens:
+
+- **Rules are pure and tested** — `meta/guides.ts` holds every card's wording
+  (`INTROS`, `GUIDES`, `DELVE_TEXT`), which one is next (`nextIntro`,
+  `nextGuide`), the walk through a guide (`guideStep`, a small state
+  machine) and the save folds. Specs: `meta/__tests__/guides.test.ts`.
+- **`components/guide/GuideLayer.tsx`** is mounted once in `App.tsx` and
+  portalled to `document.body`. It finds controls by CSS selector and watches
+  the page on a 100ms tick, so no screen reports its state to it. A guide
+  dims the screen and blocks taps except through the hole over a "try it"
+  control (the player's real tap does the real thing). An introduction on
+  Home never blocks.
+- **`components/guide/DelveGuide.tsx`** (inside `BattleScreen`) draws the
+  between-floor cards and the arrow over every reward chest. The arrow keys
+  off `outroStage === "chest"` + `outroChestPoints()`, never the result
+  card, so the boss's chest and a treasure room's three are covered. The
+  arrow is for every player, always; it is not tied to `guides.seen`.
+
+**Pacing invariants (do not break):**
+
+- One introduction per return to Home from a battle (`guides.battles` vs
+  `guides.introAt`), each only when its `ready(save)` holds, earliest first.
+  Putting a card away never uses it up; only opening the place does.
+- One guide per visit to a place (`PLACES`); a book, the unit panel and the
+  dungeon are their own places. **One exception, asked for by the user:** a
+  guide may name the guides it `follows`, and then runs straight on from them
+  even in a place that has had its guide. It gives the first Collection
+  visit its run: Your warband (tap a unit, tap Info) → Unit details (the
+  panel: tendency, XP, stats, abilities, gear slots) → Gear, when a piece is
+  owned (the panel's last card is about gear slots, so the Bag comes next) →
+  Warbands and recruits (`roster`: Remove and drag, three warbands, the All
+  chip, then a tap on the Home tab that sends the player back for the next
+  battle). Each follows the one before; `roster` also follows `unit` for a
+  player with nothing to equip, and Gear is listed first so it wins when
+  both could. `roster`'s first card selects a unit itself when none is
+  selected (after Gear), so the bar it points at is up. `GuideLayer` keeps
+  the last finished guide in `lastDone` until another starts.
+- **Legendaries (`legend`) is not part of that run** (the user's call): it
+  plays when the player taps ANY Legendary that is still a rumor, and
+  explains the system on that unit — one card on the tapped card, then its
+  panel opens by itself on the rumor. Its root is the tapped card
+  (`.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)`;
+  `ArmouryCard` sets `data-rarity`), which is also its own place, so it can
+  play in a Collection visit that has had its guide.
+- **A guide frame that moved nothing writes nothing.** `measure` runs every
+  frame while a card is up; it now skips the style writes when the ringed
+  box, the window and the card's height are unchanged (`placedKey`, reset on
+  every render).
+- **Two first-run scripts** (asked for by the user), both read in
+  `BattleScreen` from pure helpers in `meta/guides.ts`:
+  `firstItemOwed` — until a new player owns a piece (and has not had Gear),
+  every chest's item roll is forced through the existing pity valve
+  (`rollChest` `forceItem`), so the Bag guide has something to equip;
+  `firstPathsOwed` — until the paths card has been shown, floor 1's exit
+  arrows come from `showcaseOmens` (`data/encounters.ts`): the safe road, a
+  cursed floor and a treasure ROOM, one each, never a rare quarry. Veteran
+  saves have both ids seen, so neither ever applies to them.
+- **First launch explains the dungeon's panel** (asked for by the user).
+  Welcome ends on the Depths tap; "Reading the atlas" (`atlas2`) then plays on
+  the open panel (what a dungeon is, tiers and level, who lives there, what
+  the boss is worth and the rumor) and ends on the Enter Dungeon tap. That
+  last step exists only before the first battle, so a replay from Settings
+  never forces a descent. Side effect: `welcome` is seen from the Depths tap,
+  so a reload between that tap and Enter Dungeon lands on a plain Home with
+  no pointers; opening The Depths again resumes the panel guide.
+- **A tap anywhere moves a Next / Got it card on** (asked for by the user),
+  the card itself included; the button stays. Not in the card's first 350 ms
+  (`TAP_ON_AFTER_MS`), so a double tap cannot skip a card unread. A try-it
+  step still wants its ringed control: a tap elsewhere only pulses the ring.
+- **No Skip, and never a trap.** A try-it step whose control is missing
+  becomes a Next button; a tap that leads nowhere is forgiven once, then the
+  guide moves on; if the place closes under a guide it is dropped unseen.
+- No card during a fight. Cards never cost the player anything.
+- Saves from before v20 start with every guide seen and no gifts
+  (`veteranGuides`). Settings → Guides replays any of them; a replay never
+  re-gives a gift.
+
+**The three gifts** (each once per save, `guides.gifts` = still owed):
+
+| Gift | Where the rule lives |
+|---|---|
+| A pinned, already-complete quest (`q:welcome`) | `withWelcomeQuest`; `meta/quests.ts` keeps it out of the three-quest limit |
+| The first shop piece is free | `shopPriceFor` / `applyShopPurchase` in `meta/shop.ts` |
+| Two copies of a random basic Rare ★ piece and a free merge | `withForgeGift`; `mergeCostFor` in `meta/inventory.ts` waives the fee for that one key (`guides.forgeGift`) |
+
+**Adding a guide:**
+
+1. Add a `GuideDef` to `GUIDES` in `meta/guides.ts`: `id`, `title`,
+   `place`, `root` (the selector that means "this place is open") and one to
+   five `steps`. Text is plain with `<b>` only, 190 characters at most (the
+   spec checks both). `GUIDES` is in START order: when several roots are on
+   screen the first one plays, so put deeper guides before their parent.
+2. A step's `anchor` is a selector for the control to ring; `tap: true`
+   makes it a try-it step. Prefer an existing class; add a `data-guide`
+   attribute only when nothing stable exists. `pre` clicks something first
+   (close a sheet, turn a tab); `fallback` is ringed when the anchor is not
+   there; `wait` is how long a try-it tap may take to show the next control.
+3. If Grubbins should point the way from Home, add an `IntroDef` to
+   `INTROS` with a `ready(save)` and set the guide's `intro` to its id.
+4. Add the id to `REPLAY_ORDER` so Settings lists it in a sensible place.
+5. Walk it in the browser on a new save (DevPanel → "Reset guides (and
+   gifts)"). **Selectors are the fragile part**: renaming a class a guide
+   points at silently turns that step into a card with no ring, so grep
+   `meta/guides.ts` when renaming UI classes.
+
+Dev note: editing `meta/guides.ts` while the dev server is running can
+hot-swap the game-state module and log "useGameState must be used within
+GameStateProvider" once. Reload the page; it is not a real error.
+
 ---
 
 ## Architecture reminders (the good patterns to preserve)
@@ -1220,3 +1332,40 @@ When testing a new unit, copy the `arcaneMage.test.ts` pattern: build a
 `battleState`, `place` the unit + a `makeDummy` target, step, and assert. Dummy
 gotcha: don't use a unit whose ability grants a shield (e.g. the Knight) — the
 shield silently soaks the damage you're trying to measure.
+
+## Hub slide performance (2026-12-22)
+
+The Gatehouse's fire, mist and dust are ~35 CSS animations on elements INSIDE
+two page-sized SVGs in `.shell-bg`. An animated SVG child cannot be composited
+on its own, so each frame repaints the whole scene. Two rules keep that off
+the pager's slide:
+
+- `AppShell.holdScene` adds `.shell-bg.still` (animations paused) on every
+  pager scroll event, and lifts it 140ms after the last one only if the pager
+  rests on Home. So the scene is frozen mid-slide and while Collection or
+  Compendium is showing. Class only, no React state.
+- Where supported (`@supports (animation-timeline: scroll())`), `.hall` is
+  panned by the pager's scroll timeline (`hall-pan`) on the compositor. The
+  scroll handler's `syncHall` stays as the fallback (Firefox, old Safari,
+  reduced motion — whose global `animation: none` switches `hall-pan` off).
+
+- **The floor's mist is not in the SVG any more.** The two floor bands, the
+  front veil and the Endless pit's glow are HTML boxes in `.gh-mist-layer`
+  (`GatehouseScene.MistLayerBand`), slid by a transform, so a frame of them
+  is a compositor move, not a repaint of the lower third of the scene. They
+  are placed in scene units with container query units (`--u` = one scene
+  unit, the SVG's "xMidYMax meet"); the mask is the SVG's `#ghb-floormask` as
+  a CSS radial gradient. Same textures, positions, speeds and phase: frozen
+  screenshots before and after match at 375x812 and 1024x768. Where `cqw` is
+  not supported (`LAYERED` false) the old in-SVG bands still draw.
+- **The mist behind the gate's bars stays in the SVG** (it is between the
+  gate's layers) and moves 10 times a second (`steps()`, `MIST_STEPS_PER_SEC`)
+  instead of every frame. It drifts under a pixel per step. Keep the rate at
+  10: the bands' delays are tenths of a second, so they step on the same
+  frames.
+- **The pager's page is a ref, not state** (`AppShell.showPage`). It flips
+  halfway through every slide; as state it re-rendered all three screens
+  right then. The tab bar and the wallet cluster are updated by class.
+
+None of this is measured on a phone. What still repaints every frame on Home
+is small: the flames, sparks, dust motes, banner sway and glows.

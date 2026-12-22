@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { getSettings, updateSettings, type GameSettings } from "@/state/settings";
 import { resetSave } from "@/state/persistence";
+import { useGameState } from "@/state/GameStateContext";
+import { REPLAYABLE_GUIDES } from "@/meta/guides";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
 
@@ -15,6 +17,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
   useEffect(() => () => clearTimeout(disarmTimer.current), []);
 
   const set = (patch: Partial<GameSettings>) => setS(updateSettings(patch));
+  const { save, replayGuide } = useGameState();
 
   return (
     <div className="detail-overlay" onClick={close}>
@@ -102,6 +105,39 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               onChange={(e) => { playSfx("uiSelect"); set({ pixelArt: e.target.checked }); }}
             />
           </label>
+
+          {/* New-player guides: replay any of them. A replay shows the guide
+              again the next time its place is opened; it never re-gives a gift. */}
+          <div className="settings-section">Guides</div>
+          <details className="settings-guides">
+            <summary>Replay a guide</summary>
+            <p className="settings-guides-note">
+              A guide plays the next time you open its place.
+            </p>
+            {REPLAYABLE_GUIDES.map((g) => {
+              const seen = save.guides.seen.includes(g.id);
+              return (
+                <div className="settings-row" key={g.id}>
+                  <span className="settings-label">{g.title}</span>
+                  <button
+                    type="button"
+                    className="settings-guide-btn"
+                    disabled={!seen}
+                    onClick={() => { playSfx("uiSelect"); replayGuide(g.id); }}
+                  >
+                    {seen ? "Replay" : "Ready"}
+                  </button>
+                </div>
+              );
+            })}
+            <button
+              type="button"
+              className="settings-guide-btn settings-guides-all"
+              onClick={() => { playSfx("uiSelect"); replayGuide("all"); }}
+            >
+              Replay all
+            </button>
+          </details>
 
           <div className="settings-section danger">Danger</div>
           <button

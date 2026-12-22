@@ -55,6 +55,14 @@ import {
 } from "@/meta/questCycles";
 import { resolvePendingPick } from "@/meta/rewards";
 import {
+  freshGuides,
+  withBattlePlayed,
+  withForgeGift,
+  withGuideReplay,
+  withGuidesSeen,
+  withWelcomeQuest,
+} from "@/meta/guides";
+import {
   questForUnlock,
   QUEST_LOCKED_UNITS,
   DUNGEON_IDS,
@@ -102,6 +110,9 @@ export interface DevCheats {
   grantAllItems: () => void;
   /** Wipe back to a brand-new account (to retest the first-run flow). */
   resetSave: () => void;
+  /** Forget every guide and re-arm the three gifts, keeping the rest of the
+   *  save (to retest the new-player guides on a played account). */
+  resetGuides: () => void;
 }
 
 interface GameStateValue {
@@ -200,6 +211,20 @@ interface GameStateValue {
   respecTalents: () => void;
   /** Equip a commander spell (or null for none). No-op unless unlocked. */
   setEquippedSpell: (spellId: SpellId | null) => void;
+  /** New-player guides (meta/guides): mark introductions / guides / dungeon
+   *  cards as seen. Ids already seen (or unknown) are ignored. */
+  markGuidesSeen: (ids: readonly string[]) => void;
+  /** The player came back to Home from a battle — paces the introductions. */
+  noteBattlePlayed: () => void;
+  /** Settings → Guides: play a guide (or "all") again on the next visit.
+   *  Never re-arms a gift. */
+  replayGuide: (id: string) => void;
+  /** The quest board guide's gift: pin Grubbins' finished welcome quest.
+   *  No-op once given. */
+  grantWelcomeQuest: () => void;
+  /** The Forge guide's gift: two copies of `lineId` at Rare ★ whose merge is
+   *  free. The caller rolls the line. No-op once given. */
+  grantForgeGift: (lineId: string) => void;
   /** Local-only playtest cheats — `undefined` in production builds, so the live
    *  site never exposes them (see DevCheats + the DevPanel mount gate). */
   dev?: DevCheats;
@@ -318,6 +343,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         loadouts: folded.loadouts,
         gold: folded.gold,
         soulShards: folded.soulShards,
+        // The guides' free first forge is spent by this merge.
+        guides:
+          s.guides.forgeGift === key
+            ? { ...s.guides, forgeGift: null }
+            : s.guides,
       };
     });
 
@@ -412,6 +442,31 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         : s
     );
 
+  // ---- new-player guides — folds live in meta/guides (pure, StrictMode-
+  // safe: each is a no-op from the already-applied state, except the battle
+  // counter, which its caller fires from an event handler, never a render).
+  // useCallback because GuideLayer keeps these in effect dependencies.
+  const markGuidesSeen = useCallback(
+    (ids: readonly string[]) => setSave((s) => withGuidesSeen(s, ids)),
+    []
+  );
+  const noteBattlePlayed = useCallback(
+    () => setSave((s) => withBattlePlayed(s)),
+    []
+  );
+  const replayGuide = useCallback(
+    (id: string) => setSave((s) => withGuideReplay(s, id)),
+    []
+  );
+  const grantWelcomeQuest = useCallback(
+    () => setSave((s) => withWelcomeQuest(s)),
+    []
+  );
+  const grantForgeGift = useCallback(
+    (lineId: string) => setSave((s) => withForgeGift(s, lineId)),
+    []
+  );
+
   // ---- dev cheats (LOCAL ONLY) — the entire object is undefined in production.
   // `import.meta.env.DEV` is statically `false` in `vite build`, so this ternary
   // folds to `undefined`, the closures below are dropped, and DevPanel (mounted
@@ -463,6 +518,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
             return { ...s, items };
           }),
         resetSave: () => setSave(() => structuredClone(DEFAULT_SAVE)),
+        resetGuides: () =>
+          setSave((s) => ({ ...s, guides: freshGuides() })),
       }
     : undefined;
 
@@ -502,6 +559,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         spendTalentPoint,
         respecTalents,
         setEquippedSpell,
+        markGuidesSeen,
+        noteBattlePlayed,
+        replayGuide,
+        grantWelcomeQuest,
+        grantForgeGift,
         dev,
       }}
     >

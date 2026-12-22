@@ -15,6 +15,8 @@ import { useGameState } from "@/state/GameStateContext";
 import {
   boardCtx,
   describeQuest,
+  WELCOME_QUEST_ID,
+  WELCOME_QUEST_TITLE,
   questLocation,
   normalizeQuestBoard,
   refreshCost,
@@ -367,7 +369,9 @@ export function QuestBoardSheet({ onClose }: Props) {
                   >
                     <div className="quest-card-top">
                       <span className="quest-card-title">
-                        {KIND_TITLE[q.kind]}
+                        {q.id === WELCOME_QUEST_ID
+                          ? WELCOME_QUEST_TITLE
+                          : KIND_TITLE[q.kind]}
                       </span>
                       <span className={`quest-stamp ${q.difficulty}`}>
                         {done ? "COMPLETE" : DIFFICULTY_LABEL[q.difficulty]}

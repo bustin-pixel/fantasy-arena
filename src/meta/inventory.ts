@@ -27,6 +27,10 @@ export interface InventorySlice {
   loadouts: ItemLoadouts;
   gold: number;
   soulShards: number;
+  /** The new-player guides' free first forge: the key whose next merge costs
+   *  nothing (meta/guides). Optional so plain slices and tests need not carry
+   *  it; PlayerSave does. */
+  guides?: { forgeGift: string | null };
 }
 
 /** How many loadout slots reference `key` across all units. */
@@ -61,6 +65,17 @@ export function mergeCost(
   return { gold: fees.gold[p.star - 1], shards: fees.shards[p.star - 1] };
 }
 
+/** The fee THIS player pays to merge two `key` copies: the listed fee, or
+ *  nothing for the pair the smith gave away (the free first forge). */
+export function mergeCostFor(
+  slice: InventorySlice,
+  key: ItemKey
+): { gold: number; shards: number } | null {
+  const cost = mergeCost(key);
+  if (!cost) return null;
+  return slice.guides?.forgeGift === key ? { gold: 0, shards: 0 } : cost;
+}
+
 export type CombineBlock = "invalid" | "capped" | "copies" | "gold" | "shards";
 
 /** Whether a merge of two `key` copies can proceed right now. */
@@ -72,7 +87,7 @@ export function canCombine(
   if (!p) return { ok: false, reason: "invalid" };
   if (nextItemKey(key) == null) return { ok: false, reason: "capped" };
   if ((slice.items[key] ?? 0) < 2) return { ok: false, reason: "copies" };
-  const cost = mergeCost(key)!;
+  const cost = mergeCostFor(slice, key)!;
   if (slice.gold < cost.gold) return { ok: false, reason: "gold" };
   if (slice.soulShards < cost.shards) return { ok: false, reason: "shards" };
   return { ok: true };
@@ -104,14 +119,16 @@ const slotOf = (key: ItemKey): ItemSlot | null =>
  *  orphaned unit (sorted defId) gets the RESULT in the same slot ("the merged
  *  result stays equipped"), further orphans have the slot cleared. Pure:
  *  returns a NEW slice, or the input slice unchanged when the merge can't
- *  proceed (the purchaseUnit no-op pattern). */
+ *  proceed (the purchaseUnit no-op pattern). The returned slice carries only
+ *  the four inventory fields: a caller that spent the free first forge
+ *  (`slice.guides.forgeGift === key`) clears it itself (GameStateContext). */
 export function combineFold(
   slice: InventorySlice,
   key: ItemKey
 ): InventorySlice {
   if (!canCombine(slice, key).ok) return slice;
   const result = nextItemKey(key)!;
-  const cost = mergeCost(key)!;
+  const cost = mergeCostFor(slice, key)!;
 
   const items = { ...slice.items };
   items[key] = (items[key] ?? 0) - 2;

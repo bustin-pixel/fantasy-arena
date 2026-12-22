@@ -37,6 +37,9 @@ function Hot({ k, dim, children }: { k: HotKey; dim?: boolean; children: ReactNo
   return <g className={cls}>{children}</g>;
 }
 
+/** How often the mist behind the gate's bars moves (see MistBand). */
+const MIST_STEPS_PER_SEC = 10;
+
 /** One drifting band of mist: a 2-period texture slid by one period, forever.
  *  `wide` repeats it (whole periods, so the phase is unchanged) to cover the
  *  floor past the scene's edges. */
@@ -68,6 +71,12 @@ function MistBand({
     ["--tile" as string]: `${dir > 0 ? tile : -tile}px`,
     animationDuration: `${dur}s`,
     animationDelay: `-${(dur * 0.37).toFixed(1)}s`,
+    // The mist behind the gate's bars stays in the SVG, where every move of
+    // it repaints the gate. It drifts well under a pixel a frame, so it moves
+    // ten times a second instead of sixty: the same drift to the eye, a sixth
+    // of the repaints. Ten a second because the delays above are tenths of a
+    // second, which keeps every band stepping on the same frames.
+    ...(wide ? null : { animationTimingFunction: `steps(${Math.round(dur * MIST_STEPS_PER_SEC)})` }),
   } as CSSProperties;
   return (
     <g opacity={op}>
@@ -86,6 +95,45 @@ function MistBand({
       </g>
     </g>
   );
+}
+
+/** Whether the floor's mist can be drawn as layers of its own (container
+ *  query units place them on the scene). Where it can't, it stays in the SVG. */
+const LAYERED =
+  typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("width", "1cqw");
+
+/** A band of mist as a layer of its own: the same texture, place, drift and
+ *  phase as MistBand, but an HTML box slid by a transform, so the phone
+ *  moves a picture it has already drawn instead of repainting the scene under
+ *  it every frame. Lives in a .gh-mist-layer (styles.css maps scene units). */
+function MistLayerBand({
+  url,
+  y,
+  tile,
+  h,
+  dur,
+  dir,
+  op,
+}: {
+  url: string;
+  y: number;
+  tile: number;
+  h: number;
+  dur: number;
+  dir: 1 | -1;
+  op: number;
+}) {
+  const style = {
+    ["--t" as string]: tile,
+    ["--y" as string]: y,
+    ["--h" as string]: h,
+    ["--dir" as string]: dir,
+    backgroundImage: `url(${url})`,
+    opacity: op,
+    animationDuration: `${dur}s`,
+    animationDelay: `-${(dur * 0.37).toFixed(1)}s`,
+  } as CSSProperties;
+  return <div className={`gh-mist gh-mist-band${dir > 0 ? " fwd" : ""}`} style={style} />;
 }
 
 function Floor() {
@@ -137,6 +185,7 @@ export function GatehouseBack() {
     </>
   );
   return (
+    <>
     <svg className="gatehouse-svg" viewBox={GH_VIEWBOX} preserveAspectRatio={GH_ASPECT} aria-hidden="true">
       <PropDefs p={p} />
       <defs>
@@ -178,13 +227,13 @@ export function GatehouseBack() {
       </g>
 
       {/* Mist spilling out across the flagstones, thickest at the gate mouth. */}
-      {mist && (
+      {mist && !LAYERED && (
         <g className="gh-mist-in" mask="url(#ghb-floormask)">
           <MistBand url={mist[2]} x={0} y={486} tile={560} h={160} dur={47} dir={-1} op={0.9} wide />
           <MistBand url={mist[3]} x={0} y={520} tile={700} h={142} dur={31} dir={1} op={0.72} wide />
         </g>
       )}
-      {st.endlessUnlocked && (
+      {st.endlessUnlocked && !LAYERED && (
         <ellipse className="gh-pulse" cx="180" cy="614" rx="84" ry="30" fill="url(#ghb-vmist)" />
       )}
 
@@ -216,6 +265,21 @@ export function GatehouseBack() {
         <Label x={317} y={337} text="Arena" />
       </Hot>
     </svg>
+    {/* The floor's mist and the pit's glow, as layers over the art. Nothing
+        drawn after them in the SVG reaches this low (the sign, the board and
+        the banner all end above y = 345), so the stacking is unchanged. */}
+    {LAYERED && (
+      <div className="gh-mist-layer">
+        {mist && (
+          <div className="gh-mist-floor gh-mist-in">
+            <MistLayerBand url={mist[2]} y={486} tile={560} h={160} dur={47} dir={-1} op={0.9} />
+            <MistLayerBand url={mist[3]} y={520} tile={700} h={142} dur={31} dir={1} op={0.72} />
+          </div>
+        )}
+        {st.endlessUnlocked && <div className="gh-pulse gh-pulse-layer" />}
+      </div>
+    )}
+    </>
   );
 }
 
@@ -236,6 +300,7 @@ export function GatehouseFront() {
       ? `Best: Wave ${st.bestWave}`
       : undefined;
   return (
+    <>
     <svg className="gatehouse-svg" viewBox={GH_VIEWBOX} preserveAspectRatio={GH_ASPECT} aria-hidden="true">
       <PropDefs p={p} />
 
@@ -261,7 +326,7 @@ export function GatehouseFront() {
       </Hot>
 
       {/* A thin veil in front of the stall, forge and pit. */}
-      {mist && (
+      {mist && !LAYERED && (
         <g opacity=".3">
           <g className="gh-mist-in">
             <MistBand url={mist[3]} x={0} y={586} tile={780} h={76} dur={55} dir={-1} op={1} wide />
@@ -288,5 +353,16 @@ export function GatehouseFront() {
         ))
       )}
     </svg>
+    {/* The veil, as a layer (the dust above never drifts this low). */}
+    {LAYERED && mist && (
+      <div className="gh-mist-layer">
+        <div className="gh-mist-in">
+          <div className="gh-mist-veil">
+            <MistLayerBand url={mist[3]} y={586} tile={780} h={76} dur={55} dir={-1} op={1} />
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }

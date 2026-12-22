@@ -167,3 +167,18 @@ export function assignOmens(
   }
   return arrows;
 }
+
+/** A new player's first choice of path (meta/guides.firstPathsOwed): one arrow
+ *  of each kind, honestly signed — the safe road, a cursed floor, and a
+ *  treasure ROOM — so the three signs are all met at once. Which arrow holds
+ *  which is still seeded. Never a rare quarry: nothing here may lie. */
+export function showcaseOmens(seed: number): Record<OmenDir, OmenArrow> {
+  const rng = new RNG((seed ^ OMEN_SALT) >>> 0);
+  const [up, left, right] = rng.shuffle<EncounterKind>([
+    "normal",
+    "cursed",
+    "treasure_room",
+  ]);
+  const shown = (kind: EncounterKind): OmenArrow => ({ kind, omen: omenFor(kind) });
+  return { up: shown(up), left: shown(left), right: shown(right) };
+}
