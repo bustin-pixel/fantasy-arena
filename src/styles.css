@@ -7325,3 +7325,258 @@ body.modal-open .pager-nav {
   opacity: 0;
   animation: gh-mote linear infinite;
 }
+
+/* ==========================================================================
+   New-player guides (components/guide) — the Spotlight look.
+   One fixed layer above every sheet (the highest elsewhere is 60). The layer
+   itself never takes a tap: only its blockers and the card do.
+   Arrow bounce and ring glow are plain CSS animations, so the global
+   prefers-reduced-motion rule above switches them off.
+   ========================================================================== */
+.guide-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+}
+/* While a guide is up the pager cannot be swiped out from under it. */
+body.guide-on .pager {
+  overflow-x: hidden;
+}
+/* Transparent tap-blockers: one over everything, or four around the hole of a
+   try-it step so the ringed control takes the player's own tap. */
+.guide-block {
+  position: fixed;
+  pointer-events: auto;
+  touch-action: none;
+}
+.guide-block.full {
+  inset: 0;
+}
+/* The dim, when a step has no control to light. */
+.guide-veil {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 4, 9, 0.5);
+}
+/* The lit control: everything outside this box is dimmed by its shadow. */
+.guide-hole {
+  position: fixed;
+  border-radius: 14px;
+  box-shadow: 0 0 0 4000px rgba(6, 4, 9, 0.56);
+}
+.guide-ring {
+  position: fixed;
+  border-radius: 14px;
+  border: 2px solid var(--gold);
+  animation: guide-glow 1.5s ease-in-out infinite;
+}
+@keyframes guide-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 rgba(245, 179, 1, 0),
+      0 0 16px rgba(245, 179, 1, 0.55);
+  }
+  50% {
+    box-shadow:
+      0 0 0 5px rgba(245, 179, 1, 0.16),
+      0 0 26px rgba(245, 179, 1, 0.8);
+  }
+}
+.guide-card {
+  position: fixed;
+  left: 12px;
+  top: 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  pointer-events: auto;
+  background: linear-gradient(180deg, #35271b 0%, #221810 55%, #160e08 100%);
+  color: var(--parchment);
+  border: 2px solid var(--gold-soft);
+  border-radius: 12px;
+  box-shadow:
+    inset 0 1px 0 rgba(236, 227, 207, 0.16),
+    0 10px 22px rgba(0, 0, 0, 0.7);
+  font-size: 13px;
+  line-height: 1.35;
+  animation: guide-card-in 0.26s ease-out both;
+}
+.guide-card.passive {
+  pointer-events: none;
+}
+@keyframes guide-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.guide-card-top {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.guide-medal {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 35% 30%, #3b2c1f, #120c07 75%);
+  border: 2px solid var(--gold-soft);
+}
+.guide-text {
+  min-width: 0;
+}
+.guide-text b {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: 1.14em;
+  letter-spacing: 0.01em;
+}
+.guide-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--gold-soft);
+}
+.guide-spacer {
+  flex: 1;
+}
+.guide-dots {
+  display: flex;
+  gap: 4px;
+}
+.guide-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.28;
+}
+.guide-dots i.on {
+  opacity: 1;
+}
+.guide-try {
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.guide-next {
+  background: linear-gradient(180deg, #ffd45a, #e09b06);
+  color: #1a140d;
+  border: 1px solid #7a5206;
+  border-radius: 8px;
+  padding: 5px 16px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+/* The dungeon's path signs, one line each under the card's text. */
+.guide-omens {
+  display: grid;
+  gap: 5px;
+  margin-top: 7px;
+}
+.guide-omen {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.guide-omen-glyph {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  font-size: 18px;
+}
+/* The dungeon's rings and arrows are placed (and shown) every frame by
+   DelveGuide; until then they are not drawn at all. */
+.guide-layer[data-kind="delve"] .guide-ring,
+.guide-layer[data-kind="delve"] .guide-arrow {
+  display: none;
+}
+/* The big arrow over a reward chest (every chest, for every player). */
+.guide-arrow {
+  position: fixed;
+  width: 42px;
+  height: 45px;
+  animation: guide-arrow-bob 0.9s ease-in-out infinite;
+  filter: drop-shadow(0 0 6px rgba(245, 179, 1, 0.9))
+    drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
+}
+.guide-arrow.up {
+  animation-name: guide-arrow-bob-up;
+}
+.guide-arrow.up svg {
+  transform: rotate(180deg);
+}
+@keyframes guide-arrow-bob {
+  0%,
+  100% {
+    transform: translateY(-7px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+}
+@keyframes guide-arrow-bob-up {
+  0%,
+  100% {
+    transform: translateY(7px);
+  }
+  50% {
+    transform: translateY(0);
+  }
+}
+/* Grubbins' gift at the stall: the listed price struck through, then FREE. */
+.shop-price-was {
+  opacity: 0.6;
+}
+.shop-price-free {
+  color: #9be37a;
+  letter-spacing: 0.04em;
+}
+/* Settings → Guides: the replay list, folded away until asked for. */
+.settings-guides > summary {
+  cursor: pointer;
+  padding: 6px 0;
+  color: var(--parchment);
+}
+.settings-guides-note {
+  margin: 2px 0 6px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+.settings-guide-btn {
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 0.74rem;
+  color: var(--gold);
+  background: transparent;
+  border: 1px solid #57432c;
+  border-radius: 9px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.settings-guide-btn:disabled {
+  color: #8d8577;
+  border-color: transparent;
+  cursor: default;
+}
+.settings-guides-all {
+  margin-top: 8px;
+  width: 100%;
+}

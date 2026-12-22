@@ -5,6 +5,7 @@ import { BattleScreen } from "@/screens/BattleScreen";
 import { ShopScreen } from "@/screens/ShopScreen";
 import { BlacksmithScreen } from "@/screens/BlacksmithScreen";
 import { DevPanel } from "@/components/DevPanel";
+import { GuideLayer } from "@/components/guide/GuideLayer";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { pickDungeonTrack, setMusicTrack } from "@/audio/music";
 import type { BattleMode } from "@/hooks/useBattleEngine";
@@ -23,7 +24,7 @@ function Shell() {
   // bouncing back to the atlas. Null outside a dungeon (arena/endless). The floor
   // number is hidden from the player; it only drives scaling.
   const [run, setRun] = useState<DungeonRun | null>(null);
-  const { save } = useGameState();
+  const { save, noteBattlePlayed } = useGameState();
   // Snapshot the deck at battle start so mid-battle edits can't mutate it.
   const [activeDeck, setActiveDeck] = useState<string[]>([]);
   // After a dungeon is CLEARED (boss defeated), open the atlas world map on
@@ -65,7 +66,10 @@ function Shell() {
     setView("battle");
   };
 
+  // Every return to Home from a battle (any mode, any result) counts once for
+  // the new-player guides' pacing: one introduction per battle (meta/guides).
   const leaveBattle = () => {
+    noteBattlePlayed();
     setRun(null);
     setView("shell");
   };
@@ -111,6 +115,7 @@ function Shell() {
               )
             }
             onDungeonCleared={() => {
+              noteBattlePlayed();
               setRun(null);
               setOpenAtlasWorld(true);
               setView("shell");
@@ -142,6 +147,9 @@ function Shell() {
           onAtlasConsumed={() => setOpenAtlasWorld(false)}
         />
       )}
+      {/* New-player guides: one layer over every view, so it survives the
+          shell / battle / shop / forge swaps (components/guide/GuideLayer). */}
+      <GuideLayer />
       {/* Local-only cheats. `import.meta.env.DEV` is a literal `false` in the
           production build, so this branch (and DevPanel) is dropped from the
           deployed bundle — it exists only while running `npm run dev`. */}

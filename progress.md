@@ -473,9 +473,20 @@ verified). ~24 units' clip generation remains — a multi-hour serial-GPU grind.
 *(The earlier 8-direction and PAINTED-sprite directions are both superseded. Their
 mockups/scripts remain on disk; learnings in the memories.)*
 
-### Beginner tutorial / onboarding (planned)
-Resurface first-run guidance (e.g. the in-battle "tap to deploy" hint we removed) only
-for new players.
+### New-player guides (built on `feature/new-player-guides`, save v20)
+Grubbins teaches the menus and systems: a locked first launch (Welcome → gate →
+The Depths → Enter Dungeon), then one introduction per battle and a short guide
+inside each place (Collection, Quest board, Shop, Gear, Forge, Compendium and its
+books, War Table, unit details, the atlas, the anvil), plus between-floor cards in
+a dungeon and an arrow over every reward chest. Three gifts: a free quest claim, a
+free first shop piece, a free first forge. No Skip. Existing saves see nothing
+unless they replay from Settings → Guides. Invariants and "adding a guide" are in
+NOTES §12; the looks that were not picked are in `docs/guides-mockups.md`.
+
+Not done, by choice: a battle tutorial (the first fight is the real floor 1), and
+the "growing hub" (features hidden until earned; spec in
+`docs/hub-place-mockups.md`). Small wording cleanup still open: the unit panel
+says "deck" ("4/4 in deck") where the Collection says "warband".
 
 ---
 

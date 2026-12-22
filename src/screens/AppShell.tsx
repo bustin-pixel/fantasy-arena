@@ -119,6 +119,9 @@ export function AppShell({
   // --- Desktop click-and-drag to swipe. Touch/pen keep native scroll-snap. ---
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse") return; // touch/pen: let native scroll handle it
+    // A new-player guide is up: the page must not be dragged out from under
+    // it (GuideLayer sets the class; styles.css stops the touch scroll).
+    if (document.body.classList.contains("guide-on")) return;
     const d = drag.current;
     d.moved = false;
     d.active = false;

@@ -1070,6 +1070,74 @@ that it adds NO save state:
 
 Specs: `meta/__tests__/blacksmith.test.ts`.
 
+### 12. New-player guides (save v20) — a layer over the game, not in it
+
+Grubbins teaches the menus. Nothing is locked or hidden except the first
+launch; the guides only explain. The whole thing sits OUTSIDE the screens:
+
+- **Rules are pure and tested** — `meta/guides.ts` holds every card's wording
+  (`INTROS`, `GUIDES`, `DELVE_TEXT`), which one is next (`nextIntro`,
+  `nextGuide`), the walk through a guide (`guideStep`, a small state
+  machine) and the save folds. Specs: `meta/__tests__/guides.test.ts`.
+- **`components/guide/GuideLayer.tsx`** is mounted once in `App.tsx` and
+  portalled to `document.body`. It finds controls by CSS selector and watches
+  the page on a 100ms tick, so no screen reports its state to it. A guide
+  dims the screen and blocks taps except through the hole over a "try it"
+  control (the player's real tap does the real thing). An introduction on
+  Home never blocks.
+- **`components/guide/DelveGuide.tsx`** (inside `BattleScreen`) draws the
+  between-floor cards and the arrow over every reward chest. The arrow keys
+  off `outroStage === "chest"` + `outroChestPoints()`, never the result
+  card, so the boss's chest and a treasure room's three are covered. The
+  arrow is for every player, always; it is not tied to `guides.seen`.
+
+**Pacing invariants (do not break):**
+
+- One introduction per return to Home from a battle (`guides.battles` vs
+  `guides.introAt`), each only when its `ready(save)` holds, earliest first.
+  Putting a card away never uses it up; only opening the place does.
+- One guide per visit to a place (`PLACES`); a book, the unit panel and the
+  dungeon are their own places.
+- **No Skip, and never a trap.** A try-it step whose control is missing
+  becomes a Next button; a tap that leads nowhere is forgiven once, then the
+  guide moves on; if the place closes under a guide it is dropped unseen.
+- No card during a fight. Cards never cost the player anything.
+- Saves from before v20 start with every guide seen and no gifts
+  (`veteranGuides`). Settings → Guides replays any of them; a replay never
+  re-gives a gift.
+
+**The three gifts** (each once per save, `guides.gifts` = still owed):
+
+| Gift | Where the rule lives |
+|---|---|
+| A pinned, already-complete quest (`q:welcome`) | `withWelcomeQuest`; `meta/quests.ts` keeps it out of the three-quest limit |
+| The first shop piece is free | `shopPriceFor` / `applyShopPurchase` in `meta/shop.ts` |
+| Two copies of a random basic Rare ★ piece and a free merge | `withForgeGift`; `mergeCostFor` in `meta/inventory.ts` waives the fee for that one key (`guides.forgeGift`) |
+
+**Adding a guide:**
+
+1. Add a `GuideDef` to `GUIDES` in `meta/guides.ts`: `id`, `title`,
+   `place`, `root` (the selector that means "this place is open") and one to
+   five `steps`. Text is plain with `<b>` only, 190 characters at most (the
+   spec checks both). `GUIDES` is in START order: when several roots are on
+   screen the first one plays, so put deeper guides before their parent.
+2. A step's `anchor` is a selector for the control to ring; `tap: true`
+   makes it a try-it step. Prefer an existing class; add a `data-guide`
+   attribute only when nothing stable exists. `pre` clicks something first
+   (close a sheet, turn a tab); `fallback` is ringed when the anchor is not
+   there; `wait` is how long a try-it tap may take to show the next control.
+3. If Grubbins should point the way from Home, add an `IntroDef` to
+   `INTROS` with a `ready(save)` and set the guide's `intro` to its id.
+4. Add the id to `REPLAY_ORDER` so Settings lists it in a sensible place.
+5. Walk it in the browser on a new save (DevPanel → "Reset guides (and
+   gifts)"). **Selectors are the fragile part**: renaming a class a guide
+   points at silently turns that step into a card with no ring, so grep
+   `meta/guides.ts` when renaming UI classes.
+
+Dev note: editing `meta/guides.ts` while the dev server is running can
+hot-swap the game-state module and log "useGameState must be used within
+GameStateProvider" once. Reload the page; it is not a real error.
+
 ---
 
 ## Architecture reminders (the good patterns to preserve)

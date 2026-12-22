@@ -7,6 +7,7 @@ import { BattleUnitTip } from "@/components/BattleUnitTip";
 import { BoonPickOverlay, rarityColor } from "@/components/BoonPickOverlay";
 import { CardTray } from "@/components/CardTray";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
+import { DelveGuide } from "@/components/guide/DelveGuide";
 import { FloorLootReveal } from "@/components/FloorLootReveal";
 import { prefersReducedMotion } from "@/utils/motion";
 import {
@@ -934,6 +935,24 @@ export function BattleScreen({
           </div>
         </div>
       )}
+
+      {/* The new-player guides' between-floor cards, and the arrow over every
+          reward chest (components/guide/DelveGuide). Never during a fight. */}
+      <DelveGuide
+        active={mode === "depths"}
+        stage={outroStage}
+        canContinue={
+          showResult &&
+          mode === "depths" &&
+          ui.phase === "victory" &&
+          !isBoss &&
+          onContinueDeeper != null
+        }
+        nextIsBoss={nextIsBoss}
+        omens={omens}
+        chestPoints={outroChestPoints}
+        canvasRef={canvasRef}
+      />
     </div>
   );
 }

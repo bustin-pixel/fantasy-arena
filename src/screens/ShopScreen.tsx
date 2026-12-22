@@ -23,6 +23,7 @@ import {
   dayIndexLocal,
   normalizeShopDay,
   rollDailyStock,
+  shopPriceFor,
 } from "@/meta/shop";
 import {
   SHOP_PREMIUM_PACKS,
@@ -86,6 +87,8 @@ export function ShopScreen({ onExit }: Props) {
   // Today's shelf, derived exactly like the purchase fold derives it.
   const todayIdx = dayIndexLocal();
   const shopView = normalizeShopDay(save.shop, todayIdx);
+  // The new-player guides' gift: the first piece off the shelf costs nothing.
+  const firstFree = save.guides.gifts.shop;
   const stock = useMemo(
     () => rollDailyStock(todayIdx, shopView.rerolls),
     [todayIdx, shopView.rerolls]
@@ -187,7 +190,7 @@ export function ShopScreen({ onExit }: Props) {
       say("soldOut");
       return;
     }
-    if (save.gold < offer.price) {
+    if (save.gold < shopPriceFor(save, offer)) {
       playSfx("uiDeny");
       say("broke");
       return;
@@ -279,7 +282,8 @@ export function ShopScreen({ onExit }: Props) {
             const sold = shopView.bought.includes(offer.slotIdx);
             const key = makeItemKey(offer.lineId, offer.quality, 1);
             const line = ITEM_LINES[offer.lineId];
-            const cant = !sold && save.gold < offer.price;
+            const price = shopPriceFor(save, offer);
+            const cant = !sold && save.gold < price;
             const qColor = RARITIES[offer.quality].color;
             return (
               <button
@@ -293,7 +297,9 @@ export function ShopScreen({ onExit }: Props) {
                 aria-label={
                   sold
                     ? `${line.name} — sold (tap to view)`
-                    : `View ${line.name} — ${offer.price} gold`
+                    : firstFree
+                      ? `View ${line.name} — free, your first piece`
+                      : `View ${line.name} — ${offer.price} gold`
                 }
               >
                 <ItemIcon itemKey={key} size={38} hideStars />
@@ -302,7 +308,18 @@ export function ShopScreen({ onExit }: Props) {
                   {offer.quality} {offer.slot}
                 </span>
                 <span className={`shop-card-price${cant ? " cant" : ""}`}>
-                  <GameIcon name="gold" /> {offer.price}
+                  {firstFree && !sold ? (
+                    // Grubbins' gift (the new-player guides): the listed price
+                    // stays readable, struck through, so "sold for gold" holds.
+                    <>
+                      <s className="shop-price-was">{offer.price}</s>{" "}
+                      <b className="shop-price-free">FREE</b>
+                    </>
+                  ) : (
+                    <>
+                      <GameIcon name="gold" /> {offer.price}
+                    </>
+                  )}
                 </span>
                 {sold && <span className="shop-sold-stamp">SOLD</span>}
               </button>
@@ -320,7 +337,7 @@ export function ShopScreen({ onExit }: Props) {
             const key = makeItemKey(offer.lineId, offer.quality, 1);
             const rarity = RARITIES[offer.quality];
             const sold = shopView.bought.includes(offer.slotIdx);
-            const cant = save.gold < offer.price;
+            const cant = save.gold < shopPriceFor(save, offer);
             const owned = save.items[key] ?? 0;
             const holders = Object.keys(save.loadouts).filter((id) => {
               const l = save.loadouts[id];
@@ -385,9 +402,13 @@ export function ShopScreen({ onExit }: Props) {
                       {sold ? (
                         "SOLD"
                       ) : (
-                        <>
-                          Buy — <GameIcon name="gold" /> {offer.price}
-                        </>
+                        firstFree ? (
+                          "Take it (free)"
+                        ) : (
+                          <>
+                            Buy — <GameIcon name="gold" /> {offer.price}
+                          </>
+                        )
                       )}
                     </button>
                   </div>

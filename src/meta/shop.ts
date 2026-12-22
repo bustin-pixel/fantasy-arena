@@ -119,10 +119,24 @@ export interface ShopSaveSlice {
   gold: number;
   items: Record<string, number>;
   shop: ShopState;
+  /** The new-player guides' shop gift: while `gifts.shop` is owed the next
+   *  purchase costs nothing (meta/guides). Optional so plain slices and tests
+   *  need not carry it; PlayerSave does. */
+  guides?: { gifts: { shop: boolean } };
+}
+
+/** What this player pays for an offer: its price, or nothing while the first
+ *  piece is still on Grubbins (any piece on the shelf, an Epic included). */
+export function shopPriceFor(
+  save: Pick<ShopSaveSlice, "guides">,
+  offer: Pick<ShopSlotOffer, "price">
+): number {
+  return save.guides?.gifts.shop === true ? 0 : offer.price;
 }
 
 /** Buy one shelf slot: normalize day → re-derive stock → gate (valid slot,
- *  unbought, affordable) → deduct gold, grant the item at 1★, mark bought.
+ *  unbought, affordable) → deduct gold (nothing while the guides' first piece
+ *  is owed), grant the item at 1★, mark bought.
  *  Pure and idempotent-per-state: a StrictMode re-run starts from the already-
  *  bought state and no-ops on the gate. Returns `save` unchanged when blocked. */
 export function applyShopPurchase<S extends ShopSaveSlice>(
@@ -136,13 +150,24 @@ export function applyShopPurchase<S extends ShopSaveSlice>(
   const shop = normalizeShopDay(save.shop, todayIdx);
   if (shop.bought.includes(slotIdx)) return save;
   const offer = rollDailyStock(todayIdx, shop.rerolls)[slotIdx];
-  if (save.gold < offer.price) return save;
+  const price = shopPriceFor(save, offer);
+  if (save.gold < price) return save;
   const key = makeItemKey(offer.lineId, offer.quality, 1);
   return {
     ...save,
-    gold: save.gold - offer.price,
+    gold: save.gold - price,
     items: { ...save.items, [key]: (save.items[key] ?? 0) + 1 },
     shop: { ...shop, bought: [...shop.bought, slotIdx] },
+    // The free first piece is spent by this purchase. A normal purchase in
+    // every other way: the slot is sold and the shelf can no longer re-roll.
+    ...(save.guides?.gifts.shop === true
+      ? {
+          guides: {
+            ...save.guides,
+            gifts: { ...save.guides.gifts, shop: false },
+          },
+        }
+      : {}),
   };
 }
 

@@ -453,6 +453,7 @@ export function HubScreen() {
             <button
               type="button"
               className={`filter-chip${scope === "all" ? " active" : ""}`}
+              data-guide="chip-all"
               aria-pressed={scope === "all"}
               onClick={() => { playSfx("uiTap"); setScope("all"); }}
             >

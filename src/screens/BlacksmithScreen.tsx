@@ -39,7 +39,7 @@ import {
   availableCount,
   canCombine,
   countReferences,
-  mergeCost,
+  mergeCostFor,
   unitsLosingFuel,
 } from "@/meta/inventory";
 import {
@@ -322,6 +322,7 @@ export function BlacksmithScreen({ onExit }: Props) {
                       className={`smith-cell${
                         justForged === key ? " just-forged" : ""
                       }`}
+                      data-key={key}
                       onClick={() => openDetail(key)}
                       aria-label={ITEM_LINES[parseItemKey(key)!.lineId].name}
                     >
@@ -563,7 +564,9 @@ function SmithDetail({
   const p = parseItemKey(itemKey)!;
   const rarity = RARITIES[p.quality];
   const next = nextItemKey(itemKey);
-  const cost = mergeCost(itemKey);
+  // What THIS player pays: nothing for the pair the smith gave away.
+  const cost = mergeCostFor(save, itemKey);
+  const onTheHouse = cost != null && cost.gold === 0 && cost.shards === 0;
   const check = canCombine(save, itemKey);
   const losing = unitsLosingFuel(save, itemKey);
   const free = availableCount(save.items, save.loadouts, itemKey);
@@ -577,7 +580,9 @@ function SmithDetail({
     .sort();
 
   const costLabel: ReactNode = cost ? (
-    cost.shards > 0 ? (
+    onTheHouse ? (
+      "free"
+    ) : cost.shards > 0 ? (
       <>
         <GameIcon name="shard" /> {cost.shards} shards
       </>
