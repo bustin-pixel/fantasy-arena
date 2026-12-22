@@ -365,11 +365,11 @@ knowing:
   (was deckable-only), so the `fallen_seraph` boss revives its fallen MONSTER
   wave-mates (its signature moment) while the player Seraph is unchanged in
   practice. `bossRevamp.test.ts` covers all 10 kits + the trap rider + the rez.
-- **`onSpawn` gotcha**: `WaveController.spawnMonster` does NOT call `kit.onSpawn`
-  (only deploy / summon-flush / endless do). Dungeon boss/rare openers must arm
-  themselves elsewhere (Apex Beast's Pounce uses a `bossPhase` one-shot in
-  `onBeforeAttack`, not `onSpawn`). The Silencer's opening stealth is a
-  pre-existing casualty of this — unrelated to the revamp.
+- **`onSpawn` now runs for monsters too** (fixed 2026-12-22): both
+  `WaveController.spawnMonster` and `EndlessController.spawnMonster` call
+  `kit.onSpawn`, like deploy / summon-flush / pets. Before that the Silencer
+  never stealthed or charged its Killing Spree. (Apex Beast's Pounce still
+  arms itself with a `bossPhase` one-shot in `onBeforeAttack`; that is fine.)
 
 ### 4g. Endless deep retune (2026-07-28) — the sweep baseline
 A playtester reported a hard wall at wave ~40 with "no ramp up after that".
@@ -1369,3 +1369,110 @@ the pager's slide:
 
 None of this is measured on a phone. What still repaints every frame on Home
 is small: the flames, sparks, dust motes, banner sway and glows.
+
+## Settings added 2026-12-22 (Graphics, motion, backup)
+
+All in `state/settings.ts` (own storage key, so a save reset or a restored
+backup never touches them). Two are mirrored as classes on `<html>` by
+`applyRootClasses` for CSS: `gfx-low`, `reduce-motion`.
+
+- **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
+  `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
+  battle canvas (`BattleScreen`), the battlefield PAINTED 30 times a second
+  (`useBattleEngine`; the sim and the sounds keep their pace), 1x Forge and
+  hand-drawn Shop scenes, and `html.gfx-low` rules that hide Home's dust and
+  sparks and the atlas's drifting fx, and stop the mist and torchlight. The
+  pixel Shop scene keeps its resolution (fractional scaling ruins pixel art).
+- **`reduceMotion`** is the device's reduced-motion setting, asked for in the
+  game: `utils/motion.ts` `prefersReducedMotion()` is true for either, and
+  `html.reduce-motion` repeats the global `animation: none` rule. Anything
+  new that moves from JS must keep checking `prefersReducedMotion()`.
+  It must only ever remove MOTION: the between-floor ceremony used to drop
+  the path choice under it (every next floor forced to "normal", so no
+  treasure / cursed / rare-quarry floors). Since 2026-12-22 `hooks/ceremony`
+  skips the chest gather, campfire stroll and walk-off but still shows the
+  exit choice, and a treasure room always opens its hoard.
+- **`screenShake`, `damageNumbers`** are read in `Renderer` only.
+- **`keepAwake`** → `hooks/useWakeLock` in `BattleScreen`. The browser may
+  refuse (it does in the desktop preview pane); the game carries on.
+- **No "Larger text".** Tried as a root font-size bump (112.5%) and removed
+  the same day: it only reaches sizes written in rem, so px sizes, SVG labels
+  and the battle canvas stayed put and the result looked uneven. Doing it
+  properly means sizing those too.
+- **Save backup** (`state/backup.ts`, pure): `FA1:` + base64 of the save JSON.
+  A pasted code goes through `migrateSave`; a newer-version code is refused.
+  The panel writes it and reloads in the same click, because the running game
+  would otherwise write its own save back.
+- **The slow-device offer** (`meta/perfWatch.ts` + `components/PerfOffer`):
+  three 4s windows in a row averaging over 26ms a frame, gaps over 250ms thrown
+  away, and it stops after 3 minutes. Asked once (`lowGfxOffered`), on the hub
+  only. Picking a Graphics level in Settings also settles it.
+- **Build line** at the bottom of Settings: `vite.config.ts` defines
+  `__BUILD_INFO__` (Netlify's `COMMIT_REF`, else `git rev-parse`, and the
+  build date); `utils/buildInfo.ts` formats it.
+
+## Audit fixes 2026-12-22 (invariants to keep)
+
+A full code audit, re-checked by a second set of reviewers with throwaway
+specs, led to these fixes. Each leaves a rule behind:
+
+- **`Unit.baseDamage`** is the spawn-time damage after EVERY bake (level,
+  items, summon bonus, floor / wave scaling). A kit that recomputes `damage`
+  per tick (Berserker Bloodrage, Eclipse Herald Duality) or swaps it (Druid
+  Bear Form, `26 × baseDamage / def.damage`) scales from it, never from
+  `def.damage` — that threw the bake away (a level-30 Berserker hit like
+  level 1). Anything that re-scales `damage` at spawn must refresh
+  `baseDamage` too (`WaveController` / `EndlessController` `spawnMonster`,
+  the summon bonus in `flushSpawns`).
+- **Kit-owned timers use `ctx.cooldownTicks(id)` / `ctx.castTicks(id)`**, the
+  same formula as the engine cast seam (Chrono Amulet × Keen Focus; Swift
+  Incantation). Raw `abilityCooldownTicks` in a kit means the unit's cooldown
+  reduction does nothing (it did for Renew, Rejuvenation, Curse, Terrify,
+  Divine Light, Sanctuary).
+- **DoT / HoT refresh keeps the running tick countdown** (`applyEffect`).
+  Restarting it meant an effect re-applied faster than its interval never
+  ticked — more poisoners dealt less poison.
+- **Each DoT tick is credited to the unit that applied that effect**:
+  `tickEffects` returns the applier uid per tick (the effect may expire on the
+  same tick). Curse and the last tick of a burn / poison used to be credited
+  to the victim.
+- **Undying Will** is armed in `MatchController.deploy` (Endless re-arms per
+  wave). It did nothing in the Arena or a dungeon before.
+- **Slime Knight reform is a `rebirth` spawn** (5th arg of `ctx.spawnUnit`):
+  exempt from the summon cap and the summon stat bonus. In Endless,
+  `warbandUnits` adopts the reformed knight in place of its corpse
+  (`adoptReborn`, a lineage test on `rebornStage`, no defId literal). Two
+  rules ride on that: a death-and-reform still breaks that wave's Momentum
+  (`rebornDeaths`, charged once per corpse), and revives / the Second Chance
+  offer go through `fallen()`, which skips a corpse whose blobs are still on
+  their way home — raising it too would field two knights.
+- **Aegis Knight's 120 cap** limits what banking builds up to; it no longer
+  shrinks a bigger shield an ally gave. (Backlash still spends any shield —
+  left alone, a design call.)
+- **Chest tiers off the ladder** (`legendary`) are never bumped
+  (`bumpChestTier`); a legendary Lucky Coin used to turn the wave-100
+  Reliquary into a wooden chest.
+- **Saves**: `migrateSave` coerces `wins` / `losses` / `gold` to finite
+  numbers; a stored save that cannot be read is copied to
+  `fantasy-arena/save/v1.unreadable` before a fresh one replaces it;
+  `writeSave` returns whether it stored, and Restore will not reload on a
+  failed write; a non-object settings value falls back to defaults.
+- **Battle UI**: ✕ needs a second tap while a fight is live; the canvas reads
+  `changedTouches[0]`; a throw in the rAF loop is handed to the ErrorBoundary.
+- **Audio**: `playStinger(id, true)` brings the interrupted loop back (the
+  forge); `playSfx` drops sounds while a once-running context is stopped.
+
+**Balance moved.** These restore intended numbers, so levelled Berserkers,
+poison / burn builds, cooldown gear on the four casters and the Undying Will
+keystone are all stronger than the game was tuned against, and the Silencer
+and Eclipse Herald now fight as designed. The dungeon dials have NOT been
+re-tuned — re-run `SWEEP=1 npm test -- winrateSweep` before trusting the
+older sweep tables in this file.
+
+**Deliberately not changed** (need a design decision): two tabs overwriting
+each other, clock-set-backwards cycle resets, regen merging by type and the
+120s Mending Aura, lifesteal healing off nominal damage, kit-replaced swings
+skipping procs (Ranger / Warrior / Mystic Archer), same-kind item effects,
+dead units acting in the tick they die, reinforcement pacing, Aegis Backlash,
+Bear Form persisting across Endless waves, once-per-life flags after a
+Resurrection, the Fallen Seraph panel text, the Netlify catch-all + caching.

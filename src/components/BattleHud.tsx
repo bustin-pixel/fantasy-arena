@@ -55,17 +55,33 @@ export function BattleTopBar({
   mode,
   onExit,
 }: Pick<Props, "ui" | "mode" | "onExit">) {
+  // Two-tap leave while the fight is still live (a mis-tap would forfeit the
+  // run); arms for 3 seconds, then relaxes. Once the result is in, one tap.
+  const live = ui.phase === "deployment" || ui.phase === "battle";
+  const [leaveArmed, setLeaveArmed] = useState(false);
+  const disarmTimer = useRef<number>(0);
+  useEffect(() => () => clearTimeout(disarmTimer.current), []);
+  const armed = live && leaveArmed;
   return (
     <div className="hud-topbar">
       {/* Exit and mute live INSIDE the bar so they can never cover the
           Enemy/You counters, whatever the screen width. */}
       <button
         type="button"
-        className="hud-corner-btn"
-        onClick={onExit}
-        aria-label="Leave battle"
+        className={`hud-corner-btn${armed ? " armed" : ""}`}
+        onClick={() => {
+          if (live && !leaveArmed) {
+            playSfx("uiTap");
+            setLeaveArmed(true);
+            clearTimeout(disarmTimer.current);
+            disarmTimer.current = window.setTimeout(() => setLeaveArmed(false), 3000);
+            return;
+          }
+          onExit();
+        }}
+        aria-label={armed ? "Tap again to leave battle" : "Leave battle"}
       >
-        ✕
+        {armed ? "Leave?" : "✕"}
       </button>
       <div className="hud-pill enemy">Enemy · {ui.enemyActive}</div>
       {/* Endless shows the wave number (its clock is just a per-wave stalemate
@@ -205,6 +221,7 @@ export function BattleHud({
                   <button
                     key={s}
                     className={`btn btn-speed ${speed === s ? "active" : ""}`}
+                    aria-pressed={speed === s}
                     onClick={() => { playSfx("uiSelect", 1 + (s - 1) * 0.1); onSpeed(s); }}
                   >
                     {s}×

@@ -473,20 +473,69 @@ verified). ~24 units' clip generation remains — a multi-hour serial-GPU grind.
 *(The earlier 8-direction and PAINTED-sprite directions are both superseded. Their
 mockups/scripts remain on disk; learnings in the memories.)*
 
-### New-player guides (built on `feature/new-player-guides`, save v20)
-Grubbins teaches the menus and systems: a locked first launch (Welcome → gate →
-The Depths → Enter Dungeon), then one introduction per battle and a short guide
-inside each place (Collection, Quest board, Shop, Gear, Forge, Compendium and its
-books, War Table, unit details, the atlas, the anvil), plus between-floor cards in
-a dungeon and an arrow over every reward chest. Three gifts: a free quest claim, a
-free first shop piece, a free first forge. No Skip. Existing saves see nothing
-unless they replay from Settings → Guides. Invariants and "adding a guide" are in
-NOTES §12; the looks that were not picked are in `docs/guides-mockups.md`.
+### New-player guides ✅ SHIPPED (PR #77 merged 2026-12-22, save v20)
+Grubbins teaches the menus and systems. Live on the site. Invariants and "adding
+a guide" are in NOTES §12; the looks that were not picked are in
+`docs/guides-mockups.md`. What a new player gets, in order:
 
-Not done, by choice: a battle tutorial (the first fight is the real floor 1), and
-the "growing hub" (features hidden until earned; spec in
-`docs/hub-place-mockups.md`). Small wording cleanup still open: the unit panel
-says "deck" ("4/4 in deck") where the Collection says "warband".
+- **First launch:** Welcome → gate → The Depths, then the dungeon's panel is
+  explained (what a dungeon is, tiers and level, who lives there, the boss's
+  rewards and the rumor) before Enter Dungeon.
+- **First dungeon is scripted twice:** every chest holds a piece of gear until
+  the player owns one, and the first choice of path after floor 1 always shows
+  one safe road, one ominous floor and one treasure room.
+- **First Collection visit, one run:** tap a unit → tap Info → the panel
+  (tendency, XP, stats, abilities, gear slots) → the Bag guide (equip the piece)
+  → Remove / three warbands / All → "Tap Home" back to the hub.
+- **Legendaries:** plays the first time any locked Legendary is tapped, and ends
+  on that unit's own rumor.
+- **Everything else:** one introduction per battle and a short guide inside each
+  place (Quest board, Shop, Forge and anvil, Compendium and its books, War
+  Table), between-floor cards in a dungeon, an arrow over every reward chest,
+  and three gifts (a free quest claim, shop piece and forge).
+- Tap anywhere continues a Next / Got it card. No Skip. Existing saves see
+  nothing unless they replay from Settings → Guides.
+
+**Still open:**
+- Never checked: real touch through every guide on a phone, and the
+  reduced-motion setting.
+- A player who loses their very first battle gets no chest, so the Bag guide
+  waits for their next one.
+- Polish: the Continue Deeper ring appears ~0.4s before the Victory card fades
+  in. The unit panel says "deck" ("4/4 in deck") where the Collection says
+  "warband".
+- Not done, by choice: a battle tutorial (the first fight is the real floor 1),
+  and the "growing hub" (features hidden until earned; spec in
+  `docs/hub-place-mockups.md`).
+
+### Hub performance on phones ✅ SHIPPED (with PR #77, 2026-12-22)
+The Home scene lagged on a phone (fire, mist, and sliding between tabs). Fixed
+without changing the look; the user confirmed it on their phone. Record in
+NOTES "Hub slide performance". In short: the floor's mist moved out of the
+Gatehouse SVG onto its own layers, the scene holds still during a slide and
+while Home is off screen, the hall pans with the pager's scroll, and a slide no
+longer re-renders all three screens.
+
+**If it ever lags again**, what still repaints every frame on Home is small
+(flames, sparks, dust motes, banner sway, glows). Next levers, both visible:
+fewer dust motes, or dropping the front veil of mist. Rule for new scenes:
+animate big or constant pieces on their own layers with `transform`/`opacity`,
+never inside a page-sized SVG.
+
+### Settings: graphics, comfort and save backup (BUILT 2026-12-22, unshipped)
+On branch `feature/settings-and-performance`. Record in NOTES "Settings added
+2026-12-22". New in the Settings menu: **Graphics High / Low** (replaces the
+"Ambient effects" toggle), **Reduce motion**, **Screen shake**,
+**Damage numbers**, **Keep screen awake** in battles, **Save backup** (copy a
+code, restore from a code), and a build line at the bottom. Plus a one-time
+offer of Low graphics when the game notices the device is struggling.
+
+**Not checked yet, needs a real phone:** that the screen actually stays awake
+in a battle, that Copy puts the code on the clipboard (the desktop preview
+refuses both, so only the fallbacks were seen), and how much Low graphics helps.
+
+**Dropped:** "Larger text" (a root font-size bump) was built and removed the
+same day; it only scaled part of the UI. See NOTES.
 
 ---
 

@@ -9,6 +9,7 @@
 // ============================================================================
 
 import { useEffect, useRef } from "react";
+import { lowGraphics } from "@/state/settings";
 import {
   Application,
   Container,
@@ -486,7 +487,8 @@ export function GrubbinsScene({ width, reactNonce = 0 }: Props) {
         height,
         antialias: true,
         background: "#0b0810",
-        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        // Low graphics draws the scene at 1x.
+        resolution: lowGraphics() ? 1 : Math.min(window.devicePixelRatio || 1, 2),
         autoDensity: true,
       });
       // init is async: the component may already be gone (or StrictMode

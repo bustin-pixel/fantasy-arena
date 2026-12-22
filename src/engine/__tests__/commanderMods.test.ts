@@ -8,10 +8,12 @@ import { describe, expect, it } from "vitest";
 import {
   BLOODLUST_ATK_FRAC,
   BLOODLUST_LIFESTEAL,
+  TALENTS,
   resolveCommanderMods,
 } from "@/meta/commander";
-import { MatchController } from "@/engine/MatchController";
+import { MatchController, type MatchMode } from "@/engine/MatchController";
 import { stepSimulation } from "@/engine/CombatSystem";
+import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { battleState, digest, makeDummy, place, runMatch } from "./helpers";
 
 const DECK = ["knight", "archer", "warrior", "mage"];
@@ -166,4 +168,131 @@ describe("commander TeamMods reads (hand-built states)", () => {
     expect(run(false)).toBe(false); // grace holds the cast
     expect(run(true)).toBe(true); // Chronomancer lets it fly
   });
+});
+
+// Regression: the Undying Will keystone ("once per battle, each of your units
+// survives a killing blow at 1 HP") installs teamMods.player.lastBreath, but the
+// funnel also needs unit.cheatDeathReady — and only the Endless controller ever
+// armed that. In the Arena and in dungeons the keystone did nothing.
+// MatchController.deploy now arms it on every deck deploy.
+describe("commander keystone — Undying Will arms on deploy (Arena + dungeons)", () => {
+  const keystone = TALENTS.find((t) => t.effect.kind === "lastBreath")!;
+  const mods = resolveCommanderMods({ [keystone.id]: 1 } as never);
+  const PLAYER = ["knight", "archer", "ogre", "warrior"]; // no summoners: every player unit is a deck deploy
+  const FOES = ["berserker", "ogre", "knight", "fire_mage"];
+
+  function run(mode: MatchMode, withKeystone: boolean) {
+    const mc = new MatchController(8, PLAYER, mode === "arena" ? FOES : [], {
+      mode,
+      ...(withKeystone ? { commanderMods: mods } : {}),
+      ...(mode === "depths" ? { dungeonId: "fallen_cathedral", floor: 5 } : {}),
+    });
+    const armedAtFirstSight = new Map<string, boolean>(); // player uid → armed when first seen
+    let enemyArmedEver = false;
+    const saves = new Map<string, number>(); // uid → "Last Breath!" count
+    const seenText = new Set<string>();
+    let guard = 0;
+    while (
+      mc.phase !== "victory" &&
+      mc.phase !== "defeat" &&
+      mc.phase !== "draw" &&
+      guard++ < 8000
+    ) {
+      mc.tick();
+      for (const u of mc.state.units) {
+        if (u.team === "player") {
+          if (!armedAtFirstSight.has(u.uid)) armedAtFirstSight.set(u.uid, u.cheatDeathReady);
+        } else if (u.cheatDeathReady) enemyArmedEver = true;
+      }
+      for (const f of mc.state.floatingTexts) {
+        if (f.value === "Last Breath!" && !seenText.has(f.id)) {
+          seenText.add(f.id);
+          saves.set(f.uid!, (saves.get(f.uid!) ?? 0) + 1);
+        }
+      }
+    }
+    const players = mc.state.units.filter((u) => u.team === "player");
+    return { mc, players, armedAtFirstSight, enemyArmedEver, saves };
+  }
+
+  it("resolves to the lastBreath team mod", () => {
+    expect(keystone.name).toBe("Undying Will");
+    expect(mods?.lastBreath).toBe(true);
+  });
+
+  it("a deployed unit is armed, survives ONE killing blow at 1 HP, and dies to the next", () => {
+    const mc = new MatchController(3, PLAYER, FOES, { commanderMods: mods });
+    const archer = mc.deploy("player", "archer", { x: 240, y: 700 })!;
+    const foe = mc.deploy("enemy", "ogre", { x: 240, y: 100 })!;
+    expect(archer.cheatDeathReady).toBe(true); // armed by deploy()
+    expect(foe.cheatDeathReady).toBe(false); // the keystone does not mirror to the AI
+
+    let guard = 0;
+    while (mc.phase !== "battle" && guard++ < 4000) mc.tick();
+    expect(mc.phase).toBe("battle");
+
+    /** One tick in which the ONLY damage is a single lethal burn tick on the
+     *  archer (every enemy is held stunned, so exactly one blow lands). */
+    const lethalBlow = (): void => {
+      for (const u of mc.state.units) {
+        if (u.team !== "enemy") continue;
+        u.hp = u.maxHp;
+        applyEffect(u, makeEffect("stun", { source: u.uid, durationSec: 5 }));
+      }
+      applyEffect(
+        archer,
+        makeEffect("burn", {
+          source: archer.uid,
+          durationSec: 0.05,
+          damagePerTick: 99999,
+          tickIntervalSec: 0.05,
+        })
+      );
+      mc.tick();
+    };
+
+    lethalBlow();
+    expect(archer.state).not.toBe("dead"); // survived the killing blow…
+    expect(archer.hp).toBe(1); // …at 1 HP
+    expect(archer.cheatDeathReady).toBe(false); // charge spent
+    expect(
+      mc.state.floatingTexts.filter((f) => f.value === "Last Breath!" && f.uid === archer.uid)
+    ).toHaveLength(1);
+
+    lethalBlow();
+    expect(archer.state).toBe("dead"); // once per battle — no second save
+  });
+
+  it.each<MatchMode>(["arena", "depths"])(
+    "%s: every deck unit deploys armed and each fallen unit was saved exactly once",
+    (mode) => {
+      const r = run(mode, true);
+      expect(r.mc.state.teamMods.player.lastBreath).toBe(true);
+      expect(r.players.length).toBeGreaterThan(0);
+      for (const u of r.players) expect(r.armedAtFirstSight.get(u.uid)).toBe(true);
+      expect(r.enemyArmedEver).toBe(false);
+
+      const dead = r.players.filter((u) => u.state === "dead");
+      expect(dead.length).toBeGreaterThan(0); // units did take killing blows
+      for (const u of dead) expect(r.saves.get(u.uid)).toBe(1);
+      for (const n of r.saves.values()) expect(n).toBe(1); // never twice
+      const playerUids = new Set(r.players.map((u) => u.uid));
+      for (const uid of r.saves.keys()) expect(playerUids.has(uid)).toBe(true);
+    }
+  );
+
+  it.each<MatchMode>(["arena", "depths"])(
+    "%s: without the keystone nothing is armed and nobody is saved",
+    (mode) => {
+      const r = run(mode, false);
+      expect(r.mc.state.teamMods.player.lastBreath).toBe(false);
+      expect([...r.armedAtFirstSight.values()].some(Boolean)).toBe(false);
+      expect(r.saves.size).toBe(0);
+      // …and a talent-less commander is still byte-identical to no commander.
+      const none = resolveCommanderMods({} as never);
+      const a = runMatch(42, DECK, DECK);
+      const b = runMatch(42, DECK, DECK, { commanderMods: none });
+      expect(digest(b.state)).toBe(digest(a.state));
+    }
+  );
 });

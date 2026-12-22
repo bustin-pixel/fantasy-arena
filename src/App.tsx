@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GameStateProvider, useGameState } from "@/state/GameStateContext";
 import { AppShell } from "@/screens/AppShell";
+import { PerfOffer } from "@/components/PerfOffer";
 import { BattleScreen } from "@/screens/BattleScreen";
 import { ShopScreen } from "@/screens/ShopScreen";
 import { BlacksmithScreen } from "@/screens/BlacksmithScreen";
@@ -150,6 +151,8 @@ function Shell() {
       {/* New-player guides: one layer over every view, so it survives the
           shell / battle / shop / forge swaps (components/guide/GuideLayer). */}
       <GuideLayer />
+      {/* Watches everywhere, asks only on the hub (components/PerfOffer). */}
+      <PerfOffer show={view === "shell"} />
       {/* Local-only cheats. `import.meta.env.DEV` is a literal `false` in the
           production build, so this branch (and DevPanel) is dropped from the
           deployed bundle — it exists only while running `npm run dev`. */}

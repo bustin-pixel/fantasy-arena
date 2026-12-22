@@ -15,8 +15,24 @@ export interface GameSettings {
   muted: boolean;
   /** Battle speed each match starts at (PVP always runs 1×). */
   defaultSpeed: 1 | 2 | 3;
-  /** Ambient battlefield animation (embers, fireflies, glyphs). */
-  ambientFx: boolean;
+  /** How much the game draws. "low" is for phones that struggle: no ambient
+   *  battlefield animation (embers, fireflies, glyphs — this replaced the old
+   *  `ambientFx` toggle), a 1x battle canvas painted 30 times a second, and a
+   *  quieter Home (no dust or sparks, still mist and torchlight). Never
+   *  changes a fight: the simulation runs at its own fixed rate. */
+  graphics: "high" | "low";
+  /** Stop ambient and decorative motion, in the game itself (the device's own
+   *  reduced-motion setting is always honoured too): see `utils/motion.ts`. */
+  reduceMotion: boolean;
+  /** Shake the battlefield on kills and crits. */
+  screenShake: boolean;
+  /** Floating damage / heal numbers over units in a battle. */
+  damageNumbers: boolean;
+  /** Ask the device not to dim or lock the screen during a battle. */
+  keepAwake: boolean;
+  /** The one-time "running slowly? try Low graphics" offer has been answered
+   *  (either way), so it is never shown again. */
+  lowGfxOffered: boolean;
   /** Draw units from the generated PIXEL sprites, or from the ORIGINAL
    *  hand-coded procedural art (default while the pixel set is still landing).
    *
@@ -35,7 +51,12 @@ const DEFAULTS: GameSettings = {
   sfxVol: 0.8,
   muted: false,
   defaultSpeed: 1,
-  ambientFx: true,
+  graphics: "high",
+  reduceMotion: false,
+  screenShake: true,
+  damageNumbers: true,
+  keepAwake: true,
+  lowGfxOffered: false,
   pixelArt: false,
 };
 
@@ -54,19 +75,29 @@ function load(): GameSettings {
   let loaded: Partial<GameSettings> = {};
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) loaded = JSON.parse(raw) as Partial<GameSettings>;
-    else if (localStorage.getItem(LEGACY_MUTE_KEY) === "1") loaded = { muted: true };
+    if (raw) {
+      // Anything that parses to a non-object (`null`, a number…) is not a
+      // settings object: keep the defaults.
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") loaded = parsed as Partial<GameSettings>;
+    } else if (localStorage.getItem(LEGACY_MUTE_KEY) === "1") loaded = { muted: true };
   } catch {
     /* corrupt/unavailable storage — fall back to defaults */
   }
   const clamp01 = (v: unknown, dflt: number) =>
     typeof v === "number" && isFinite(v) ? Math.max(0, Math.min(1, v)) : dflt;
+  const bool = (v: unknown, dflt: boolean) => (typeof v === "boolean" ? v : dflt);
   settings = {
     musicVol: clamp01(loaded.musicVol, DEFAULTS.musicVol),
     sfxVol: clamp01(loaded.sfxVol, DEFAULTS.sfxVol),
     muted: typeof loaded.muted === "boolean" ? loaded.muted : DEFAULTS.muted,
     defaultSpeed: loaded.defaultSpeed === 2 || loaded.defaultSpeed === 3 ? loaded.defaultSpeed : 1,
-    ambientFx: typeof loaded.ambientFx === "boolean" ? loaded.ambientFx : DEFAULTS.ambientFx,
+    graphics: loaded.graphics === "low" ? "low" : "high",
+    reduceMotion: bool(loaded.reduceMotion, DEFAULTS.reduceMotion),
+    screenShake: bool(loaded.screenShake, DEFAULTS.screenShake),
+    damageNumbers: bool(loaded.damageNumbers, DEFAULTS.damageNumbers),
+    keepAwake: bool(loaded.keepAwake, DEFAULTS.keepAwake),
+    lowGfxOffered: bool(loaded.lowGfxOffered, DEFAULTS.lowGfxOffered),
     pixelArt: typeof loaded.pixelArt === "boolean" ? loaded.pixelArt : DEFAULTS.pixelArt,
   };
 
@@ -91,7 +122,22 @@ function load(): GameSettings {
   } catch {
     /* private mode — the default already applies for this session */
   }
+  applyRootClasses(settings);
   return settings;
+}
+
+/** The settings CSS reads, as classes on <html> (styles.css: `html.gfx-low`,
+ *  `html.reduce-motion`). No-op outside a browser. */
+function applyRootClasses(s: GameSettings): void {
+  if (typeof document === "undefined") return;
+  const root = document.documentElement.classList;
+  root.toggle("gfx-low", s.graphics === "low");
+  root.toggle("reduce-motion", s.reduceMotion);
+}
+
+/** True while the player has picked Low graphics. */
+export function lowGraphics(): boolean {
+  return load().graphics === "low";
 }
 
 export function getSettings(): GameSettings {
@@ -105,6 +151,7 @@ export function updateSettings(patch: Partial<GameSettings>): GameSettings {
   } catch {
     /* private mode — settings still apply for this session */
   }
+  applyRootClasses(settings);
   for (const cb of listeners) cb(settings);
   return settings;
 }

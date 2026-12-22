@@ -74,3 +74,76 @@ describe("pixel art ships off", () => {
     expect(getSettings().pixelArt).toBe(true);
   });
 });
+
+describe("the settings added with Graphics: Low", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("default to the game as it was", async () => {
+    installStorage();
+    const { getSettings, lowGraphics } = await freshSettings();
+    expect(getSettings()).toMatchObject({
+      graphics: "high",
+      reduceMotion: false,
+      screenShake: true,
+      damageNumbers: true,
+      keepAwake: true,
+      lowGfxOffered: false,
+    });
+    expect(lowGraphics()).toBe(false);
+  });
+
+  it("fill in for a player whose stored settings predate them", async () => {
+    // The old "Ambient effects" toggle is gone: Graphics decides it now.
+    installStorage({
+      [KEY]: JSON.stringify({ musicVol: 0.3, ambientFx: false }),
+      [MARKER]: "1",
+    });
+    const { getSettings } = await freshSettings();
+    expect(getSettings().graphics).toBe("high");
+    expect(getSettings().screenShake).toBe(true);
+    expect(getSettings().musicVol).toBe(0.3);
+    expect("ambientFx" in getSettings()).toBe(false);
+  });
+
+  it("survive a reload, and junk falls back to the defaults", async () => {
+    const map = installStorage({ [MARKER]: "1" });
+    const first = await freshSettings();
+    first.updateSettings({ graphics: "low", screenShake: false, damageNumbers: false });
+    expect(first.lowGraphics()).toBe(true);
+    const again = await freshSettings();
+    expect(again.getSettings()).toMatchObject({ graphics: "low", screenShake: false, damageNumbers: false });
+
+    map.set(KEY, JSON.stringify({ graphics: "ultra", screenShake: "yes", keepAwake: 0 }));
+    const junk = await freshSettings();
+    expect(junk.getSettings()).toMatchObject({ graphics: "high", screenShake: true, keepAwake: true });
+  });
+});
+
+describe("a stored value that is not a settings object", () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it("falls back to the defaults, the JSON literal null included", async () => {
+    // `null` parses fine and used to be read as the settings object, so every
+    // getSettings threw (and updateSettings with it: nothing could repair it).
+    for (const raw of ["null", "5", "true", '"text"', "[]", "[null]", "{not json"]) {
+      const map = installStorage({ [KEY]: raw, [MARKER]: "1" });
+      const { getSettings, lowGraphics, updateSettings } = await freshSettings();
+      expect(() => getSettings(), raw).not.toThrow();
+      expect(getSettings(), raw).toMatchObject({
+        musicVol: 0.8,
+        sfxVol: 0.8,
+        muted: false,
+        defaultSpeed: 1,
+        graphics: "high",
+      });
+      expect(lowGraphics()).toBe(false);
+      // The next change writes a real object over the bad value.
+      expect(updateSettings({ muted: true }).muted).toBe(true);
+      expect(JSON.parse(map.get(KEY)!).muted).toBe(true);
+    }
+  });
+});

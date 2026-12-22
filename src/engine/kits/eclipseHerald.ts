@@ -32,12 +32,12 @@ export const eclipseHeraldKit: UnitKit = {
         color: getUnitDef(unit.defId).accent,
       });
     }
-    // Umbral bites harder; Radiant mends. Recompute damage from base each tick.
-    const def = getUnitDef(unit.defId);
+    // Umbral bites harder; Radiant mends. Recompute damage each tick from the
+    // baked base (level + floor / wave scaling), not def.damage.
     unit.damage =
       unit.mysticForm === "dark"
-        ? Math.round(def.damage * (1 + UMBRAL_DMG))
-        : def.damage;
+        ? Math.round(unit.baseDamage * (1 + UMBRAL_DMG))
+        : unit.baseDamage;
     if (
       unit.mysticForm === "light" &&
       ctx.tick % secToTicks(1) === 0 &&

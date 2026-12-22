@@ -291,7 +291,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "call_of_the_wild",
     name: "Call of the Wild",
     description:
-      "Passive: at 66% and 33% HP it howls — two dire wolves lope in, the whole pack surges, and nearby enemies recoil in fear for 1s.",
+      "Passive: at 66% and 33% HP it howls — two dire wolves lope in, the whole pack surges, and nearby enemies recoil in fear for 0.5s.",
     cooldown: 0,
   },
   putrid_spew: {

@@ -42,7 +42,10 @@ export interface AbilityContext {
     defId: string,
     team: Unit["team"],
     pos: { x: number; y: number },
-    init?: (u: Unit) => void
+    init?: (u: Unit) => void,
+    /** `rebirth`: the unit is coming back as itself (Slime Knight reform), not
+     *  being summoned — it skips the summon cap and the summon stat bonus. */
+    opts?: { rebirth?: boolean }
   ) => void;
   /** Lay a ground trap into the sim (Hunter's Scatter Trap). The generic trigger
    *  (stun on step-on) stays in CombatSystem; the kit just places them. */
@@ -58,6 +61,16 @@ export interface AbilityContext {
    *  Backed by CombatSystem.reviveUnit — the same path as the Endless "Second
    *  Chance" boon, so state/effect/target cleanup stays in one place. */
   revive: (target: Unit, hpFrac: number) => void;
+  /** `abilityId`'s cooldown in ticks FOR THIS UNIT — the Chrono Amulet item and
+   *  the commander's Keen Focus applied, exactly as the engine's own cast seam
+   *  does. A kit that runs its own timer (Renew, Rejuvenation, Curse, Terrify,
+   *  Divine Light, Sanctuary) must use this, not the raw abilityCooldownTicks,
+   *  or the unit's cooldown reduction silently does nothing. */
+  cooldownTicks: (abilityId: Unit["ability"]) => number;
+  /** `abilityId`'s wind-up in ticks for this unit — the commander's Swift
+   *  Incantation applied (floored at 1 tick; 0 stays 0 = instant). For kits that
+   *  own their cast pipeline (Necromancer, Seraph). */
+  castTicks: (abilityId: Unit["ability"]) => number;
 }
 
 // (The PASSIVE_ABILITIES set + isActiveAbility check are retired: whether a unit

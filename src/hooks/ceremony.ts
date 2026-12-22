@@ -116,19 +116,18 @@ export function ceremonyStep(
       // the chests up in lockstep with the controller. Standing them up from
       // here instead races StrictMode's double-mount, which nulls outroRef
       // after the one-shot setup and orphans them.
-      if (ctx.reducedMotion) {
-        return { stage: "camp", effects: [{ kind: "startCamp" }] };
-      }
+      // Reduced motion takes the same route: opening the hoard is the only
+      // place its loot is ever shown, so it must never be skipped.
       return stay("chest");
     }
 
     case "continueDeeper": {
       if (stage !== "result") return stay(stage);
-      // Reduced motion: skip the cinematic AND the path choice — the next floor
-      // is a plain descent.
-      if (ctx.reducedMotion) {
-        return { stage: "walkout", effects: [{ kind: "handOff", encounter: "normal" }] };
-      }
+      // Reduced motion: skip the cinematic (chest gather, campfire stroll) but
+      // NOT the path choice — the choice decides what the next floor holds
+      // (treasure / cursed / rare-quarry floors), so skipping it removed content,
+      // not motion. The reward chest already opened on the result card.
+      if (ctx.reducedMotion) return stay("choice");
       if (ctx.hasChest) {
         return {
           stage: "chest",
@@ -162,6 +161,13 @@ export function ceremonyStep(
 
     case "exitChosen": {
       if (stage !== "choice") return stay(stage);
+      // Reduced motion: no walk-off — hand the chosen floor straight to App.
+      if (ctx.reducedMotion) {
+        return {
+          stage: "walkout",
+          effects: [{ kind: "handOff", encounter: event.encounter }],
+        };
+      }
       return {
         stage: "walkout",
         effects: [

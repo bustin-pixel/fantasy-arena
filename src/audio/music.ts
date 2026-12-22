@@ -1172,6 +1172,7 @@ function apply(): void {
 /** Declare which track should be playing (null = silence). Safe to call
  *  before any user gesture — the track starts once audio unlocks. */
 export function setMusicTrack(id: MusicTrackId | null): void {
+  cancelStingerResume(); // an explicit declaration outranks a pending resume
   desired = id;
   installAudioUnlockListener();
   apply();
@@ -1267,14 +1268,53 @@ const STINGERS: Record<StingerId, (t0: number, out: GainNode) => void> = {
   },
 };
 
+// A stinger played with `resumeTrack` puts the loop it interrupted back once
+// it has rung out. Any music declaration in between (setMusicTrack, or
+// another stinger) cancels that, so the loop can never start on a screen the
+// player has already left.
+let resumeTimer = 0;
+let resumeId: MusicTrackId | null = null;
+
+function cancelStingerResume(): MusicTrackId | null {
+  const id = resumeId;
+  clearTimeout(resumeTimer);
+  resumeTimer = 0;
+  resumeId = null;
+  return id;
+}
+
 /** Play a one-shot result stinger. Ends the current looping track (fade-out)
  *  and leaves silence behind it — screens re-declare music afterwards via
- *  setMusicTrack. Honors mute and the musicVol slider at fire time. */
-export function playStinger(id: StingerId): void {
+ *  setMusicTrack. Honors mute and the musicVol slider at fire time.
+ *  `resumeTrack` (the forge's quality-up chime — nothing re-declares music
+ *  there) brings the interrupted loop back when the stinger ends instead. */
+export function playStinger(id: StingerId, resumeTrack = false): void {
+  // A second resuming stinger inside the first one's ring-out finds `desired`
+  // already null — the track to bring back is the one still pending.
+  const pending = cancelStingerResume();
+  const back = resumeTrack ? desired ?? pending : null;
   desired = null; // the battle track ends with the battle
   installAudioUnlockListener();
   apply(); // fades out the loop and refreshes ctx/noiseBuf mirrors
-  if (!ctx || !isAudioUnlocked() || getSettings().muted) return;
+  if (!ctx || !isAudioUnlocked() || getSettings().muted) {
+    // No stinger sounded (muted/locked), so there is nothing to wait for:
+    // keep the loop declared. apply() holds it silent while muted and starts
+    // it on unmute/unlock.
+    if (back) {
+      desired = back;
+      apply();
+    }
+    return;
+  }
+  if (back) {
+    resumeId = back;
+    resumeTimer = window.setTimeout(() => {
+      resumeTimer = 0;
+      resumeId = null;
+      desired = back;
+      apply();
+    }, STINGER_DUR[id] * 1000);
+  }
   const c = ctx;
   const gain = c.createGain();
   gain.gain.value = musicVol();

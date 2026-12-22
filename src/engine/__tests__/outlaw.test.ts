@@ -5,7 +5,10 @@
 // doesn't call — so those tests invoke outlawKit.onSpawn directly, as the deploy
 // path does.
 import { describe, it, expect } from "vitest";
-import { stepSimulation } from "@/engine/CombatSystem";
+import { stepSimulation, type SimState } from "@/engine/CombatSystem";
+import { MatchController } from "@/engine/MatchController";
+import { EndlessController } from "@/engine/EndlessController";
+import type { Unit } from "@/types";
 import { outlawKit } from "@/engine/kits/outlaw";
 import type { KitCtx } from "@/engine/kits/UnitKit";
 import { createUnit } from "@/entities/createUnit";
@@ -143,5 +146,76 @@ describe("Outlaw — Killing Spree (ultimate)", () => {
     expect(outlaw.state).not.toBe("stunned"); // never parked by the stun
     // Still blinking + striking despite the stun: foes kept taking damage.
     expect(foes.some((f, i) => f.hp < foeHp[i])).toBe(true);
+  });
+});
+
+// Regression: the wave spawners (WaveController / EndlessController spawnMonster)
+// never called the kit's onSpawn, so The Silencer — the Rogue's Den rare, which
+// shares this kit — arrived visible with ultChargeMax 0 and could never spree.
+// Both spawners now run the same spawn hook as deploy() and flushSpawns.
+describe("The Silencer — armed when it arrives as a wave monster", () => {
+  it("Rogue's Den floor 5: arrives stealthed, charge armed, and sprees 10s later", () => {
+    const mc = new MatchController(5, ["knight", "archer", "ogre", "warrior"], [], {
+      mode: "depths",
+      dungeonId: "rogues_den",
+      floor: 5,
+      encounter: "rare_spawn", // guaranteed Silencer once the fodder is cleared
+    });
+    let silencer: Unit | undefined;
+    let guard = 0;
+    while (!silencer && guard++ < 20000) {
+      mc.tick();
+      for (const u of mc.state.units) {
+        if (u.team === "player") u.hp = u.maxHp;
+        else if (u.defId === "silencer") silencer = u;
+        else if (u.state !== "dead") {
+          u.hp = 0;
+          u.state = "dead"; // clear fodder so the rare arrives
+        }
+      }
+    }
+    expect(silencer).toBeDefined();
+    const spawnTick = mc.state.tick;
+    expect(isStealthed(silencer!)).toBe(true); // Ghost
+    expect(silencer!.ultChargeMax).toBe(secToTicks(10)); // 200 ticks to the first spree
+    // It spawned and took its first charge tick inside the same mc.tick().
+    const charged = silencer!.ultCharge;
+    expect(charged).toBe(1);
+
+    let spreeAt = -1;
+    for (let i = 0; i < secToTicks(12) && spreeAt < 0; i++) {
+      for (const u of mc.state.units) {
+        if (u.team === "player") u.hp = u.maxHp; // keep the fight going
+      }
+      silencer!.hp = silencer!.maxHp; // and keep the Silencer alive to charge
+      mc.tick();
+      if (silencer!.spreeTicks > 0) spreeAt = mc.state.tick;
+    }
+    expect(mc.phase).toBe("battle");
+    // First Killing Spree exactly 10s (200 charge ticks) after it spawned.
+    expect(spreeAt - spawnTick).toBe(secToTicks(10) - charged);
+    expect(isStealthed(silencer!)).toBe(false); // the spree drops the cloak
+    expect(silencer!.ultChargeMax).toBe(secToTicks(60)); // now on the 60s cooldown
+  });
+
+  it("EndlessController.spawnMonster runs the spawn hook too", () => {
+    const s: SimState = battleState(3);
+    makeDummy(place(s, "skeleton", "player", 240, 700));
+    const ec = new EndlessController(3);
+    // Private access is deliberate — this is the call a wave's spawn queue makes.
+    (ec as unknown as { spawnMonster(s: SimState, id: string): void }).spawnMonster(
+      s,
+      "silencer"
+    );
+    const sil = s.units.find((u) => u.defId === "silencer")!;
+    expect(isStealthed(sil)).toBe(true);
+    expect(sil.ultChargeMax).toBe(secToTicks(10));
+
+    let spreeAt = -1;
+    for (let i = 0; i < secToTicks(12) && spreeAt < 0; i++) {
+      stepSimulation(s);
+      if (sil.spreeTicks > 0) spreeAt = s.tick;
+    }
+    expect(spreeAt).toBe(secToTicks(10));
   });
 });

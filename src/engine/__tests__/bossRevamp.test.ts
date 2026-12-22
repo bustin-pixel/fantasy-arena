@@ -5,12 +5,24 @@
 // its phase gates gradually. Hooks that ignore their ctx (Runic Plating DR,
 // Overheat, Fortress Core) are called directly with a stub.
 import { describe, it, expect } from "vitest";
-import { stepSimulation } from "@/engine/CombatSystem";
+import { stepSimulation, type SimState } from "@/engine/CombatSystem";
+import { MatchController } from "@/engine/MatchController";
+import { EndlessController } from "@/engine/EndlessController";
 import type { KitCtx } from "@/engine/kits/UnitKit";
 import { runeGolemKit } from "@/engine/kits/runeGolem";
 import { forgeGolemKit } from "@/engine/kits/forgeGolem";
 import { ancientAutomatonKit } from "@/engine/kits/ancientAutomaton";
 import { getUnitDef } from "@/data/units";
+import { ABILITIES } from "@/data/abilities";
+import { secToTicks } from "@/utils/constants";
+import {
+  floorStatMultipliersIn,
+  getDungeon,
+  monsterLevelFor,
+} from "@/data/dungeons";
+import { endlessWaveStatMultipliers } from "@/data/endless";
+import { levelStatMultipliers } from "@/meta/leveling";
+import type { Unit } from "@/types";
 import { battleState, place, makeDummy } from "./helpers";
 
 const STUB = {} as unknown as KitCtx;
@@ -284,5 +296,130 @@ describe("Fallen Seraph — resurrection now revives monster wave-mates", () => 
 
     expect(ghoul.state).not.toBe("dead"); // brought back
     expect(bones.state).toBe("dead"); // summons stay dead
+  });
+});
+
+// Regression: Duality recomputes `damage` every tick. It used to do so from the
+// static def.damage (16), wiping the level bake and the floor / wave scaling a
+// spawned Herald carries; it now reads unit.baseDamage (refreshed by both
+// spawnMonster paths). Umbral = round(base × 1.3), Radiant = base.
+describe("Eclipse Herald — Duality keeps its level / floor / wave damage", () => {
+  const def = getUnitDef("eclipse_herald");
+  /** Step until the Herald has been seen in both forms; return damage per form. */
+  const bothForms = (step: () => void, herald: Unit): { light: number; dark: number } => {
+    const seen: Partial<Record<"light" | "dark", number>> = {};
+    for (let i = 0; i < 260 && (seen.light == null || seen.dark == null); i++) {
+      step();
+      seen[herald.mysticForm] = herald.damage;
+    }
+    return { light: seen.light!, dark: seen.dark! };
+  };
+
+  it("a level-21 Herald: 26 Radiant / 34 Umbral (was 16 / 21)", () => {
+    const s = battleState(2);
+    const h = place(s, "eclipse_herald", "enemy", 240, 100, 21);
+    h.moveSpeed = 0;
+    makeDummy(place(s, "skeleton", "player", 240, 700));
+    expect(def.damage).toBe(16);
+    expect(h.damage).toBe(26); // round(16 × 1.6)
+    expect(h.baseDamage).toBe(26);
+    expect(bothForms(() => stepSimulation(s), h)).toEqual({ light: 26, dark: 34 });
+    expect(h.baseDamage).toBe(26);
+  });
+
+  it("Eclipse Spire floor 5 rare: level × floor damage survives into the fight", () => {
+    const dungeon = getDungeon("eclipse_spire");
+    const floor = 5;
+    const mc = new MatchController(5, ["knight", "archer", "ogre", "warrior"], [], {
+      mode: "depths",
+      dungeonId: "eclipse_spire",
+      floor,
+      encounter: "rare_spawn", // guaranteed rare after the fodder clears
+    });
+    const godMode = (): void => {
+      for (const u of mc.state.units) if (u.team === "player") u.hp = u.maxHp;
+    };
+    let herald: Unit | undefined;
+    let guard = 0;
+    while (!herald && guard++ < 20000) {
+      mc.tick();
+      godMode();
+      for (const u of mc.state.units) {
+        if (u.team === "player") continue;
+        if (u.defId === "eclipse_herald") herald = u;
+        else if (u.state !== "dead") {
+          u.hp = 0;
+          u.state = "dead"; // clear the fodder so the rare arrives
+        }
+      }
+    }
+    expect(herald).toBeDefined();
+
+    const lvl = levelStatMultipliers(monsterLevelFor(dungeon, "rare"));
+    const fm = floorStatMultipliersIn(dungeon, floor);
+    const intended = Math.round(Math.round(def.damage * lvl.dmg) * fm.dmg);
+    expect(intended).toBeGreaterThan(def.damage * 1.5); // really scaled (16 → ≥ 24)
+    expect(herald!.baseDamage).toBe(intended);
+    expect(herald!.maxHp).toBeGreaterThan(def.hp);
+
+    const forms = bothForms(() => {
+      herald!.hp = herald!.maxHp; // keep it alive through a full form cycle
+      mc.tick();
+      godMode();
+    }, herald!);
+    expect(forms).toEqual({ light: intended, dark: Math.round(intended * 1.3) });
+    expect(mc.phase).toBe("battle");
+  });
+
+  it("Endless wave 60: the wave-scaled damage is kept (×1.3 in Umbral)", () => {
+    const s = battleState(9);
+    makeDummy(place(s, "skeleton", "player", 240, 700));
+    const ec = new EndlessController(9);
+    // Private access is deliberate: this is exactly the call startWave's queue
+    // makes for a rare wave, pinned at a deep wave to show the magnitude.
+    (ec as unknown as { wave: number }).wave = 60;
+    (ec as unknown as { spawnMonster(s: SimState, id: string): void }).spawnMonster(
+      s,
+      "eclipse_herald"
+    );
+    const herald = s.units.find((u) => u.defId === "eclipse_herald")!;
+    const scaled = Math.round(def.damage * endlessWaveStatMultipliers(60).dmg);
+    expect(scaled).toBeGreaterThan(def.damage * 50);
+    expect(herald.damage).toBe(scaled);
+    expect(herald.baseDamage).toBe(scaled);
+
+    expect(bothForms(() => stepSimulation(s), herald)).toEqual({
+      light: scaled,
+      dark: Math.round(scaled * 1.3),
+    });
+  });
+});
+
+// Regression (text): the panel said the howl fears for 1s while the kit applies
+// 0.5s (deliberately halved after a sweep). The number in the description must
+// be the number the engine applies.
+describe("Dire Alpha — Call of the Wild text matches the applied fear", () => {
+  it("the description's fear duration (0.5s) is the 10 ticks actually applied", () => {
+    const text = ABILITIES.call_of_the_wild.description;
+    const stated = /fear for ([\d.]+)s/.exec(text);
+    expect(stated).not.toBeNull();
+    expect(Number(stated![1])).toBe(0.5);
+
+    const s = battleState(2);
+    const alpha = place(s, "dire_alpha", "enemy", 240, 300);
+    alpha.moveSpeed = 0;
+    alpha.damage = 0;
+    alpha.hp = 562; // 850 max → 33.9% missing; the next 9-damage bite crosses 34%
+    const wolf = place(s, "wolf", "player", 240, 366);
+    wolf.hp = wolf.maxHp = 100000;
+
+    let guard = 0;
+    while (alpha.bossPhase === 0 && guard++ < 200) stepSimulation(s);
+    expect(alpha.bossPhase).toBe(1); // howled
+
+    const fear = wolf.effects.find((e) => e.type === "fear");
+    expect(fear).toBeDefined();
+    expect(fear!.ticksLeft).toBe(10);
+    expect(fear!.ticksLeft).toBe(secToTicks(Number(stated![1])));
   });
 });

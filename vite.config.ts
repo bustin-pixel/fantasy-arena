@@ -1,12 +1,36 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { execSync } from "child_process";
+
+// Shown at the bottom of Settings (utils/buildInfo.ts). Netlify provides the
+// commit as COMMIT_REF; a local build asks git; neither is required.
+function buildInfo(): { commit: string; date: string } {
+  let commit = (process.env.COMMIT_REF ?? "").slice(0, 7);
+  if (!commit) {
+    try {
+      commit = execSync("git rev-parse --short=7 HEAD", { stdio: ["ignore", "pipe", "ignore"] })
+        .toString()
+        .trim();
+    } catch {
+      commit = "";
+    }
+  }
+  const date = new Date().toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+  return { commit, date };
+}
 
 export default defineConfig({
   plugins: [react()],
   // Relative base so built asset URLs work whether the site is served from the
   // domain root or a subpath (avoids the common blank-page-after-deploy issue).
   base: "./",
+  define: { __BUILD_INFO__: JSON.stringify(buildInfo()) },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
