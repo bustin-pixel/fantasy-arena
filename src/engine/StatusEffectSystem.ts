@@ -43,17 +43,6 @@ export function makeEffect(
   };
 }
 
-/** The tick countdown a refreshed DoT / HoT carries on with: whatever was
- *  already counting down, capped at the incoming interval. */
-function refreshedCountdown(
-  existing: ActiveStatusEffect,
-  incoming: ActiveStatusEffect
-): number | undefined {
-  if (incoming.tickInterval == null) return incoming.tickInterval;
-  if (existing.tickCountdown == null) return incoming.tickInterval;
-  return Math.min(existing.tickCountdown, incoming.tickInterval);
-}
-
 /** Attach an effect, merging with an existing one of the same type (refresh). */
 export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
   if (unit.state === "dead") return;
@@ -70,19 +59,15 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
     if (effect.charges != null) {
       existing.charges = (existing.charges ?? 0) + effect.charges;
     }
-    // A refresh keeps the tick that is already counting down. Restarting it
-    // (as this used to) meant an effect re-applied faster than its interval
-    // never ticked at all — more poisoners dealt LESS poison. The countdown is
-    // only pulled in when the new interval is shorter than what is left.
     if (effect.damagePerTick != null) {
       existing.damagePerTick = effect.damagePerTick;
       existing.tickInterval = effect.tickInterval;
-      existing.tickCountdown = refreshedCountdown(existing, effect);
+      existing.tickCountdown = effect.tickInterval;
     }
     if (effect.healPerTick != null) {
       existing.healPerTick = effect.healPerTick;
       existing.tickInterval = effect.tickInterval;
-      existing.tickCountdown = refreshedCountdown(existing, effect);
+      existing.tickCountdown = effect.tickInterval;
     }
   } else {
     unit.effects.push(effect);
@@ -168,9 +153,6 @@ export function tryConsumeShield(unit: Unit): boolean {
 export interface DotResult {
   unit: Unit;
   damage: number;
-  /** uid of whoever applied the effect that ticked. Captured here, per tick,
-   *  because the effect may expire (and be filtered out) on this same tick. */
-  source: string;
 }
 export interface HotResult {
   unit: Unit;
@@ -201,11 +183,7 @@ export function tickEffects(units: Unit[]): EffectTickResult {
         effect.tickCountdown -= 1;
         if (effect.tickCountdown <= 0) {
           if (effect.damagePerTick != null) {
-            dots.push({
-              unit,
-              damage: effect.damagePerTick,
-              source: effect.source,
-            });
+            dots.push({ unit, damage: effect.damagePerTick });
           }
           if (effect.healPerTick != null) {
             hots.push({ unit, amount: effect.healPerTick });

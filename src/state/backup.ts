@@ -67,10 +67,5 @@ export function decodeBackup(code: string): BackupResult {
       error: "That backup is from a newer version of the game. Update first.",
     };
   }
-  try {
-    return { ok: true, save: migrateSave(parsed as Partial<PlayerSave>) };
-  } catch {
-    // Parseable, but a field has a shape the migration cannot read.
-    return { ok: false, error: "That code is damaged or incomplete." };
-  }
+  return { ok: true, save: migrateSave(parsed as Partial<PlayerSave>) };
 }

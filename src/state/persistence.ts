@@ -273,21 +273,10 @@ export const DEFAULT_SAVE: PlayerSave = {
 };
 
 export function loadSave(): PlayerSave {
-  let raw: string | null = null;
   try {
-    raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(KEY);
     return migrateSave(raw ? (JSON.parse(raw) as Partial<PlayerSave>) : null);
   } catch {
-    // A stored save that cannot be read is about to be replaced by a new one
-    // (the provider writes whatever this returns). Keep the raw text aside
-    // first, best effort, so it is not lost for good.
-    if (raw) {
-      try {
-        localStorage.setItem(`${KEY}.unreadable`, raw);
-      } catch {
-        // Storage full or unavailable — nothing more can be done here.
-      }
-    }
     return migrateSave(null);
   }
 }
@@ -331,16 +320,7 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   }
   merged.dungeons = dungeons;
   delete (merged as unknown as { depths?: unknown }).depths; // drop legacy field
-  // Finite, non-negative numbers only (defensive against hand-edited saves
-  // and pasted backup codes): junk in any of the three becomes 0.
-  const rawGold = Number(parsed.gold ?? 0);
-  merged.gold = Number.isFinite(rawGold) ? Math.max(0, rawGold) : 0;
-  const rawWins = Number(parsed.wins ?? 0);
-  merged.wins = Number.isFinite(rawWins) ? Math.max(0, Math.floor(rawWins)) : 0;
-  const rawLosses = Number(parsed.losses ?? 0);
-  merged.losses = Number.isFinite(rawLosses)
-    ? Math.max(0, Math.floor(rawLosses))
-    : 0;
+  merged.gold = Math.max(0, parsed.gold ?? 0);
   // Quest-unlock progress — keep only ids that are still quest-locked units
   // (defensive against removed units / hand-edited saves).
   merged.questUnlocks = [...(parsed.questUnlocks ?? [])].filter((id) =>
@@ -678,14 +658,11 @@ export function sanitizeAvatarId(
     : DEFAULT_AVATAR_ID;
 }
 
-/** Returns whether the save was stored (false: storage full or unavailable). */
-export function writeSave(save: PlayerSave): boolean {
+export function writeSave(save: PlayerSave): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(save));
-    return true;
   } catch {
     // Storage may be unavailable (private mode); fail soft.
-    return false;
   }
 }
 

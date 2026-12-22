@@ -14,6 +14,8 @@
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import {
+  abilityCastTimeTicks,
+  abilityCooldownTicks,
   applyCurse,
   applyTerrify,
 } from "../AbilitySystem";
@@ -67,18 +69,18 @@ function necroCast(unit: Unit, ctx: KitCtx): void {
   const target = unit.targetUid ? ctx.unitsByUid.get(unit.targetUid) : null;
 
   if (unit.curseCooldown <= 0 && target && target.state !== "dead") {
-    unit.castTicks = ctx.castTicks("curse");
+    unit.castTicks = abilityCastTimeTicks("curse");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = target.uid;
-    unit.curseCooldown = ctx.cooldownTicks("curse");
+    unit.curseCooldown = abilityCooldownTicks("curse");
     lockCasting(unit);
     return;
   }
   if (unit.abilityCooldown <= 0 && hasFearTarget(unit, ctx.enemies)) {
-    unit.castTicks = ctx.castTicks("fear_aura");
+    unit.castTicks = abilityCastTimeTicks("fear_aura");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = null; // AoE → Terrify on completion
-    unit.abilityCooldown = ctx.cooldownTicks("fear_aura");
+    unit.abilityCooldown = abilityCooldownTicks("fear_aura");
     lockCasting(unit);
     return;
   }

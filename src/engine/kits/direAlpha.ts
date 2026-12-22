@@ -2,7 +2,7 @@
 // rather than the old borrowed Berserker rage:
 //   Call of the Wild — at 66% and 33% HP it throws back its head and howls: two
 //     dire wolves lope in, the whole pack surges forward (haste), and the players
-//     recoil in fear for 0.5s (onDamaged, HP-threshold gated via bossPhase).
+//     recoil in fear for 1s (onDamaged, HP-threshold gated via bossPhase).
 //   Savage Bite — every third strike tears a bleeding wound (a poison DoT) into
 //     its target (onAfterAttack, keyed on the engine-bumped attackCount).
 import type { Unit } from "@/types";

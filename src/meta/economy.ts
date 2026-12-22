@@ -129,9 +129,6 @@ export const LEGENDARY_CHEST_SHARDS = 250;
 /** Climb (or descend) the chest ladder by `steps`, clamped at both ends. */
 export function bumpChestTier(tier: ChestTier, steps: number): ChestTier {
   const i = CHEST_TIER_ORDER.indexOf(tier);
-  // A tier that is off the ladder (legendary) is never bumped: without this,
-  // its index of -1 came back as the bottom rung.
-  if (i < 0) return tier;
   return CHEST_TIER_ORDER[
     Math.min(CHEST_TIER_ORDER.length - 1, Math.max(0, i + steps))
   ];

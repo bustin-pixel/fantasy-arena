@@ -28,6 +28,7 @@
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { SUMMONED_UNIT_IDS, getUnitDef } from "@/data/units";
+import { abilityCastTimeTicks, abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
 
@@ -142,7 +143,7 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
   if (!unit.resurrectionUsed) {
     const corpse = fallenHero(ctx);
     if (corpse) {
-      unit.castTicks = ctx.castTicks("resurrection");
+      unit.castTicks = abilityCastTimeTicks("resurrection");
       unit.castTicksMax = unit.castTicks;
       unit.castTargetUid = corpse.uid;
       unit.resurrectionUsed = true;
@@ -153,10 +154,10 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
 
   // Divine Light — only wind up when someone on the team is actually hurt.
   if (unit.abilityCooldown <= 0 && team(ctx).some((u) => u.hp < u.maxHp)) {
-    unit.castTicks = ctx.castTicks("divine_light");
+    unit.castTicks = abilityCastTimeTicks("divine_light");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = null; // team-wide → Divine Light on completion
-    unit.abilityCooldown = ctx.cooldownTicks("divine_light");
+    unit.abilityCooldown = abilityCooldownTicks("divine_light");
     lockCasting(unit);
     return;
   }
@@ -178,7 +179,7 @@ export const seraphKit: UnitKit = {
           ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
           healVfx(ctx, ally);
         }
-        unit.sanctuaryCooldown = ctx.cooldownTicks("sanctuary");
+        unit.sanctuaryCooldown = abilityCooldownTicks("sanctuary");
       }
     }
 

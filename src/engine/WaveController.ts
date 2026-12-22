@@ -23,7 +23,6 @@ import { RNG } from "@/utils/rng";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
-import { getKit } from "./kits/UnitKit";
 import type { SimState } from "./CombatSystem";
 import {
   BOSS_BANNER_SEC,
@@ -374,12 +373,7 @@ export class WaveController {
     unit.maxHp = Math.round(unit.maxHp * hpMult);
     unit.hp = unit.maxHp;
     unit.damage = Math.round(unit.damage * dmgMult);
-    unit.baseDamage = unit.damage;
     state.units.push(unit);
-    // [seam] spawn hook — the same one deploy() and flushSpawns call, so a
-    // monster whose kit arms itself on spawn (the Silencer's stealth + spree
-    // charge) actually gets armed.
-    getKit(unit.defId)?.onSpawn?.(unit);
     if (this.isPhased) this.spawned++;
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
   }

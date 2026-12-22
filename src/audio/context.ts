@@ -64,12 +64,6 @@ function installResumeWatchers(): void {
   });
   window.addEventListener("pointerdown", resumeIfSleeping);
   window.addEventListener("keydown", resumeIfSleeping);
-  // A touch's pointerdown is not a user-activation event — its pointerup,
-  // touchend and click are — so on phones the resume above can be refused.
-  // Ask again on the events that do count; a no-op once the context runs.
-  window.addEventListener("pointerup", resumeIfSleeping);
-  window.addEventListener("touchend", resumeIfSleeping);
-  window.addEventListener("click", resumeIfSleeping);
 }
 
 /** Arm a one-shot listener on the first gesture; safe to call repeatedly. */

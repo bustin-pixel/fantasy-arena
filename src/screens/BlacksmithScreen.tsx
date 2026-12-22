@@ -120,8 +120,7 @@ export function BlacksmithScreen({ onExit }: Props) {
     if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
     revealTimer.current = window.setTimeout(() => {
       playSfx(sfx);
-      // `true`: bring the forge theme back once the chime has rung out.
-      if (stinger) playStinger("levelup", true);
+      if (stinger) playStinger("levelup");
     }, ms);
   };
   useEffect(

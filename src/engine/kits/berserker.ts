@@ -17,9 +17,7 @@ export const berserkerKit: UnitKit = {
   onTick(unit) {
     const def = getUnitDef(unit.defId);
     const missing = 1 - unit.hp / unit.maxHp; // 0 at full, ~1 near death
-    // From the baked base (level / items / floor scaling), not def.damage —
-    // at level 1 with no gear the two are the same number.
-    unit.damage = Math.round(unit.baseDamage * (1 + missing * 0.9)); // up to +90% damage
+    unit.damage = Math.round(def.damage * (1 + missing * 0.9)); // up to +90% damage
     unit.attackSpeed = def.attackSpeed * (1 - missing * 0.4); // up to 40% faster
   },
 
