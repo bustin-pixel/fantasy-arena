@@ -227,6 +227,11 @@ export interface Unit {
 
   // resolved stats (copied from def, modifiable by effects later)
   damage: number;
+  /** Spawn-time damage after every bake (level, items, summon bonus, floor /
+   *  wave scaling). Kits that recompute `damage` each tick (Bloodrage, Duality,
+   *  Bear Form) must scale from THIS, never from `def.damage`, or the bake is
+   *  thrown away. Anything that re-scales `damage` at spawn updates it too. */
+  baseDamage: number;
   attackSpeed: number;
   moveSpeed: number;
   range: number;

@@ -511,6 +511,11 @@ export class MatchController {
       unit.shieldHpMax = unit.shieldHp;
     }
 
+    // Commander Undying Will: arm the once-per-battle death save on every deck
+    // deploy. (Endless re-arms it per wave; without this it was never armed in
+    // the Arena or a dungeon, so the keystone did nothing there.)
+    if (this.state.teamMods[team].lastBreath) unit.cheatDeathReady = true;
+
     // [seam] kit spawn hook (opening stealth for the Assassin/Rogue/Trickster rides
     // their kits here).
     getKit(defId)?.onSpawn?.(unit);

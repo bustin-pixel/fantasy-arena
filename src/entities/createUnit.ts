@@ -61,6 +61,7 @@ export function createUnit(
     ...(items ? { latentItems: items } : {}),
     ...(active ? { itemMods: active } : {}),
     damage,
+    baseDamage: damage,
     attackSpeed: def.attackSpeed,
     moveSpeed: def.moveSpeed,
     range: def.range,

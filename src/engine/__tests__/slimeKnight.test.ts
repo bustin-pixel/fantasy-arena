@@ -9,8 +9,12 @@
 // targeting suppression, and the onTick reincarnation.
 import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
+import { MatchController } from "@/engine/MatchController";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
+import type { ItemCarry } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
+import { resolveLoadoutMods } from "@/data/items";
+import { endlessBoonDefenseScale } from "@/data/endless";
 import { battleState, place, makeDummy } from "./helpers";
 import type { Unit } from "@/types";
 
@@ -283,5 +287,391 @@ describe("Slime Knight — split survives a ranged killing blow (regression)", (
     expect(s.units.filter((u) => u.defId === "slime_squire").length).toBe(3);
     // ...and the match did NOT end — the enemy still has the blobs on the board.
     expect(s.phase).toBe("battle");
+  });
+});
+
+// Regression: the reformed knight used to be queued as an ordinary summon. So
+// (a) the team summon ceiling could silently eat the rebirth — the blobs are
+// consumed before the flush, leaving nothing to retry — and (b) an un-geared
+// reformed knight collected the commander's summon stat bonus. The reform spawn
+// is now marked `rebirth`: exempt from the cap and from the summon bonus.
+describe("Slime Knight — a rebirth is not a summon (cap + summon bonus)", () => {
+  const def = getUnitDef("slime_knight");
+
+  /** Hand-built: a knight is killed by an executioner, its blobs ooze home, and
+   *  we return the reincarnated unit (or undefined if it never reforms). */
+  function rebirth(opts: { summonStatPct?: number; items?: ItemCarry; bystanders?: number }) {
+    const s = battleState(3);
+    s.teamMods.player.summonStatPct = opts.summonStatPct ?? 0;
+    const first = place(s, "slime_knight", "player", 240, 500, 1, opts.items);
+    const killer = place(s, "ghoul", "enemy", 240, 470);
+    killer.hp = killer.maxHp = 100000;
+    killer.damage = 99999;
+    killer.moveSpeed = 0;
+    // Far-off living allies that fill the board up to the summon ceiling.
+    for (let i = 0; i < (opts.bystanders ?? 0); i++) {
+      makeDummy(place(s, "skeleton", "player", 60 + i * 70, 800));
+    }
+    let reborn: Unit | undefined;
+    let blobs: Unit[] = [];
+    for (let i = 0; i < 600 && !reborn; i++) {
+      if (first.state === "dead") killer.damage = 0;
+      first.shieldHp = 0;
+      stepSimulation(s);
+      if (blobs.length === 0) blobs = s.units.filter((u) => u.defId === "slime_squire");
+      reborn = s.units.find(
+        (u) => u.defId === "slime_knight" && u !== first && u.state !== "dead"
+      );
+    }
+    return { s, first, reborn, blobs };
+  }
+
+  it("reforms even when the board is at the summon cap", () => {
+    // Arena caps: 2 active + 3 summon headroom = 5 living non-clone bodies.
+    const { s, first, reborn, blobs } = rebirth({ bystanders: 5 });
+    expect(s.activeCaps.player).toBe(2);
+    expect(first.state).toBe("dead");
+    // The blobs ARE still capped summons (clone ceiling 2 + 5 = 7 → only 2 fit).
+    expect(blobs).toHaveLength(2);
+    // …but the knight itself comes back regardless (it used to be dropped here).
+    expect(reborn).toBeDefined();
+    expect(reborn!.rebornStage).toBe(1);
+    expect(reborn!.hp).toBe(Math.round(def.hp * 0.5));
+    const living = s.units.filter((u) => u.team === "player" && u.state !== "dead");
+    expect(living).toHaveLength(6); // 5 bystanders + the reformed knight (cap is 5)
+  });
+
+  it("Empowered Bindings (+20% summon stats) does not inflate a bare reformed knight", () => {
+    const { first, reborn, blobs } = rebirth({ summonStatPct: 0.2 });
+    expect(first.maxHp).toBe(def.hp); // the deployed knight got no bonus
+    expect(reborn).toBeDefined();
+    expect(reborn!.maxHp).toBe(def.hp); // was round(def.hp × 1.2)
+    expect(reborn!.damage).toBe(def.damage); // was round(def.damage × 1.2)
+    expect(reborn!.baseDamage).toBe(def.damage);
+    expect(reborn!.hp).toBe(Math.round(def.hp * 0.5)); // half of the REAL max
+    // Control: its blobs are genuine summons and still get the bonus.
+    const blobDef = getUnitDef("slime_squire");
+    expect(blobs).toHaveLength(3);
+    for (const b of blobs) expect(b.maxHp).toBe(Math.round(blobDef.hp * 1.2));
+  });
+
+  it("a geared knight reforms with its own stats too (unchanged)", () => {
+    const mods = resolveLoadoutMods({ trinket: "chrono_amulet:rare:1" })!;
+    const { first, reborn } = rebirth({
+      summonStatPct: 0.2,
+      items: { mods, owner: "slime_knight" },
+    });
+    expect(reborn).toBeDefined();
+    expect(reborn!.itemMods).toBeDefined();
+    expect(reborn!.maxHp).toBe(first.maxHp);
+    expect(reborn!.damage).toBe(first.damage);
+  });
+});
+
+// Endless drives a real run: MatchController + EndlessController, the horde kept
+// topped up so a wave can't end while the blobs are still oozing home.
+const ENDLESS_DECK = ["slime_knight", "ogre", "knight", "archer"];
+type EndlessInternals = {
+  warbandUids: Set<string>;
+  summons: { defId: string; count: number }[];
+  phoenixHpPct: number;
+  momentumActive: boolean;
+  momentumStacks: number;
+  shieldPerWaveBase: number;
+};
+const internals = (mc: MatchController): EndlessInternals =>
+  (mc as unknown as { endless: EndlessInternals }).endless;
+const playersOf = (mc: MatchController): Unit[] =>
+  mc.state.units.filter((u) => u.team === "player");
+const liveKnights = (mc: MatchController): Unit[] =>
+  playersOf(mc).filter((u) => u.defId === "slime_knight" && u.state !== "dead");
+
+function startEndless(seed: number, pets?: { defId: string; count: number }[]): MatchController {
+  const mc = new MatchController(seed, ENDLESS_DECK, [], { mode: "endless" });
+  // Pre-ordered wave-1 pets = what Kennel Master / War Machine push into `summons`.
+  if (pets) internals(mc).summons = pets;
+  let guard = 0;
+  while (mc.state.tick < 2 && guard++ < 4000) mc.tick();
+  expect(mc.phase).toBe("battle");
+  return mc;
+}
+function keepHordeAlive(mc: MatchController): void {
+  for (const u of mc.state.units) {
+    if (u.team === "enemy" && u.state !== "dead") u.hp = u.maxHp;
+  }
+}
+/** Let the horde kill `victim` (everyone else topped up), then shepherd its
+ *  blobs home for up to 20s. Returns the reformed knight, if one appears. */
+function killAndReform(mc: MatchController, victim: Unit): Unit | undefined {
+  const before = new Set(mc.state.units.map((u) => u.uid));
+  let guard = 0;
+  while (victim.state !== "dead" && guard++ < 6000) {
+    for (const u of playersOf(mc)) {
+      if (u === victim) {
+        u.hp = 1;
+        u.shieldHp = 0;
+      } else if (u.state !== "dead") u.hp = u.maxHp;
+    }
+    keepHordeAlive(mc);
+    mc.tick();
+  }
+  expect(victim.state).toBe("dead");
+  let reborn: Unit | undefined;
+  for (let i = 0; i < 400 && !reborn; i++) {
+    for (const u of playersOf(mc)) if (u.state !== "dead") u.hp = u.maxHp;
+    keepHordeAlive(mc);
+    mc.tick();
+    expect(mc.endlessStatus()!.intermission).toBeNull();
+    reborn = playersOf(mc).find(
+      (u) => u.defId === "slime_knight" && u.state !== "dead" && !before.has(u.uid)
+    );
+  }
+  return reborn;
+}
+/** Disarm the horde and let the warband finish the wave. Returns per-uid HP
+ *  immediately before and after the tick that enters the intermission. */
+function clearWave(mc: MatchController): { pre: Map<string, number>; post: Map<string, number> } {
+  let pre = new Map<string, number>();
+  let guard = 0;
+  while (!mc.endlessStatus()!.intermission && guard++ < 20000) {
+    for (const u of mc.state.units) {
+      if (u.team === "enemy" && u.state !== "dead") {
+        u.damage = 0;
+        u.hp = 1;
+        u.shieldHp = 0;
+      }
+    }
+    pre = new Map(playersOf(mc).map((u) => [u.uid, u.hp]));
+    mc.tick();
+  }
+  expect(mc.endlessStatus()!.intermission).not.toBeNull();
+  return { pre, post: new Map(playersOf(mc).map((u) => [u.uid, u.hp])) };
+}
+
+describe("Slime Knight — Endless: the rebirth beats a full board", () => {
+  it("2 wolves + 2 turrets (both pet boons complete): the knight still comes back", () => {
+    const mc = startEndless(21, [
+      { defId: "wolf", count: 2 },
+      { defId: "turret", count: 2 },
+    ]);
+    const knight = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+    const reborn = killAndReform(mc, knight);
+    const others = playersOf(mc).filter(
+      (u) => u.state !== "dead" && u.defId !== "slime_squire" && u !== reborn
+    );
+    // 3 heroes + 4 pets = 7 living = the non-clone ceiling (cap 4 + 3).
+    expect(mc.state.activeCaps.player).toBe(4);
+    expect(others).toHaveLength(7);
+    expect(reborn).toBeDefined(); // it used to be silently, permanently dead
+    expect(reborn!.rebornStage).toBe(1);
+    expect(liveKnights(mc)).toHaveLength(1);
+  });
+});
+
+// Regression: Endless tracks the warband by a uid set captured on the first
+// step. A reformed knight is a NEW unit, so it used to fall out of the warband
+// (no intermission heal, no wave-start boons) while its corpse kept reading as
+// a fallen ally — Second Chance forced into every offer, a revive raised a
+// second knight, and Momentum could never stack again. warbandUnits() now hands
+// the corpse's slot to the reformed knight (adoptReborn).
+describe("Slime Knight — Endless adopts the reformed knight into the warband", () => {
+  it("gets the intermission heal; Second Chance is not offered; no second knight", () => {
+    const mc = startEndless(21);
+    const original = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+    const ogre = playersOf(mc).find((u) => u.defId === "ogre")!;
+    expect(internals(mc).warbandUids.has(original.uid)).toBe(true);
+
+    const reborn = killAndReform(mc, original)!;
+    expect(reborn).toBeDefined();
+    expect(reborn.uid).not.toBe(original.uid);
+    expect(reborn.rebornStage).toBe(1);
+
+    // Both hurt going into the intermission: the ogre and the reformed knight.
+    ogre.hp = Math.round(ogre.maxHp * 0.5);
+    reborn.hp = Math.round(reborn.maxHp * 0.5);
+    const { pre, post } = clearWave(mc);
+
+    // The warband slot moved from the corpse to the reformed knight.
+    expect(internals(mc).warbandUids.has(reborn.uid)).toBe(true);
+    expect(internals(mc).warbandUids.has(original.uid)).toBe(false);
+    expect(internals(mc).warbandUids.size).toBe(4);
+
+    // Both got the 30%-of-missing recovery.
+    for (const u of [ogre, reborn]) {
+      const before = pre.get(u.uid)!;
+      expect(before).toBeLessThan(u.maxHp);
+      expect(post.get(u.uid)).toBe(before + Math.round((u.maxHp - before) * 0.3));
+    }
+
+    // Nobody is actually dead: three real choices, no forced Second Chance.
+    const offers = mc.endlessStatus()!.intermission!.offers.map((o) => o.id);
+    expect(liveKnights(mc)).toHaveLength(1);
+    expect(offers).toHaveLength(3);
+    expect(offers).not.toContain("second_chance");
+
+    expect(mc.pickBoon(0)).toBe(true);
+    expect(liveKnights(mc).map((u) => u.uid)).toEqual([reborn.uid]);
+    expect(original.state).toBe("dead"); // the stale corpse stays a corpse
+  });
+
+  it("gets the wave-start boons (Bulwark shield, Last Breath charge)", () => {
+    const mc = startEndless(21);
+    const original = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+    const reborn = killAndReform(mc, original)!;
+    clearWave(mc);
+    internals(mc).shieldPerWaveBase = 5000; // = owning a (huge) Bulwark
+    mc.state.teamMods.player.lastBreath = true; // = owning Last Breath
+    reborn.shieldHp = 0;
+    expect(reborn.cheatDeathReady).toBe(false);
+
+    expect(mc.skipBoon()).toBe(true); // opens wave 2 → wave-start boons
+    const shield = Math.round(5000 * endlessBoonDefenseScale(2));
+    expect(shield).toBeGreaterThan(0);
+    expect(reborn.shieldHp).toBe(shield);
+    expect(reborn.cheatDeathReady).toBe(true);
+    const ogre = playersOf(mc).find((u) => u.defId === "ogre")!;
+    expect(ogre.shieldHp).toBe(shield); // same as any other warband unit
+  });
+
+  it("Phoenix Pact cannot raise a second knight from the stale corpse: 1 → 1 → 1", () => {
+    const mc = startEndless(21);
+    internals(mc).phoenixHpPct = 0.5; // = owning Phoenix Pact
+    let knight = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+
+    const counts: number[] = [liveKnights(mc).length];
+    for (let wave = 0; wave < 2; wave++) {
+      knight = killAndReform(mc, knight)!;
+      expect(knight).toBeDefined();
+      clearWave(mc); // Phoenix runs as the wave closes
+      counts.push(liveKnights(mc).length);
+      expect(mc.endlessStatus()!.intermission!.offers.map((o) => o.id)).not.toContain(
+        "second_chance"
+      );
+      expect(mc.skipBoon()).toBe(true);
+    }
+    expect(counts).toEqual([1, 1, 1]); // was [1, 2, 3]
+    expect(knight.rebornStage).toBe(2);
+    // The one live knight is the tracked one; every earlier body is a plain corpse.
+    expect(liveKnights(mc).map((u) => u.uid)).toEqual([knight.uid]);
+    expect(internals(mc).warbandUids.has(knight.uid)).toBe(true);
+    expect(internals(mc).warbandUids.size).toBe(4);
+  });
+
+  it("Momentum can stack again once the knight has reformed", () => {
+    const mc = startEndless(21);
+    const original = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+    const ec = internals(mc);
+    ec.momentumActive = true; // = owning Momentum
+    killAndReform(mc, original);
+    clearWave(mc);
+    const afterDeathWave = ec.momentumStacks;
+    // The knight DIED this wave — reforming does not make the wave clean.
+    expect(afterDeathWave).toBe(0);
+    expect(mc.skipBoon()).toBe(true);
+
+    // A wave in which nobody dies at all.
+    for (const u of playersOf(mc)) if (u.state !== "dead") u.hp = u.maxHp;
+    clearWave(mc);
+    expect(liveKnights(mc)).toHaveLength(1);
+    expect(ec.momentumStacks).toBe(afterDeathWave + 1); // used to stay 0 forever
+  });
+
+  // The wave can end while the blobs are still oozing home (the knight died
+  // within a few seconds of the last enemy). The corpse is then mid-reform, not
+  // fallen: a revive must leave it alone or the blobs build a SECOND knight.
+  it("wave ends with the blobs still out: Phoenix Pact waits, one knight returns", () => {
+    const mc = startEndless(21);
+    const ec = internals(mc);
+    ec.phoenixHpPct = 0.5; // = owning Phoenix Pact
+    ec.momentumActive = true; // = owning Momentum
+    const original = playersOf(mc).find((u) => u.defId === "slime_knight")!;
+
+    // Kill the knight, then hold its blobs where they landed until the wave ends.
+    let guard = 0;
+    while (original.state !== "dead" && guard++ < 6000) {
+      for (const u of playersOf(mc)) {
+        if (u === original) {
+          u.hp = 1;
+          u.shieldHp = 0;
+        } else if (u.state !== "dead") u.hp = u.maxHp;
+      }
+      keepHordeAlive(mc);
+      mc.tick();
+    }
+    expect(original.state).toBe("dead");
+    const blobs = playersOf(mc).filter((u) => u.defId === "slime_squire");
+    expect(blobs.length).toBeGreaterThan(0);
+    const held = new Map(blobs.map((b) => [b.uid, { x: b.pos.x, y: b.pos.y }]));
+    guard = 0;
+    while (!mc.endlessStatus()!.intermission && guard++ < 20000) {
+      for (const u of mc.state.units) {
+        if (u.team === "enemy" && u.state !== "dead") {
+          u.damage = 0;
+          u.hp = 1;
+          u.shieldHp = 0;
+        }
+        const pin = held.get(u.uid);
+        if (pin) {
+          u.pos.x = pin.x;
+          u.pos.y = pin.y;
+          u.hp = u.maxHp;
+        }
+      }
+      mc.tick();
+    }
+    expect(mc.endlessStatus()!.intermission).not.toBeNull();
+
+    // Mid-reform, not fallen: no revive, no Second Chance, and it WAS a death.
+    expect(original.state).toBe("dead");
+    expect(liveKnights(mc)).toHaveLength(0);
+    expect(blobs.some((b) => b.state !== "dead")).toBe(true);
+    expect(mc.endlessStatus()!.intermission!.offers.map((o) => o.id)).not.toContain(
+      "second_chance"
+    );
+    expect(ec.momentumStacks).toBe(0);
+
+    // Next wave: the blobs get home and exactly one knight stands.
+    expect(mc.skipBoon()).toBe(true);
+    for (let i = 0; i < 400 && liveKnights(mc).length === 0; i++) {
+      for (const u of playersOf(mc)) if (u.state !== "dead") u.hp = u.maxHp;
+      keepHordeAlive(mc);
+      mc.tick();
+    }
+    expect(liveKnights(mc)).toHaveLength(1);
+    const reborn = liveKnights(mc)[0];
+    expect(reborn.uid).not.toBe(original.uid);
+    expect(original.state).toBe("dead");
+
+    // Nobody dies in this wave: the late reform is not charged as a second
+    // death, so Momentum stacks.
+    for (const u of playersOf(mc)) if (u.state !== "dead") u.hp = u.maxHp;
+    clearWave(mc);
+    expect(liveKnights(mc)).toHaveLength(1);
+    expect(ec.warbandUids.has(reborn.uid)).toBe(true);
+    expect(ec.warbandUids.size).toBe(4);
+    expect(ec.momentumStacks).toBe(1);
+  });
+
+  // A unit that is down for good is still fallen: revives and the Second
+  // Chance offer work exactly as before for everything that does not reform.
+  it("a plainly dead ally is still revived by Phoenix Pact", () => {
+    const mc = startEndless(21);
+    internals(mc).phoenixHpPct = 0.5;
+    const ogre = playersOf(mc).find((u) => u.defId === "ogre")!;
+    let guard = 0;
+    while (ogre.state !== "dead" && guard++ < 6000) {
+      for (const u of playersOf(mc)) {
+        if (u === ogre) {
+          u.hp = 1;
+          u.shieldHp = 0;
+        } else if (u.state !== "dead") u.hp = u.maxHp;
+      }
+      keepHordeAlive(mc);
+      mc.tick();
+    }
+    expect(ogre.state).toBe("dead");
+    clearWave(mc);
+    expect(ogre.state).not.toBe("dead");
+    expect(ogre.hp).toBeGreaterThan(0);
   });
 });

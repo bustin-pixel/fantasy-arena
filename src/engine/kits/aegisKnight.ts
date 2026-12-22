@@ -31,8 +31,13 @@ export const aegisKnightKit: UnitKit = {
     if (!isMagicSource(source)) return;
     const bank = Math.round(amount * 0.6);
     if (bank <= 0) return;
-    unit.shieldHpMax = AEGIS_SHIELD_CAP;
-    unit.shieldHp = Math.min(AEGIS_SHIELD_CAP, unit.shieldHp + bank);
+    // The cap limits what BANKING can build up to; it must never shrink a
+    // bigger shield an ally already gave (a 150 Sanctuary used to drop to 120).
+    unit.shieldHp = Math.max(
+      unit.shieldHp,
+      Math.min(AEGIS_SHIELD_CAP, unit.shieldHp + bank)
+    );
+    unit.shieldHpMax = Math.max(AEGIS_SHIELD_CAP, unit.shieldHp);
   },
 
   // Backlash: a full shield discharges as an area burst on the next swing.
