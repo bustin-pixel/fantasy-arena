@@ -7,6 +7,8 @@ import {
   canEquip,
   combineFold,
   countReferences,
+  giveItem,
+  holdersOf,
   mergeCost,
   sanitizeItems,
   sanitizeLoadouts,
@@ -222,5 +224,72 @@ describe("sanitizers", () => {
     expect(out.ghost_unit).toBeUndefined();
     expect(out.archer).toBeUndefined();
     expect(countReferences(out, RARE1)).toBeLessThanOrEqual(items[RARE1]);
+  });
+});
+
+describe("giveItem (the Armoury bag: item-first equip, and moving a worn item)", () => {
+  it("equips a free copy and reports no source", () => {
+    const out = giveItem(slice({ items: { [RARE1]: 2 } }), "knight", RARE1);
+    expect(out).not.toBeNull();
+    expect(out!.from).toBeNull();
+    expect(out!.loadouts.knight).toEqual({ weapon: RARE1 });
+  });
+
+  it("equips several copies in a row while free ones remain, then moves", () => {
+    const items = { [RARE1]: 2 };
+    let loadouts = giveItem(slice({ items }), "knight", RARE1)!.loadouts;
+    loadouts = giveItem(slice({ items, loadouts }), "archer", RARE1)!.loadouts;
+    expect(countReferences(loadouts, RARE1)).toBe(2);
+    // Every copy is worn now: the third give MOVES one, from the first holder (sorted).
+    const moved = giveItem(slice({ items, loadouts }), "warrior", RARE1)!;
+    expect(moved.from).toBe("archer");
+    expect(moved.loadouts.archer).toBeUndefined();
+    expect(moved.loadouts.knight).toEqual({ weapon: RARE1 });
+    expect(moved.loadouts.warrior).toEqual({ weapon: RARE1 });
+    expect(countReferences(moved.loadouts, RARE1)).toBe(2);
+  });
+
+  it("a move keeps the wearer's other slots and frees what the receiver wore", () => {
+    const items = { [RARE1]: 1, [RARE3]: 1, [ARMOR1]: 1 };
+    const loadouts = {
+      knight: { weapon: RARE1, armor: ARMOR1 },
+      mage: { weapon: RARE3 },
+    };
+    const out = giveItem(slice({ items, loadouts }), "mage", RARE1)!;
+    expect(out.from).toBe("knight");
+    expect(out.loadouts.knight).toEqual({ armor: ARMOR1 });
+    expect(out.loadouts.mage).toEqual({ weapon: RARE1 });
+    // The receiver's old weapon came off and is free again.
+    expect(availableCount(items, out.loadouts, RARE3)).toBe(1);
+    for (const k of Object.keys(items)) {
+      expect(countReferences(out.loadouts, k)).toBeLessThanOrEqual(items[k]);
+    }
+  });
+
+  it("refuses: already wearing it, no copies, bad key", () => {
+    const items = { [RARE1]: 1 };
+    const loadouts = { knight: { weapon: RARE1 } };
+    expect(giveItem(slice({ items, loadouts }), "knight", RARE1)).toBeNull();
+    expect(giveItem(slice({ items: {} }), "knight", RARE1)).toBeNull();
+    expect(giveItem(slice({ items: { junk: 1 } }), "knight", "junk")).toBeNull();
+  });
+
+  it("is pure: the input slice is not mutated", () => {
+    const items = { [RARE1]: 1 };
+    const loadouts = { knight: { weapon: RARE1 } };
+    const before = JSON.stringify({ items, loadouts });
+    giveItem(slice({ items, loadouts }), "archer", RARE1);
+    expect(JSON.stringify({ items, loadouts })).toBe(before);
+  });
+
+  it("holdersOf lists wearers in sorted defId order", () => {
+    const loadouts = {
+      warrior: { weapon: RARE1 },
+      archer: { weapon: RARE1 },
+      mage: { armor: ARMOR1 },
+    };
+    expect(holdersOf(loadouts, RARE1)).toEqual(["archer", "warrior"]);
+    expect(holdersOf(loadouts, ARMOR1)).toEqual(["mage"]);
+    expect(holdersOf(loadouts, RARE3)).toEqual([]);
   });
 });

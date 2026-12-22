@@ -779,7 +779,7 @@ sound:
   `computeBattleRewards` sets `questUnlock` when the fielded `deck` + battle
   `slain` satisfy a floor's quest (Slime Knight = beat the rare Floor-5 Slime
   with a Knight). Three UI surfaces read the state: the card badge + the detail
-  footer (`HubScreen` → `CardPortrait.lockLabel` / `UnitDetail.lockHint`+
+  footer (`HubScreen` → `ArmouryCard`'s padlock/price / `UnitDetail.lockHint`+
   `unlockPrice`) and the results callout (`RewardPanel`).
 - **Dungeons are data** (`data/dungeons.ts`): a `Dungeon` owns its tiers/boss/
   scaling/budget/theme/floors + one rare-spawn `quest`. The Depths is

@@ -131,8 +131,16 @@ export interface PlayerSave {
    *  unit defId gated on unlockedUnits (avatar ⊆ unlocked, enforced in
    *  migrateSave like the deck). (Save v4.) */
   avatarId: string;
-  /** Selected active deck (unit ids). Combat slice uses up to 4. */
+  /** The ACTIVE warband (unit ids), up to 4. Always equal to
+   *  `warbands[activeWarband]` — kept as its own field so every reader (battle
+   *  start, the atlas, quest facts, the battle grant) stays a plain
+   *  `save.deck`. Only the state setters write it, and they write both. */
   deck: string[];
+  /** The three saved warbands, each a sanitized deck (may be empty). Exactly
+   *  WARBAND_COUNT entries. (Save v19.) */
+  warbands: string[][];
+  /** Index into `warbands` of the one in use, 0..WARBAND_COUNT-1. (Save v19.) */
+  activeWarband: number;
   /** Local battle stats (wins/losses) — display only for now. */
   wins: number;
   losses: number;
@@ -217,11 +225,16 @@ export interface PlayerSave {
 // the payload, so bumping the schema must not change the key.
 const KEY = "fantasy-arena/save/v1";
 
+/** How many saved warbands the Armoury offers (the 1 / 2 / 3 switch). */
+export const WARBAND_COUNT = 3;
+
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 18,
+  version: 19,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
+  warbands: [[...STARTER_UNIT_IDS], [], []],
+  activeWarband: 0,
   wins: 0,
   losses: 0,
   bestiary: {},
@@ -436,16 +449,82 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.avatarId = sanitizeAvatarId(parsed.avatarId, merged.unlockedUnits);
 
   merged.version = DEFAULT_SAVE.version;
-  merged.deck = sanitizeDeck(merged.deck, merged.unlockedUnits);
-  // Load-time only: never boot into an empty warband — refill with whatever
-  // of the default deck the player owns (starters are always unlocked).
-  // Interactive setDeck deliberately skips this so Clear actually clears.
-  if (merged.deck.length === 0) {
-    merged.deck = DEFAULT_SAVE.deck.filter((id) =>
-      merged.unlockedUnits.includes(id)
+
+  // v19: three saved warbands. A save that already has them keeps them (each
+  // re-sanitized, padded/truncated to WARBAND_COUNT) — and an empty ACTIVE one
+  // stays empty across a reload: with three slots an empty warband is a normal
+  // state the player chose. An older save's single deck becomes warband 1 (the
+  // others start empty) and keeps the pre-v19 load rule: never boot into an
+  // empty warband — refill with whatever of the default deck the player owns.
+  if (Array.isArray(parsed.warbands)) {
+    merged.warbands = sanitizeWarbands(parsed.warbands, merged.unlockedUnits);
+    merged.activeWarband = sanitizeWarbandIndex(parsed.activeWarband);
+  } else {
+    let legacy = sanitizeDeck(
+      Array.isArray(parsed.deck) ? parsed.deck : DEFAULT_SAVE.deck,
+      merged.unlockedUnits
     );
+    if (legacy.length === 0) {
+      legacy = DEFAULT_SAVE.deck.filter((id) =>
+        merged.unlockedUnits.includes(id)
+      );
+    }
+    merged.warbands = sanitizeWarbands([legacy], merged.unlockedUnits);
+    merged.activeWarband = 0;
   }
+  // The one invariant: `deck` IS the active warband (a stale `deck` on disk
+  // never wins over the warbands it should mirror).
+  merged.deck = [...merged.warbands[merged.activeWarband]];
   return merged;
+}
+
+/** Exactly WARBAND_COUNT sanitized decks: junk entries become empty warbands,
+ *  extras are dropped, missing ones are padded. Each warband independently
+ *  obeys the deck rules (owned, no dupes, one Legendary, max four). */
+export function sanitizeWarbands(
+  raw: unknown,
+  unlockedUnits: readonly string[]
+): string[][] {
+  const list = Array.isArray(raw) ? raw : [];
+  const out: string[][] = [];
+  for (let i = 0; i < WARBAND_COUNT; i++) {
+    const entry = list[i];
+    const ids = Array.isArray(entry)
+      ? entry.filter((id): id is string => typeof id === "string")
+      : [];
+    out.push(sanitizeDeck(ids, unlockedUnits));
+  }
+  return out;
+}
+
+/** Pure setter: replace the ACTIVE warband (sanitized — the deck ⊆ unlocked
+ *  rules hold at the state boundary, not just in the UI) and mirror it into
+ *  `deck`. May produce an empty warband; that is a valid interactive state. */
+export function withActiveDeck(save: PlayerSave, deck: string[]): PlayerSave {
+  const clean = sanitizeDeck(deck, save.unlockedUnits);
+  const warbands = save.warbands.map((w, i) =>
+    i === save.activeWarband ? clean : w
+  );
+  return { ...save, warbands, deck: [...clean] };
+}
+
+/** Pure setter: switch which saved warband is in use. Out-of-range or
+ *  non-integer indices are a no-op (same object back). */
+export function withActiveWarband(save: PlayerSave, index: number): PlayerSave {
+  if (sanitizeWarbandIndex(index) !== index || index === save.activeWarband) {
+    return save;
+  }
+  return { ...save, activeWarband: index, deck: [...save.warbands[index]] };
+}
+
+/** A warband index clamped to a valid slot; anything malformed → 0. */
+export function sanitizeWarbandIndex(raw: unknown): number {
+  return typeof raw === "number" &&
+    Number.isInteger(raw) &&
+    raw >= 0 &&
+    raw < WARBAND_COUNT
+    ? raw
+    : 0;
 }
 
 /** Deep-ish copy so callers can't mutate DEFAULT_SAVE through a returned save. */
@@ -453,6 +532,7 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
   return {
     ...save,
     deck: [...save.deck],
+    warbands: save.warbands.map((w) => [...w]),
     bestiary: { ...save.bestiary },
     unlockedUnits: [...save.unlockedUnits],
     dungeons: Object.fromEntries(

@@ -79,7 +79,7 @@ export const dev: IconDef = {
   ],
 };
 
-/** Weapon slot / the Heroes book — crossed swords. Mirrors ModeIcons' ArenaIcon. */
+/** Weapon slot / the Heroes book — crossed swords. */
 export const weapon: IconDef = {
   hue: PAL.steel,
   parts: [

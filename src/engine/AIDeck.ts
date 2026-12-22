@@ -2,9 +2,7 @@
 // AIDeck
 // Generates a deck deterministically from a seed using rarity weights. Kept
 // separate from MatchController so the future progression layer can swap in
-// trophy-scaled generation without touching combat. The hub also reuses
-// generateRandomDeck for its auto-fill / randomize buttons (with a fresh,
-// non-sim seed — these are meta actions, outside the deterministic battle).
+// trophy-scaled generation without touching combat.
 // ============================================================================
 
 import { RNG } from "@/utils/rng";
@@ -14,14 +12,13 @@ import { MAX_DECK } from "@/utils/constants";
 
 /** Build a valid deck — rarity-weighted, no duplicate units, at most one
  *  Legendary (mirrors the player's deckbuilding rule). An `existing` partial
- *  deck is kept in order and topped up to `count` (used by hub auto-fill);
- *  pass nothing for a fresh deck. Deterministic in `seed`. */
+ *  deck is kept in order and topped up to `count`; pass nothing for a fresh
+ *  deck. Deterministic in `seed`. */
 export function generateRandomDeck(
   seed: number,
   count = MAX_DECK,
   existing: readonly string[] = [],
-  /** Candidate ids to draw from — the hub passes the player's unlocked units
-   *  so auto-fill / randomize can't roll a locked one. */
+  /** Candidate ids to draw from (e.g. only a player's unlocked units). */
   pool: readonly string[] = DECKABLE_UNIT_IDS
 ): string[] {
   const rng = new RNG(seed ^ 0x9e3779b9);

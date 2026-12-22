@@ -254,7 +254,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
 //
 // ⚠ WHY: art decodes ASYNCHRONOUSLY. `getPixelFrame` returns null until a
 // unit's strips are in, so anything that paints a canvas ONCE — the collection
-// cards, the deck strip, the reward panel — can paint the procedural fallback
+// cards, the warband pedestals, the reward panel — can paint the procedural fallback
 // and then keep it forever, because nothing tells React the art has arrived.
 // The battle canvas never showed this: it repaints every rAF, so it picks the
 // art up on the next frame regardless.
