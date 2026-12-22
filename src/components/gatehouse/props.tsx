@@ -1,6 +1,6 @@
 // ============================================================================
 // Gatehouse props — the stand-in art from the approved mockup
-// (public/mockups/hub-place.html, variant "2 — Gatehouse"), ported to JSX
+// (variant "2 — Gatehouse", docs/hub-place-mockups.md), ported to JSX
 // unchanged. The stall, forge, board, banner and pit are QUICK MOCK ART: the
 // user knows, and proper art is a later step (mocked up before it is wired in).
 //

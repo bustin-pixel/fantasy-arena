@@ -5999,7 +5999,7 @@ body.modal-open .pager-nav {
 /* ==========================================================================
    The Armoury (Collection page) — the active warband on stone pedestals, the
    bag satchel, the collection grid below, the Bag sheet and item-first equip.
-   Ported from the approved mockup (variant 3 of collection-bag.html). Every
+   Ported from the approved mockup (variant 3; docs/collection-bag-mockups.md). Every
    rule is prefixed `armoury-` (or scoped under .armoury) so nothing else in
    the game changes. Idle loops live on elements that never remount and never
    lose their `animation` on a state change (selection lifts a WRAPPER), so a

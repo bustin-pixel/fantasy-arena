@@ -1,6 +1,6 @@
 // ============================================================================
 // The Gatehouse — the Home screen as a place (approved mockup: variant
-// "2 — Gatehouse" of public/mockups/hub-place.html). This is the ART only,
+// "2 — Gatehouse"; archived in docs/hub-place-mockups.md). This is the ART only,
 // drawn in AppShell's hall so it pans 1:1 with the wall when you swipe. It is
 // aria-hidden decoration: the tap targets are HomeScreen's invisible buttons,
 // laid over the art with the same mapping (gatehouse/layout.ts).

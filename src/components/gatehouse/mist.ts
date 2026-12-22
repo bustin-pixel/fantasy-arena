@@ -1,7 +1,7 @@
 // ============================================================================
 // Gatehouse mist — tileable fractal noise, painted ONCE per texture, then
 // drifted in layers by CSS transforms only (cheap at runtime). Ported from the
-// approved mockup (public/mockups/hub-place.html, "realistic mist").
+// approved mockup ("realistic mist"; archived in docs/hub-place-mockups.md).
 //
 // The seam fix that must survive: each texture holds TWO noise periods side by
 // side in one image. Two separate tiles showed a faint vertical line where
