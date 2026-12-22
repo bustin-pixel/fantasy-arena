@@ -145,26 +145,14 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
     ]);
   });
 
-  it("reduced motion skips the cinematic but still offers the path choice", () => {
-    const reduced = ctx({ reducedMotion: true });
-    const step = ceremonyStep("result", { kind: "continueDeeper" }, reduced);
-    // No chest gather, no campfire stroll — straight to the choice.
-    expect(step.stage).toBe("choice");
-    expect(step.effects).toEqual([]);
-  });
-
-  it("reduced motion: the chosen path is handed off with no walk-off", () => {
-    const reduced = ctx({ reducedMotion: true });
+  it("reduced motion hands off immediately — no cinematic, no path choice", () => {
     const step = ceremonyStep(
-      "choice",
-      { kind: "exitChosen", dir: "left", encounter: "treasure_room" },
-      reduced
+      "result",
+      { kind: "continueDeeper" },
+      ctx({ reducedMotion: true })
     );
     expect(step.stage).toBe("walkout");
-    // The player's pick decides the floor — it used to be forced to "normal".
-    expect(step.effects).toEqual([
-      { kind: "handOff", encounter: "treasure_room" },
-    ]);
+    expect(step.effects).toEqual([{ kind: "handOff", encounter: "normal" }]);
   });
 });
 
@@ -190,14 +178,14 @@ describe("a treasure room — no fight, three chests, then the campfire", () => 
     expect(effects).toEqual(["startCamp"]);
   });
 
-  it("reduced motion still opens the hoard — its loot is shown nowhere else", () => {
+  it("reduced motion skips the hoard cinematic to the campfire", () => {
     const step = ceremonyStep(
       "idle",
       { kind: "treasureGranted" },
       ctx({ isTreasureRoom: true, reducedMotion: true })
     );
-    expect(step.stage).toBe("chest");
-    expect(step.effects).toEqual([]);
+    expect(step.stage).toBe("camp");
+    expect(step.effects).toEqual([{ kind: "startCamp" }]);
   });
 });
 

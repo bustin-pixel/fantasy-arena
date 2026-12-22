@@ -14,10 +14,10 @@ interface State {
  *
  * Scope (React's contract): it catches errors thrown during **render / lifecycle**
  * of its descendants — the UI shell, screens, and detail panels. It does NOT catch
- * errors in event handlers or async code. The battle's requestAnimationFrame loop
- * also runs outside the render path, so useBattleEngine catches a throw there
- * itself and rethrows it inside a state updater — which is how a crashed battle
- * loop lands on this screen instead of leaving a silently frozen field.
+ * errors in event handlers, async code, or the canvas requestAnimationFrame + fixed
+ * -timestep sim loops in useBattleEngine (those run in refs/callbacks, outside the
+ * render path). Those are pure, deterministic engine code and the least likely to
+ * throw; this boundary is the safety net for the React UI around them.
  *
  * Styling is inline with hardcoded fallbacks behind the theme CSS vars, so the
  * fallback still renders legibly even if the failure is stylesheet-related.

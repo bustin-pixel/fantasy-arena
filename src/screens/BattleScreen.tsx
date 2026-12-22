@@ -698,9 +698,7 @@ export function BattleScreen({
           }}
           onTouchStart={(e) => {
             lastTouchRef.current = Date.now();
-            // The finger that just landed — touches[0] is the OLDEST finger,
-            // so a thumb resting on the screen would steal every tap.
-            const t = e.changedTouches[0];
+            const t = e.touches[0];
             if (t) handleTap(t.clientX, t.clientY);
           }}
         />
