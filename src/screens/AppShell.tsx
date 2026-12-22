@@ -129,7 +129,7 @@ export function AppShell({
     // gesture — don't hijack it for a page swipe.
     if (
       (e.target as HTMLElement).closest(
-        ".deck-slot, .detail-overlay, .armoury-stand, .armoury-sheet-overlay"
+        ".detail-overlay, .armoury-stand, .armoury-sheet-overlay"
       )
     )
       return;

@@ -60,8 +60,8 @@ src/
 ├─ utils/              ← seeded RNG, constants, math
 ├─ state/              ← localStorage persistence + GameState context
 ├─ hooks/              ← useBattleEngine: fixed-tick sim + rAF render bridge
-├─ components/         ← CardPortrait, BattleHud
-├─ screens/            ← HubScreen (deck), BattleScreen (canvas)
+├─ components/         ← armoury/ (Collection), gatehouse/ (Home), BattleHud
+├─ screens/            ← HomeScreen (Gatehouse), HubScreen (Armoury), BattleScreen (canvas)
 └─ assets/             ← procedural sprite drawing
 ```
 

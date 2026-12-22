@@ -294,7 +294,7 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   deckAdd(r) { blip(r, 0, 1320, 1320, 0.05, "sine", 0.05); blip(r, 0.05, 1660, 1660, 0.07, "sine", 0.05); },
   // falling third (unit out)
   deckRemove(r) { blip(r, 0, 1660, 1660, 0.05, "sine", 0.05); blip(r, 0.05, 1320, 1320, 0.07, "sine", 0.05); },
-  // card riffle (auto-fill / randomize)
+  // card riffle (two warband units swap places)
   deckShuffle(r) { for (let i = 0; i < 5; i++) burst(r, i * 0.04, 0.03, 0.06, "bandpass", 1200, 900); },
   // page-turn + faint ring (opening a revealed bestiary entry)
   compendiumReveal(r) { burst(r, 0, 0.12, 0.06, "bandpass", 900, 2000); ring(r, 0.1, [2800], 0.1, 0.03); },
