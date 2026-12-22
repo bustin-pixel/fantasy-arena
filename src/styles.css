@@ -7258,6 +7258,69 @@ body.modal-open .pager-nav {
     opacity: 1;
   }
 }
+/* The floor's mist as layers of its own (GatehouseScene.MistLayerBand): HTML
+   boxes slid by a transform, so a frame of mist costs the compositor a move
+   instead of a repaint of the scene under it. --u is one scene unit, the
+   same mapping as the SVG's "xMidYMax meet" (360 x 720, bottom-centred). */
+.gh-mist-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: size;
+  --u: min(calc(100cqw / 360), calc(100cqh / 720));
+}
+.gh-mist-floor,
+.gh-mist-veil {
+  position: absolute;
+  inset: 0;
+}
+/* The SVG's #ghb-floormask: thickest at the gate mouth, thin at the edges. */
+.gh-mist-floor {
+  --gh-floor-mask: radial-gradient(
+    ellipse calc(215 * var(--u)) calc(107.5 * var(--u)) at 50%
+      calc(100% - 130 * var(--u)),
+    #000 0,
+    rgba(0, 0, 0, 0.75) 55%,
+    rgba(0, 0, 0, 0.2) 100%
+  );
+  -webkit-mask-image: var(--gh-floor-mask);
+  mask-image: var(--gh-floor-mask);
+}
+.gh-mist-veil {
+  opacity: 0.3;
+}
+/* One period wider than the page on the side it drifts in from. The texture
+   is two periods wide and starts on scene x = 0, as in the SVG. */
+.gh-mist-band {
+  position: absolute;
+  left: 0;
+  top: calc(100cqh - (720 - var(--y)) * var(--u));
+  width: calc(100% + var(--t) * var(--u));
+  height: calc(var(--h) * var(--u));
+  background-repeat: repeat-x;
+  background-size: calc(2 * var(--t) * var(--u)) 100%;
+  background-position: calc(50cqw - 180 * var(--u)) 0;
+  --tile: calc(var(--t) * var(--dir) * var(--u));
+  will-change: transform;
+}
+.gh-mist-band.fwd {
+  left: calc(-1 * var(--t) * var(--u));
+  background-position: calc(50cqw - 180 * var(--u) + var(--t) * var(--u)) 0;
+}
+/* The Endless pit's glow (the SVG's ellipse at 180,614, 84 x 30). */
+.gh-pulse-layer {
+  position: absolute;
+  left: calc(50cqw - 84 * var(--u));
+  top: calc(100cqh - 136 * var(--u));
+  width: calc(168 * var(--u));
+  height: calc(60 * var(--u));
+  background: radial-gradient(
+    closest-side,
+    rgba(168, 85, 247, 0.34),
+    rgba(168, 85, 247, 0)
+  );
+}
 /* The mist is painted after first paint; let it roll in rather than pop. */
 .gh-mist-in {
   animation: gh-fadein 1.4s ease-out both;

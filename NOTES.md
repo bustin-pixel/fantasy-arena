@@ -1349,6 +1349,23 @@ the pager's slide:
   scroll handler's `syncHall` stays as the fallback (Firefox, old Safari,
   reduced motion — whose global `animation: none` switches `hall-pan` off).
 
-Not measured on a phone. If the Home scene still stutters standing still, the
-real fix is moving the mist and flames out of the SVG into their own
-transform/opacity-animated elements.
+- **The floor's mist is not in the SVG any more.** The two floor bands, the
+  front veil and the Endless pit's glow are HTML boxes in `.gh-mist-layer`
+  (`GatehouseScene.MistLayerBand`), slid by a transform, so a frame of them
+  is a compositor move, not a repaint of the lower third of the scene. They
+  are placed in scene units with container query units (`--u` = one scene
+  unit, the SVG's "xMidYMax meet"); the mask is the SVG's `#ghb-floormask` as
+  a CSS radial gradient. Same textures, positions, speeds and phase: frozen
+  screenshots before and after match at 375x812 and 1024x768. Where `cqw` is
+  not supported (`LAYERED` false) the old in-SVG bands still draw.
+- **The mist behind the gate's bars stays in the SVG** (it is between the
+  gate's layers) and moves 10 times a second (`steps()`, `MIST_STEPS_PER_SEC`)
+  instead of every frame. It drifts under a pixel per step. Keep the rate at
+  10: the bands' delays are tenths of a second, so they step on the same
+  frames.
+- **The pager's page is a ref, not state** (`AppShell.showPage`). It flips
+  halfway through every slide; as state it re-rendered all three screens
+  right then. The tab bar and the wallet cluster are updated by class.
+
+None of this is measured on a phone. What still repaints every frame on Home
+is small: the flames, sparks, dust motes, banner sway and glows.

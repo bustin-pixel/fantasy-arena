@@ -62,7 +62,23 @@ export function AppShell({
   // slide has come to rest on Home (see holdScene).
   const bgRef = useRef<HTMLDivElement>(null);
   const sceneTimer = useRef<number | null>(null);
-  const [page, setPage] = useState(1); // land on Home (center)
+  // Which page the pager rests on (lands on Home, the centre). A ref, not
+  // state: it flips halfway through every slide, and re-rendering the shell
+  // (all three screens) right then costs the slide a frame. showPage updates
+  // the two things that show it, the tab bar and the wallet cluster.
+  const pageRef = useRef(1);
+  const clusterRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const showPage = (idx: number) => {
+    if (pageRef.current === idx) return;
+    pageRef.current = idx;
+    clusterRef.current?.classList.toggle("off-home", idx !== 1);
+    navRef.current?.querySelectorAll(".pager-tab").forEach((tab, i) => {
+      tab.classList.toggle("active", i === idx);
+      tab.setAttribute("aria-current", String(i === idx));
+    });
+  };
+  const page = pageRef.current;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
   // The Dungeon Atlas overlay (always opens on the world map now): tapped open
@@ -137,7 +153,7 @@ export function AppShell({
     holdScene();
     syncHall(track.scrollLeft);
     const idx = Math.round(track.scrollLeft / (track.clientWidth || 1));
-    setPage((p) => (p === idx ? p : idx));
+    showPage(idx);
   };
 
   const goTo = (idx: number) => {
@@ -252,7 +268,7 @@ export function AppShell({
       {/* Wallet + settings gear. Shown on the HOME page only (per the design) —
           faded out (not unmounted) elsewhere so a mid-swipe doesn't pop
           elements in and out. (Items live behind the Forge FAB on Home.) */}
-      <div className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
+      <div ref={clusterRef} className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
         <ShardPill />
         <GoldPill />
         <button
@@ -327,7 +343,7 @@ export function AppShell({
           <CompendiumScreen />
         </section>
       </div>
-      <nav className="pager-nav" aria-label="Pages">
+      <nav className="pager-nav" aria-label="Pages" ref={navRef}>
         {PAGES.map((label, i) => (
           <button
             key={label}
