@@ -525,16 +525,17 @@ never inside a page-sized SVG.
 ### Settings: graphics, comfort and save backup (BUILT 2026-12-22, unshipped)
 On branch `feature/settings-and-performance`. Record in NOTES "Settings added
 2026-12-22". New in the Settings menu: **Graphics High / Low** (replaces the
-"Ambient effects" toggle), **Reduce motion**, **Larger text**, **Screen shake**,
+"Ambient effects" toggle), **Reduce motion**, **Screen shake**,
 **Damage numbers**, **Keep screen awake** in battles, **Save backup** (copy a
 code, restore from a code), and a build line at the bottom. Plus a one-time
 offer of Low graphics when the game notices the device is struggling.
 
 **Not checked yet, needs a real phone:** that the screen actually stays awake
 in a battle, that Copy puts the code on the clipboard (the desktop preview
-refuses both, so only the fallbacks were seen), how much Low graphics helps,
-and Larger text on every screen (only Settings, Home and Collection were
-looked at).
+refuses both, so only the fallbacks were seen), and how much Low graphics helps.
+
+**Dropped:** "Larger text" (a root font-size bump) was built and removed the
+same day; it only scaled part of the UI. See NOTES.
 
 ---
 

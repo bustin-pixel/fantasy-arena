@@ -1373,8 +1373,8 @@ is small: the flames, sparks, dust motes, banner sway and glows.
 ## Settings added 2026-12-22 (Graphics, motion, backup)
 
 All in `state/settings.ts` (own storage key, so a save reset or a restored
-backup never touches them). Three are mirrored as classes on `<html>` by
-`applyRootClasses` for CSS: `gfx-low`, `reduce-motion`, `large-text`.
+backup never touches them). Two are mirrored as classes on `<html>` by
+`applyRootClasses` for CSS: `gfx-low`, `reduce-motion`.
 
 - **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
   `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
@@ -1390,8 +1390,10 @@ backup never touches them). Three are mirrored as classes on `<html>` by
 - **`screenShake`, `damageNumbers`** are read in `Renderer` only.
 - **`keepAwake`** → `hooks/useWakeLock` in `BattleScreen`. The browser may
   refuse (it does in the desktop preview pane); the game carries on.
-- **`largeText`** scales the root font size to 112.5%. It only reaches sizes
-  written in rem (most of the sheet); px sizes and SVG labels stay.
+- **No "Larger text".** Tried as a root font-size bump (112.5%) and removed
+  the same day: it only reaches sizes written in rem, so px sizes, SVG labels
+  and the battle canvas stayed put and the result looked uneven. Doing it
+  properly means sizing those too.
 - **Save backup** (`state/backup.ts`, pure): `FA1:` + base64 of the save JSON.
   A pasted code goes through `migrateSave`; a newer-version code is refused.
   The panel writes it and reloads in the same click, because the running game

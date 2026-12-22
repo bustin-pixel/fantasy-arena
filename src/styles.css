@@ -2070,10 +2070,6 @@ html.reduce-motion *::before,
 html.reduce-motion *::after {
   animation: none !important;
 }
-/* Settings → Larger text. Nearly every size in this sheet is in rem. */
-html.large-text {
-  font-size: 112.5%;
-}
 /* Settings → Graphics: Low. Home keeps its flames and its (still) mist, and
    loses what moves all the time: drifting mist, dust, sparks and the breathing
    torchlight. The atlas loses its drifting smoke, wisps, spores and sparkles.

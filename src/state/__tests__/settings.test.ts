@@ -89,7 +89,6 @@ describe("the settings added with Graphics: Low", () => {
       screenShake: true,
       damageNumbers: true,
       keepAwake: true,
-      largeText: false,
       lowGfxOffered: false,
     });
     expect(lowGraphics()).toBe(false);
@@ -111,10 +110,10 @@ describe("the settings added with Graphics: Low", () => {
   it("survive a reload, and junk falls back to the defaults", async () => {
     const map = installStorage({ [MARKER]: "1" });
     const first = await freshSettings();
-    first.updateSettings({ graphics: "low", screenShake: false, largeText: true });
+    first.updateSettings({ graphics: "low", screenShake: false, damageNumbers: false });
     expect(first.lowGraphics()).toBe(true);
     const again = await freshSettings();
-    expect(again.getSettings()).toMatchObject({ graphics: "low", screenShake: false, largeText: true });
+    expect(again.getSettings()).toMatchObject({ graphics: "low", screenShake: false, damageNumbers: false });
 
     map.set(KEY, JSON.stringify({ graphics: "ultra", screenShake: "yes", keepAwake: 0 }));
     const junk = await freshSettings();

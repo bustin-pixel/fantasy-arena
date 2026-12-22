@@ -30,8 +30,6 @@ export interface GameSettings {
   damageNumbers: boolean;
   /** Ask the device not to dim or lock the screen during a battle. */
   keepAwake: boolean;
-  /** Larger text across the menus (scales the root font size). */
-  largeText: boolean;
   /** The one-time "running slowly? try Low graphics" offer has been answered
    *  (either way), so it is never shown again. */
   lowGfxOffered: boolean;
@@ -58,7 +56,6 @@ const DEFAULTS: GameSettings = {
   screenShake: true,
   damageNumbers: true,
   keepAwake: true,
-  largeText: false,
   lowGfxOffered: false,
   pixelArt: false,
 };
@@ -96,7 +93,6 @@ function load(): GameSettings {
     screenShake: bool(loaded.screenShake, DEFAULTS.screenShake),
     damageNumbers: bool(loaded.damageNumbers, DEFAULTS.damageNumbers),
     keepAwake: bool(loaded.keepAwake, DEFAULTS.keepAwake),
-    largeText: bool(loaded.largeText, DEFAULTS.largeText),
     lowGfxOffered: bool(loaded.lowGfxOffered, DEFAULTS.lowGfxOffered),
     pixelArt: typeof loaded.pixelArt === "boolean" ? loaded.pixelArt : DEFAULTS.pixelArt,
   };
@@ -127,13 +123,12 @@ function load(): GameSettings {
 }
 
 /** The settings CSS reads, as classes on <html> (styles.css: `html.gfx-low`,
- *  `html.reduce-motion`, `html.large-text`). No-op outside a browser. */
+ *  `html.reduce-motion`). No-op outside a browser. */
 function applyRootClasses(s: GameSettings): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement.classList;
   root.toggle("gfx-low", s.graphics === "low");
   root.toggle("reduce-motion", s.reduceMotion);
-  root.toggle("large-text", s.largeText);
 }
 
 /** True while the player has picked Low graphics. */

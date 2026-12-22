@@ -188,16 +188,6 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           </label>
           <label className="settings-row">
             <span className="settings-label">
-              Larger text
-            </span>
-            <input
-              type="checkbox"
-              checked={s.largeText}
-              onChange={(e) => { playSfx("uiSelect"); set({ largeText: e.target.checked }); }}
-            />
-          </label>
-          <label className="settings-row">
-            <span className="settings-label">
               Pixel sprites <small>(off = original hand-drawn art)</small>
             </span>
             <input
