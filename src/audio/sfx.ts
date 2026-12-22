@@ -456,11 +456,22 @@ const MAX_PER_OBSERVE = 6;
 
 const lastPlayed = new Map<SfxKey, number>();
 
+/** Set the first time a sound finds the context running. */
+let ctxHasRun = false;
+
 /** Fire one sound (rate-adjusted), honoring mute + throttles. */
 export function playSfx(key: SfxKey, rate = 1): void {
   installAudioUnlockListener();
   if (!isAudioUnlocked() || getSettings().muted) return;
-  if (!ensureBus()) return;
+  const ctx = ensureBus();
+  if (!ctx) return;
+  // A context that stopped (iOS "interrupted" after a phone call, a slept
+  // tab) freezes its clock, so every voice scheduled meanwhile would fire in
+  // one burst on resume — drop them instead. Only once it HAS run, though: a
+  // fresh context can still be starting when the unlocking tap asks for its
+  // sound, and that first sound should play the moment the context does.
+  if (ctx.state === "running") ctxHasRun = true;
+  else if (ctxHasRun) return;
   const now = performance.now();
   const last = lastPlayed.get(key) ?? -Infinity;
   if (now - last < (MIN_GAP_MS[key] ?? DEFAULT_GAP_MS)) return;

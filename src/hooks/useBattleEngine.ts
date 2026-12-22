@@ -299,6 +299,8 @@ export function useBattleEngine(
     };
   });
   const [speed, setSpeedState] = useState<number>(initialSpeed);
+  // Never holds a value: its setter is how a battle-loop crash reaches React.
+  const [, setLoopCrash] = useState<null>(null);
 
   const setSpeed = useCallback(
     (s: number) => {
@@ -395,7 +397,7 @@ export function useBattleEngine(
     let uiThrottle = 0;
     let lastPaint = -Infinity;
 
-    const loop = (now: number) => {
+    const frame = (now: number) => {
       const c = controllerRef.current;
       if (!c) return;
       const dt = Math.min(250, now - lastRef.current);
@@ -489,6 +491,24 @@ export function useBattleEngine(
       }
 
       rafRef.current = requestAnimationFrame(loop);
+    };
+
+    // A throw in the sim or the renderer would otherwise just stop the loop: a
+    // frozen field and no message (an error boundary never sees a rAF
+    // callback). `frame` only reschedules as its last step, so a throw has
+    // already ended the loop — log it and rethrow inside a state updater,
+    // which React runs while rendering, so the ErrorBoundary screen shows.
+    const loop = (now: number) => {
+      try {
+        frame(now);
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error("[useBattleEngine] battle loop crashed:", err);
+        const crash = err instanceof Error ? err : new Error(String(err));
+        setLoopCrash(() => {
+          throw crash;
+        });
+      }
     };
 
     rafRef.current = requestAnimationFrame(loop);

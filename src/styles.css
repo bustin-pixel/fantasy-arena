@@ -1038,6 +1038,19 @@ body.modal-open .pager-nav {
   cursor: pointer;
   font-family: inherit;
 }
+/* Leave button after its first tap in a live battle: a "Leave?" pill. The
+   negative margin spends the bar's own side padding, so the counters beside
+   it keep their places on a 375px screen. */
+.hud-corner-btn.armed {
+  width: auto;
+  margin-left: -10px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border-color: #fca5a5;
+  color: #fca5a5;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
 
 /* Settings gear — sits in the top-right cluster beside the gold pill. */
 .settings-btn {
