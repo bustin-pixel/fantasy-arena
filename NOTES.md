@@ -1101,15 +1101,35 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
   guide may name the guides it `follows`, and then runs straight on from them
   even in a place that has had its guide. It gives the first Collection
   visit its run: Your warband (tap a unit, tap Info) → Unit details (the
-  panel, starting with its tendency line) → Warbands and recruits (`roster`:
-  Remove and drag, three warbands, the All chip) → Legendaries (`legend`: tap
-  the Slime Knight, tap Info, the rumor at the bottom of its panel) → Gear,
-  when a piece is already owned. Each follows the one before; Gear follows any
-  of the three, and they are listed in that order so the earlier wins when two
-  could follow. `legend` only plays while the Slime Knight's rumor is showing
-  (not owned, quest not done) — `GuideSaveSlice` reads `unlockedUnits` and
+  panel: tendency, XP, stats, abilities, gear slots) → Gear, when a piece is
+  owned (the panel's last card is about gear slots, so the Bag comes next) →
+  Warbands and recruits (`roster`: Remove and drag, three warbands, the All
+  chip) → Legendaries (`legend`: tap the Slime Knight, tap Info, the rumor at
+  the bottom of its panel). Each follows the one before; `roster` also
+  follows `unit` for a player with nothing to equip, and Gear is listed
+  first so it wins when both could. `roster`'s first card selects a unit
+  itself when none is selected (after Gear), so the bar it points at is up.
+  `legend` only plays while the Slime Knight's rumor is showing (not owned,
+  quest not done) — `GuideSaveSlice` reads `unlockedUnits` and
   `questUnlocks` for that. `GuideLayer` keeps the last finished guide in
   `lastDone` until another starts.
+- **Two first-run scripts** (asked for by the user), both read in
+  `BattleScreen` from pure helpers in `meta/guides.ts`:
+  `firstItemOwed` — until a new player owns a piece (and has not had Gear),
+  every chest's item roll is forced through the existing pity valve
+  (`rollChest` `forceItem`), so the Bag guide has something to equip;
+  `firstPathsOwed` — until the paths card has been shown, floor 1's exit
+  arrows come from `showcaseOmens` (`data/encounters.ts`): the safe road, a
+  cursed floor and a treasure ROOM, one each, never a rare quarry. Veteran
+  saves have both ids seen, so neither ever applies to them.
+- **First launch explains the dungeon's panel** (asked for by the user).
+  Welcome ends on the Depths tap; "Reading the atlas" (`atlas2`) then plays on
+  the open panel (what a dungeon is, tiers and level, who lives there, what
+  the boss is worth and the rumor) and ends on the Enter Dungeon tap. That
+  last step exists only before the first battle, so a replay from Settings
+  never forces a descent. Side effect: `welcome` is seen from the Depths tap,
+  so a reload between that tap and Enter Dungeon lands on a plain Home with
+  no pointers; opening The Depths again resumes the panel guide.
 - **A tap anywhere moves a Next / Got it card on** (asked for by the user),
   the card itself included; the button stays. Not in the card's first 350 ms
   (`TAP_ON_AFTER_MS`), so a double tap cannot skip a card unread. A try-it

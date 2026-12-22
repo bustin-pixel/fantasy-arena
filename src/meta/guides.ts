@@ -220,6 +220,8 @@ const CARD_INFO_BUTTON = ".armoury-card.big .armoury-bar-row > button:first-chil
 const rumorShowing = (s: GuideSaveSlice) =>
   !s.unlockedUnits.includes(SHOWN_LEGENDARY) &&
   !s.questUnlocks.includes(SHOWN_LEGENDARY);
+/** The first pedestal unit, only while none is selected (no bar is up). */
+const NO_SELECTION_STAND = ".armoury:not(:has(.armoury-bar-anchor)) .armoury-stand";
 /** The ✕ of an open unit panel. */
 const UNIT_PANEL_CLOSE = ".detail-modal:has(.detail-stats) > .detail-close";
 
@@ -232,6 +234,8 @@ export const GUIDES: readonly GuideDef[] = [
     place: "home",
     root: ".pager",
     firstLaunch: true,
+    // Ends on the Depths tap: its panel opens and "Reading the atlas" takes
+    // over (another place, so it may follow at once) and sends the player in.
     steps: () => [
       {
         text: "Welcome, Champion. Your warband's ready and the Depths are waiting.",
@@ -249,12 +253,6 @@ export const GUIDES: readonly GuideDef[] = [
         tap: true,
         settle: 500,
         wait: 4000,
-      },
-      {
-        text: "<b>Enter Dungeon</b> when you're ready.",
-        anchor: ".atlas-enter",
-        tap: true,
-        settle: 650,
       },
     ],
   },
@@ -430,21 +428,38 @@ export const GUIDES: readonly GuideDef[] = [
     place: "atlas",
     root: ".atlas-enter",
     settle: 700,
-    // Not on the first launch: that visit belongs to the Welcome pointers.
-    when: (s) => s.guides.battles >= 1,
-    steps: () => [
+    // Plays the first time a dungeon's panel opens, which on a new save is
+    // straight after Welcome's Depths tap.
+    steps: (s) => [
       {
-        text: "<b>Normal</b> first. Beat the boss to open Hard, then Elite.",
-        anchor: ".atlas-tier-pills",
+        text: "This is a <b>dungeon</b>: a run of battles, one floor after another. Win a floor and you can go deeper. Its boss waits somewhere below.",
+        anchor: ".atlas-info-title",
       },
       {
-        text: "The recommended level is a hint, not a lock.",
-        anchor: ".atlas-info-sub",
+        text: "<b>Normal</b> first. Beat the boss to open Hard, then Elite. The recommended level is a hint, not a lock.",
+        anchor: ".atlas-tier-pills, .atlas-info-sub",
+        all: true,
       },
       {
-        text: "Who lives down there, and what they drop.",
+        text: "Who lives down there, and what they drop. Shadows are the ones you haven't met yet. The last two are a rare find and the boss.",
         anchor: ".atlas-enemies",
       },
+      {
+        text: "What the boss is worth: its chest, and new recruits the first time. A line in italics is a rumor, a secret this dungeon keeps.",
+        anchor: ".atlas-rewards, .atlas-quest-hint",
+        all: true,
+      },
+      // Before the first battle the guide sends the player in. Later (a
+      // replay from Settings) it must not force a descent.
+      ...(s.guides.battles === 0
+        ? [
+            {
+              text: "<b>Enter Dungeon</b> when you're ready.",
+              anchor: ".atlas-enter",
+              tap: true,
+            },
+          ]
+        : []),
     ],
   },
   {
@@ -471,23 +486,72 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
+    id: "gear",
+    title: "Gear",
+    place: "collection",
+    root: PLACES.collection,
+    settle: 650,
+    intro: "i-gear",
+    when: (s) => totalItems(s) > 0,
+    // Straight on from the unit's panel, whose last card is about its gear
+    // slots: a player who already owns a piece learns where to put it next.
+    // Listed before "roster" so that it goes first when both could follow.
+    follows: ["unit"],
+    steps: (s) => [
+      {
+        text: "This is your <b>Bag</b>. Everything you find lands here. Open it.",
+        anchor: ".armoury-satchel",
+        tap: true,
+        // Arriving with a unit's panel still open: put it away first.
+        pre: [UNIT_PANEL_CLOSE],
+        settle: 350,
+      },
+      {
+        text: "Weapons, Armor and Trinkets. Each piece shows how many you own and how many are <b>unworn</b>: free to hand out.",
+        anchor: ".armoury-sheet-tabs",
+        settle: 350,
+      },
+      {
+        text: "Tap a piece to hand it out.",
+        anchor: ".armoury-tile",
+        tap: true,
+        // The Bag opens on Weapons; turn to the first tab that holds a piece.
+        ...bagTabPre(s),
+      },
+      {
+        text: "Tap a unit to equip it. The numbers show what changes.",
+        anchor: ".armoury-urow:not(.worn)",
+        tap: true,
+        settle: 350,
+      },
+      {
+        text: "It's on. The three pips under a unit are its weapon, armor and trinket. Gear stays on a unit in every warband.",
+        anchor: '.armoury-plaque:has(.gear-pip:not([title^="Empty"]))',
+        fallback: ".armoury-plaque",
+        pre: [".armoury-hold-done"],
+        settle: 450,
+      },
+    ],
+  },
+  {
     // What "Your warband" used to end on, before it handed over to the unit's
-    // panel. It runs straight on from the panel, back in the Collection. It
-    // is listed before Gear so that it goes first when both could follow.
+    // panel. It runs straight on from Gear, or from the panel when the
+    // player has nothing to equip yet.
     id: "roster",
     title: "Warbands and recruits",
     place: "collection",
     root: PLACES.collection,
     settle: 650,
-    follows: ["unit"],
+    follows: ["gear", "unit"],
     steps: () => [
       {
         text: "<b>Remove</b> takes it off the pedestal. Hold and drag to swap two.",
-        // The unit tapped earlier is still selected, so its bar is up.
+        // The bar under a selected unit. Arriving from "Unit details" the
+        // unit tapped earlier is still selected: put its panel away. After
+        // Gear nothing is selected, so select the first unit to bring it up.
         anchor: ".armoury-bar-anchor .armoury-bar",
         fallback: ".armoury-stand",
-        // Arriving from "Unit details": put its panel away first.
-        pre: [UNIT_PANEL_CLOSE],
+        pre: [UNIT_PANEL_CLOSE, NO_SELECTION_STAND],
         settle: 350,
       },
       {
@@ -530,54 +594,6 @@ export const GUIDES: readonly GuideDef[] = [
         text: "Every Legendary has a rumor like this at the bottom of its panel. It hints at how to earn that unit. The rest is yours to discover.",
         anchor: ".detail-lockhint",
         settle: 350,
-      },
-    ],
-  },
-  {
-    id: "gear",
-    title: "Gear",
-    place: "collection",
-    root: PLACES.collection,
-    settle: 650,
-    intro: "i-gear",
-    when: (s) => totalItems(s) > 0,
-    // Straight on from whichever of the Collection's guides came last: a
-    // player who already owns a piece learns where to put it in the same
-    // sitting.
-    follows: ["legend", "roster", "unit"],
-    steps: (s) => [
-      {
-        text: "This is your <b>Bag</b>. Everything you find lands here. Open it.",
-        anchor: ".armoury-satchel",
-        tap: true,
-        // Arriving with a unit's panel still open: put it away first.
-        pre: [UNIT_PANEL_CLOSE],
-        settle: 350,
-      },
-      {
-        text: "Weapons, Armor and Trinkets. Each piece shows how many you own and how many are <b>unworn</b>: free to hand out.",
-        anchor: ".armoury-sheet-tabs",
-        settle: 350,
-      },
-      {
-        text: "Tap a piece to hand it out.",
-        anchor: ".armoury-tile",
-        tap: true,
-        // The Bag opens on Weapons; turn to the first tab that holds a piece.
-        ...bagTabPre(s),
-      },
-      {
-        text: "Tap a unit to equip it. The numbers show what changes.",
-        anchor: ".armoury-urow:not(.worn)",
-        tap: true,
-        settle: 350,
-      },
-      {
-        text: "It's on. The three pips under a unit are its weapon, armor and trinket. Gear stays on a unit in every warband.",
-        anchor: '.armoury-plaque:has(.gear-pip:not([title^="Empty"]))',
-        fallback: ".armoury-plaque",
-        pre: [".armoury-hold-done"],
-        settle: 450,
       },
     ],
   },
@@ -930,6 +946,18 @@ export function pathsCard(
     marks: [...(first ? [DELVE.paths] : []), ...fresh.map(DELVE.sign)],
   };
 }
+
+/** A new player's first choice of path offers one of each kind (data/
+ *  encounters.showcaseOmens): true until the paths card has been shown. A
+ *  save from before the guides has it seen, so veterans are never scripted. */
+export const firstPathsOwed = (s: GuideSaveSlice): boolean =>
+  !seen(s, DELVE.paths);
+
+/** A new player's chests always hold a piece of gear until they own one, so
+ *  the Bag guide has something to equip (rollChest's forceItem). Stops with
+ *  the first piece, or once Gear has been seen (every veteran). */
+export const firstItemOwed = (s: GuideSaveSlice): boolean =>
+  !seen(s, "gear") && totalItems(s) === 0;
 
 const DELVE_IDS: readonly string[] = [
   DELVE.floor,

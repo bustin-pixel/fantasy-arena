@@ -4,6 +4,8 @@ import { describe, expect, it } from "vitest";
 import {
   ALL_GUIDE_IDS,
   DELVE,
+  firstItemOwed,
+  firstPathsOwed,
   FORGE_GIFT_LINES,
   freshGuides,
   GUIDE_BY_ID,
@@ -122,14 +124,32 @@ describe("first launch", () => {
     expect(nextGuide(s, only(...others), new Set())).toBeNull();
   });
 
-  it("Welcome is a card, then the gate, The Depths and Enter Dungeon", () => {
+  it("Welcome is a card, then the gate and The Depths", () => {
     const steps = GUIDE_BY_ID.welcome.steps(fresh());
-    expect(steps).toHaveLength(4);
+    expect(steps).toHaveLength(3);
     expect(steps[0].anchor).toBeUndefined();
     expect(steps[0].anyTap).toBe(true);
     expect(steps.slice(1).every((x) => x.tap)).toBe(true);
     expect(steps[1].anchor).toContain(".gatehouse-hit.gate");
-    expect(steps[3].anchor).toBe(".atlas-enter");
+    expect(steps[2].anchor).toContain("depths");
+  });
+
+  it("the dungeon's panel is explained before Enter Dungeon", () => {
+    // The Depths tap ends Welcome; the panel's guide starts in the same visit.
+    const s = withGuidesSeen(fresh(), ["welcome"]);
+    expect(nextGuide(s, only(".atlas-enter"), new Set(["home"]), "welcome")?.id).toBe("atlas2");
+    const steps = GUIDE_BY_ID.atlas2.steps(s);
+    expect(steps[0].text).toContain("dungeon");
+    expect(steps.map((x) => x.anchor).join(" ")).toMatch(
+      /tier-pills.*info-sub.*enemies.*rewards.*quest-hint/
+    );
+    // Only the last step is a tap: Enter Dungeon.
+    expect(steps.filter((x) => x.tap)).toHaveLength(1);
+    expect(steps.slice(-1)[0].anchor).toBe(".atlas-enter");
+    // Replayed later, it explains the panel but does not force a descent.
+    const later = GUIDE_BY_ID.atlas2.steps(played(3));
+    expect(later).toHaveLength(steps.length - 1);
+    expect(later.some((x) => x.tap)).toBe(false);
   });
 
   it("once the first battle starts, Welcome never comes back", () => {
@@ -226,7 +246,7 @@ describe("which guide starts", () => {
     expect(nextGuide(s, here, new Set())?.id).toBe("warband");
     const after = withGuidesSeen(s, ["warband"]);
     expect(nextGuide(after, here, new Set(["collection"]), "warband")).toBeNull();
-    expect(nextGuide(after, here, new Set())?.id).toBe("roster"); // next visit
+    expect(nextGuide(after, here, new Set())?.id).toBe("gear"); // next visit
   });
 
   it("Your warband ends on the Info tap, and the unit's panel takes over", () => {
@@ -254,29 +274,47 @@ describe("which guide starts", () => {
     expect(nextGuide(s, here, visited)).toBeNull();
   });
 
-  it("with a piece in the Bag, Gear follows those cards in the same visit", () => {
+  it("with a piece in the Bag, Gear comes straight after the unit's panel", () => {
     const blade = { [makeItemKey("soldiers_blade", "rare", 1)]: 1 };
     const here = only(GUIDE_BY_ID.warband.root);
     const visited = new Set(["collection", "unit"]);
     const owns = withGuidesSeen(played(1, { items: blade }), ["warband", "unit"]);
-    // The cards come first, even though Gear could follow the panel too.
-    expect(nextGuide(owns, here, visited, "unit")?.id).toBe("roster");
-    // Then the Legendary, then Gear.
-    const carded = withGuidesSeen(owns, ["roster"]);
+    // The panel's last card is about gear slots, so the Bag comes next...
+    expect(GUIDE_BY_ID.unit.steps(owns).slice(-1)[0].text).toContain("gear slots");
+    expect(nextGuide(owns, here, visited, "unit")?.id).toBe("gear");
+    expect(GUIDE_BY_ID.gear.steps(owns)[0].pre?.join()).toContain(".detail-close");
+    // ...then the Remove / warbands / All cards, then the Legendary.
+    const geared = withGuidesSeen(owns, ["gear"]);
+    expect(nextGuide(geared, here, visited, "gear")?.id).toBe("roster");
+    // Nothing is selected after Gear: the first card selects a unit itself,
+    // so the bar with Remove on it is there to point at.
+    expect(GUIDE_BY_ID.roster.steps(geared)[0].pre?.join()).toContain(".armoury-stand");
+    const carded = withGuidesSeen(geared, ["roster"]);
     expect(nextGuide(carded, here, visited, "roster")?.id).toBe("legend");
+    // After the Legendary the visit is over.
     const shown = withGuidesSeen(carded, ["legend"]);
-    expect(nextGuide(shown, here, visited, "legend")?.id).toBe("gear");
-    // With the Slime Knight already earned there is no rumor to show, and
-    // Gear follows the cards directly.
-    const earned = { ...carded, questUnlocks: ["slime_knight"] };
-    expect(nextGuide(earned, here, visited, "roster")?.id).toBe("gear");
-    expect(GUIDE_BY_ID.gear.steps(carded)[0].pre?.join()).toContain(".detail-close");
-    // A player with nothing to equip stops after the Legendary.
-    const none = withGuidesSeen(played(1), ["warband", "unit", "roster", "legend"]);
-    expect(nextGuide(none, here, visited, "legend")).toBeNull();
-    // After Gear the visit is over.
-    const geared = withGuidesSeen(shown, ["gear"]);
-    expect(nextGuide(geared, here, visited, "gear")).toBeNull();
+    expect(nextGuide(shown, here, visited, "legend")).toBeNull();
+    // With nothing to equip, the cards follow the panel directly.
+    const none = withGuidesSeen(played(1), ["warband", "unit"]);
+    expect(nextGuide(none, here, visited, "unit")?.id).toBe("roster");
+  });
+
+  it("a new player's chests hold a piece until they own one", () => {
+    const blade = { [makeItemKey("soldiers_blade", "rare", 1)]: 1 };
+    expect(firstItemOwed(fresh())).toBe(true);
+    expect(firstItemOwed(played(1))).toBe(true); // lost, or left early
+    expect(firstItemOwed(played(1, { items: blade }))).toBe(false);
+    // Sold or merged away later: the Bag guide has been had, no more forcing.
+    expect(firstItemOwed(withGuidesSeen(played(4), ["gear"]))).toBe(false);
+    // A save from before the guides is never scripted.
+    const vet = { ...fresh(), guides: veteranGuides(12) };
+    expect(firstItemOwed(vet)).toBe(false);
+    expect(firstPathsOwed(vet)).toBe(false);
+  });
+
+  it("the first choice of path is scripted until the paths card has been shown", () => {
+    expect(firstPathsOwed(fresh())).toBe(true);
+    expect(firstPathsOwed(withGuidesSeen(fresh(), [DELVE.paths]))).toBe(false);
   });
 
   it("the All tap leads to the Slime Knight and the rumor in its panel", () => {
@@ -302,12 +340,10 @@ describe("which guide starts", () => {
     expect(steps[0].anchor).toContain(".detail-tendency-blurb");
   });
 
-  it("Gear and the Forge wait for a piece of gear; the atlas for a second visit", () => {
+  it("Gear and the Forge wait for a piece of gear", () => {
     const empty = played(1);
     expect(nextGuide(withGuidesSeen(empty, ["warband", "roster", "legend"]), only(GUIDE_BY_ID.gear.root), new Set())).toBeNull();
     expect(nextGuide(empty, only(".smith-screen"), new Set())).toBeNull();
-    expect(nextGuide(played(0), only(".atlas-enter"), new Set())).toBeNull();
-    expect(nextGuide(empty, only(".atlas-enter"), new Set())?.id).toBe("atlas2");
   });
 
   it("a book is its own place, so its guide can follow the shelf's", () => {

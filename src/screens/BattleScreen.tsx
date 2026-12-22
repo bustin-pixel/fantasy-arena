@@ -31,7 +31,13 @@ import {
   type BattleRewards,
   type ChestResult,
 } from "@/meta/rewards";
-import { assignOmens, type EncounterKind } from "@/data/encounters";
+import {
+  assignOmens,
+  showcaseOmens,
+  type EncounterKind,
+} from "@/data/encounters";
+import { firstItemOwed, firstPathsOwed } from "@/meta/guides";
+import { ITEM_PITY_THRESHOLD } from "@/meta/economy";
 import {
   ceremonyStep,
   type CeremonyCtx,
@@ -154,14 +160,18 @@ export function BattleScreen({
   // Frozen once (seeded meta stream), so re-renders can't reshuffle them; only
   // meaningful in the depths continue-deeper flow, harmless elsewhere.
   const [omens] = useState(() =>
-    assignOmens(
-      generateSeed(),
-      getDungeon(dungeonId),
-      floor + 1,
-      nextIsBoss,
-      // No further rare quarry once this run has already met its rare.
-      !suppressQuestRare
-    )
+    // A new player's first choice of path shows one of each kind (the safe
+    // road, a cursed floor, a treasure room), so every sign is met at once.
+    mode === "depths" && floor === 1 && !nextIsBoss && firstPathsOwed(save)
+      ? showcaseOmens(generateSeed())
+      : assignOmens(
+          generateSeed(),
+          getDungeon(dungeonId),
+          floor + 1,
+          nextIsBoss,
+          // No further rare quarry once this run has already met its rare.
+          !suppressQuestRare
+        )
   );
   const {
     canvasRef,
@@ -493,7 +503,9 @@ export function BattleScreen({
         wavesSurvived: survived,
         bestWave: endlessBestWave(save),
         itemLoadouts, // Lucky Coin: gold boost + seeded chest-tier upgrade
-        itemPity: save.itemPity, // dry-streak insurance — forces the item roll at the threshold
+        // Dry-streak insurance: forces the item roll at the threshold. A new
+        // player's chests always hold a piece until they own one.
+        itemPity: firstItemOwed(save) ? ITEM_PITY_THRESHOLD : save.itemPity,
         encounter, // rich encounters bump the end-chest tier
         // RNG "hunt for the boss" model: rewards key off the boss-lair flag +
         // whether the dungeon is already cleared AT THIS TIER, not a per-floor
@@ -558,7 +570,7 @@ export function BattleScreen({
       highestClearedFloor: highestClearedFloorOf(save, dungeonId),
       chestSeed: generateSeed(),
       unlockedUnits: save.unlockedUnits,
-      itemPity: save.itemPity,
+      itemPity: firstItemOwed(save) ? ITEM_PITY_THRESHOLD : save.itemPity,
       tier,
     });
     setTreasureChests(bundle.chests);
