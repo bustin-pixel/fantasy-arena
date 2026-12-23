@@ -522,8 +522,8 @@ fewer dust motes, or dropping the front veil of mist. Rule for new scenes:
 animate big or constant pieces on their own layers with `transform`/`opacity`,
 never inside a page-sized SVG.
 
-### Settings: graphics, comfort and save backup (BUILT 2026-12-22, unshipped)
-On branch `feature/settings-and-performance`. Record in NOTES "Settings added
+### Settings: graphics, comfort and save backup ✅ SHIPPED (PR #78 merged 2026-12-22)
+Record in NOTES "Settings added
 2026-12-22". New in the Settings menu: **Graphics High / Low** (replaces the
 "Ambient effects" toggle), **Reduce motion**, **Screen shake**,
 **Damage numbers**, **Keep screen awake** in battles, **Save backup** (copy a
@@ -536,6 +536,61 @@ refuses both, so only the fallbacks were seen), and how much Low graphics helps.
 
 **Dropped:** "Larger text" (a root font-size bump) was built and removed the
 same day; it only scaled part of the UI. See NOTES.
+
+### Code audit fixes — BUILT, shipped, then UNDONE the same day (2026-12-22)
+A full read-only audit (re-checked by seven independent reviewers and by
+reproducing bugs in the game) led to a batch of fixes. They went live with
+PR #78 and were **reverted at the user's request by PR #79** a little later.
+The user did not say what prompted the undo — **ask before bringing any of it
+back.** `master` is file-for-file the tag **`before-audit-fixes`**.
+
+None of the bugs below are fixed on `master`. The work is kept in history as
+four commits, one per area, so each can return on its own (`git revert` the
+matching revert commit, or cherry-pick the original):
+
+| Area | Fix commit | Its revert |
+|---|---|---|
+| Combat | `467ffab` | `9d4625a` |
+| Saves | `aae78b7` | `b771481` |
+| Battle screen + sound | `dff466a` | `574d98b` |
+| NOTES write-up | `7d48ba1` | `239d182` |
+
+The full write-up (the rule each fix leaves behind, plus the list of findings
+deliberately NOT fixed because they need a design call) is the NOTES section in
+`7d48ba1` — read it with `git show 7d48ba1`. It is not in NOTES on `master`.
+
+What the fixes were:
+- **Combat:** Berserker Bloodrage, Eclipse Herald Duality and Druid Bear Form
+  ignore level / gear / floor scaling (they recompute from the level-1 stat);
+  monsters never run their kit's `onSpawn` (the Silencer never stealths or
+  sprees); a poison / burn re-applied faster than its interval never ticks;
+  Curse and final DoT ticks are credited to the victim; cooldown and cast-time
+  reduction do nothing for the Necromancer, Seraph, Priest Renew and Druid
+  Rejuvenation; Undying Will does nothing in Arena / dungeons; a Slime Knight
+  can fail to reform at the summon cap and Endless loses track of the reformed
+  knight; the Aegis Knight shrinks a larger ally shield.
+- **Saves:** a wrong-typed `wins` / `gold` or a `null` settings value crashes
+  the game; an unreadable save is silently replaced; Restore reloads even when
+  the write failed; a legendary Lucky Coin downgrades the wave-100 chest.
+- **Battle screen + sound:** one tap on ✕ leaves a live battle; the canvas
+  reads the wrong finger on multi-touch; a render-loop error freezes the battle
+  instead of showing the error screen; Reduce motion skips the between-floor
+  path choice; forge music does not come back after a quality-up.
+
+**Balance, measured (30 seeds, reference deck with a Berserker):** the combat
+fixes make dungeons much easier — Deep Forge F4 13% → 77%, Wilds F4 13% → 53%,
+Eclipse Spire F5 0% → 43% — almost all of it the Berserker finally using its
+levels (a deck without one moved by a few points at most). So the combat fixes
+should come back **together with a dungeon re-tune**, not on their own.
+
+Never verified on a real phone: the sound fixes and the multi-touch fix.
+
+Local only (untracked, in the working clone): `src/__verify__/` holds the
+reviewers' throwaway specs for the findings that were left unfixed.
+
+**Workflow lesson:** every pushed PR gets a Netlify preview at
+`deploy-preview-<PR number>--fantasy-arena-game.netlify.app`. Hand the user
+that link on push so changes can be tried on the phone BEFORE a merge.
 
 ---
 
