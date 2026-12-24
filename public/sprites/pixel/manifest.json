@@ -762,7 +762,7 @@
       40,
       72
     ],
-    "version": 1798131963,
+    "version": 1798142213,
     "keep": 8,
     "dirs": [
       "s",
@@ -3240,7 +3240,7 @@
       40,
       72
     ],
-    "version": 1798131963,
+    "version": 1798142213,
     "keep": 8,
     "dirs": [
       "s",
@@ -3470,7 +3470,7 @@
       40,
       72
     ],
-    "version": 1798131963,
+    "version": 1798142213,
     "keep": 8,
     "dirs": [
       "s",
@@ -6576,7 +6576,7 @@
       40,
       72
     ],
-    "version": 1798131963,
+    "version": 1798142213,
     "keep": 8,
     "dirs": [
       "s",
@@ -8056,6 +8056,195 @@
       "nw": "blender/slime_squire_corpse_nw.png",
       "w": "blender/slime_squire_corpse_w.png",
       "sw": "blender/slime_squire_corpse_sw.png"
+    }
+  },
+  "boar": {
+    "cell": 80,
+    "anchor": [
+      40,
+      72
+    ],
+    "version": 1798142213,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/boar_s.png",
+      "se": "blender/boar_se.png",
+      "e": "blender/boar_e.png",
+      "ne": "blender/boar_ne.png",
+      "n": "blender/boar_n.png",
+      "nw": "blender/boar_nw.png",
+      "w": "blender/boar_w.png",
+      "sw": "blender/boar_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/boar_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/boar_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/boar_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/boar_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/boar_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/boar_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/boar_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/boar_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/boar_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/boar_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/boar_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/boar_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/boar_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/boar_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/boar_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/boar_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/boar_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/boar_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/boar_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/boar_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/boar_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/boar_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/boar_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/boar_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "walk_attack": {},
+    "death": {
+      "s": {
+        "file": "blender/boar_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/boar_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/boar_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/boar_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/boar_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/boar_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/boar_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/boar_sw_death.png",
+        "frames": 8
+      }
+    },
+    "corpse": {
+      "s": "blender/boar_corpse_s.png",
+      "se": "blender/boar_corpse_se.png",
+      "e": "blender/boar_corpse_e.png",
+      "ne": "blender/boar_corpse_ne.png",
+      "n": "blender/boar_corpse_n.png",
+      "nw": "blender/boar_corpse_nw.png",
+      "w": "blender/boar_corpse_w.png",
+      "sw": "blender/boar_corpse_sw.png"
     }
   }
 }

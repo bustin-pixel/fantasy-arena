@@ -11,23 +11,24 @@ const GROUPS = [
     ["aegis_knight", "Aegis Knight", "saved"],
     ["holy_knight", "Holy Knight", "saved"],
     ["warrior", "Warrior", "saved"],
-    ["berserker", "Berserker", "local", "Axe carried close at his side"],
-    ["slime_knight", "Slime Knight", "local"],
-    ["slime_squire", "Slime blob", "local", "Spills out of the Slime Knight"],
+    ["berserker", "Berserker", "saved", "Axe carried close at his side"],
+    ["slime_knight", "Slime Knight", "saved"],
+    ["slime_squire", "Slime blob", "saved", "Spills out of the Slime Knight"],
     ["orc", "Orc", "saved"],
-    ["ogre", "Ogre", "local"],
+    ["ogre", "Ogre", "saved"],
   ]},
   { id: "rogues", title: "Rogues", units: [
     ["rogue", "Rogue", "saved"],
-    ["outlaw", "Outlaw", "local", "Coat fix is on this PC only"],
+    ["outlaw", "Outlaw", "saved"],
     ["assassin", "Assassin", "saved"],
     ["trickster", "Trickster", "saved"],
   ]},
   { id: "archers", title: "Archers", units: [
-    ["archer", "Archer", "local"],
-    ["ranger", "Ranger", "local"],
-    ["hunter", "Hunter", "local", "Redone with a fur mantle and cape"],
-    ["mystic_archer", "Mystic Archer", "local"],
+    ["archer", "Archer", "local", "Resized to the rogues' scale"],
+    ["ranger", "Ranger", "local", "Resized to the rogues' scale"],
+    ["hunter", "Hunter", "local", "Fur mantle and cape; resized to the rogues' scale"],
+    ["boar", "Boar", "local", "Summoned by the Hunter"],
+    ["mystic_archer", "Mystic Archer", "local", "Resized to the rogues' scale"],
   ]},
   { id: "casters", title: "Casters", units: [
     ["mage", "Mage", "saved"],
@@ -36,22 +37,22 @@ const GROUPS = [
     ["electric_mage", "Electric Mage", "saved"],
     ["arcane_mage", "Arcane Mage", "saved"],
     ["archmage", "Archmage", "saved"],
-    ["necromancer", "Necromancer", "local", "Face and attack fixes are on this PC only"],
-    ["skeleton", "Skeleton", "local", "Raised by the Necromancer"],
+    ["necromancer", "Necromancer", "saved"],
+    ["skeleton", "Skeleton", "saved", "Raised by the Necromancer"],
     ["warlock", "Warlock", "saved"],
-    ["void_imp", "Void Imp", "local", "Summoned by the Warlock"],
-    ["summoner", "Druid", "local"],
-    ["summoner_bear", "Bear form", "local", "The Druid, shapeshifted"],
-    ["wolf", "Spirit Wolf", "local", "Summoned by the Druid"],
+    ["void_imp", "Void Imp", "saved", "Summoned by the Warlock"],
+    ["summoner", "Druid", "saved"],
+    ["summoner_bear", "Bear form", "saved", "The Druid, shapeshifted"],
+    ["wolf", "Spirit Wolf", "saved", "Summoned by the Druid"],
   ]},
   { id: "healers", title: "Healers", units: [
-    ["healer", "Cleric", "local"],
-    ["priest", "Priest", "local"],
-    ["seraph", "Seraph", "local"],
+    ["healer", "Cleric", "saved"],
+    ["priest", "Priest", "saved"],
+    ["seraph", "Seraph", "saved"],
   ]},
   { id: "engineer", title: "Engineer", units: [
-    ["engineer", "Engineer", "local"],
-    ["turret", "Turret", "local", "Deployed by the Engineer"],
+    ["engineer", "Engineer", "saved"],
+    ["turret", "Turret", "saved", "Deployed by the Engineer"],
   ]},
 ];
 
@@ -88,7 +89,7 @@ const walkCard = ([id, name]) => {
   return `      <article class="card">
         <header>
           <h3>${esc(name)}</h3>
-          <span class="tag local">This PC only</span>
+          <span class="tag saved">Saved</span>
         </header>
         <div class="sheet">
           <div class="cols two" aria-hidden="true"><span>Attack</span><span>Walking attack</span></div>
@@ -181,7 +182,7 @@ ${g.units.map(card).join("\n")}
     </div>${g.id === "archers" ? `
     <div class="wide">
       <h3>Shooting while walking</h3>
-      <p class="note">The four archers' walking shot, used when they move and shoot at once. This PC only.</p>
+      <p class="note">The four archers' walking shot, used when they move and shoot at once.</p>
       <div class="sheet"><img src="archers_walk_attack.gif" alt="The four archers shooting while walking, in all facings" loading="lazy" decoding="async"></div>
     </div>` : ""}
   </section>`).join("\n")}
@@ -192,7 +193,7 @@ ${g.units.map(card).join("\n")}
 ${WALKERS.map(walkCard).join("\n")}
     </div>
   </section>
-  <footer>${stamp ? `Updated ${esc(stamp)}. ` : ""}Not yet reworked: the Hunter's boar, and the monsters and bosses.</footer>
+  <footer>${stamp ? `Updated ${esc(stamp)}. ` : ""}Not yet reworked: the monsters and bosses.</footer>
 </div>
 </body>
 </html>
