@@ -54,6 +54,33 @@ A change that the whole family needs (a new key, a bug in the body) is made once
 `--relock` — after which **all four** variants must be re-rendered. Ask for it; do not do it for the
 sake of one unit.
 
+### Relocked 2026-12-24: the outlaw's coat hangs flat behind him
+
+The owner's fix ("the outlaw's butt is jutting out"): his coat skirt is the family's cloak sheet hung from the
+belt, as deep behind as in front, and its back trailed out with the hem in the walk and the blows. Flattening
+only the back needed two things the body did not have, so `cloak_shape()` got them, both **off unless a
+variant asks**: the cloak key `r_back` and the pose channel `sway_b` (see Keys and Hooks). The same edit went
+into the archived `rogue.before-stab.py`, because the game still ships the old double slash as
+`<id>_<dir>_attack_slash.png`. Locks: `SHARED.lock` 78e537498497 → 6cdfe4b1641b, `SHARED.before-stab.lock`
+7662c612ee09 → 75660764c90b. Proved after the change: rogue, assassin and trickster render byte-identical to
+the game's copies, 56 of 56 files each (48 from the stab build, the 8 slash strips from the slash build).
+Backups: `rogue.before-coat.py`, `SHARED.before-coat.lock`, `variants/outlaw.before-coat.py`,
+`variants_before_stab/outlaw.before-coat.py`, `out_before_coat/`, and the before-stab pair in `scratch/coat/`.
+
+Outlaw (`variants/outlaw.py` and the same lines in `variants_before_stab/outlaw.py`): `SK_R_BACK` =
+(0.102, 0.109, 0.142) — the back's depth at the belt, just under it, at the hem (it was the front's 0.102,
+0.120, 0.178); `SK_BACK_WALK` = 0.040 — in the walk the back hangs that much less far back than the hem's
+0.052 ± 0.012 and keeps the swing; `SK_BACK_SWAY` = 0.30 — in a blow the back takes 30% of the hem's sway back.
+`_skirt_d()` undoes the shallower back so the coat's decals (seams, vent, trim) stay where they were.
+The hem depth is fussy: 0.142 gives a straight back edge in the e and w stills; 0.143 and up puts a 1 px
+step in it, 0.137 and down nicks the e edge.
+
+**Rebuilding the slash strips** (there was no runner): `scratch/coat/run_slash.py` runs `rogue.before-stab.py`
+with `variants_before_stab/` and `SHARED.before-stab.lock`; `scratch/coat/r.sh slash <id> <out dir>`. Its
+`<id>_<dir>_attack.png` are the game's `<id>_<dir>_attack_slash.png`; the outlaw's are copied, renamed, to
+`out/outlaw/slash/`. `scratch/coat/cmpgame.sh` compares a render with the game's copies, `verify.cjs` checks
+the cell contract, `scope.cjs` lists every changed pixel box, `coat_compare.cjs` writes `out/outlaw/coat_compare.png`.
+
 ## How rogue.py is organised (top to bottom)
 
 1. options, `derive`, geometry helpers (`tube`, `superellipsoid`, `sweep`, `loft`, `ring`, `band`, `grid`,
@@ -97,7 +124,8 @@ key over the Rogue's; anything else replaces.
 - `new_colours` — colours you use on purpose that are not in the roster palette (the report lists the rest).
 - `hood` — `w`, `h`, `depth`, `peak` (height of the point), `peak_y` (tips it back), `lip`, `rings` (your own loft).
 - `cloak` — `on`, `open` (degrees the front stands open), `top`, `hem` (height of the hem; higher = shorter),
-  `back_drop`, `r_top` / `r_sho` / `r_hem` (half widths x, y), `notches` [(degrees, width, depth)], `folds`
+  `back_drop`, `r_top` / `r_sho` / `r_hem` (half widths x, y), `r_back` (optional: the BACK half's own depth y at
+  the same three heights; not set = as deep as the front), `notches` [(degrees, width, depth)], `folds`
   (count, depth), `fold_w`, `trim` (band height at the hem; needs a `trim` ramp).
 - `mantle` — `on`, `drop`, `back`, `front`, `r`, `rag`, `teeth`, `trim`.
 - `coat` — `None`, or a skirt from the belt down: `hem`, `r`, `open`, `back_drop`, `notches`, `trim`.
@@ -118,6 +146,8 @@ key over the Rogue's; anything else replaces.
 
 - `decals(names, rest, reg) → reg` — paint marks in rest space (a band, a patch, a seam).
 - `channels(C, anim, f, view_deg) → C` — nudge one frame's pose channels (see `base_pose` for the names).
+  One channel exists only for this hook: `sway_b`, the cloak's BACK's own sway back and forth (same unit as
+  `sway[1]`, eased in round the flanks). Not set = the back sways with the hem, as it always did.
 - `ambient(fx, P, C)` — idle and walk only (`C["calm"]`); 8-frame loop; **draw nothing on frame 0**.
 - `attack(fx, P, C)` — flavour on each stab (the streak itself is shared). `P["stab"]` is `None`, or on frames
   3, 4 (left) and 5, 6 (right) a dict: `side` (`l` | `r`), `age` (0 on the landing, 1 the frame after), `px` (the

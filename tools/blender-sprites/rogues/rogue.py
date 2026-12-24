@@ -701,7 +701,7 @@ def hem_np(d, cfg):
     return z
 
 
-def cloak_shape(c_open=0.0, flare=0.0, sway=(0.0, 0.0), flap=0.0, ph=0.0, spread=0.0, flat=0.0):
+def cloak_shape(c_open=0.0, flare=0.0, sway=(0.0, 0.0), flap=0.0, ph=0.0, spread=0.0, flat=0.0, sway_b=None):
     """The cloak's vertices, torso rest space. c_open: degrees the front edges are thrown back; flare: the hem's
     radius grows by this share; sway: the hem's shift (x, y); flap: a ripple running round the hem; spread: it
     lies open (death); flat: > 0 it lies flat UNDER him (on his back), < 0 it lies OVER him (on his face)."""
@@ -717,6 +717,8 @@ def cloak_shape(c_open=0.0, flare=0.0, sway=(0.0, 0.0), flap=0.0, ph=0.0, spread
     k = 1.0 + flare * v ** 1.6 + 0.45 * spread * v
     rx = np.interp(v, vs, [_CL["r_top"][0], _CL["r_sho"][0], _CL["r_hem"][0]]) * k
     ry = np.interp(v, vs, [_CL["r_top"][1], _CL["r_sho"][1], _CL["r_hem"][1]]) * k
+    if _CL.get("r_back"):        # the BACK half's own depth at the three heights (a coat that hangs flat behind him);
+        ry = np.where(np.cos(a) < 0.0, np.interp(v, vs, list(_CL["r_back"])) * k, ry)      # not set: as deep as the front
     nf, af = _CL["folds"]
     fold = 1.0 + af * v ** 1.3 * np.cos(nf * np.radians(d0) + 0.6) + 0.4 * af * v * np.cos((nf + 4) * np.radians(d0) + 2.0)
     if flap:
@@ -724,6 +726,9 @@ def cloak_shape(c_open=0.0, flare=0.0, sway=(0.0, 0.0), flap=0.0, ph=0.0, spread
         fold = fold + 0.8 * flap * v ** 2.0 * np.cos(4 * np.radians(d0) - ph)
     x = rx * fold * np.sin(a) + sway[0] * v ** 1.6
     y = -ry * fold * np.cos(a) + 0.006 + sway[1] * v ** 1.6
+    if sway_b is not None:       # the BACK's own sway back and forth (the pose channel "sway_b", a variant's to set),
+        wb = np.clip(-np.cos(a), 0.0, 1.0)                   # eased in round the flanks. None: sway[1], like the front
+        y = y + wb * wb * (3.0 - 2.0 * wb) * (sway_b - sway[1]) * v ** 1.6
     if flat:
         w_ = abs(flat) * np.clip(v / 0.25, 0.0, 1.0)
         rip = 0.012 * np.cos(nf * np.radians(d0) + 0.6) * v
@@ -1324,7 +1329,8 @@ def pose(anim, f, view_deg):
     for p in PARTS:
         n = p["name"]
         if n == "cloak":         # the top goes with the shoulders, the rest hangs
-            Vc = cloak_shape(C["c_open"], C["flare"], C["sway"], C["flap"], C["ph"] if "ph" in C else 0.0, C["spread"], C["flat"])
+            Vc = cloak_shape(C["c_open"], C["flare"], C["sway"], C["flap"], C["ph"] if "ph" in C else 0.0, C["spread"], C["flat"],
+                             C.get("sway_b"))
             w = (np.clip(CL_V * 1.25 - 0.12, 0.0, 1.0) ** 1.2 * (1.0 - lie))[:, None]
             Vr = xform(B, Vc) * (1.0 - w) + xform(hang, Vc) * w
         elif n == "coat":        # the top goes with the belt, the skirt hangs

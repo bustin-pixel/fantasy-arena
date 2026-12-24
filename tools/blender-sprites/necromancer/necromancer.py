@@ -13,12 +13,18 @@ this follows.
 
 Output (./out, same contract as the game): cell 80 x 80 RGBA, alpha 0 or 255,
 lowest pixel row 72 (anchor (40, 72)), no ground shadow; necromancer_<dir>.png,
-necromancer_<dir>_{idle,walk,attack,death}.png (8 frames), necromancer_corpse_
+necromancer_<dir>_{idle,walk,attack,death,walk_attack}.png (8 frames), necromancer_corpse_
 <dir>.png; all eight dirs are rendered (s se e ne n nw w sw): nothing is
 mirrored, so the staff is in his right hand in every view. Plus compare.png,
 lineup.png, eight.png (the eight stills), left_compare.png (the old mirrored
-left views against the true ones), preview.gif, preview_left.gif and sheets in
-out/_views.
+left views against the true ones), walk_attack_compare.png (the cast above the
+walking cast), preview.gif, preview_left.gif and sheets in out/_views.
+
+The walking cast (walk_attack: the game draws it in place of the attack while he
+casts ON THE MOVE, at the same frame index, and may swap the two at any frame):
+the cast from the belt up, frame for frame, over the walk's skirt and feet. The
+upper body is the attack's own picture, lowered by the walk's bob in whole
+pixels. See THE WALKING CAST below.
 
 Options (after `--`):
   --dirs se,ne     only these directions        --anims idle,walk
@@ -27,6 +33,8 @@ Options (after `--`):
   --robe grim|bright|grim2   the robe's ramp    --mantle same|dark|mid
   --no-cast        no cast shadows on cloth     --out <dir>   --elev 30   --scale <px/unit>
 (--dirs, --anims and --quick skip the roster-palette and body-height reports.)
+  --no-face-pin   leave the cowl's mouth as each frame rasterises it (see "the pinned face")
+  --face-slack 1  how far (px) the face may sit from the mouth's own projected move to stay on the drawn dome
 
 Model axes: X = side, -Y = front, Z = up; the staff is in the RIGHT hand (-X).
 """
@@ -67,7 +75,7 @@ ELEV = math.radians(float(arg("--elev", 30)))  # measured off the roster (halo, 
 ALL_DIRS = [("s", 0), ("se", 45), ("e", 90), ("ne", 135), ("n", 180), ("nw", 225), ("w", 270), ("sw", 315)]
 MIRROR = {}
 DIRS = [d for d in ALL_DIRS if not arg("--dirs") or d[0] in arg("--dirs").split(",")]
-ANIMS = [a for a in ["idle", "walk", "attack", "death"] if not arg("--anims") or a in arg("--anims").split(",")]
+ANIMS = [a for a in ["idle", "walk", "attack", "death", "walk_attack"] if not arg("--anims") or a in arg("--anims").split(",")]
 PARTIAL = QUICK or bool(arg("--dirs")) or bool(arg("--anims"))
 BG_SAND, BG_DARK = "b39a6e", "3a3a40"
 
@@ -705,6 +713,50 @@ def channels(anim, f, view_deg):
     return C
 
 
+# ---- THE WALKING CAST (walk_attack). The game draws this strip in place of the attack while he casts and MOVES, at
+# the same frame index, and may swap between the two at any frame. So from the belt up it IS the attack, frame for
+# frame -- the same channels, staff, flame, burst and eyes -- and under it the walk takes one whole cycle (the left
+# foot lands on 0, the right on 4, as in the walk), so the clip loops from 7 to 0 like the walk does.
+#   * The body rides the walk's bob in WHOLE pixels. The frame is cast with the body where the attack has it and the
+#     GROUND raised by the bob instead (the feet, the hem, and the row nothing may fall below); the finished picture
+#     is then moved down by the bob. So the rays meet the upper body exactly as they do in the attack, the shading
+#     carries from frame to frame exactly as the attack's does, the face is pinned exactly as the attack's is, and it
+#     all comes out as the attack's own pixels, a row or two lower on the frames the walk dips.
+#   * One clip serves advancing and backing away (he keeps facing his target either way), so the step is the walk's
+#     but shorter and it stays under the robe where the cast stands; the robe's trail to the rear is cut down.
+#   * Nothing is reseated: the figure stands where the attack stands, on the attack's ground row.
+#   * The staff is the attack's: where the bob would push its foot under the ground row, the foot is simply cut there.
+#   * Something always stands on the ground row, as in every other clip: on a frame where the step leaves the whole
+#     figure a fraction of a pixel short of it (the near foot is in the air, or planted a little further back than the
+#     cast stands), whatever comes nearest -- a foot or the hem -- is set down on it (WA_PRESS logs each one).
+WA_STEP = 0.045          # the feet go this far either side of WA_Y (the walk: 0.110)
+WA_Y = -0.125            # the middle of the step (the cast stands with both feet at -0.130; the walk's middle is -0.040)
+WA_LIFT = 0.035          # how high a free foot swings (the walk: 0.050)
+WA_TRAIL = 0.3           # the share of the walk's rearward trail the hem keeps
+WA_SWAY = 1.0            # the share of the walk's sway (side to side, and the hem's swing)
+WA_KNEE = 0.8            # the share of the knee's push on the cloth
+W_TOP = max(W_BOB)
+WA_UP = [W_TOP - b_ for b_ in W_BOB]     # px the body is down on each frame = px the ground is raised as it is cast
+WA_PRESS = []
+
+
+def walk_under(C, f):
+    """An attack frame's channels -> the same with the walk's feet and hem under them."""
+    i = int(f) % FRAMES
+    ph = 2 * math.pi * i / FRAMES
+    s, c = math.sin(ph), math.cos(ph)
+    z0 = px_up(WA_UP[i])
+    sx, sy = C["sway"]
+    amp, fph = C["flut"]
+    C.update(clip="walk_attack", ground=WA_UP[i],
+             feet=((0.100, WA_Y - WA_STEP * c, z0 + WA_LIFT * max(0.0, -s), 8.0),
+                   (-0.100, WA_Y + WA_STEP * c, z0 + WA_LIFT * max(0.0, s), -8.0)),
+             sway=(sx - WA_SWAY * 0.022 * math.sin(ph - 0.7), sy + WA_TRAIL * 0.022 + WA_SWAY * 0.014 * math.cos(2 * ph - 0.6)),
+             knee=(WA_KNEE * 0.060 * max(0.0, math.cos(ph - 0.5)), WA_KNEE * 0.060 * max(0.0, -math.cos(ph - 0.5))),
+             flut=(max(amp, 0.012), fph), lift=WA_TRAIL * (0.5 + 0.5 * math.cos(2 * ph - 1.0)))
+    return C
+
+
 SINKS = {"skirt", "torso", "belt", "mantle"}
 VANISH = {"arm_r", "arm_l", "hand_r", "hand_l", "tome", "foot_l", "foot_r"}
 BODY_PARTS = {"skirt", "torso", "belt", "mantle", "hood", "hollow", "arm_r", "arm_l", "hand_r", "hand_l",
@@ -713,7 +765,12 @@ BODY_PARTS = {"skirt", "torso", "belt", "mantle", "hood", "hollow", "arm_r", "ar
 
 def pose(anim, f, view_deg):
     """-> dict: world vertex array, anchors and fx parameters for one frame."""
-    C = channels(anim, f, view_deg)
+    if anim == "walk_attack":    # the attack, with the walk's feet and hem laid under it (THE WALKING CAST)
+        anim = "attack"
+        C = walk_under(channels("attack", f, view_deg), f)
+    else:
+        C = channels(anim, f, view_deg)
+    gpx = C.get("ground", 0)     # the walking cast: the ground is this many px higher as the frame is cast
     tw = VIEW_TWEAK[view_deg]
     ROOT = R4(rot("z", view_deg))
     B = T(C["b"]) @ T((0, 0, Z_WAIST)) @ R4(ypr(C["yaw"], C["pitch"] + HUNCH, C["roll"])) @ T((0, 0, -Z_WAIST))
@@ -784,6 +841,8 @@ def pose(anim, f, view_deg):
             w = np.clip(V[:, 2] / (Z_WAIST + 0.012), 0, 1) ** 1.3         # 1 at the belt, 0 on the ground
             low = (1.0 - np.clip(V[:, 2] / (Z_WAIST + 0.012), 0, 1)) ** 1.5
             P = V + w[:, None] * (xform(B, V) - V)
+            if gpx:
+                P[:, 2] += (1.0 - w) * px_up(gpx)
             amp, fph = C["flut"]
             P[:, 0] += low * (C["sway"][0] + amp * np.sin(3 * SK_A + fph))
             P[:, 1] += low * (C["sway"][1] + amp * 0.7 * np.cos(2 * SK_A + fph * 1.0 + 0.8))
@@ -795,7 +854,7 @@ def pose(anim, f, view_deg):
                 P[:, 0] += k * 0.4 * bump * math.copysign(1.0, a0)
             back = np.clip(-np.cos(SK_A), 0, 1)                           # the hem at the back lifts as it trails
             P[:, 2] += low * back * C["lift"] * 0.030
-            P[:, 2] = np.maximum(P[:, 2], 0.004)
+            P[:, 2] = np.maximum(P[:, 2], 0.004 + px_up(gpx) if gpx else 0.004)
             Vr = P
         elif n == "mantle":
             V = p["V"].copy()
@@ -820,13 +879,32 @@ def pose(anim, f, view_deg):
         if col > 0 and n in BODY_PARTS:
             Vw[:, 1] += 0.075 * min(col, 1.0)    # the heap spreads away from the ground line, not over it
         over = (BOT_ROW - 0.05 - AY) / S_PX + Vw @ UPV          # < 0: this vertex would fall below the ground row
+        if gpx:
+            over = over - gpx / S_PX
         Vw[:, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)
         W[p["off"]:p["off"] + len(p["V"])] = Vw
+    if C.get("clip") == "walk_attack":      # the walking cast: something always stands on the ground row (see WA_PRESS)
+        hgt = W @ UPV
+        lo, m = float(hgt.min()), (AY - BOT_ROW + 0.1 + gpx) / S_PX      # m: where the still's lowest point stands
+        if lo > m + 0.02 / S_PX:
+            k = int(hgt.argmin())
+            p = [q for q in PARTS if q["off"] <= k < q["off"] + len(q["V"])][0]
+            if p["name"] in ("foot_l", "foot_r", "skirt"):
+                sl = slice(p["off"], p["off"] + len(p["V"]))
+                d = (lo - m) * S_PX + 0.3       # px: down to the row, and a little on to it
+                wgt = 1.0
+                if p["name"] == "skirt":
+                    low = (1.0 - np.clip(p["V"][:, 2] / (Z_WAIST + 0.012), 0, 1)) ** 1.5
+                    wgt = low / max(float(low[k - p["off"]]), 0.2)
+                W[sl, 2] -= wgt * d / S_PX / math.cos(ELEV)
+                over = (BOT_ROW - 0.05 - AY - gpx) / S_PX + W[sl] @ UPV
+                W[sl, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)
+            WA_PRESS.append((view_deg, int(f), p["name"], round((lo - m) * S_PX, 2)))
     Mk = ROOT @ M["skull"]
     HB = ROOT @ H
-    return dict(W=W, C=C, eyes=[xform(HB, EYE_L), xform(HB, EYE_R)], head_fwd=HB[:3, :3] @ np.array([0, -1.0, 0]),
+    return dict(W=W, C=C, belt_top=float(project(W[PARTS[PN["belt"]]["off"]:PARTS[PN["belt"]]["off"] + len(PARTS[PN["belt"]]["V"])])[:, 1].min()), eyes=[xform(HB, EYE_L), xform(HB, EYE_R)], head_fwd=HB[:3, :3] @ np.array([0, -1.0, 0]),
                 seam=xform(HB, SEAM), clasp=xform(ROOT @ B, CLASP), trophy=xform(ROOT @ B, TROPHY) + (0, 0, 0.0), spine=xform(ROOT @ B, np.array(SPINE)), body_fwd=(ROOT @ B)[:3, :3] @ np.array([0, -1.0, 0]),
-                hood_c=xform(HB, (0.0, -0.05, 0.80)), skull=xform(ROOT, skull_c), skull_top=xform(Mk, (0, 0, SKULL_W * 0.40)), skull_R=Mk[:3, :3])
+                hood_c=xform(HB, (0.0, -0.05, 0.80)), mouth=xform(HB, (0.0, -0.186, 0.786)), skull=xform(ROOT, skull_c), skull_top=xform(Mk, (0, 0, SKULL_W * 0.40)), skull_R=Mk[:3, :3])
 
 
 # ---- the fit: in the se still the hood's top lands on row TOP_ROW + 1 and the
@@ -1158,7 +1236,9 @@ def shade(B, P, state=None):
                                 (-1, 1, bb), (0, 1, bb), (1, 1, bd), (0, 2, bd)):
                 if solid[iy + dy, ix + dx] and kd < B["dep"][iy + dy, ix + dx] + 0.08:
                     img[iy + dy, ix + dx] = col
-    if P["body_fwd"] @ VIEW < -0.2 and C["collapse"] < 0.3:     # bone trim: a spine stitched down the mantle's back
+    # the back trim shows by how the STILL stands in this view, not frame by frame: a wind-up that twists him
+    # a little further round must not flash the spine and the belt skull on for one frame (death keeps its own)
+    if P.get("rest_body", P["body_fwd"] @ VIEW) < -0.2 and C["collapse"] < 0.3:     # bone trim: a spine stitched down the mantle's back
         pts = project(P["spine"])
         deps = 6.0 - P["spine"] @ VIEW
         seen, first = set(), None
@@ -1241,7 +1321,93 @@ def shade(B, P, state=None):
     ref = np.concatenate([B["nrm"] * B["cov"][..., None], B["cov"][..., None],
                           (reg.astype(float) / NREG * (B["cov"] > 0))[..., None], fl[..., None] / 3.0,
                           (halo | halo2)[..., None] * 1.0, np.full(solid.shape + (1,), C["glow"] + C["eyes"])], -1)
-    return img, dict(solid=solid, reg=np.where(solid, reg, -1), tone=tone, line=line), ref
+    return img, dict(solid=solid, reg=np.where(solid, reg, -1), tone=tone, line=line, eyes_px=list(eyes_px)), ref
+
+
+# ------------------------------------------------------------ the pinned face --
+# The cowl's mouth is drawn ONCE per view, as the still shows it -- the black
+# opening, the two eyes and their dim tails, the one-pixel rim round it -- and in
+# every frame of idle, walk and attack that one picture rides on the hood in whole
+# pixels. Without this the opening is re-rasterised every frame: the collar slides
+# up into it whenever the hood lags the shoulders by a pixel, its edge crawls as
+# the head sways by fractions of a pixel, and the eyes (stamped only where both
+# land on black) drop out. Only the face is touched. What really stands in front
+# of it (a hand, the staff, its skull, the near sleeve) stays in front; the collar
+# and the FAR sleeve do not: they pass behind it. The death is left alone (there
+# the cowl really empties and falls).
+FACE_ANIMS = ("idle", "walk", "attack", "walk_attack")     # (walk_attack is pinned as cast, before it is moved down)
+FACE_FAR_ARM = {45: "arm_l", 90: "arm_l", 135: "arm_l", 225: "arm_r", 270: "arm_r", 315: "arm_r"}
+FACE_LOG = []
+FACE_SLACK = int(arg("--face-slack", 1))
+
+
+def face_info(B, P, state, view_deg):
+    solid, reg = state["solid"], state["reg"]
+    behind = np.array([g in ("hood", "mantle", "torso", FACE_FAR_ARM.get(view_deg)) for g in GROUPS])
+    hx, hy = project(P["mouth"])
+    return dict(solid=solid, void=solid & (reg == RI["void"]), lip=solid & (reg == RI["lip"]),
+                hood=solid & (B["grp"] == GROUPS.index("hood")), cloth=solid & behind[B["grp"]],
+                fore=solid & ~behind[B["grp"]], at=(float(hx), float(hy)),
+                eyes_px=state["eyes_px"], eyes=P["C"]["eyes"])
+
+
+def face_offset(ref, cur):
+    """Whole pixels the hood has moved since the still. Measured on the picture, not
+    on the model, so the face steps exactly when the drawn outline does: the still's
+    dome (the hood from its crown down to the eye line, where no collar reaches) is
+    laid over this frame's, and the shift with the fewest pixels out of place wins.
+    Pixels hidden by a hand or the staff in either picture do not vote. Ties: nearest
+    the head's own projected move, then the smaller shift."""
+    rows = np.arange(CELL)[:, None]
+    ycut = int(np.median(np.nonzero(ref["void"])[0]))
+    dome = ref["hood"] & (rows <= ycut)
+    px, py = int(round(cur["at"][0] - ref["at"][0])), int(round(cur["at"][1] - ref["at"][1]))
+    best = None
+    for dy in range(py - FACE_SLACK, py + FACE_SLACK + 1):
+        for dx in range(px - FACE_SLACK, px + FACE_SLACK + 1):
+            valid = ~(cur["fore"] | shifted(ref["fore"], dy, dx, False))
+            cost = int(((shifted(dome, dy, dx, False) ^ (cur["hood"] & (rows <= ycut + dy))) & valid).sum())
+            key = (cost, abs(dx - px) + abs(dy - py), abs(dx) + abs(dy), dy, dx)
+            if best is None or key < best[0]:
+                best = (key, dx, dy)
+    return best[1], best[2]
+
+
+def pin_face(img, ref_img, ref, cur, tag):
+    if not ref["void"].any():
+        return img                                     # a view that shows no face
+    dx, dy = face_offset(ref, cur)
+    opening = shifted(ref["void"], dy, dx, False)
+    patch = shifted(grow(ref["void"], N8), dy, dx, False)
+    src = shifted(ref_img, dy, dx, -1)
+    src_ok = shifted(ref["cloth"], dy, dx, False)      # the still has cowl, collar or the opening itself here
+    free = ~cur["fore"]
+    out = img.copy()
+    # inside the figure: the still's mouth replaces this frame's own
+    area = (patch | cur["void"] | cur["lip"]) & cur["solid"] & free
+    out[area & src_ok] = src[area & src_ok]
+    stray = area & ~src_ok & (cur["void"] | cur["lip"])    # this frame's own mouth where the still has nothing to give
+    out[stray] = REG_COL[RI["hood"], 0]
+    # where the opening reaches past this frame's outline, the outline steps out with it
+    ext = opening & ~cur["solid"] & free
+    out[ext] = src[ext]
+    out[~(cur["solid"] | ext) & grow(ext)] = C_OUT
+    shown = opening & free
+    if cur["eyes"] >= 1:                               # the cast: the same two eyes flare
+        eyes = [(x + dx, y + dy) for x, y in ref["eyes_px"]]
+        for ix, iy in eyes:
+            for ey, ex in N4:
+                if shown[iy + ey, ix + ex]:
+                    out[iy + ey, ix + ex] = C_FX["halo"] if cur["eyes"] == 1 else C_FX["outer"]
+        for ix, iy in eyes:
+            if shown[iy, ix]:
+                out[iy, ix] = C_EYE_HOT
+    out[:1, :] = -1
+    out[-1:, :] = -1
+    FACE_LOG.append(dict(tag=tag, d=(dx, dy), pred=(int(round(cur["at"][0] - ref["at"][0])), int(round(cur["at"][1] - ref["at"][1]))),
+                         n=int(ref["void"].sum()), shown=int(shown.sum()), stray=int(stray.sum()), ext=int(ext.sum()),
+                         changed=int((out != img).sum())))
+    return out
 
 
 # ---------------------------------------------------------------- image i/o ---
@@ -1281,6 +1447,7 @@ def big(a, k):
 
 # -------------------------------------------------------------------- render --
 cells, refs = {}, {}
+belt_row = {}
 stats = []
 AY_FIT, AY_VIEW = AY, {}
 for dname, deg in DIRS:
@@ -1288,19 +1455,33 @@ for dname, deg in DIRS:
     # different depths from view to view, so the origin row is re-seated per view
     AY = AY_FIT
     AY = AY_VIEW[dname] = BOT_ROW - 0.1 + S_PX * float((pose("idle", 0, deg)["W"] @ UPV).min())
+    face = {}
     for anim in (["idle"] if QUICK else ANIMS):
         loop = anim in ("idle", "walk") and not QUICK
         fs = [0] if QUICK else list(range(FRAMES))
         bufs = {}
         for f in fs:
             P = pose(anim, f, deg)
+            if anim != "death":
+                P["rest_body"] = float(pose("idle", 0, deg)["body_fwd"] @ VIEW)
             bufs[f] = (cast(P["W"]), P)
+            belt_row[(dname, anim, f)] = int(math.floor(P["belt_top"]))
         state = None
         for _pass in range(2 if loop else 1):      # a loop's first frame is seeded by its last
             for f in fs:
                 img, state, ref = shade(bufs[f][0], bufs[f][1], state)
                 cells[(dname, anim, f)] = img
                 refs[(dname, anim, f)] = ref
+                face[(anim, f)] = face_info(bufs[f][0], bufs[f][1], state, deg)
+    if ("idle", 0) in face and "--no-face-pin" not in ARGV:      # the still's face, carried by the hood (see pin_face)
+        ref_img = cells[(dname, "idle", 0)].copy()
+        for (anim, f), info in face.items():
+            if anim in FACE_ANIMS:
+                cells[(dname, anim, f)] = pin_face(cells[(dname, anim, f)], ref_img, face[("idle", 0)], info, (dname, anim, f))
+    for f in range(FRAMES):      # the walking cast was cast with the ground raised by the bob: now the picture goes down by it
+        if (dname, "walk_attack", f) in cells and WA_UP[f]:
+            cells[(dname, "walk_attack", f)] = shifted(cells[(dname, "walk_attack", f)], WA_UP[f], 0, -1)
+            refs[(dname, "walk_attack", f)] = shifted(refs[(dname, "walk_attack", f)], WA_UP[f], 0, 0.0)
     print(f"[necro] {dname} done ({time.time() - T0:.0f}s)", flush=True)
 RENDER_S = time.time() - T0
 
@@ -1352,7 +1533,7 @@ def flicker(dname, anim):
     """Per frame step: pixels changed / pixels changed although the buffers under
     them (and under all eight neighbours) did not move."""
     n = FRAMES
-    pairs = [(t, (t + 1) % n) for t in range(n if anim in ("idle", "walk") else n - 1)]
+    pairs = [(t, (t + 1) % n) for t in range(n if anim in ("idle", "walk", "walk_attack") else n - 1)]
     ch, un = 0, 0
     for a, b in pairs:
         d = cells[(dname, anim, a)] != cells[(dname, anim, b)]
@@ -1373,6 +1554,28 @@ if not QUICK and ("se", "idle", 0) in cells:      # where does the idle change w
     dbg = to_rgba(cells[("se", "idle", 0)])
     dbg[mark] = (255, 0, 0, 255)
     save_rgba(os.path.join(VIEWS, "flicker_idle_se.png"), big(flat(dbg[10:78, 8:72], BG_DARK), 6))
+for _d, _ in DIRS:
+    for _a in FACE_ANIMS:
+        _l = [r for r in FACE_LOG if r["tag"][0] == _d and r["tag"][1] == _a]
+        if _l:
+            print(f"[face] {_d:>2} {_a:6s} opening {_l[0]['n']} px; hood moved " + " ".join("%+d,%+d" % r["d"] for r in _l) +
+                  " (model says " + " ".join("%+d,%+d" % r["pred"] for r in _l) + ") | shown " + " ".join(str(r["shown"]) for r in _l) +
+                  " | stray " + " ".join(str(r["stray"]) for r in _l) + " | past the outline " + " ".join(str(r["ext"]) for r in _l) +
+                  " | px changed " + " ".join(str(r["changed"]) for r in _l))
+for dname, _ in DIRS:   # the walking cast against the attack: above the belt it must be the attack's, a bob lower
+    if (dname, "walk_attack", 0) in cells and (dname, "attack", 0) in cells:
+        out_ = []
+        for f in range(FRAMES):
+            up, mid = WA_UP[f], belt_row[(dname, "attack", f)]
+            a_, b_ = shifted(cells[(dname, "attack", f)], up, 0, -1), cells[(dname, "walk_attack", f)]
+            ys = np.nonzero(b_ >= 0)[0]
+            out_.append(f"{f}:{int((a_[:mid + up] != b_[:mid + up]).sum())}/{int((a_[mid + up:] != b_[mid + up:]).sum())} B{ys.max()}")
+        print(f"[necro] {dname:>2} walk_attack vs the attack moved down by the bob, px differing above/below the belt's top row "
+              f"({belt_row[(dname, 'attack', 0)]} in the still), and the lowest row: " + "  ".join(out_))
+if WA_PRESS:
+    _dn = {deg_: d_ for d_, deg_ in ALL_DIRS}
+    print("[necro] walk_attack, set down on the ground row (view frame part: px it was short): " +
+          "  ".join(f"{_dn[v_]} {f_} {n_}: {d_}" for v_, f_, n_, d_ in sorted(set(WA_PRESS))))
 if not QUICK:
     for anim in ANIMS:
         print(f"[flicker] {anim:6s} changed/step | changed over a still picture: " +
@@ -1415,6 +1618,12 @@ if all((d, "idle", 0) in cells for d, _ in ALL_DIRS):      # the eight stills in
                 row.append(big(flat(to_rgba(cells[(west, a, f)]), "2c3a34"), 3))
             rows.append(np.concatenate(row, 1))
         save_rgba(os.path.join(OUT, "left_compare.png"), np.concatenate(rows, 0))
+
+if all((d, a, FRAMES - 1) in cells for d in ("s", "se", "e", "n", "w") for a in ("attack", "walk_attack")):
+    # the cast directly above the walking cast, 3x on dark: s, se, e, n, w
+    save_rgba(os.path.join(OUT, "walk_attack_compare.png"),
+              np.concatenate([big(flat(np.concatenate([to_rgba(cells[(d, a, f)]) for f in range(FRAMES)], 1), BG_DARK), 3)
+                              for d in ("s", "se", "e", "n", "w") for a in ("attack", "walk_attack")], 0))
 
 cur = {d: load_rgba(os.path.join(PIX, f"necromancer_{d}.png")) for d in ("se", "ne")}
 have = lambda d: (d, "idle", 0) in cells

@@ -31,12 +31,20 @@ so they sit still on the cloth however it moves.
 
 Output (./out, same contract as the game): cell 80 x 80 RGBA, alpha 0 or 255,
 lowest pixel row 72 (anchor (40, 72)), no ground shadow; archmage_<dir>.png,
-archmage_<dir>_{idle,walk,attack,death}.png (8 frames), archmage_corpse_
+archmage_<dir>_{idle,walk,attack,death,walk_attack}.png (8 frames), archmage_corpse_
 <dir>.png; all eight dirs rendered (s se e ne n, and nw w sw: a mirror image
 would put the staff in his left hand). Plus compare.png, ns_views.png,
 lineup.png, ghost.png, eight.png (the eight stills in compass order),
+walk_attack_compare.png, walk_attack.gif (walk | attack | walk_attack),
 left_compare.png (the old mirrored left views against the true ones),
 preview.gif, all.gif and sheets in out/_views.
+
+The walking cast (walk_attack: the game draws it in place of the attack while
+he casts ON THE MOVE, at the same frame index, and may swap the two at any
+frame): the attack from the hips up, frame for frame, over the walk's robe and
+feet. The upper body is the attack's own picture, lowered by the walk's bob in
+whole pixels. See THE WALKING CAST below. walk_attack_compare.png shows the
+attack above it for s, se, e, n and w.
 
 Options (after `--`):
   --dirs se,ne     only these directions        --anims idle,walk
@@ -44,6 +52,7 @@ Options (after `--`):
   --no-gif         skip preview.gif             --blend  also save out/archmage.blend
   --no-cast        no cast shadows on cloth     --out <dir>   --elev 30   --scale <px/unit>
   --tweak "270:gy=-0.3;bk=0,-0.1,0/225:fall=0.7,-0.7"   try-out: override VIEW_TWEAK / FALL_D entries of a view
+  --wa-bob -1,-2,-1,0,-1,-2,-1,0   --wa-step 0.055   --wa-lift 0.035   --wa-trail 0.3   --wa-sway 1.0   try-out: the walking cast
 (--dirs, --anims and --quick skip the roster-palette report and the gif; --anims must include idle.)
 
 Model axes: X = side (+X is his LEFT), -Y = front, Z = up; the staff is in the
@@ -88,7 +97,7 @@ FIT_DIRS = [("s", 0), ("se", 45), ("e", 90), ("ne", 135), ("n", 180)]     # thes
 ALL_DIRS = FIT_DIRS + [("nw", 225), ("w", 270), ("sw", 315)]
 MIRROR = {}
 DIRS = [d for d in ALL_DIRS if not arg("--dirs") or d[0] in arg("--dirs").split(",")]
-ANIMS = [a for a in ["idle", "walk", "attack", "death"] if not arg("--anims") or a in arg("--anims").split(",")]
+ANIMS = [a for a in ["idle", "walk", "attack", "death", "walk_attack"] if not arg("--anims") or a in arg("--anims").split(",")]
 PARTIAL = QUICK or bool(arg("--dirs")) or bool(arg("--anims"))
 BG_SAND, BG_DARK = "b39a6e", "3a3a40"
 
@@ -803,6 +812,30 @@ A_PULSE = [0, 0, 1, 2, 2, 1, 0, 0]
 
 W_BOB = [-1, -2, -1, 0, -1, -2, -1, 0]                 # px: sinks onto each step, rises over it
 
+# ---- THE WALKING CAST (walk_attack). The game draws this strip in place of the attack while he casts and MOVES, at
+# the same frame index, and may swap between the two at any frame. So from the hips up it IS the attack, frame for
+# frame -- the same channels, staff, book, burst and motes -- and under it the robe and the boots take one whole walk
+# cycle (the left foot lands on 0, the right on 4, as in the walk), so the clip loops from 7 to 0 like the walk does.
+#   * The body rides the walk's bob in WHOLE pixels. The frame is cast with the body where the attack has it and the
+#     GROUND raised by the bob instead (the boots, the hem, and the row nothing may fall below); the finished picture
+#     is then moved down by the bob. So the rays meet the upper body exactly as they do in the attack, and it comes
+#     out as the attack's own pixels, a row or two lower on the frames the walk dips.
+#   * One clip serves advancing and backing away (he keeps facing his target either way), so the step is the walk's
+#     but shorter, and it reaches no farther forward than the boots stand in the cast. Nothing is reseated.
+#   * The robe keeps the cast's flare and takes the walk's sway, knees and ripple on top of it; the walk's trail to
+#     the rear (the hem swept back and lifted behind) is cut down, since he may as well be stepping back. The mantle
+#     and the beard are upper body: they stay the cast's.
+#   * The staff is the cast's. Where the cast has it planted (or less than the bob clear of the ground) it stays on
+#     the ground and the hand slides down it; it comes down with the body by whole pixels only.
+WA_BOB = [int(v) for v in arg("--wa-bob").split(",")] if arg("--wa-bob") else W_BOB
+WA_TOP = max(WA_BOB)
+WA_STEP = float(arg("--wa-step", 0.055))             # half the step's length (the walk's is 0.105)
+WA_Y = -0.145 + WA_STEP                              # its middle: the leading boot comes down where the boots stand in the cast
+WA_LIFT = float(arg("--wa-lift", 0.035))             # the free boot's lift (the walk's is 0.045)
+WA_KNEE = 0.055 * WA_STEP / 0.105                    # the knee's push on the cloth, as the step is to the walk's
+WA_TRAIL = float(arg("--wa-trail", 0.3))             # the share of the walk's rearward trail the robe keeps
+WA_SWAY = float(arg("--wa-sway", 1.0))               # the share of the walk's sway (side to side, and the hem's swing)
+
 
 def channels(anim, f, view_deg):
     C = base_pose()
@@ -861,6 +894,18 @@ def channels(anim, f, view_deg):
         if thr is not None:  # (outward, forward): how much of the thrust this view keeps each way (the lift is raise_'s)
             C["G"] = G_REST + (np.array(C["G"]) - G_REST) * (thr[0], thr[1], 1.0)
             C["A"] = unitv(A_REST + (C["A"] - A_REST) * (thr[0], thr[1], 1.0))
+    elif anim == "walk_attack":  # the cast, frame for frame, with the walk's robe and boots under it (THE WALKING CAST)
+        i = int(f) % FRAMES
+        C = channels("attack", i, view_deg)
+        up = WA_TOP - WA_BOB[i]                         # px the body is down on this frame = px the ground is raised as it is cast
+        z0 = px_up(up)
+        sx, sy = C["sway"]
+        C.update(ground=up,
+                 feet=((0.095, WA_Y - WA_STEP * c, z0 + WA_LIFT * max(0.0, -s), 8.0),
+                       (-0.095, WA_Y + WA_STEP * c, z0 + WA_LIFT * max(0.0, s), -8.0)),
+                 sway=(sx - WA_SWAY * 0.020 * math.sin(ph - 0.7), sy + WA_TRAIL * 0.020 + WA_SWAY * 0.013 * math.cos(2 * ph - 0.6)),
+                 knee=(WA_KNEE * max(0.0, math.cos(ph - 0.5)), WA_KNEE * max(0.0, -math.cos(ph - 0.5))),
+                 flut=(max(C["flut"][0], 0.012), 2 * ph), lift=WA_TRAIL * (0.5 + 0.5 * math.cos(2 * ph - 1.0)))
     elif anim == "death":
         # struck (1), the knees go (2), he topples (3, 4), hits the ground (5), lies still (6, 7)
         i = int(f) % FRAMES
@@ -892,6 +937,7 @@ def pose(anim, f, view_deg):
     """-> dict: world vertex array, anchors and fx parameters for one frame."""
     C = channels(anim, f, view_deg)
     tw = VIEW_TWEAK[view_deg]
+    gnd = int(C.get("ground", 0))                       # the walking cast: the ground is this many px higher as the frame is cast
     ROOT = R4(rot("z", view_deg))
     Ri = ROOT[:3, :3].T
     sink = C["sink"]
@@ -932,6 +978,9 @@ def pose(anim, f, view_deg):
     foot = xform(ROOT, G - A * STAFF_BELOW)
     need = max(-foot[2], ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV), 0.0)
     G = G + (0, 0, need)
+    if gnd:                  # ... nor into the raised one: it comes down with the body by whole pixels, as far as it is clear
+        clear = need - max(-foot[2], ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV))
+        G = G + (0, 0, px_up(gnd - min(int(clear / PXZ + 1e-6), gnd)))
     Rs = aim((0, 0, 1), (0, -1, 0), A, (0, -1, 0))
     M["staff"] = T(G) @ R4(Rs)
     # the crystal floats in the crescent and turns; when the light goes out it drops
@@ -980,7 +1029,7 @@ def pose(anim, f, view_deg):
             V = p["V"]
             w = np.clip(V[:, 2] / (Z_WAIST + 0.012), 0, 1) ** 1.3         # 1 at the belt, 0 on the ground
             low = (1.0 - np.clip(V[:, 2] / (Z_WAIST + 0.012), 0, 1)) ** 1.5
-            Pv = V + w[:, None] * (xform(B, V) - V)
+            Pv = V + w[:, None] * (xform(T((0, 0, -px_up(gnd))) @ B if gnd else B, V) - V)    # (the body's dip, see below)
             amp, fph = C["flut"]
             Pv[:, 0] += low * (C["sway"][0] + amp * np.sin(3 * SK_A + fph))
             Pv[:, 1] += low * (C["sway"][1] + amp * 0.7 * np.cos(2 * SK_A + fph * 1.0 + 0.8))
@@ -993,6 +1042,8 @@ def pose(anim, f, view_deg):
             back = np.clip(-np.cos(SK_A), 0, 1)                           # the hem at the back lifts as it trails
             Pv[:, 2] += low * back * C["lift"] * 0.028
             Pv[:, 2] = np.maximum(Pv[:, 2], 0.004)
+            if gnd:          # the robe of a body that is gnd px down, on a ground that is gnd px up: its belt is the cast's
+                Pv[:, 2] += px_up(gnd)
             Vr = Pv
         elif n == "mantle":
             V = p["V"].copy()
@@ -1027,7 +1078,7 @@ def pose(anim, f, view_deg):
                 Vr[:, 2] = np.maximum(Vr[:, 2] * (1.0 - (0.34 if n in ("skirt", "mantle") else 0.14) * lie), 0.006)
         elif g in ("book", "leaf", "crystal", "staff"):
             Vr = Vr.copy()
-            Vr[:, 2] = np.maximum(Vr[:, 2], 0.004)
+            Vr[:, 2] = np.maximum(Vr[:, 2], 0.004 + px_up(gnd) if gnd else 0.004)
         W[p["off"]:p["off"] + len(p["V"])] = xform(ROOT, Vr)
     if fall != 0:
         hs = slice(PARTS[PN["brim"]]["off"], PARTS[PN["jewel"]]["off"] + len(PARTS[PN["jewel"]]["V"]))
@@ -1040,6 +1091,8 @@ def pose(anim, f, view_deg):
         W[fell, 1] -= (lo if lo < 0 else lo * t) / math.sin(ELEV)
         W[fell, 0] -= 0.5 * float(W[fell, 0].min() + W[fell, 0].max()) * t
         over = (BOT_ROW - 0.05 - AY) / S_PX + W @ UPV
+    if gnd:
+        over = over - gnd / S_PX
     W[:, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)
     Fw = ROOT @ Fa
     HB, BB = Fw @ H, Fw @ B
@@ -1049,7 +1102,9 @@ def pose(anim, f, view_deg):
         for k in range(3):
             a = C["motes"] + k * 2 * math.pi / 3
             motes.append(xform(ROOT, np.array([0.44 * math.cos(a), 0.36 * math.sin(a), 0.50 + 0.13 * math.sin(a + 0.9)])))
-    return dict(W=W, C=C, eyes=[xform(HB, EYE_L), xform(HB, EYE_R)], head_fwd=HB[:3, :3] @ np.array([0, -1.0, 0]),
+    belt = PARTS[PN["belt"]]
+    return dict(W=W, C=C, belt_row=float(project(W[belt["off"]:belt["off"] + len(belt["V"])])[:, 1].max()),
+                eyes=[xform(HB, EYE_L), xform(HB, EYE_R)], head_fwd=HB[:3, :3] @ np.array([0, -1.0, 0]),
                 body_fwd=BB[:3, :3] @ np.array([0, -1.0, 0]), crystal=xform(ROOT, cpos),
                 book=xform(BKW, np.zeros(3)), book_top=xform(BKW, (0.0, -0.06, BK_H / 2 + 0.02)),
                 book_n=BKW[:3, :3] @ np.array([0, -1.0, 0]), motes=motes)
@@ -1499,7 +1554,25 @@ def over(bg_rgb, c, opacity=1.0):
 
 
 # -------------------------------------------------------------------- render --
-cells, refs = {}, {}
+cells, refs, upper, staffm, beltrow, att_state, bootpx = {}, {}, {}, {}, {}, {}, {}
+G_LOWER = [_gi(g_) for g_ in ("skirt", "foot_l", "foot_r")]
+WA_STATE = arg("--wa-state", "mix")      # try-out: what a walking-cast frame's shading is seeded with (own | attack | mix)
+_ST_FILL = dict(solid=False, reg=-1, tone=0, line=False, deep=False)
+
+
+def wa_seed(dname, f, own, P):
+    """The shading state a walking-cast frame starts from. Above the belt: the state the ATTACK's frame started from
+    (the buffers there are the attack's, so the pixels come out the attack's). Below it: this clip's own last frame,
+    moved by the change in the bob, so that the robe's hem and the boots are steadied where they stand on the ground."""
+    att = att_state.get((dname, f - 1)) if f > 0 else None
+    if WA_STATE == "own" or (dname, 0) not in att_state:
+        return own
+    if WA_STATE == "attack" or att is None or own is None:
+        return att
+    dy = (WA_TOP - WA_BOB[f - 1]) - (WA_TOP - WA_BOB[f])
+    top = (_YY < int(math.floor(P["belt_row"])))
+    return {k: np.where(top, att[k], shifted(own[k], dy, 0, _ST_FILL[k])) for k in _ST_FILL}
+
 AY_FIT, AY_VIEW = AY, {}
 for dname, deg in DIRS:
     # every direction stands on the same ground row: the staff foot and the hem sit at
@@ -1522,7 +1595,22 @@ for dname, deg in DIRS:
         state = None
         for _pass in range(2 if loop else 1):      # a loop's first frame is seeded by its last
             for f in fs:
+                if anim == "walk_attack":
+                    state = wa_seed(dname, f, state, bufs[f][1])
                 img, state, ref = shade(bufs[f][0], bufs[f][1], state)
+                bootpx[(dname, anim, f)] = int((state["solid"] & np.isin(bufs[f][0]["grp"], G_LOWER[1:])).sum())
+                if anim in ("attack", "walk_attack"):
+                    up_ = state["solid"] & ~np.isin(bufs[f][0]["grp"], G_LOWER)      # what is not robe or boot
+                    st_ = state["solid"] & np.isin(bufs[f][0]["grp"], (G_STAFF, G_CRYSTAL))
+                    if anim == "attack":
+                        att_state[(dname, f)] = state
+                    else:                       # cast with the ground raised: the picture goes down by the bob
+                        gnd_ = int(bufs[f][1]["C"]["ground"])
+                        img, ref, up_, st_ = (shifted(img, gnd_, 0, -1), shifted(ref, gnd_, 0, 0.0), shifted(up_, gnd_, 0, False),
+                                              shifted(st_, gnd_, 0, False))
+                    upper[(dname, anim, f)] = up_
+                    staffm[(dname, anim, f)] = st_
+                    beltrow[(dname, anim, f)] = bufs[f][1]["belt_row"]
                 cells[(dname, anim, f)] = img
                 refs[(dname, anim, f)] = ref
         if anim == "death" and not QUICK:           # settled means settled: not one pixel moves in the last step
@@ -1586,6 +1674,34 @@ for dname, deg in DIRS:
     d_ = {k: float(np.abs(_where(*k) - ref_).max()) for k in (("attack", 0), ("attack", 7), ("walk", 0), ("death", 0))}
     print(f"[{UNIT}] {dname:>2} joins, largest move of staff/crystal/book/hands against idle frame 0 (px): "
           + "  ".join(f"{a} {f}: {v:.1f}" for (a, f), v in d_.items()))
+for dname, _ in DIRS:      # how much of the boots shows under the hem, by frame (the robe hides most of the step)
+    if (dname, "walk_attack", 0) in cells:
+        print(f"[{UNIT}] {dname:>2} boot px showing by frame: " + "   ".join(
+            a_ + " " + " ".join(str(bootpx[(dname, a_, f)]) for f in range(FRAMES)) for a_ in ("walk", "attack", "walk_attack")
+            if (dname, a_, 0) in cells))
+for dname, _ in DIRS:      # the walking cast against the attack moved down by the bob: above the belt it must be the attack's
+    if (dname, "walk_attack", 0) in cells and (dname, "attack", 0) in cells:
+        out_, tot = [], [0, 0, 0, 0]
+        for f in range(FRAMES):
+            up = WA_TOP - WA_BOB[f]
+            a_, b_ = shifted(cells[(dname, "attack", f)], up, 0, -1), cells[(dname, "walk_attack", f)]
+            mid = int(math.floor(beltrow[(dname, "attack", f)])) + up          # the belt's lowest row in this frame
+            d_ = a_ != b_
+            body = shifted(upper[(dname, "attack", f)], up, 0, False) | upper[(dname, "walk_attack", f)]
+            ys, xs = np.nonzero(b_ >= 0)
+            stf = shifted(staffm[(dname, "attack", f)], up, 0, False) | staffm[(dname, "walk_attack", f)]
+            for _ in range(4):                   # the staff, its crystal and the light round them
+                stf = grow(stf, N8)
+            sp_ = bool(pose("walk_attack", f, dict(DIRS)[dname])["C"]["sparks"] > 0)     # the burst's motes hang round the crystal
+            stf |= sp_ & (d_ & ~body)[:mid].any() & (_YY < mid) & ~body
+            n_ = (int((d_ & stf)[:mid].sum()), int((d_ & ~stf)[:mid].sum()), int((d_[mid:] & body[mid:]).sum()),
+                  int((d_[mid:] & ~body[mid:]).sum()))
+            tot = [t_ + v_ for t_, v_ in zip(tot, n_)]
+            out_.append(f"{f}:{n_[0]}/{n_[1]}/{n_[2]}/{n_[3]} L{xs.min()} T{ys.min()} R{CELL - 1 - xs.max()} B{ys.max()}")
+        print(f"[{UNIT}] {dname:>2} walk_attack vs the attack moved down by the bob, px differing above the belt on the staff, "
+              f"its crystal and their light (planted: not lowered) / above the belt on anything else / below it on what is "
+              f"not robe or boot / on robe, boots and ground; margins: " + "  ".join(out_)
+              + f"   TOTAL {tot[0]}/{tot[1]}/{tot[2]}/{tot[3]}")
 if "--margins" in ARGV:
     for dname, _ in DIRS:
         for anim in ("attack", "death"):
@@ -1601,7 +1717,7 @@ def flicker(dname, anim):
     """Per frame step: pixels changed / pixels changed although the buffers under
     them (and under all eight neighbours) did not move."""
     n = FRAMES
-    pairs = [(t, (t + 1) % n) for t in range(n if anim in ("idle", "walk") else n - 1)]
+    pairs = [(t, (t + 1) % n) for t in range(n if anim in ("idle", "walk", "walk_attack") else n - 1)]
     ch, un = 0, 0
     for a, b in pairs:
         d = cells[(dname, anim, a)] != cells[(dname, anim, b)]
@@ -1622,9 +1738,21 @@ if not QUICK and ("se", "idle", 0) in cells:      # where does the idle change w
     dbg = to_rgba(cells[("se", "idle", 0)])
     dbg[mark] = (255, 0, 0, 255)
     save_rgba(os.path.join(VIEWS, "flicker_idle_se.png"), big(flat(dbg[10:78, 8:72], BG_DARK), 6))
+for dname, _ in DIRS:      # the same for the walking cast, per view: per step, the pixels that changed over a still picture
+    if (dname, "walk_attack", 0) in cells:
+        tiles = []
+        for a in range(FRAMES):
+            b = (a + 1) % FRAMES
+            d = cells[(dname, "walk_attack", a)] != cells[(dname, "walk_attack", b)]
+            still = np.abs(refs[(dname, "walk_attack", a)] - refs[(dname, "walk_attack", b)]).max(-1) < 0.012
+            dbg = to_rgba(cells[(dname, "walk_attack", b)])
+            dbg[d & ~grow(~still, N8)] = (255, 0, 0, 255)
+            tiles.append(big(flat(dbg[4:78, 4:76], BG_DARK), 4))
+        save_rgba(os.path.join(VIEWS, f"flicker_walk_attack_{dname}.png"),
+                  np.concatenate([np.concatenate(tiles[:4], 1), np.concatenate(tiles[4:], 1)], 0))
 if not QUICK:
     for anim in ANIMS:
-        print(f"[flicker] {anim:6s} changed/step | changed over a still picture: " +
+        print(f"[flicker] {anim:11s} changed/step | changed over a still picture: " +
               "  ".join(f"{d} {flicker(d, anim)[0]:.0f}|{flicker(d, anim)[1]:.1f}" for d, _ in DIRS))
 
 # -------------------------------------------------------------------- output --
@@ -1642,7 +1770,7 @@ for dname, _ in DIRS:
         if "death" in done_anims:
             save_rgba(os.path.join(OUT, f"{UNIT}_corpse_{dn}.png"), fn(to_rgba(cells[(dname, "death", FRAMES - 1)])))
     for a in done_anims:   # review sheets: 2 rows of 4, 4x, on dark (the whole cell for the big moves)
-        wide = a in ("attack", "death")
+        wide = a in ("attack", "death", "walk_attack")
         fr = [to_rgba(cells[(dname, a, f)])[(0 if wide else 12):78, (0 if wide else 6):(80 if wide else 74)] for f in range(FRAMES)]
         sheet = np.concatenate([np.concatenate([big(flat(c, BG_DARK if k == 0 or not wide else BG_SAND), 4) for c in fr[k:k + 4]], 1)
                                 for k in (0, 4)], 0)
@@ -1700,7 +1828,7 @@ if all(have(d) for d in ("n", "ne", "e", "se", "s", "sw", "w", "nw")):      # th
               np.concatenate([np.concatenate([big(flat(crop(still(d)), bg), 4) for d in ("n", "ne", "e", "se", "s", "sw", "w", "nw")], 1)
                               for bg in (BG_DARK, BG_SAND)], 0))
 OLD_MIRROR = {"sw": "se", "w": "e", "nw": "ne"}       # what the left views used to be: mirror images (staff in the LEFT hand)
-if all(have(d) for d in ("se", "e", "ne", "sw", "w", "nw")) and len(done_anims) == 4:
+if all(have(d) for d in ("se", "e", "ne", "sw", "w", "nw")) and all(a in done_anims for a in ("idle", "walk", "attack", "death")):
     # left_compare.png: per left view, the old mirrored picture (warm ground) beside the true one (green ground);
     # rows: idle frame 0, walk frame 2, attack frame 3, the last death frame
     gap, rows_ = 8, []
@@ -1714,6 +1842,17 @@ if all(have(d) for d in ("se", "e", "ne", "sw", "w", "nw")) and len(done_anims) 
         rows_.append(np.concatenate(row, 1))
     save_rgba(os.path.join(OUT, "left_compare.png"), np.concatenate(rows_, 0))
 
+WA_DIRS = [d for d in ("s", "se", "e", "n", "w") if (d, "walk_attack", 0) in cells and (d, "attack", 0) in cells]
+if WA_DIRS and (not arg("--dirs") or len(WA_DIRS) == 5):
+    # walk_attack_compare.png: per direction the attack strip directly above the walk_attack strip, 3x, hard pixels
+    bg_ = np.array(hex_rgb(BG_DARK) + (255,), np.uint8)
+    rows_ = []
+    for d in WA_DIRS:
+        for a in ("attack", "walk_attack"):
+            rows_.append(big(flat(np.concatenate([to_rgba(cells[(d, a, f)]) for f in range(FRAMES)], 1), BG_DARK), 3))
+        rows_.append(np.tile(bg_, (12, FRAMES * CELL * 3, 1)))
+    save_rgba(os.path.join(OUT, "walk_attack_compare.png"), np.concatenate(rows_[:-1], 0))
+
 if not PARTIAL and "--no-gif" not in ARGV:
     curdir = os.path.join(OUT, "_current")
     os.makedirs(curdir, exist_ok=True)
@@ -1724,6 +1863,10 @@ if not PARTIAL and "--no-gif" not in ARGV:
              "--bg=" + BG_DARK, curdir, OUT],
             ["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "all.gif"), f"--unit={UNIT}",
              f"--cell={CELL}", "--scale=3", "--bg=" + BG_DARK, "--dirs=s,se,e,ne,n,nw,w,sw", OUT]]
+    if "walk_attack" in done_anims:      # the walking cast beside the walk and the attack it is made of, a row a direction
+        jobs.append(["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "walk_attack.gif"), f"--unit={UNIT}",
+                     "--anims=walk,attack,walk_attack", f"--cell={CELL}", "--scale=3", "--bg=" + BG_DARK,
+                     "--dirs=s,se,e,ne,n,nw,w,sw", OUT])
     for job in jobs:
         try:
             res = subprocess.run(job, capture_output=True, text=True, timeout=180)

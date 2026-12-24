@@ -125,6 +125,33 @@ What is keyed by view, and the left-view entries:
 - `out/<unit>/left_compare.png` (old mirrored beside new true, for sw, w, nw: idle 0, walk 2,
   attack 3, death 7) is built by `scratch/left_compare.sh`, not by mage.py.
 
+## The walking cast (walk_attack, 2026-12-24)
+
+A fifth clip, `<unit>_<dir>_walk_attack.png` (8 frames, all eight dirs). The game draws it in place of the attack
+while a mage casts ON THE MOVE, at the same frame index, and may swap between the two at any frame.
+
+- It lives in the shared part (search mage.py for `THE WALKING CAST`): `WA_BOB`, `WA_FEET`, `WA_SWAY / WA_TRAIL /
+  WA_KNEE`, `walk_under()`, a few lines at the top of `pose()` and in the render loop. No element section was
+  touched and no element needs a hook for it.
+- From the sash up it IS the attack: `pose("walk_attack", f)` takes the attack's own channels (frames 0 and 7: the
+  idle's first frame, as the attack does), runs the element's `channels` hook with `anim = "attack"` / `"idle"`,
+  and only then lays the walk under it. The hooks see `C["anim"]`, `C["f"]`, `C["calm"]` exactly as in the attack,
+  so every ambient and cast effect comes out as the attack's. **An element hook must never test for
+  `"walk_attack"`: it never sees that name.**
+- Under it: one cycle of the walk's feet (left lands on 0, right on 4), knees and hem sway. The step is about half
+  the walk's and lands where the casting stance stands; the hem's rearward trail is cut to a third (the same clip
+  plays while he backs away). Staff, arms, mantle, hat tip and pouch are the attack's.
+- The bob is the walk's at half depth: one pixel down on frames 1 and 5. Those frames are cast with the body where
+  the attack has it and the ground RAISED a pixel (`C["ground"]`), then the picture is moved down a pixel: the
+  upper body is the attack's own pixels, one row lower. Frames 0, 7 and 3 (the hit) do not dip.
+- The run prints, per view, the pixels that differ from the attack moved down by the bob, above the sash | below it
+  (above: 0 in most views, at most 7 over the eight frames), and writes `out/<unit>/walk_attack_compare.png`
+  (attack above walk_attack for s, se, e, n, w, 3x) and `walk_attack.gif` (attack beside walk_attack, eight rows).
+- Proof kept: the 48 older files of each of the five are byte-identical to before (`out_before_walkattack/`,
+  `mage.before-walkattack.py`, `SHARED.before-walkattack.lock`; `scratch/wa/check.cjs` is the independent check).
+- Soft spots: from behind (n, ne, nw) and in w no boot shows, so the walk reads only through the hem and the
+  one-pixel bob; here and there a boot shows as a single pixel under the hem.
+
 ## Rules that bite
 
 - `C["calm"]` is true on every frame that shows the resting pose (idle, walk, attack 0 and 7).
@@ -173,13 +200,15 @@ and walk were not checked frame by frame, and nothing was polished.
 
 ## Files
 
-- `mage.py` — the script. `SHARED.lock` — the fingerprint of its shared part (`6cc017f060f2` since the
-  true left views; it was `b37ada09fc5c`).
+- `mage.py` — the script. `SHARED.lock` — the fingerprint of its shared part (`820af08df8ea` since the
+  walking cast; `6cc017f060f2` since the true left views; before that `b37ada09fc5c`).
+- `mage.before-walkattack.py`, `SHARED.before-walkattack.lock`, `out_before_walkattack/` — the state before the
+  walking cast. `scratch/wa/` — its tools (`full.sh` renders the five and proves the 240 files, `check.cjs`).
 - `mage.before-trueleft.py`, `SHARED.before-trueleft.lock`, `out_before_trueleft/` — the state before
   the true left views (mirrored sw / w / nw), kept for comparison.
 - `gif.cjs` — builds preview.gif (current sprite above, new below). `study.py`, `study/` — contact
   sheets and measurements of the five current sprites, and the roster palette by hue.
-- `out/<unit>/` — sprites (48 a unit: 8 directions x still, idle, walk, attack, death, corpse) and
+- `out/<unit>/` — sprites (56 a unit: 8 directions x still, idle, walk, attack, death, corpse, walk_attack) and
   review pictures. `out/family.png` — the five side by side. `out/family_left.png` — the five in sw,
   w and nw.
 - `scratch/` — review tools of the true-left pass (`sheet.cjs`, `rev.sh`, `proof.sh`, `measure2.cjs`,

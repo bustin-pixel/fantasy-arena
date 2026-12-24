@@ -15,12 +15,28 @@ SK_OPEN = 20.0             # degrees each side of the front that it stands open
 SK_TOP, SK_HEM, SK_BACK = 0.512, 0.135, 0.015
 SK_VENT = (180.0, 12.0, 0.260)      # the split up the back: (degrees, width, height)
 SK_TRIM = 0.017
+SK_R = ((0.121, 0.102), (0.142, 0.120), (0.214, 0.178))     # the sheet's half widths (x, y): at the belt, just under it, at the hem
+# ... but BEHIND him the coat hangs flat: from the belt it falls close to straight down his back, a slight drape out to
+# the hem (the cloak's r_back: the back half's own depth at the same three heights). As deep behind as in front
+# (0.102, 0.120, 0.178), and trailing with the hem as he walked, it stood out behind him like a bustle.
+SK_R_BACK = (0.102, 0.109, 0.142)
+SK_BACK_WALK = 0.040       # the walk: the hem trails 0.052 +- 0.012 behind him; the BACK hangs this much less far back (it keeps the swing)
+SK_BACK_SWAY = 0.30        # a blow: the back takes this share of the hem's sway back
 SK_PLEATS = ((84.3, 0.26), (144.3, 0.16), (-155.7, 0.16), (-95.7, 0.26))     # the tails' pleats, in the sheet's own valleys: (degrees, where it starts)
 
 
-def _skirt_d(x, y):
+def _skirt_d(x, y, z):
     """Degrees round from the front of a point of the skirt in rest space (the sheet's own angle)."""
-    return np.degrees(np.arctan2(x / 1.19, -(y - 0.006)))
+    yy = y - 0.006
+    d = np.degrees(np.arctan2(x / 1.19, -yy))
+    back = yy > 0
+    if back.any():           # the back half is shallower (SK_R_BACK): undo that at the point's own height to find its angle
+        vs = [0.0, 0.16, 1.0]
+        for _ in range(4):       # (its height down the sheet depends on the hem there, so on the angle: settle it)
+            v = np.clip((SK_TOP - z) / np.maximum(SK_TOP - _skirt_hem(d), 1e-6), 0.0, 1.0)
+            deep = np.interp(v, vs, [r_[1] for r_ in SK_R]) / np.interp(v, vs, SK_R_BACK)
+            d = np.where(back, np.degrees(np.arctan2(x / 1.19, -yy * deep)), d)
+    return d
 
 
 def _skirt_hem(d, vent=True):
@@ -41,7 +57,7 @@ def decals_outlaw(names, rest, reg):
     # ---- the skirt: lighter facings behind the brass edge of the opening; brass at the hem; a belt round its top;
     # behind, a half-belt with two brass buttons
     sk = (names == "cloak") & (reg != RI["inside"])
-    d = _skirt_d(x, y)
+    d = _skirt_d(x, y, z)
     ad = np.abs(d)
     hz = _skirt_hem(d)
     vv = (SK_TOP - z) / np.maximum(SK_TOP - hz, 1e-6)
@@ -66,8 +82,14 @@ def decals_outlaw(names, rest, reg):
 
 
 def channels_outlaw(C, anim, f, view_deg):
-    """Death, where he falls on his face (ne, n, nw): the skirt is laid flat ON his back and legs and spread, instead of
+    """The back of the coat does not trail out behind him with the hem (sway_b: the back's own sway; the front keeps the hem's).
+    Death, where he falls on his face (ne, n, nw): the skirt is laid flat ON his back and legs and spread, instead of
     standing round them like a box (the family's cloak, hung from the belt, would do that)."""
+    sy = C["sway"][1]
+    if anim == "walk":
+        C["sway_b"] = sy - SK_BACK_WALK
+    elif not C["calm"]:          # (a blow; the still, the idle and the frames that ARE the still keep the hem's own small sway)
+        C["sway_b"] = sy * SK_BACK_SWAY
     if anim == "death" and C.get("fall", 0.0) > 0:
         C["flat"] = abs(C["flat"])
         C["spread"] = C["spread"] / 0.55 * 0.9
@@ -136,7 +158,7 @@ VARIANT = dict(
 
     hood=dict(w=0.132, h=0.118, peak=0.060),                 # lower and broader than the rogue's
     cloak=dict(on=True, open=SK_OPEN, top=SK_TOP, hem=SK_HEM, back_drop=SK_BACK,
-               r_top=(0.121, 0.102), r_sho=(0.142, 0.120), r_hem=(0.214, 0.178),
+               r_top=SK_R[0], r_sho=SK_R[1], r_hem=SK_R[2], r_back=SK_R_BACK,
                notches=[SK_VENT], folds=(6, 0.050), fold_w=1.9, trim=0.0),
     mantle=dict(drop=0.088, back=0.062, r=(0.222, 0.170), rag=0.0, teeth=7, trim=0.016),
     coat=None,
