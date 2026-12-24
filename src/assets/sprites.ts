@@ -290,21 +290,41 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
  *
  * Scale is clamped at 1x: below that we would be downscaling, which destroys
  * more than the slight size mismatch against neighbouring vector units costs.
+ *
+ * Art painted at boss size (`frame.authoredScale` > 1) is the one exception to
+ * "use the composite scale". The transform still carries the boss enlargement
+ * (`bossScale`), and it is still what places the feet, but the pixels are
+ * already that big: on the battlefield such a sprite draws at the same multiple
+ * as the ordinary units beside it, and anywhere else (portraits, which never
+ * enlarge a boss) at that multiple divided by its authored scale, so it fills
+ * the same space a standard sprite would.
  */
-function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number): void {
+function blitPixelFrame(
+  ctx: Ctx,
+  frame: PixelFrame,
+  footY: number,
+  bossScale = 1
+): void {
   const m = ctx.getTransform();
   // Local (0, footY) through [a c e; b d f].
   const anchorDX = m.c * footY + m.e;
   const anchorDY = m.d * footY + m.f;
   // Vertical axis magnitude: the horizontal one carries the facing flip's sign,
   // and the 8 facings are pre-rendered, so we never want that mirror here.
-  const k = Math.max(1, Math.round(Math.hypot(m.b, m.d)));
+  const raw = Math.hypot(m.b, m.d);
+  let k = Math.max(1, Math.round(raw));
+  if (frame.authoredScale > 1) {
+    const unitK = Math.max(1, Math.round(raw / bossScale));
+    k = bossScale > 1 ? unitK : unitK / frame.authoredScale;
+  }
 
   ctx.save();
   // save/restore covers the transform AND imageSmoothingEnabled; globalAlpha is
   // untouched, so the death fade and stealth ghosting still apply.
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.imageSmoothingEnabled = false;
+  // A fractional multiple only arises for boss-size art shown small; smoothing
+  // is the lesser evil there (nearest-neighbour would drop whole pixel rows).
+  ctx.imageSmoothingEnabled = !Number.isInteger(k);
   // Geometry comes off the FRAME, not the module constants — the manifest is
   // the source of truth for how big a cell is and where its foot anchor sits,
   // so widening the cell needs no change here and two units may differ.
@@ -506,7 +526,7 @@ export function drawUnitSprite(
       ctx.globalAlpha *= 0.65;
       ctx.scale(0.95, 0.95);
     }
-    blitPixelFrame(ctx, frame, sh.y);
+    blitPixelFrame(ctx, frame, sh.y, bossScale);
     ctx.restore();
     return;
   }

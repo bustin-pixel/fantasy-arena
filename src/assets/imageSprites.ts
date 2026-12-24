@@ -57,6 +57,16 @@ interface UnitManifest {
    *  became publishable, which then fall back to the module constants. */
   cell?: number;
   anchor?: [number, number];
+  /**
+   * How many times the STANDARD size this art was painted at. Absent = 1.
+   *
+   * A boss is normally standard-size art that the battlefield enlarges
+   * (`UnitDef.battleScale`), which doubles its pixels. A boss painted at its
+   * battlefield size instead — same pixel density as the units around it —
+   * says so here (2), and the blit then does not enlarge it a second time.
+   * See blitPixelFrame.
+   */
+  authoredScale?: number;
   /** Export stamp, appended to this unit's image URLs as a cache key. */
   version?: number;
   still: Partial<Record<Dir8, string>>;
@@ -89,6 +99,7 @@ interface LoadedUnit {
   cell: number;
   ax: number;
   ay: number;
+  authoredScale: number;
   still: Partial<Record<Dir8, HTMLImageElement>>;
   idle: Partial<Record<Dir8, Strip>>;
   walk: Partial<Record<Dir8, Strip>>;
@@ -208,6 +219,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
       cell: m.cell ?? CELL,
       ax: m.anchor?.[0] ?? ANCHOR_X,
       ay: m.anchor?.[1] ?? ANCHOR_Y,
+      authoredScale: m.authoredScale ?? 1,
       still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
       attack_alts: (m.attack_alts ?? []).map(() => ({})),
       corpse: {},
@@ -324,6 +336,8 @@ export interface PixelFrame {
   /** Foot point inside the cell — what the blit aligns to the ground line. */
   ax: number;
   ay: number;
+  /** The manifest's `authoredScale` (1 for standard-size art). */
+  authoredScale: number;
   /**
    * True when this came from a multi-frame CLIP rather than a static still.
    *
@@ -360,7 +374,12 @@ export function getPixelFrame(
   if (!unit) return null;
   // Spread onto every frame this function returns, so the blit never has to
   // guess the geometry or read a module constant that may not match the asset.
-  const geom = { cell: unit.cell, ax: unit.ax, ay: unit.ay };
+  const geom = {
+    cell: unit.cell,
+    ax: unit.ax,
+    ay: unit.ay,
+    authoredScale: unit.authoredScale,
+  };
 
   if (state === "dead") {
     // Death runs ONCE and holds on its last frame, which is the corpse pose —

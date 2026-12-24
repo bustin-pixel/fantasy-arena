@@ -4,7 +4,7 @@
 const fs = require("fs");
 const path = require("path");
 
-// status: "saved" = committed to the branch; "local" = on this PC only.
+// status: "saved" = committed to the branch; "local" = on this PC only; "review" = built, not in the game yet.
 const GROUPS = [
   { id: "knights", title: "Knights and fighters", units: [
     ["knight", "Knight", "saved"],
@@ -24,11 +24,11 @@ const GROUPS = [
     ["trickster", "Trickster", "saved"],
   ]},
   { id: "archers", title: "Archers", units: [
-    ["archer", "Archer", "local", "Resized to the rogues' scale"],
-    ["ranger", "Ranger", "local", "Resized to the rogues' scale"],
-    ["hunter", "Hunter", "local", "Fur mantle and cape; resized to the rogues' scale"],
-    ["boar", "Boar", "local", "Summoned by the Hunter"],
-    ["mystic_archer", "Mystic Archer", "local", "Resized to the rogues' scale"],
+    ["archer", "Archer", "saved", "Resized to the rogues' scale"],
+    ["ranger", "Ranger", "saved", "Resized to the rogues' scale"],
+    ["hunter", "Hunter", "saved", "Fur mantle and cape; resized to the rogues' scale"],
+    ["boar", "Boar", "saved", "Summoned by the Hunter"],
+    ["mystic_archer", "Mystic Archer", "saved", "Resized to the rogues' scale"],
   ]},
   { id: "casters", title: "Casters", units: [
     ["mage", "Mage", "saved"],
@@ -54,6 +54,14 @@ const GROUPS = [
     ["engineer", "Engineer", "saved"],
     ["turret", "Turret", "saved", "Deployed by the Engineer"],
   ]},
+  { id: "depths", title: "Monsters: The Depths", units: [
+    ["giant_rat", "Giant Rat", "review", "Fodder"],
+    ["zombie_shambler", "Zombie Shambler", "review", "Fodder"],
+    ["bloater", "Bloater", "review", "The boss. Drawn in a double-size frame"],
+    ["bloatling", "Bloatling", "review", "Shed by the Bloater"],
+    ["slime", "Slime", "review", "Rare spawn"],
+    ["slime_clone", "Slimeling", "review", "What the Slime splits into"],
+  ]},
 ];
 
 // Units with a walking attack (attack beside walk_attack, built with --anims=attack,walk_attack).
@@ -65,7 +73,10 @@ const WALKERS = [
 
 const here = __dirname;
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const total = GROUPS.reduce((a, g) => a + g.units.length, 0);
+const TAGS = { saved: "Saved", local: "This PC only", review: "For review" };
+const inGame = (u) => u[2] !== "review";
+const total = GROUPS.reduce((a, g) => a + g.units.filter(inGame).length, 0);
+const review = GROUPS.reduce((a, g) => a + g.units.length, 0) - total;
 const saved = GROUPS.reduce((a, g) => a + g.units.filter((u) => u[2] === "saved").length, 0);
 const stamp = process.argv[2] || "";
 
@@ -74,7 +85,7 @@ const card = ([id, name, status, note]) => {
   return `      <article class="card">
         <header>
           <h3>${esc(name)}</h3>
-          <span class="tag ${status}">${status === "saved" ? "Saved" : "This PC only"}</span>
+          <span class="tag ${status}">${TAGS[status]}</span>
         </header>
         ${note ? `<p class="note">${esc(note)}</p>` : `<p class="note empty">&nbsp;</p>`}
         <div class="sheet">
@@ -147,6 +158,7 @@ h3 { font: 700 1.15rem/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
 .tag { flex: none; font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; border: 1px solid currentColor; }
 .tag.saved { color: var(--moss); }
 .tag.local { color: var(--ember); }
+.tag.review { color: #7fb4d8; }
 .note { margin: 0; color: var(--ash); font-size: .88rem; min-height: 1.35em; }
 .sheet { background: var(--pit); border-radius: 6px; overflow: hidden; }
 .cols { display: grid; grid-template-columns: repeat(4, 1fr); text-align: center; font: 500 .78rem/1 var(--display); color: var(--ash); padding: 8px 0 2px; }
@@ -156,6 +168,7 @@ h3 { font: 700 1.15rem/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
 .wide { background: var(--slab); border-radius: 10px; padding: 12px; margin-top: 16px; }
 .wide h3 { margin-bottom: 4px; }
 .wide .sheet { margin-top: 8px; max-width: 900px; }
+.wide .sheet.wider { max-width: 1326px; }
 footer { color: var(--ash); font-size: .85rem; padding: 26px 0 40px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
@@ -173,6 +186,7 @@ ${GROUPS.map((g) => `  <a href="#${g.id}">${esc(g.title)}</a>`).join("\n")}
       <li>Rows, top to bottom: toward you, down-right, right, up-right, away, up-left, left, down-left</li>
       <li><span class="tag saved">Saved</span> committed to the branch (${saved})</li>
       <li><span class="tag local">This PC only</span> not committed yet (${total - saved})</li>
+      <li><span class="tag review">For review</span> built, not in the game yet (${review})</li>
     </ul>
   </div>
 ${GROUPS.map((g) => `  <section id="${g.id}">
@@ -184,6 +198,11 @@ ${g.units.map(card).join("\n")}
       <h3>Shooting while walking</h3>
       <p class="note">The four archers' walking shot, used when they move and shoot at once.</p>
       <div class="sheet"><img src="archers_walk_attack.gif" alt="The four archers shooting while walking, in all facings" loading="lazy" decoding="async"></div>
+    </div>` : ""}${g.id === "depths" ? `
+    <div class="wide">
+      <h3>Size beside the roster</h3>
+      <p class="note">Left to right: Outlaw, Skeleton, Giant Rat, Zombie Shambler, Bloatling, Bloater, Slime, Slimeling, Ogre.</p>
+      <div class="sheet wider"><img src="depths_lineup.png" alt="The Depths' monsters standing beside the Outlaw, Skeleton and Ogre at one scale" loading="lazy" decoding="async"></div>
     </div>` : ""}
   </section>`).join("\n")}
   <section id="walking">
@@ -193,7 +212,7 @@ ${g.units.map(card).join("\n")}
 ${WALKERS.map(walkCard).join("\n")}
     </div>
   </section>
-  <footer>${stamp ? `Updated ${esc(stamp)}. ` : ""}Not yet reworked: the monsters and bosses.</footer>
+  <footer>${stamp ? `Updated ${esc(stamp)}. ` : ""}Not yet reworked: the monsters and bosses of the other dungeons.</footer>
 </div>
 </body>
 </html>

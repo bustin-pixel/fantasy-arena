@@ -1,5 +1,10 @@
 """The Druid's beasts -- ONE four-legged rig, two variants: the BEAR FORM (summoner_bear) and the SPIRIT WOLF (wolf).
 (A third table was added later on the same rig: the Hunter's WAR BOAR, variants/boar.py -> out/boar; its lineup is lineup_boar.cjs.)
+(And a fourth, the first dungeon's GIANT RAT, variants/giant_rat.py -> out/giant_rat; its lineup is lineup_giant_rat.cjs. It is the
+only variant that uses the two opt-in switches added for it, both against flicker in very small details:
+  eyes_by_still  which eyes a view shows is decided once, from that view's still, so no eye comes or goes with a turn of the head;
+  stamps         marks of a pixel or two (its incisors, its nose) are not ray-cast: each is ONE RIGID GROUP OF PIXELS whose shape
+                 is decided once per view from the still, and which then only moves, whole, with the part it rides on.)
 
 Started from ../ogre/ogre.py (the pipeline: procedural parts -> posed per frame -> ray-cast at KxK into
 80x80 cells -> hard tone steps, overlap lines, one outline). The rig is new: these are the roster's first
@@ -31,7 +36,7 @@ SEATING  the lowest point of the still stands on row 72 in every view. With a ca
   view so that the lowest point of the whole cycle is row 72.
 
 RUN (from the game's root; about 25 s a variant)
-  blender -b --factory-startup -P tools/blender-sprites/druid_beasts/beast.py -- --variant summoner_bear|wolf|boar
+  blender -b --factory-startup -P tools/blender-sprites/druid_beasts/beast.py -- --variant summoner_bear|wolf|boar|giant_rat
       [--quick | --dirs se,ne | --anims attack | --no-gif]
 Writes druid_beasts/out/<unit id>/: the 48 game files and the review sheets compare.png, eight.png, corpses.png,
 all.gif, _views/. lineup.png (both beasts beside knight, mage, orc, ogre) is built by lineup.cjs afterwards.
@@ -109,6 +114,10 @@ C_OUT = ci(OUTLINE)
 C_EYE = ci(V["eye"][0])
 C_EYE2 = ci(V["eye"][1]) if V["eye"][1] else -1
 C_TRAIL = [ci(c) for c in V["trail"]]
+STAMPS = V.get("stamps", [])                  # opt-in: dict(on=frame, segs=[(tip, root), ...] in that frame's space, col=hex[, hide=(view degrees, ...)])
+C_STAMP = [ci(s_["col"]) for s_ in STAMPS]
+STAMP_PAT = {}                                # (view, stamp) -> its pixels relative to its first point, as that view's still draws them
+STAMP_CLAMP = True                            # False only while a view is being seated: then a stamp may be what stands on the ground row
 
 # regions: what a pixel can be. (name, weight when voting for a pixel,
 # t0, t1, t2 = tone thresholds on N.L, rim tone (-1 none), takes cast shadows)
@@ -760,8 +769,9 @@ def pose(anim, f, view_deg):
         bul = np.array(V.get("trail_bulge", (0.0, 0.0, 0.0)), dtype=float)
         for t in np.linspace(0.10, 0.93, 19):
             trail.append(xform(ROOT, lerp(a0, a1, t) + bul * math.sin(math.pi * t) + (0.0, -0.10, 0.05)))
+    stamps = [[(xform(FR @ M[s_["on"]], a_) + sl, xform(FR @ M[s_["on"]], b_) + sl) for a_, b_ in s_["segs"]] for s_ in STAMPS]
     return dict(view=view_deg, W=W, C=C, HB=HB, eyes=eyes, far=far, head_fwd=HB[:3, :3] @ FWD, trail=trail, reach=reach,
-                M={k: FR @ v for k, v in M.items()})
+                M={k: FR @ v for k, v in M.items()}, stamps=stamps)
 
 
 def seat(frames, view_deg):
@@ -929,6 +939,21 @@ _gap("jaw", "head", 9.0, both=False)
 A_CUT, A_HYST, T_HYST = 0.50, 0.08, 0.07
 FAR_DROP = int(V.get("far_drop", 1))          # tones taken off the legs on the far side
 CAST_ON = "--no-cast" not in ARGV
+EYES_BY_STILL = bool(V.get("eyes_by_still"))  # opt-in: WHICH eyes a view shows is decided once, from its still, not frame by frame
+EYE_SET = {}                                  # view -> the eyes (0 its left, 1 its right) that view's still shows
+
+
+def stamp_pattern(segs):
+    """The pixels a stamp's segments cross in this pose, relative to the pixel of its first point."""
+    ax_, ay_ = (int(math.floor(v_)) for v_ in project(segs[0][0]))
+    pat = set()
+    for a_, b_ in segs:
+        (x0_, y0_), (x1_, y1_) = project(a_), project(b_)
+        n_ = int(max(abs(x1_ - x0_), abs(y1_ - y0_)) * 4) + 1
+        for i_ in range(n_ + 1):
+            t_ = i_ / n_
+            pat.add((int(math.floor(x0_ + (x1_ - x0_) * t_)) - ax_, int(math.floor(y0_ + (y1_ - y0_) * t_)) - ay_))
+    return sorted(pat)
 
 
 def shade(B, P, state=None):
@@ -1003,10 +1028,15 @@ def shade(B, P, state=None):
     img[line] = C_OUT
 
     # ---- the eyes: one pixel each (and a dimmer one outside it), where the head shows them
+    shown = []
     if not C["blink"]:
         got = []
-        for pt, nrm in P["eyes"]:
-            if float(nrm @ VIEW) < 0.12:
+        fixed = EYE_SET.get(P["view"]) if EYES_BY_STILL else None
+        for k_eye, (pt, nrm) in enumerate(P["eyes"]):
+            if fixed is not None:
+                if k_eye not in fixed:
+                    continue
+            elif float(nrm @ VIEW) < 0.12:
                 continue
             x_, y_ = project(pt)
             ix, iy = int(math.floor(x_)), int(math.floor(y_))
@@ -1018,6 +1048,7 @@ def shade(B, P, state=None):
             if (6.0 - pt @ VIEW) > B["dep"][iy, ix] + 0.10 or g[iy, ix] != _gi("head"):
                 continue
             got.append((ix, iy, 1 if nrm[0] > 0 else -1))
+            shown.append(k_eye)
         if len(got) == 2 and abs(got[0][1] - got[1][1]) <= 1:       # a rigid pair on one row
             iy = min(got[0][1], got[1][1]) if abs(P["head_fwd"][0]) < 0.3 else got[0][1]
             got = [(q[0], iy, q[2]) for q in got]
@@ -1028,6 +1059,24 @@ def shade(B, P, state=None):
             if C_EYE2 >= 0 and solid[iy, ix + sx] and g[iy, ix + sx] == _gi("head") and all((ix + sx, iy) != (q[0], q[1]) for q in got):
                 img[iy, ix + sx] = C_EYE2
 
+    # ---- (opt-in) stamps: each is one rigid group of pixels, its shape decided once per view from the still; it is part of the
+    # figure (the outline goes round it) and is left out only where the body stands clearly in front of its first point
+    for k_st, segs in enumerate(P["stamps"]):
+        if P["view"] in STAMPS[k_st].get("hide", ()):
+            continue
+        ax_, ay_ = (int(math.floor(v_)) for v_ in project(segs[0][0]))
+        if not (3 <= ax_ < CELL - 3 and 3 <= ay_ < CELL - 3):
+            continue
+        if cov[ay_, ax_] > 0 and (6.0 - segs[0][0] @ VIEW) > B["dep"][ay_, ax_] + STAMPS[k_st].get("tol", 0.10):
+            continue
+        pat = STAMP_PAT.get((P["view"], k_st)) or stamp_pattern(segs)
+        if STAMP_CLAMP:      # like the body's own points, a stamp is never drawn below the ground: it is held up, whole
+            ay_ -= max(0, ay_ + max(d_[1] for d_ in pat) - (BOT_ROW - 1))
+        for dx_, dy_ in pat:
+            x_, y_ = ax_ + dx_, ay_ + dy_
+            if 3 <= x_ < CELL - 3 and 3 <= y_ < CELL - 3:
+                solid[y_, x_] = True
+                img[y_, x_] = C_STAMP[k_st]
     # ---- the swipe's smear behind the figure; the outline over everything
     ringm = ~solid & grow(solid)
     sm = np.zeros(solid.shape, dtype=np.int8)
@@ -1054,7 +1103,7 @@ def shade(B, P, state=None):
     # soft reference (what the picture "really" is, for the flicker test)
     ref = np.concatenate([B["nrm"] * B["cov"][..., None], B["cov"][..., None],
                           (reg.astype(float) / NREG * (B["cov"] > 0))[..., None], sm[..., None] / 3.0], -1)
-    return img, dict(solid=solid, reg=np.where(solid, reg, -1), tone=tone, line=line), ref
+    return img, dict(solid=solid, reg=np.where(solid, reg, -1), tone=tone, line=line, eyes=shown), ref
 
 
 # ---------------------------------------------------------------- image i/o ---
@@ -1094,8 +1143,9 @@ def big(a, k):
 
 def seat_px(frames, view_deg):
     """seat(), then checked in pixels: the drawn outline of the lowest of these frames ends exactly on the ground row."""
-    global AY
+    global AY, STAMP_CLAMP
     seat(frames, view_deg)
+    STAMP_CLAMP = False
     for _ in range(3):
         low = 0
         for a, f in frames:
@@ -1104,6 +1154,7 @@ def seat_px(frames, view_deg):
         if low == BOT_ROW:
             break
         AY += BOT_ROW - low
+    STAMP_CLAMP = True
     return AY
 
 
@@ -1115,6 +1166,13 @@ for dname, deg in DIRS:
     # so the origin row is re-seated per view. The idle, the attack and the death are seated like the still;
     # the walk once for its whole cycle (its lowest paw of all eight frames on the ground row).
     AY_VIEW[dname] = seat_px([("idle", 0)], deg)
+    if EYES_BY_STILL or STAMPS:   # (opt-in) the still decides, for every frame of every clip of this view: which eyes show, each stamp's shape
+        EYE_SET.pop(deg, None)
+        _P0 = pose("idle", 0, deg)
+        if EYES_BY_STILL:
+            EYE_SET[deg] = set(shade(cast(_P0["W"]), _P0, None)[1]["eyes"])
+        for _k, _segs in enumerate(_P0["stamps"]):
+            STAMP_PAT[(deg, _k)] = stamp_pattern(_segs)
     if not QUICK and "walk" in ANIMS:
         AY_WALK[dname] = seat_px([("walk", f) for f in range(FRAMES)], deg)
     for anim in (["idle"] if QUICK else ANIMS):
