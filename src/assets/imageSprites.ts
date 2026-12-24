@@ -68,6 +68,11 @@ interface UnitManifest {
    *  art has been generated carry the key; everyone else falls back to
    *  `attack` in getPixelFrame, so coverage can grow one unit at a time. */
   walk_attack?: Partial<Record<Dir8, StripEntry>>;
+  /** Optional: further attack clips this unit ROTATES through, one per swing,
+   *  after `attack` (swing 1 plays `attack`, swing 2 the first of these, and
+   *  so on round again). Each is a full set shaped like `attack`. A unit
+   *  without the key plays `attack` every swing. See getPixelFrame. */
+  attack_alts?: Partial<Record<Dir8, StripEntry>>[];
   death: Partial<Record<Dir8, StripEntry>>;
   corpse: Partial<Record<Dir8, string>>;
 }
@@ -89,6 +94,8 @@ interface LoadedUnit {
   walk: Partial<Record<Dir8, Strip>>;
   attack: Partial<Record<Dir8, Strip>>;
   walk_attack: Partial<Record<Dir8, Strip>>;
+  /** Extra attack clips rotated through per swing; empty for most units. */
+  attack_alts: Partial<Record<Dir8, Strip>>[];
   death: Partial<Record<Dir8, Strip>>;
   corpse: Partial<Record<Dir8, HTMLImageElement>>;
 }
@@ -202,6 +209,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
       ax: m.anchor?.[0] ?? ANCHOR_X,
       ay: m.anchor?.[1] ?? ANCHOR_Y,
       still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
+      attack_alts: (m.attack_alts ?? []).map(() => ({})),
       corpse: {},
     };
     const jobs: Promise<void>[] = [];
@@ -236,6 +244,20 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
         );
       }
     }
+    (m.attack_alts ?? []).forEach((set, k) => {
+      for (const [d, e] of Object.entries(set)) {
+        const entry = e as StripEntry;
+        jobs.push(
+          loadImage(ROOT + entry.file + v).then((img) => {
+            out.attack_alts[k][d as Dir8] = {
+              img,
+              frames: entry.frames,
+              hit: entry.hit,
+            };
+          })
+        );
+      }
+    });
     await Promise.all(jobs);
     // At least one still, so every state has a last-resort frame. It used to
     // require all 8, but facing lookups now snap to the nearest facing that
@@ -322,12 +344,17 @@ export interface PixelFrame {
  *
  * `phase` is 0..1 through the current animation; the caller owns timing so this
  * stays a pure lookup.
+ *
+ * `swings` is how many basic attacks the unit has made so far (the sim's
+ * `attackCount`, read only). It matters only to a unit with `attack_alts`,
+ * which plays a different attack clip on each swing in turn.
  */
 export function getPixelFrame(
   defId: string,
   dir: number,
   state: "idle" | "walk" | "attack" | "walk_attack" | "dead",
-  phase: number
+  phase: number,
+  swings = 0
 ): PixelFrame | null {
   const unit = ensureLoaded(defId);
   if (!unit) return null;
@@ -365,8 +392,26 @@ export function getPixelFrame(
   }
 
   if (state === "attack" || state === "walk_attack") {
-    const da = nearestFacingWithArt(unit.attack, dir);
-    const strip = da ? unit.attack[da] : undefined;
+    // A unit with `attack_alts` rotates clips, one per swing. The blow that
+    // just landed is swing number `swings`, and its clip owns the frames from
+    // the hit to the end (the recovery). The frames before the hit are the
+    // wind-up for the NEXT swing, so they come from the next clip in the
+    // rotation: otherwise a slash would wind up and a stab would land. Every
+    // clip starts and ends on the same carry pose, so the hand-over is clean.
+    const sets = unit.attack_alts.length ? [unit.attack, ...unit.attack_alts] : null;
+    const pick = (swing: number): Strip | undefined => {
+      const set = sets ? sets[Math.max(0, swing) % sets.length] : unit.attack;
+      const d = nearestFacingWithArt(set, dir);
+      // A facing missing from an alternate falls back to the main clip.
+      if (d) return set[d];
+      const d0 = nearestFacingWithArt(unit.attack, dir);
+      return d0 ? unit.attack[d0] : undefined;
+    };
+    let strip = pick(swings - 1);
+    if (sets && strip) {
+      const landed = Math.floor(phase * strip.frames) + (strip.hit ?? 0);
+      if (landed >= strip.frames) strip = pick(swings);
+    }
     if (strip) {
       // ⚠ Phase 0 is the moment the blow LANDS — the sim deals damage the tick
       // the attack cooldown re-arms, and the renderer derives phase from that

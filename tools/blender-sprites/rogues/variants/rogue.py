@@ -1,0 +1,114 @@
+"""THE ROGUE -- the family's base variant. The other three (outlaw, assassin, trickster) inherit
+every key they do not set from the VARIANT table below, so this file is part of the family's
+lock (SHARED.lock): do not edit it for the sake of another variant.
+
+A variant file is run by ../rogue.py with the kit in its namespace: math, np, the geometry
+helpers (tube, superellipsoid, sweep, loft, ring, band, grid, plate, catmull, merge, moved,
+mirrored, rot, unitv, hash1), and -- by the time a hook is called -- FX, project, xform, px_up,
+CELL, BOT_ROW, RI. See ../FAMILY-NOTES.md for every key and hook.
+
+The rogue: a slim hooded figure in a dark poison-green cloak with a ragged hem, brown
+leathers, a strap across the chest, two curved daggers held point-down, yellow-lime eyes in the
+dark of the hood, a vial of venom at the belt. Venom: a drop falls from the right blade now
+and then; each stab flings a few drops off its point.
+"""
+
+
+# ------------------------------------------------------------------ hooks ----
+def ambient_rogue(fx, P, C):
+    """A drop of venom gathers at the point of the right dagger and falls. Loop: 8 frames; nothing on frame 0."""
+    if not C["calm"] or C["anim"] not in ("idle", "walk") or not fx.seen(P["tip_r"]):
+        return
+    x, y = fx.at(P["tip_r"])
+    f = C["f"]
+    if f == 2:
+        fx.px(x, y + 1, FX.MID, front=True)
+    elif f == 3:
+        fx.px(x, y + 2, FX.MID, front=True)
+        fx.px(x, y + 1, FX.OUTER, front=True)
+    elif f == 4:
+        fx.px(x, y + 4, FX.MID, front=True)
+    elif f == 5:
+        fx.px(x, y + 7, FX.OUTER, front=True)
+
+
+def attack_rogue(fx, P, C):
+    """Venom flung off the stabbing point: three drops ahead of it as each stab lands, two more further on the frame after."""
+    st = P["stab"]
+    if not st:
+        return
+    (x, y), (ux, uy) = st["px"], st["u"]
+    drops = ((4, 0.0, FX.MID), (6, 1.5, FX.MID), (7, -1.6, FX.OUTER)) if st["age"] == 0 else ((8, 0.9, FX.OUTER), (11, -1.2, FX.DIM))
+    for d, s, tone in drops:
+        fx.px(round(x + ux * d - uy * s), round(y + uy * d + ux * s), tone, front=st["front"])
+
+
+def parts_rogue():
+    """A vial of venom hung from the belt, on his right hip in front."""
+    glass = superellipsoid(0.044, 0.044, 0.070, 0.8, 0.8, U=8, V=6, c=(-0.096, -0.082, 0.442))
+    cork = superellipsoid(0.030, 0.030, 0.024, U=8, V=4, c=(-0.096, -0.082, 0.482))
+    return [("vial", glass, "venom", "pelvis"), ("cork", cork, "leather", "pelvis")]
+
+
+# ------------------------------------------------------------------ table ----
+VARIANT = dict(
+    unit="rogue",
+    top_row=19,                # the hood's point in the game's current se still (outline row); the feet are on row 72
+    outline="111d1e",          # the darkest shade of the unit's own hue (the current rogue's own dark green)
+    line="0d0b12",             # the line where one hard part stands in front of another
+    ramps=dict(                # name -> (shadow, base, light, rim)
+        cloak=("15292a", "223d3b", "2f5550", "5f8f7c"),
+        hood=None,             # None = the cloak's ramp
+        mantle=None,           # None = the cloak's ramp
+        lip=("223d3b", "2f5550", "3f6c62", "5f8f7c"),        # the hood's edge round the face
+        trim=None,             # the band at the cloak's hem and the mantle's edge; None = no band
+        inside=("0d0b12", "15292a", "15292a", "15292a"),     # the inside of the cloak
+        void=("0d0b12", "0d0b12", "0d0b12", "0d0b12"),       # the face in the hood
+        tunic=("17141f", "241f2e", "362b26", "4f3f2a"),
+        sleeve=("17141f", "241f2e", "2a2636", "453f52"),
+        trouser=("17141f", "241f2e", "2a2636", "453f52"),
+        leather=("3a2718", "5b3f26", "7d5a36", "a37c4c"),    # belt, strap, bracers, pouch
+        boot=("211911", "3a2718", "5b3f26", "7d5a36"),
+        bracer=("211911", "3a2718", "5b3f26", "7d5a36"),     # None = the leather's ramp
+        glove=("3a2718", "5b3f26", "7d5a36", "a37c4c"),
+        metal=("7b551c", "b08d3a", "e3c06f", "e3c06f"),      # buckle, clasp, guards, pommels
+        blade=("667080", "8d97a6", "b4bdc9", "dde3ec"),
+        edge=("8d97a6", "b4bdc9", "dde3ec", "dde3ec"),
+        wrap=("17141f", "241f2e", "241f2e", "241f2e"),       # the daggers' grips
+        coat=None,             # the coat's skirt (only where `coat` is set); None = the cloak's ramp
+        venom=("646100", "84cc16", "b9d334", "b9d334"),      # (the rogue's own: the vial)
+    ),
+    fx=dict(dim2="2e3100", dim="646100", outer="84cc16", mid="b9d334", core="dde3ec"),
+    # eyes: `col` the inner pixel, `out` the outer one; `hot` = (inner, outer) as a stab lands; `dim` as they go out in death.
+    # shape: "wide" two pixels side by side | "slant" the outer pixel one row up | "dot" one pixel.
+    eyes=dict(col="b9d334", out="84cc16", hot=("dde3ec", "b9d334"), dim="646100", shape="wide", gap=3),
+    trail=("646100", "84cc16", "b9d334", "dde3ec"),          # the thrust's streak, from its tail to the point
+    new_colours={"15292a", "223d3b", "2f5550", "3f6c62", "5f8f7c", "84cc16"},    # not in the roster's master palette, on purpose (84cc16 = the unit's accent)
+
+    # ---- shape
+    hood=dict(w=0.128, h=0.126, depth=0.94, peak=0.078, peak_y=0.0, lip=True, rings=None),
+    cloak=dict(on=True, open=40.0, top=0.718, hem=0.215, back_drop=0.035,
+               r_top=(0.110, 0.094), r_sho=(0.226, 0.172), r_hem=(0.335, 0.258),
+               notches=[(70, 7, 0.045), (86, 8, 0.075), (104, 7, 0.040), (126, 10, 0.095), (150, 8, 0.050), (172, 9, 0.085),
+                        (-164, 8, 0.045), (-142, 10, 0.100), (-118, 7, 0.040), (-98, 9, 0.080), (-78, 7, 0.045)],
+               folds=(7, 0.060), fold_w=1.9, trim=0.0),
+    mantle=dict(on=True, drop=0.105, back=0.045, front=0.020, r=(0.246, 0.186), rag=0.034, teeth=9, trim=0.0),
+    coat=None,                 # a coat's skirt from the belt down: dict(hem=z, r=(rx, ry), open=deg, notches=[...], trim=0..1)
+    strap=dict(on=True, slope=-0.55, z=0.612, w=0.034),      # across the chest: from his right shoulder to his left hip
+    belt=dict(buckle=0.024, pouch=True),
+    boots=dict(cuff=0.030),
+    # daggers: len = blade length, w = half width, curve = how far the point sweeps back, guard = the cross-guard's length.
+    dagger=dict(len=0.205, w=0.024, curve=0.014, guard=0.100, pommel=0.021, grip=0.045),
+    dagger_l=dict(),           # what differs in the LEFT hand's dagger (it stays in the left hand in all eight views)
+    carry=dict(),              # per view angle: dict(R=(G, A, show), L=(G, A, show)) -- overrides rogue.py's CARRY
+    # the stab, per view angle (or "*" for every view): dict(cock_r=, cock_l=, land_r=, land_l=) -- each (grip, blade
+    # direction) in MODEL space, or "carry" (that hand waits in / stabs from its carry); and streak=dict(len, off, lead, short)
+    stab=dict(),
+    regions=[("venom", "venom", 1.6, -0.20, 0.45, False)],   # extra shading regions: (name, ramp, vote weight, t0, t1, rim?)
+    extra_parts=parts_rogue,   # -> [(name, geometry, region, follow)], follow in "pelvis" | "torso" | "head" | "dag_r" | "dag_l"
+    decals=None,               # (names, rest, reg) -> reg: marks painted in rest space
+    channels=None,             # (C, anim, f, view_deg) -> C: nudge a frame's pose channels
+    ambient=ambient_rogue,     # (fx, P, C): idle / walk
+    attack=attack_rogue,       # (fx, P, C): the attack's flavour, on P["stab"] (the streak itself is shared)
+    death=None,                # (fx, P, C): the death's flavour
+)

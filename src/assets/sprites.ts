@@ -392,7 +392,14 @@ export function drawUnitSprite(
   const frame =
     polymorphed || !getSettings().pixelArt
       ? null
-      : getPixelFrame(pixelArtId, opts.dir8 ?? 0, pixelState, opts.animPhase ?? 0);
+      : getPixelFrame(
+          pixelArtId,
+          opts.dir8 ?? 0,
+          pixelState,
+          opts.animPhase ?? 0,
+          // Portraits pass a minimal Unit stub with no counter: that is swing 0.
+          unit.attackCount ?? 0
+        );
 
   // An animated clip carries its own motion, so the procedural bob and lunge
   // are switched off for it — running both reads as a double-bounce, and on
