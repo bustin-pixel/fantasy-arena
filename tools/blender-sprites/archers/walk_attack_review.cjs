@@ -2,7 +2,9 @@
 //
 //   node tools/blender-sprites/archers/walk_attack_review.cjs
 //
-//   out/walk_attack_compare.png   the Archer: for se, ne, e, w, s, n -- walk, attack and walk_attack one above another, 3x
+//   out/walk_attack_review.png    the Archer: for se, ne, e, w, s, n -- walk, attack and walk_attack one above another, 3x
+//                                 (it was walk_attack_compare.png: that name is now the OLD-above-NEW sheet of
+//                                 scratch/chunky/strips_compare.cjs)
 //   out/walk_attack.gif           all four units, the walk_attack clip looping: a row a direction, a column a unit, 3x
 //
 // PNG decoder: %TEMP%/png.cjs (as the other helpers here use). The GIF writer is the one of ../sheets/gif-all.cjs.
@@ -70,7 +72,7 @@ function writePng(file, cv) {
     text(cv, a, 8, y + RH / 2 - 6, 3, a === "walk_attack" ? [0xe8, 0xbf, 0x4c] : [0xa8, 0x9e, 0x7f]);
     if (c === 0) text(cv, d, 8, y + 10, 4, [0xde, 0xd4, 0xb4]);
   }));
-  writePng(path.join(OUT, "walk_attack_compare.png"), cv);
+  writePng(path.join(OUT, "walk_attack_review.png"), cv);
 }
 
 // ---- 2. all four, the clip looping ------------------------------------------------

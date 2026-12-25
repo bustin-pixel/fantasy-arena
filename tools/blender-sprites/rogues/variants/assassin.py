@@ -66,7 +66,7 @@ def attack_assassin(fx, P, C):
 
 VARIANT = dict(
     unit="assassin",
-    top_row=22,                # the current assassin's hood point in se
+    top_row=24,                # the current assassin's hood point in se
     outline="0d0b12",
     line="0d0b12",
     ramps=dict(

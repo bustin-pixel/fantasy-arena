@@ -53,7 +53,7 @@ def parts_rogue():
 # ------------------------------------------------------------------ table ----
 VARIANT = dict(
     unit="rogue",
-    top_row=19,                # the hood's point in the game's current se still (outline row); the feet are on row 72
+    top_row=24,                # the hood's point in the game's current se still (outline row); the feet are on row 72
     outline="111d1e",          # the darkest shade of the unit's own hue (the current rogue's own dark green)
     line="0d0b12",             # the line where one hard part stands in front of another
     ramps=dict(                # name -> (shadow, base, light, rim)

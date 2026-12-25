@@ -50,6 +50,7 @@ Options (after `--`):
   --carry 1        which carry to build         --cg "gx,gy,gz,ax,ay"  try another carry
   --blow "0:8;45:20"   try another BLOW          --walky as the orc's
   --no-cast        no cast shadows              --out <dir>   --elev 30   --dbg   --no-gif
+  --size 1.13      the whole figure's size against the first fit (SIZE; 1.0 = the size he was first shipped at)
 (--dirs, --anims and --quick skip the roster-palette report and the gifs.)
 """
 
@@ -85,6 +86,7 @@ CELL = 80
 FRAMES = 8
 AX = 40.0                 # the figure's centre line: between pixel columns 39 and 40
 TOP_ROW, BOT_ROW = 33, 72  # the current berserker's helm top (its horn tips are on 31) and feet in the se still (outline rows)
+SIZE = float(arg("--size", 1.13))   # THE SIZE: the whole figure against the first fit (1.0 = helm top on TOP_ROW + 1 in the se still), feet kept on BOT_ROW
 AXE_ROW = 77              # the axe alone may dip under his feet in a blow, never past this row (78 is its outline, 79 stays empty)
 K = int(arg("--ss", 4))
 ELEV = math.radians(float(arg("--elev", 30)))  # measured off the roster (halo, hat brims): 20-30 deg
@@ -1048,8 +1050,8 @@ def _fit():
     W = pose("idle", 0, 45)["W"]
     top = max((W[PARTS[PN[n]]["off"]:PARTS[PN[n]]["off"] + len(PARTS[PN[n]]["V"])] @ UPV).max() for n in HEAD_PARTS)
     bot = (W[BODYV] @ UPV).min()
-    S_PX = float(arg("--scale", (BOT_ROW - 0.1 - (TOP_ROW + 1 + 0.35)) / (top - bot)))
-    AY = TOP_ROW + 1 + 0.35 + S_PX * top
+    S_PX = float(arg("--scale", SIZE * (BOT_ROW - 0.1 - (TOP_ROW + 1 + 0.35)) / (top - bot)))
+    AY = BOT_ROW - 0.1 + S_PX * bot      # (seated on the feet: at SIZE 1 this is the helm top on TOP_ROW + 1)
     PXZ = 1.0 / (S_PX * math.cos(ELEV))
 
 
@@ -1337,7 +1339,7 @@ def shade(B, P, state=None):
         iy = int(math.floor(pts[:, 1].mean()))
         for ex_, _ in pts:
             ix = int(math.floor(ex_))
-            for dy, dx in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0)):
+            for dy, dx in ((0, 0), (0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):   # (the diagonals: at SIZE 1.13 the slit can sit a pixel off both ways)
                 x_, y_ = ix + dx, iy + dy
                 if 0 < x_ < CELL - 1 and 0 < y_ < CELL - 1 and solid[y_, x_] and reg[y_, x_] == RI["sight"]:
                     if all(abs(x_ - q[0]) > 1 for q in eyes_px):

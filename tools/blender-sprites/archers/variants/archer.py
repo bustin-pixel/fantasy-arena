@@ -19,7 +19,7 @@ VARIANT = dict(
     # the same skeleton in ../rogues/rogue.py), taken at the value that puts the Archer's hood point exactly on row 20.
     # All four variants inherit it, so the four bodies are one size; a variant's own top_row no longer sets its size.
     # (None = the old way: each variant fitted to its own top_row. The archers were 46.2 / 42.2 / 40.8 / 43.8 then.)
-    body_scale=56.172,
+    body_scale=51.85,          # 2026-12-24: the same skinny build brought down to the roster's height (was 56.172, the Rogue's body: 53 px tall, read as too tall)
     outline="3e2a00",          # the darkest shade of the unit's own hue (the current archer's own outline)
     line="17141f",             # the line where one hard part stands in front of another
     ramps=dict(                # name -> (shadow, base, light, rim)

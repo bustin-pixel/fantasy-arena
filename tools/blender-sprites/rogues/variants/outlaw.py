@@ -130,7 +130,7 @@ def attack_outlaw(fx, P, C):
 
 VARIANT = dict(
     unit="outlaw",
-    top_row=20,                # the current outlaw's hood point in se
+    top_row=24,                # the current outlaw's hood point in se
     outline="291500",          # the current outlaw's own warm outline
     line="0d0b12",
     ramps=dict(
