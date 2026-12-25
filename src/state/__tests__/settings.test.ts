@@ -1,14 +1,15 @@
-// Settings specs — focused on the one-time "pixel art ships OFF" migration,
-// because a plain default flip does NOT reach existing players: updateSettings
-// persists the whole object, so anyone who ever hit mute already has the old
-// `pixelArt: true` on disk.
+// Settings specs — focused on the one-time "pixel art is now the default"
+// migration, because a plain default flip does NOT reach existing players: the
+// build before it forced the setting off and wrote `pixelArt: false` to disk.
 //
 // The module caches its settings in a module-level variable, so every case
 // resets the registry and re-imports to get a cold load.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const KEY = "fantasy-arena/settings/v1";
-const MARKER = "fantasy-arena/settings/pixel-default-off";
+const MARKER = "fantasy-arena/settings/pixel-default-on";
+/** Left behind by the earlier build that shipped pixel art off. */
+const OLD_OFF_MARKER = "fantasy-arena/settings/pixel-default-off";
 
 /** Minimal localStorage for the node test environment. */
 function installStorage(seed: Record<string, string> = {}) {
@@ -29,49 +30,41 @@ async function freshSettings() {
   return import("@/state/settings");
 }
 
-describe("pixel art ships off", () => {
+describe("pixel art is on by default", () => {
   beforeEach(() => {
     vi.resetModules();
   });
 
-  it("defaults to off on a brand-new install", async () => {
+  it("defaults to on for a brand-new install", async () => {
     installStorage();
     const { getSettings } = await freshSettings();
-    expect(getSettings().pixelArt).toBe(false);
+    expect(getSettings().pixelArt).toBe(true);
   });
 
-  it("forces off a player who already has pixelArt true stored", async () => {
-    // Exactly what a live player gets today from hitting mute on the battle
-    // HUD: the whole object written out, pixelArt included.
+  it("turns it on for a returning player the earlier build forced off", async () => {
+    // Exactly what every live player has: the whole object written out with
+    // pixelArt false, and the old marker.
     const map = installStorage({
-      [KEY]: JSON.stringify({ musicVol: 0.5, muted: true, pixelArt: true }),
+      [KEY]: JSON.stringify({ musicVol: 0.5, muted: true, pixelArt: false }),
+      [OLD_OFF_MARKER]: "1",
     });
     const { getSettings } = await freshSettings();
-    expect(getSettings().pixelArt).toBe(false);
+    expect(getSettings().pixelArt).toBe(true);
     // and it is written back, so the next load agrees
-    expect(JSON.parse(map.get(KEY)!).pixelArt).toBe(false);
+    expect(JSON.parse(map.get(KEY)!).pixelArt).toBe(true);
     expect(map.get(MARKER)).toBe("1");
     // unrelated settings survive the migration
     expect(getSettings().musicVol).toBe(0.5);
     expect(getSettings().muted).toBe(true);
   });
 
-  it("runs only once — a later deliberate opt-in survives", async () => {
-    const map = installStorage({
-      [KEY]: JSON.stringify({ pixelArt: true }),
-      [MARKER]: "1",
-    });
-    const { getSettings } = await freshSettings();
-    expect(getSettings().pixelArt).toBe(true);
-    expect(JSON.parse(map.get(KEY)!).pixelArt).toBe(true);
-  });
-
-  it("still lets the toggle turn it on", async () => {
-    installStorage();
-    const { getSettings, updateSettings } = await freshSettings();
-    expect(getSettings().pixelArt).toBe(false);
-    expect(updateSettings({ pixelArt: true }).pixelArt).toBe(true);
-    expect(getSettings().pixelArt).toBe(true);
+  it("runs only once — turning it off afterwards survives a reload", async () => {
+    installStorage({ [OLD_OFF_MARKER]: "1" });
+    const first = await freshSettings();
+    expect(first.getSettings().pixelArt).toBe(true);
+    expect(first.updateSettings({ pixelArt: false }).pixelArt).toBe(false);
+    const again = await freshSettings();
+    expect(again.getSettings().pixelArt).toBe(false);
   });
 });
 

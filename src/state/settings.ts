@@ -33,8 +33,8 @@ export interface GameSettings {
   /** The one-time "running slowly? try Low graphics" offer has been answered
    *  (either way), so it is never shown again. */
   lowGfxOffered: boolean;
-  /** Draw units from the generated PIXEL sprites, or from the ORIGINAL
-   *  hand-coded procedural art (default while the pixel set is still landing).
+  /** Draw units from the generated PIXEL sprites (the default), or from the
+   *  ORIGINAL hand-coded procedural art.
    *
    *  ⚠ The procedural `draw*` functions in `assets/sprites.ts` are the game's
    *  original look and its permanent fallback — they are NOT dead code. This
@@ -57,15 +57,17 @@ const DEFAULTS: GameSettings = {
   damageNumbers: true,
   keepAwake: true,
   lowGfxOffered: false,
-  pixelArt: false,
+  pixelArt: true,
 };
 
 const KEY = "fantasy-arena/settings/v1";
 /** Pre-settings-panel mute toggle key, migrated on first load. */
 const LEGACY_MUTE_KEY = "fantasy-arena/music-muted";
 
-/** One-time marker for the "pixel art ships OFF" migration below. */
-const PIXEL_DEFAULT_OFF_KEY = "fantasy-arena/settings/pixel-default-off";
+/** One-time marker for the "pixel art is now the default" migration below. (An
+ *  earlier build forced it OFF once, under `…/pixel-default-off`; that marker may
+ *  still sit in a player's storage and is ignored.) */
+const PIXEL_DEFAULT_ON_KEY = "fantasy-arena/settings/pixel-default-on";
 
 let settings: GameSettings | null = null;
 const listeners: Array<(s: GameSettings) => void> = [];
@@ -97,22 +99,21 @@ function load(): GameSettings {
     pixelArt: typeof loaded.pixelArt === "boolean" ? loaded.pixelArt : DEFAULTS.pixelArt,
   };
 
-  // ⚠ ONE-TIME: force pixel art off, once, for players who already have
-  // `pixelArt: true` on disk.
+  // ⚠ ONE-TIME: turn pixel art on, once, for players who already have
+  // `pixelArt: false` on disk.
   //
-  // Flipping the DEFAULT alone would not reach them. `updateSettings` persists
-  // the WHOLE object, so anyone who ever changed a volume — or just hit mute on
-  // the battle HUD — has the old `true` written into their storage, even though
-  // the pixel set has never been live. Without this they would get the pixel
-  // roster the moment it deploys, which is the opposite of shipping it off.
+  // Flipping the DEFAULT alone would not reach them. The build before this one
+  // forced the setting off for everyone and wrote it out, and `updateSettings`
+  // persists the WHOLE object, so every returning player has `false` stored
+  // whether or not they ever touched the toggle. The two cannot be told apart,
+  // so someone who had turned it off on purpose is switched on once too.
   //
-  // The marker makes it fire exactly once, so a player who turns pixel art on
-  // afterwards keeps it. Remove this block (and flip the default back) when the
-  // pixel art is finished and ready to be the default look.
+  // The marker makes it fire exactly once, so a player who turns pixel art off
+  // afterwards keeps it off.
   try {
-    if (localStorage.getItem(PIXEL_DEFAULT_OFF_KEY) !== "1") {
+    if (localStorage.getItem(PIXEL_DEFAULT_ON_KEY) !== "1") {
       settings.pixelArt = DEFAULTS.pixelArt;
-      localStorage.setItem(PIXEL_DEFAULT_OFF_KEY, "1");
+      localStorage.setItem(PIXEL_DEFAULT_ON_KEY, "1");
       localStorage.setItem(KEY, JSON.stringify(settings));
     }
   } catch {
