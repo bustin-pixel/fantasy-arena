@@ -1,0 +1,305 @@
+298 colours
+== red
+  241712 h 16 s0.50 v0.14 n 3406 summoner
+  2b1210 h  4 s0.63 v0.17 n 2162 berserker
+  2b1307 h 19 s0.84 v0.17 n 2334 engineer
+  310d09 h  5 s0.82 v0.19 n 1450 fire
+  340a05 h  6 s0.90 v0.20 n 1524 warrior
+  362b28 h 12 s0.26 v0.21 n  294 assassin
+  352b27 h 17 s0.26 v0.21 n 2102 orc
+  362b26 h 18 s0.30 v0.21 n 3416 rogue
+  380400 h  4 s1.00 v0.22 n 1486 warlock
+  372a27 h 11 s0.29 v0.22 n 1508 lich
+  392925 h 11 s0.35 v0.22 n 1596 skeleton
+  372a26 h 14 s0.31 v0.22 n  152 mage,trickster
+  3c2821 h 15 s0.45 v0.24 n  202 arcane
+  3d2820 h 16 s0.48 v0.24 n   66 ice
+  3e281e h 18 s0.52 v0.24 n  120 electric
+  43241c h 12 s0.58 v0.26 n  158 archmage
+  462314 h 18 s0.71 v0.27 n 1082 ogre
+  471310 h  3 s0.77 v0.28 n 2196 imp
+  4a1f1a h  6 s0.65 v0.29 n 1378 fire
+  4e1c08 h 17 s0.90 v0.31 n 1104 imp,void
+  59392e h 15 s0.48 v0.35 n  786 summoner
+  5d3b2e h 16 s0.51 v0.36 n 5632 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  6a2c2c h  0 s0.58 v0.42 n 1012 berserker
+  71564e h 13 s0.31 v0.44 n    4 assassin
+  70574d h 17 s0.31 v0.44 n  100 orc
+  75554d h 11 s0.34 v0.46 n   32 lich
+  75554b h 14 s0.36 v0.46 n    6 mage
+  75554a h 15 s0.37 v0.46 n    2 trickster
+  781b19 h  1 s0.79 v0.47 n 1176 fire
+  7a5248 h 12 s0.41 v0.48 n   64 skeleton
+  7e0c0a h  1 s0.92 v0.49 n  190 warrior
+  7f0a00 h  4 s1.00 v0.50 n   82 warlock
+  804f3d h 16 s0.52 v0.50 n    4 arcane
+  814f38 h 18 s0.57 v0.51 n   56 ice
+  844e35 h 18 s0.60 v0.52 n   58 electric
+  8d6355 h 15 s0.40 v0.55 n   28 summoner
+  92422f h 11 s0.68 v0.57 n  316 archmage
+  a78b7f h 17 s0.24 v0.65 n    2 assassin
+  ad2c25 h  3 s0.79 v0.68 n 2754 imp
+  b64241 h  0 s0.64 v0.71 n  110 fire
+  be3735 h  0 s0.72 v0.75 n  112 warrior
+  cc7a5a h 16 s0.56 v0.80 n   36 archmage
+  d8bdba h  6 s0.14 v0.85 n   24 necromancer
+  df6a54 h  9 s0.62 v0.87 n   90 fire
+  e57d63 h 11 s0.57 v0.90 n  102 fire
+  ff6832 h 15 s0.80 v1.00 n   18 warlock
+  ffad8e h 16 s0.44 v1.00 n   10 fire
+  ffb798 h 18 s0.40 v1.00 n    6 fire
+== orange/gold/skin
+  1d1c00 h 57 s1.00 v0.11 n 1500 slime
+  1e1b0b h 50 s0.63 v0.12 n 2230 hunter
+  1e1b00 h 54 s1.00 v0.12 n 1634 slime
+  211911 h 29 s0.48 v0.13 n 1772 priest
+  25170f h 21 s0.59 v0.15 n 1726 summoner
+  291508 h 23 s0.80 v0.16 n 2240 ranger
+  291503 h 28 s0.93 v0.16 n 1370 turret
+  2a1500 h 30 s1.00 v0.16 n 1726 healer
+  291500 h 30 s1.00 v0.16 n 2884 holy,outlaw
+  2f3009 h 61 s0.81 v0.19 n  188 summoner
+  322d25 h 36 s0.26 v0.20 n  542 orc,skeleton
+  332d22 h 38 s0.33 v0.20 n  356 hunter
+  322d24 h 38 s0.28 v0.20 n   88 lich
+  332f06 h 54 s0.88 v0.20 n  714 ogre
+  362b25 h 21 s0.31 v0.21 n  208 slime
+  352c21 h 32 s0.38 v0.21 n  236 berserker
+  392b11 h 39 s0.70 v0.22 n    8 trickster
+  382d04 h 47 s0.93 v0.22 n    6 rogue
+  3a2a22 h 20 s0.41 v0.23 n  320 archer
+  3a2718 h 26 s0.59 v0.23 n14774 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  3c2a18 h 30 s0.60 v0.24 n  166 warrior
+  3e2911 h 32 s0.73 v0.24 n   34 mystic
+  3c2a0e h 36 s0.77 v0.24 n    4 imp,void
+  3e2a00 h 40 s1.00 v0.24 n 1502 archer
+  40280c h 32 s0.81 v0.25 n   44 knight
+  3f290c h 34 s0.81 v0.25 n   16 archmage
+  3f2902 h 38 s0.97 v0.25 n 1052 seraph
+  4f3f2a h 34 s0.47 v0.31 n   98 priest
+  5a3b00 h 39 s1.00 v0.35 n  262 holy
+  5c3926 h 21 s0.59 v0.36 n 1246 summoner
+  5b3f26 h 28 s0.58 v0.36 n 7286 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  5d3900 h 36 s1.00 v0.36 n  246 healer
+  5b3b00 h 38 s1.00 v0.36 n    6 outlaw
+  63350a h 28 s0.90 v0.39 n  222 ranger
+  646100 h 58 s1.00 v0.39 n    8 rogue
+  665d46 h 43 s0.31 v0.40 n   70 orc
+  675d40 h 44 s0.38 v0.40 n  220 hunter
+  655d47 h 44 s0.30 v0.40 n  242 skeleton
+  655e45 h 46 s0.32 v0.40 n   98 lich
+  69300a h 24 s0.90 v0.41 n  988 engineer
+  6c5b3b h 39 s0.45 v0.42 n   26 berserker
+  705849 h 23 s0.35 v0.44 n   14 rogue
+  6f6a55 h 48 s0.23 v0.44 n 1840 aegis,archer,archmage,assassin,berserker,electric,engineer,h
+  715b00 h 48 s1.00 v0.44 n   10 trickster
+  725747 h 22 s0.38 v0.45 n  420 slime
+  725b00 h 47 s1.00 v0.45 n    2 archer
+  755900 h 45 s1.00 v0.46 n   26 seraph
+  7a533f h 20 s0.48 v0.48 n  132 archer
+  7b551c h 35 s0.77 v0.48 n   26 warrior
+  7b5600 h 41 s1.00 v0.48 n   12 archmage
+  7d5a36 h 30 s0.57 v0.49 n 4076 aegis,archer,archmage,assassin,berserker,electric,engineer,f
+  7c6c4f h 38 s0.36 v0.49 n  128 priest
+  7e5400 h 40 s1.00 v0.49 n   62 mystic
+  805300 h 38 s1.00 v0.50 n   92 knight
+  8a5a42 h 20 s0.52 v0.54 n 1680 archer,archmage,assassin,berserker,electric,engineer,fire,he
+  8d6800 h 44 s1.00 v0.55 n  222 holy
+  8f6349 h 22 s0.49 v0.56 n   20 summoner
+  8e6700 h 43 s1.00 v0.56 n   28 outlaw
+  926500 h 41 s1.00 v0.57 n  264 healer
+  936403 h 40 s0.98 v0.58 n  390 turret
+  96400c h 22 s0.92 v0.59 n  466 ogre
+  97602b h 29 s0.72 v0.59 n   38 ranger
+  9a927b h 44 s0.20 v0.60 n  344 skeleton
+  9a9278 h 45 s0.22 v0.60 n  126 lich
+  9b917a h 41 s0.21 v0.61 n    6 orc
+  9f3600 h 20 s1.00 v0.62 n  328 imp,void
+  9d9173 h 42 s0.27 v0.62 n   42 hunter
+  9f9625 h 55 s0.77 v0.62 n    8 rogue
+  a05a2b h 24 s0.73 v0.63 n  568 engineer
+  a37c4c h 33 s0.53 v0.64 n 4318 aegis,archer,archmage,assassin,berserker,electric,engineer,f
+  a2906e h 39 s0.32 v0.64 n   12 berserker
+  a88c78 h 25 s0.29 v0.66 n    2 slime
+  a89e7f h 45 s0.24 v0.66 n 1412 aegis,archer,archmage,assassin,berserker,electric,engineer,f
+  a99044 h 45 s0.60 v0.66 n   22 trickster
+  a89200 h 52 s1.00 v0.66 n  100 electric
+  ac9c81 h 37 s0.25 v0.67 n  224 priest
+  b08870 h 22 s0.36 v0.69 n   36 archer
+  b08d3a h 42 s0.67 v0.69 n    4 imp,void
+  b18e00 h 48 s1.00 v0.69 n   68 archer
+  b28a52 h 34 s0.54 v0.70 n    4 warrior
+  b58c00 h 46 s1.00 v0.71 n   66 seraph
+  b8825e h 23 s0.49 v0.72 n 1530 aegis,archer,archmage,berserker,electric,engineer,fire,heale
+  b7893f h 36 s0.66 v0.72 n  184 mystic
+  b88930 h 39 s0.74 v0.72 n  144 archmage
+  bb9582 h 20 s0.30 v0.73 n   28 summoner
+  bd9579 h 24 s0.36 v0.74 n   36 summoner
+  be862d h 36 s0.76 v0.75 n  234 knight
+  c09848 h 40 s0.62 v0.75 n    6 outlaw
+  c19651 h 36 s0.58 v0.76 n 1352 turret
+  c59361 h 29 s0.51 v0.77 n   58 ranger
+  c7943b h 38 s0.70 v0.78 n 1448 healer
+  c6961f h 42 s0.84 v0.78 n  618 holy
+  cd8e5f h 25 s0.54 v0.80 n  326 engineer
+  cbc4b0 h 44 s0.13 v0.80 n  236 skeleton
+  cbc4ae h 45 s0.14 v0.80 n   88 lich
+  cec3aa h 41 s0.17 v0.81 n   22 hunter
+  d07842 h 22 s0.68 v0.82 n  584 ogre
+  d1c2a6 h 39 s0.21 v0.82 n   52 berserker
+  d4c0b0 h 26 s0.17 v0.83 n    4 rogue
+  d5bfb2 h 22 s0.16 v0.84 n   16 assassin
+  d5c9b3 h 38 s0.16 v0.84 n  232 priest
+  d9c46e h 48 s0.49 v0.85 n  318 electric
+  ddbda6 h 25 s0.25 v0.87 n   16 archer
+  dec082 h 40 s0.41 v0.87 n   52 imp,void
+  ded4b4 h 45 s0.19 v0.87 n 5320 archmage,assassin,berserker,electric,engineer,fire,healer,ho
+  e1c4b2 h 22 s0.21 v0.88 n    6 summoner
+  e0b48c h 28 s0.37 v0.88 n 2138 aegis,archer,archmage,berserker,engineer,fire,healer,holy,hu
+  e2c4ab h 27 s0.24 v0.89 n   12 summoner
+  e3be84 h 36 s0.42 v0.89 n  232 mystic
+  e4be7c h 38 s0.46 v0.89 n  172 archmage
+  e3c06f h 41 s0.51 v0.89 n  370 seraph
+  e86509 h 24 s0.96 v0.91 n  268 imp,void
+  e9bc7a h 35 s0.48 v0.91 n  118 knight
+  e7c590 h 36 s0.38 v0.91 n   90 turret
+  e8bf4c h 44 s0.67 v0.91 n   20 archer
+  ebc483 h 37 s0.44 v0.92 n  458 healer
+  ebc578 h 40 s0.49 v0.92 n  618 holy
+  f0c097 h 27 s0.37 v0.94 n   26 engineer
+  f4b390 h 20 s0.41 v0.96 n   50 archmage
+  ffb894 h 20 s0.42 v1.00 n    2 warlock
+  ffaf7c h 23 s0.51 v1.00 n   32 imp,void
+== green
+  2e3100 h 63 s1.00 v0.19 n 7626 slime
+  2c301c h 72 s0.42 v0.19 n 1168 orc
+  2c3023 h 78 s0.27 v0.19 n 2404 ranger
+  273300 h 74 s1.00 v0.20 n 1214 wolf
+  43461e h 64 s0.57 v0.27 n  648 hunter
+  3b4900 h 71 s1.00 v0.29 n  358 slime
+  354b00 h 77 s1.00 v0.29 n  574 slime
+  556600 h 70 s1.00 v0.40 n 2034 ogre
+  4e654a h111 s0.27 v0.40 n   10 ranger
+  47683e h107 s0.40 v0.41 n  736 orc
+  406c0e h 88 s0.87 v0.42 n  476 summoner
+  396d00 h 88 s1.00 v0.43 n  966 slime
+  007224 h138 s1.00 v0.45 n   16 wolf
+  62774a h 88 s0.38 v0.47 n    2 hunter
+  288500 h101 s1.00 v0.52 n  280 slime
+  008623 h135 s1.00 v0.53 n  730 slime
+  909b32 h 66 s0.68 v0.61 n 3398 ogre
+  829c6b h 91 s0.31 v0.61 n   40 orc
+  7fa042 h 81 s0.59 v0.63 n    4 summoner
+  75a400 h 77 s1.00 v0.64 n  500 slime
+  8ca694 h138 s0.16 v0.65 n    8 rogue
+  49ad00 h 94 s1.00 v0.68 n    2 wolf
+  7db134 h 84 s0.71 v0.69 n 6168 slime
+  73b342 h 93 s0.63 v0.70 n  944 slime
+  becd80 h 71 s0.38 v0.80 n   10 summoner
+  bdcba0 h 79 s0.21 v0.80 n    2 orc
+  c1d0bd h107 s0.09 v0.82 n   22 rogue
+  b9d334 h 69 s0.75 v0.83 n  252 slime
+  c0d775 h 74 s0.46 v0.84 n 7256 slime
+  aad5cd h168 s0.20 v0.84 n   62 aegis
+  bbd87a h 78 s0.44 v0.85 n  716 slime
+  81d9b7 h156 s0.41 v0.85 n  266 ice
+  74dcae h153 s0.47 v0.86 n   50 rune
+== cyan
+  111d1e h184 s0.43 v0.12 n 2254 rogue
+  00343d h188 s1.00 v0.24 n 1602 rune
+  00343f h190 s1.00 v0.25 n   28 ice
+  2a4946 h174 s0.42 v0.29 n 2272 rogue
+  006b6e h181 s1.00 v0.43 n   34 rune
+  466271 h200 s0.38 v0.44 n  338 rune
+  006b72 h183 s1.00 v0.45 n   72 ice
+  487490 h203 s0.50 v0.56 n  652 aegis
+  8b9499 h201 s0.09 v0.60 n   30 summoner
+  7599a1 h190 s0.27 v0.63 n    8 rune
+  8395a0 h202 s0.18 v0.63 n  166 warrior
+  00a997 h173 s1.00 v0.66 n  108 rune
+  00a99d h175 s1.00 v0.66 n  408 ice
+  85a4b1 h197 s0.25 v0.69 n  106 mage
+  72a9b3 h189 s0.36 v0.70 n  710 aegis
+  bdc6c7 h185 s0.05 v0.78 n    4 summoner
+  b5c8ca h185 s0.10 v0.79 n   28 warrior
+  009eda h196 s1.00 v0.85 n   20 knight
+== blue
+  0d0b12 h257 s0.39 v0.07 n19342 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  17141f h256 s0.35 v0.12 n20140 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  161b23 h216 s0.37 v0.14 n 1436 mage
+  101c26 h207 s0.58 v0.15 n 2054 aegis
+  1b162f h252 s0.53 v0.18 n 2980 assassin,trickster
+  241f2e h260 s0.33 v0.18 n17282 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  2c2e31 h216 s0.10 v0.19 n  156 summoner
+  1a1631 h248 s0.55 v0.19 n 1838 electric
+  1b1531 h252 s0.57 v0.19 n 1326 necromancer
+  2e2d31 h254 s0.08 v0.19 n  980 outlaw
+  2a2e34 h216 s0.19 v0.20 n  448 warrior
+  2b2e33 h217 s0.16 v0.20 n  554 wolf
+  121832 h228 s0.64 v0.20 n 2394 archmage
+  1c1433 h255 s0.61 v0.20 n 2364 arcane
+  1d1433 h257 s0.61 v0.20 n 1668 mystic
+  262f36 h206 s0.30 v0.21 n 1230 rune
+  2b2e35 h222 s0.19 v0.21 n  286 aegis
+  2e2c36 h252 s0.19 v0.21 n  102 skeleton
+  2a2636 h255 s0.30 v0.21 n 9606 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  0c163d h227 s0.80 v0.24 n 2086 ice
+  312748 h258 s0.46 v0.28 n 1200 necromancer
+  1b2d4d h218 s0.65 v0.30 n 1714 knight
+  453f52 h258 s0.23 v0.32 n11372 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  364356 h215 s0.37 v0.34 n  290 mage
+  4a4f5c h223 s0.20 v0.36 n 9074 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  26465e h205 s0.60 v0.37 n  420 aegis
+  595e65 h214 s0.12 v0.40 n   32 summoner
+  575e6b h218 s0.19 v0.42 n 1718 wolf
+  545e6d h216 s0.23 v0.43 n  358 warrior
+  575d70 h225 s0.22 v0.44 n  574 aegis
+  61596f h261 s0.20 v0.44 n   92 skeleton
+  4a3471 h261 s0.54 v0.44 n 3274 trickster
+  4a3372 h261 s0.55 v0.45 n  344 assassin
+  473475 h257 s0.56 v0.46 n 2996 electric
+  6b6478 h261 s0.17 v0.47 n 3118 aegis,archmage,assassin,berserker,electric,engineer,holy,hun
+  313b7b h231 s0.60 v0.48 n 2008 archmage
+  667080 h216 s0.20 v0.50 n 4186 aegis,archer,archmage,assassin,berserker,electric,engineer,h
+  5e7088 h214 s0.31 v0.53 n  984 mage
+  233495 h231 s0.77 v0.58 n 3752 ice
+  9190a0 h243 s0.10 v0.63 n   92 wolf
+  948ea4 h256 s0.13 v0.64 n  256 aegis
+  8d97a6 h216 s0.15 v0.65 n 2812 aegis,archmage,assassin,berserker,engineer,holy,ice,knight,l
+  285bab h216 s0.77 v0.67 n  422 knight
+  b4bdc9 h214 s0.10 v0.79 n 1384 aegis,archmage,assassin,berserker,electric,engineer,holy,ice
+  4760d9 h229 s0.67 v0.85 n   66 ice
+  dde3ec h216 s0.06 v0.93 n 2652 archmage,assassin,berserker,electric,engineer,healer,holy,ic
+== violet/pink
+  2b1214 h355 s0.58 v0.17 n 2196 void
+  362a2c h350 s0.22 v0.21 n  678 necromancer
+  3d272a h351 s0.36 v0.24 n    8 wolf
+  332c3f h262 s0.30 v0.25 n 8600 aegis,arcane,archer,archmage,assassin,berserker,electric,eng
+  38195d h267 s0.73 v0.36 n   62 lich
+  615b65 h276 s0.10 v0.40 n  178 outlaw
+  692b38 h347 s0.59 v0.41 n 2754 void
+  71555d h342 s0.25 v0.44 n   44 necromancer
+  4b3175 h262 s0.58 v0.46 n 2168 necromancer
+  4f2d79 h266 s0.63 v0.47 n 2920 arcane
+  502d78 h268 s0.62 v0.47 n 2374 mystic
+  704698 h270 s0.54 v0.60 n   42 necromancer
+  988f98 h300 s0.06 v0.60 n   52 outlaw
+  98909f h272 s0.09 v0.62 n  864 archer,archmage,assassin,berserker,engineer,holy,imp,knight,
+  a12f30 h359 s0.71 v0.63 n   48 fire
+  a35357 h357 s0.49 v0.64 n   34 berserker
+  7f5aa7 h268 s0.46 v0.65 n    2 assassin
+  a9898c h354 s0.19 v0.66 n   24 necromancer
+  8158ab h269 s0.49 v0.67 n   94 necromancer
+  8752ae h274 s0.53 v0.68 n  430 arcane
+  8952ad h276 s0.53 v0.68 n  236 mystic
+  7a2eb5 h273 s0.75 v0.71 n  166 mage
+  8700bf h282 s1.00 v0.75 n  176 lich
+  ba74bf h296 s0.39 v0.75 n   14 necromancer
+  c882c1 h306 s0.35 v0.78 n  108 necromancer
+  ccc1c5 h338 s0.05 v0.80 n   12 outlaw
+  cf7ec1 h310 s0.39 v0.81 n   82 arcane
+  d10002 h359 s1.00 v0.82 n  132 warlock
+  cc5dd4 h295 s0.56 v0.83 n  298 mage
+  e03edd h301 s0.72 v0.88 n   22 lich
+  ffa2d4 h327 s0.36 v1.00 n   18 mage
+  ffb0cd h337 s0.31 v1.00 n    8 arcane
