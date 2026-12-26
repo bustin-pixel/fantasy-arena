@@ -37,9 +37,9 @@ const GROUPS = [
     ["electric_mage", "Electric Mage", "saved"],
     ["arcane_mage", "Arcane Mage", "saved"],
     ["archmage", "Archmage", "saved"],
-    ["necromancer", "Necromancer", "saved"],
+    ["necromancer", "Necromancer", "local", "Staff held in front when facing up-left"],
     ["skeleton", "Skeleton", "saved", "Raised by the Necromancer"],
-    ["warlock", "Warlock", "saved"],
+    ["warlock", "Warlock", "local", "Staff held in front when facing up-left"],
     ["void_imp", "Void Imp", "saved", "Summoned by the Warlock"],
     ["summoner", "Druid", "saved"],
     ["summoner_bear", "Bear form", "saved", "The Druid, shapeshifted"],
@@ -68,7 +68,7 @@ const GROUPS = [
 const WALKERS = [
   ["engineer", "Engineer"], ["mage", "Mage"], ["fire_mage", "Fire Mage"], ["ice_mage", "Ice Mage"],
   ["electric_mage", "Electric Mage"], ["arcane_mage", "Arcane Mage"], ["archmage", "Archmage"],
-  ["necromancer", "Necromancer"], ["warlock", "Warlock"], ["summoner", "Druid"], ["healer", "Cleric"], ["priest", "Priest"],
+  ["necromancer", "Necromancer", "local"], ["warlock", "Warlock", "local"], ["summoner", "Druid"], ["healer", "Cleric"], ["priest", "Priest"],
 ];
 
 const here = __dirname;
@@ -95,12 +95,12 @@ const card = ([id, name, status, note]) => {
       </article>`;
 };
 
-const walkCard = ([id, name]) => {
+const walkCard = ([id, name, status = "saved"]) => {
   if (!fs.existsSync(path.join(here, id + "_walk_attack.gif"))) throw new Error("missing " + id + "_walk_attack.gif");
   return `      <article class="card">
         <header>
           <h3>${esc(name)}</h3>
-          <span class="tag saved">Saved</span>
+          <span class="tag ${status}">${TAGS[status]}</span>
         </header>
         <div class="sheet">
           <div class="cols two" aria-hidden="true"><span>Attack</span><span>Walking attack</span></div>

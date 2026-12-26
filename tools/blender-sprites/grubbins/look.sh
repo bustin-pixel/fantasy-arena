@@ -1,0 +1,2 @@
+cd "C:/Users/skyse/OneDrive/Documents/fantasy-arena-endless/tools/blender-sprites/grubbins"; for n in 1 2 3; do (timeout 110 "/c/Program Files/Blender Foundation/Blender 5.3/blender.exe" -b --factory-startup -P rooms.py -- $n bg 2>&1 | grep -E "Error|rror:|ok|line [0-9]+") & done; wait
+node big.cjs out/_1.png 6 out/room1.png; node -e 'const {decode,canvas,png,blit}=require("../chests/sheet.cjs");const a=decode("out/room2.png"),b=decode("out/room3.png"),c=canvas(195*8+16,422*4,"3a3a40");blit(c,a,0,0,195,422,0,0,4);blit(c,b,0,0,195,422,195*4+16,0,4);png("out/_23.png",c);'

@@ -1,0 +1,3 @@
+// node through.cjs <arena>... : the middle of the far wall from each one's _walk_ stills, enlarged
+const fs=require("fs"),K=require("../chests/sheet.cjs"),{enc,blank}=require("../grubbins/png.cjs");const R=process.argv.slice(2),w=130,h=130,k=2,o=blank((w*k+4)*5*2,(h*k+4)*Math.ceil(R.length/2));
+R.forEach((r,j)=>{const p=K.decode("out/_walk_"+r+".png");for(let i=0;i<5;i++){const X=(j%2)*5*(w*k+4)+i*(w*k+4),Y=(j/2|0)*(h*k+4),sx=i*396+195-65;for(let y=0;y<h*k;y++)for(let x=0;x<w*k;x++){const s=((y/k|0)*p.w+sx+(x/k|0))*4;p.data.copy(o.data,((Y+y)*o.w+X+x)*4,s,s+4)}}});fs.writeFileSync("out/_through.png",enc(o));console.log(o.w+"x"+o.h);

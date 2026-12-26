@@ -1,0 +1,76 @@
+"""-- k/of <job>... : the arenas as the GAME uses them. job = <arena>:<size>:<part>   (bake.sh makes the list, pack.cjs packs the result)
+size: tall (a phone), w1 w2 w3 (wider windows, short to tall). The game draws one art pixel as a whole number of screen pixels, so the field is drawn at three widths instead of being stretched.
+part: base = the shut picture (or, for a solo arena, the only one) and its flames in four phases; n1..n7 w1..w7 e1..e7 = a way opening, with what stands in FRONT of somebody walking through it.
+out/bake/<arena>_<size>_<part>*.png and .json"""
+import os, sys, json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from akit import *
+from arenas import ALL
+from rooms1 import ALL1
+from rooms2 import ALL2
+from rooms3 import ALL3
+ALL = {**ALL, **ALL1, **ALL2, **ALL3}; STEPS = 7; wall.__defaults__ = tuple(215 if v == 150 else v for v in wall.__defaults__); D_ = os.path.join(keng.OUT, "bake"); os.makedirs(D_, exist_ok=True)
+# foot of the far wall, middle, lowest feet, rows, half the width, height of the wall's openings, how far the sides stand out from a phone's
+SIZE = dict(tall=(136, 380, 661, 760, 215, 1.0, 0), w1=(60, 304, 585, 635, 700, .60, 0), w2=(66, 366, 712, 752, 800, .73, 45), w3=(80, 455, 887, 938, 960, .915, 105))
+LINTEL = dict(bonefields=(52, 52), shadow_pit=(52, 36), bonefields3=(50, 43), bonefields4=(49, 28), wilds3=(49, 34), wilds4=(45, 38), deep_forge2=(51, 33))   # nothing shows over the top of a gate that stands against the sky
+
+
+def setup(size): F.foot, F.mid, F.low, F.rows, F.half, F.k, F.dx = SIZE[size]
+def scene(name, ph=0, **op): F.open = op; F.gap = None; sys.setrecursionlimit(5000); sc = Scene(ELEV); PH[0] = ph; ALL[name](sc); return sc
+def shot(sc, x0, y0, x1, y1):
+    img = sc.render(x0, y0 - 2, x1, y1 + 2)[2:-2]
+    for a, x, y, pal in getattr(sc, "stamps", []): stamp(img, a, x - x0, y - y0, pal)
+    return img
+def depth(sc):
+    dp = sc.depth_px[2:-2].copy(); hol = [i for i, p in enumerate(sc.parts) if p["grp"] in getattr(sc, "hollow", ())]
+    if hol: dp[np.isin(sc.idx[0][2:-2], hol) & (sc.idx[1][2:-2] == MI["hole"])] = -1e9
+    return dp
+def fires(sc):
+    """boxes round everything that burns, those that touch made one: columns and rows"""
+    B = []
+    for p in sc.parts:
+        if p["name"] not in ("flame", "kflame"): continue
+        V = p["V"]; c, r = V[:, 0], sc.R0 - (V[:, 1] * sc.se + V[:, 2] * sc.ce); b = [int(math.floor(c.min())) - 4, int(math.floor(r.min())) - 6, int(math.ceil(c.max())) + 4, int(math.ceil(r.max())) + 4]
+        if b[2] <= -F.half or b[0] >= F.half or b[3] <= 0 or b[1] >= F.rows: continue
+        B.append(b)
+    while True:
+        for i in range(len(B)):
+            j = next((j for j in range(i + 1, len(B)) if B[i][0] < B[j][2] and B[j][0] < B[i][2] and B[i][1] < B[j][3] and B[j][1] < B[i][3]), None)
+            if j is not None: a, b = B[i], B.pop(j); B[i] = [min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3])]; break
+        else: return [[max(b[0], -F.half), max(b[1], 0), min(b[2], F.half), min(b[3], F.rows)] for b in B]
+
+
+def job(name, size, part):
+    setup(size); F.ways = not name.startswith("solo_"); nm = name.replace("solo_", ""); out = os.path.join(D_, f"{name}_{size}_{part}"); nx = -34 if nm == "deep_forge" else 0; y0_ = -34 if nm == "overgrowth" else 0
+    meta = dict(half=F.half, rows=F.rows, foot=F.foot, nx=nx, cw=181 + F.dx, g0=round(M(300)), g1=round(M(372)), y0=y0_, dx=F.dx)
+    if part == "base":
+        sc = scene(nm); n = max(1, round(F.rows / 190)); png(out + ".png", np.vstack([shot(sc, -F.half, F.rows * i // n, F.half, F.rows * (i + 1) // n) for i in range(n)])); fl = fires(sc); meta["flames"] = [[b[0] + F.half, b[1], b[2] - b[0], b[3] - b[1]] for b in fl]
+        for ph in range(1, 4):
+            if fl: sc = scene(nm, ph)
+            for i, b in enumerate(fl): png(f"{out}_f{i}_{ph}.png", shot(sc, *b))
+    else:
+        d, t = part[0], int(part[1:]) / STEPS; cw = 181 + F.dx
+        if d == "n": x0, y0, x1, y1 = nx - 72, max(0, F.foot - 92), nx + 72, min(F.foot + 62, F.rows)
+        else: sd = -1 if d == "w" else 1; a, b = sorted((sd * (cw - 92), sd * min(F.half, cw + 70))); x0, y0, x1, y1 = a, int(M(300)) - 76, b, int(M(372)) + 40
+        sc = scene(nm, 0, **{d: t}); img = shot(sc, x0, y0, x1, y1); dp = depth(sc); png(out + ".png", img); H, W = dp.shape; Yy, Xx = np.mgrid[y0:y1, x0:x1] + .5; slope = getattr(sc, "slope", 0)
+        if d == "n":                                                                        # somebody 20 behind the wall's face
+            gy = y0_ + 20; z = -slope * (gy - y0_); row = F.foot - (gy * SE + z * CE); h = row - Yy; dd = np.where(h >= 0, -gy * CE + (z + h / CE) * SE, -(gy + h / SE) * CE + z * SE); cov = (dp > dd + 1.5) & (np.abs(Xx - nx) < 46)
+            if nm in LINTEL: a, b = LINTEL[nm]; cov |= (Yy < F.foot - (b + (a - b) * np.clip((F.k - .6) / .4, 0, 1))) & (np.abs(Xx - nx) < 46)
+            meta["rise"] = round(float(SE - slope * CE), 4)
+        else:
+            row = (M(300) + M(372)) / 2 + 5; gy = (F.foot - row) / SE; h = row - Yy; dd = -gy * CE + np.maximum(h, 0) / CE * SE; cov = (dp > dd + 1.5) & (h > 4)
+        c = img.copy(); c[~cov] = 0; png(out + "_c.png", c); meta["box"] = [x0 + F.half, y0, x1 - x0, y1 - y0]
+    json.dump(meta, open(out + ".json", "w"))
+
+
+A = sys.argv[sys.argv.index("--") + 1:]; k, of = map(int, A[0].split("/")); L = open(A[1][1:]).read().split() if A[1][0] == "=" else A[1:]
+import time, ctypes
+try: ctypes.windll.kernel32.SetPriorityClass(ctypes.c_void_p(-1), 0x4000)                   # whoever is using the computer goes first
+except Exception: pass
+for i, j in enumerate(L):
+    if i % of != k: continue
+    n, s, p = j.split(":")
+    if os.path.exists(os.path.join(D_, f"{n}_{s}_{p}.json")) and "again" not in A: continue
+    t = time.time()
+    try: job(n, s, p); print("DONE", j, round(time.time() - t, 1), flush=True)
+    except Exception as e: import traceback; traceback.print_exc(); print("FAIL", j, repr(e), flush=True)

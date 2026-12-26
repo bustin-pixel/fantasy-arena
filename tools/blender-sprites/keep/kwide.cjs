@@ -1,0 +1,5 @@
+// node kwide.cjs : how many pixels of the approved middle 195 columns moved in each wide picture, and where
+const K = require("../chests/sheet.cjs"), fs = require("fs"), D = require("path").join(__dirname, "out/"), px = (m, i) => m.data.readUInt32BE(i * 4), HALF = 270;
+const diff = (wide, mid, up) => { let n = 0, b = [999, 999, -1, -1]; const cols = {}; for (let y = 0; y < mid.h; y++) for (let x = 0; x < 195; x++) if (px(wide, (y + up) * wide.w + x + HALF) !== px(mid, y * 195 + x)) { n++; cols[x] = (cols[x] || 0) + 1; b = [Math.min(b[0], x), Math.min(b[1], y), Math.max(b[2], x), Math.max(b[3], y)]; } return [n, b, Object.entries(cols).sort((a, c) => c[1] - a[1]).slice(0, 6).map(q => q.join(":")).join(" ")]; };
+module.exports = { diff, HALF };
+if (require.main === module) for (const [w, m, up] of [["home", "home", 110], ["hall", "hall", 0], ["desk", "desk", 0], ["vault3", "vault", 0]]) if (fs.existsSync(D + `w_${w}.png`)) console.log(w, ...diff(K.decode(D + `w_${w}.png`), K.decode(D + m + ".png"), up));
