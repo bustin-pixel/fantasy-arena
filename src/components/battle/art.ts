@@ -37,12 +37,15 @@ function grown(m: Mask): Mask {
   );
   return out;
 }
+/** A capital's rows, and those of a letter with a tail (g, j, p, q, y). */
+const CAPITAL = 7;
+export const GREAT_ROWS = 9;
 const great = new Map<string, Mask>();
 function word(s: string, times: number): Mask {
   const key = `${times}${s}`;
   let m = great.get(key);
   if (!m) {
-    m = Array.from({ length: 7 }, () => Array<boolean>(textWidth(s, "bold")).fill(false));
+    m = Array.from({ length: GREAT_ROWS }, () => Array<boolean>(textWidth(s, "bold")).fill(false));
     let x = 0;
     for (const ch of s) {
       const l = glyph(ch, "bold");
@@ -59,11 +62,12 @@ export const GOLD: Metal = ["F", "H", "h"];
 export const EMBER: Metal = ["F", "E", "f"];
 export const STEEL: Metal = ["D", "6", "d"];
 export const greatWidth = (s: string, times: number): number => textWidth(s, "bold") << times;
-/** Words cast in metal, 7 rows doubled `times` over, with their middle on cx. */
+/** Words cast in metal, a capital's rows doubled `times` over and room for tails
+ *  under them, with their middle on cx. */
 export function cast(g: Ctx, s: string, cx: number, y: number, times: number, [light, body, dark]: Metal): void {
   const m = word(s, times);
   const x = cx - (m[0].length >> 1);
-  const rows = m.length;
+  const rows = CAPITAL << times;
   const each = (f: (px: number, py: number, j: number) => void) => m.forEach((r, j) => r.forEach((p, i) => p && f(x + i, y + j, j)));
   each((px, py) => rect(g, px - 1, py - 1, 3, times + 3, "k"));
   each((px, py, j) => {

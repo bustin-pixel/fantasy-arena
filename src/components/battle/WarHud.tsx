@@ -132,9 +132,9 @@ function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name:
       <Box className="px-label" x={(view - w) >> 1} y={y} w={w} h={44}>
         <PixelCanvas w={w} h={44} deps={[kind]} draw={(g) => band(g, w, 44, edge, line)} />
       </Box>
-      <Box className="px-label war-blink" x={(view - w) >> 1} y={y} w={w} h={27}>
+      <Box className="px-label war-blink" x={(view - w) >> 1} y={y} w={w} h={29}>
         <PixelCanvas
-          w={w} h={27} deps={[big, kind]}
+          w={w} h={29} deps={[big, kind]}
           draw={(g) => {
             cast(g, big, w >> 1, times ? 9 : 13, times, metal);
             if (!skulls) return;
