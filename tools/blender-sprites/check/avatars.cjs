@@ -1,0 +1,7 @@
+// The avatar picker, Home's nameplate and the bag's "worn by" faces, at SIZES="393x682x2;1280x800x1". TAG
+module.exports=async a=>{const {TAG="avatars",SIZES="393x682x2;1280x800x1"}=process.env;const U="http://127.0.0.1:5288/";
+const wait=async(q,n=60)=>{for(let i=0;i<n;i++){if(await a.js(q))return true;await a.sleep(150)}return false};const ready="document.querySelectorAll('button').length>10";
+await a.size(393,682,2);await a.goto(U);await wait(ready);
+await a.js(`(async()=>{const k='fantasy-arena/save/v1',s=JSON.parse(localStorage[k]);const g=await import('/src/meta/guides.ts'),N=await import('/src/data/units.ts');s.guides=g.veteranGuides(20);s.unlockedUnits=[...N.DECKABLE_UNIT_IDS];s.avatarId='${process.env.AS||"arcane_mage"}';localStorage[k]=JSON.stringify(s)})()`);
+for(const [w,h,d] of SIZES.split(";").map(s=>s.split("x").map(Number))){await a.size(w,h,d||1);await a.goto(U);await wait(ready);await a.sleep(1200);await a.shot(`${TAG}_${w}_home`);await a.js("document.querySelector('.profile-plate-edit').click()");await wait("!!document.querySelector('.profile-sheet')");await a.sleep(900);await a.shot(`${TAG}_${w}_top`);
+await a.js("(()=>{const c=document.querySelectorAll('.avatar-cell');c[c.length-1].scrollIntoView({block:'end'})})()");await a.sleep(500);await a.shot(`${TAG}_${w}_icons`);console.log(w,await a.js("document.querySelectorAll('.avatar-cell').length"),"icons")}};

@@ -32,6 +32,9 @@
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
+import { inPixels } from "@/engine/EntrancePixels";
+import { fireLight, fireRing, fireSparks, RED_FIRE } from "@/engine/FireRing";
+import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -70,8 +73,6 @@ const LIFE_SEC = 2;
 const GRAVE_START = 0.04;
 const GRAVE_RISE = 0.5;
 const GRAVE_DEPTH = 52;
-const RIFT_W = 12;
-const RIFT_H = 20;
 const IMP_START = 0.08;
 const IMP_GROW = 0.3;
 const SPIRIT_START = 0.1;
@@ -114,12 +115,7 @@ const DIRT = "107,86,64";
 const DIRT_LT = "138,116,88";
 const DUST = "185,170,145";
 const SKID = "42,32,24";
-const EMBER = "249,115,22";
-const EMBER_LT = "253,186,116";
-const FLAME = "251,146,60";
-const FIRE_RED = "239,68,68";
 const GOLD_LT = "253,230,138";
-const WHITE_HOT = "255,247,237";
 const SCORCH = "26,11,7";
 const LIME = "163,230,53";
 const LIME_LT = "190,242,100";
@@ -177,6 +173,18 @@ let baseline = true;
 /** prefers-reduced-motion, read once per frame: summons simply appear. */
 let reduced = false;
 
+/** The part of the field any summon is arriving on; null when none is. (For the
+ *  pixel look, which draws them through a small canvas.) */
+export function summonArea(): Area | null {
+  let a: Area | null = null;
+  for (const s of arrivals.values()) {
+    a = around(a, s.x, s.y, 110, 120, 70);
+    if (s.src) a = around(a, s.src.x, s.src.y, 70, 110, 50);
+  }
+  return a;
+}
+export const isArriving = (uid: string): boolean => arrivals.has(uid);
+
 export function resetSummons(): void {
   arrivals.clear();
   seen.clear();
@@ -230,7 +238,7 @@ export function entranceOf(u: Unit, phase: MatchPhase): Entrance | null {
 // --- observe -------------------------------------------------------------------
 
 /** Advance the memo to this snapshot. Call once per frame, before drawing. */
-export function observeSummons(snap: BattleSnapshot, now: number): void {
+export function observeSummons(snap: BattleSnapshot, now: number, entrances = false): void {
   // A new match (the tick ran backwards) or a long gap (another screen, a
   // backgrounded tab) restarts the memo, so nothing replays on return.
   if (snap.tick < lastTick || now - lastWall > 1) resetSummons();
@@ -243,6 +251,8 @@ export function observeSummons(snap: BattleSnapshot, now: number): void {
     if (seen.has(u.uid)) continue;
     seen.add(u.uid);
     if (baseline || reduced || u.state === "dead") continue;
+    // Already seen climbing out or walking in (engine/EntranceFx).
+    if (entrances && u.entered) continue;
     const kind = entranceOf(u, snap.phase);
     if (!kind) continue;
     const from = u.spawnedBy ? byUid.get(u.spawnedBy) : undefined;
@@ -310,11 +320,6 @@ export interface UnitSummonFrame {
   lift: number;
   /** Sunk below the ground line, world px; the body is clipped at its feet. */
   sink: number;
-  /** Uniform scale about the feet (procedural art only). */
-  scale: number;
-  /** Squash / stretch (procedural art only — merged into SpriteMotion). */
-  sx: number;
-  sy: number;
   alpha: number;
   tints: SummonTint[];
   /** Health bar + status icons: hidden until the body has settled. */
@@ -328,9 +333,6 @@ function idleFrame(): UnitSummonFrame {
     dy: 0,
     lift: 0,
     sink: 0,
-    scale: 1,
-    sx: 1,
-    sy: 1,
     alpha: 1,
     tints: [],
     bars: true,
@@ -341,12 +343,8 @@ function srcOffset(a: Arrival): { x: number; y: number } {
   return a.src ? { x: a.src.x - a.x, y: a.src.y - a.y } : { x: 0, y: 0 };
 }
 
-/**
- * Per-unit entrance for this frame. `pixel` says the unit is drawn from pixel
- * art, which cannot be scaled without smearing, so the imp's growth is skipped
- * for it (its rift and dark-to-colour still play).
- */
-export function unitSummon(u: Unit, now: number, pixel: boolean): UnitSummonFrame {
+/** Per-unit entrance for this frame. */
+export function unitSummon(u: Unit, now: number): UnitSummonFrame {
   const out = idleFrame();
   const a = arrivals.get(u.uid);
   // A summon killed mid-entrance just falls, like anything else.
@@ -374,7 +372,6 @@ export function unitSummon(u: Unit, now: number, pixel: boolean): UnitSummonFram
         break;
       }
       const q = easeOut((s - IMP_START) / IMP_GROW);
-      if (!pixel) out.scale = 0.4 + 0.6 * q;
       out.dy = -6 * (1 - q);
       const dark = 1 - easeOut((s - 0.14) / 0.32);
       if (dark > 0) out.tints.push({ color: "#1a0505", a: dark });
@@ -400,12 +397,6 @@ export function unitSummon(u: Unit, now: number, pixel: boolean): UnitSummonFram
       if (s < dur) {
         out.dx = a.side * dist * (1 - easeOut(s / dur));
         out.lift = Math.abs(Math.sin(s * 38)) * 2.6 * (1 - (s / dur) * 0.5); // gallop
-      } else {
-        const k = 1 - (s - dur) / 0.18; // the skid
-        if (k > 0) {
-          out.sx = 1 + 0.12 * k;
-          out.sy = 1 - 0.1 * k;
-        }
       }
       break;
     }
@@ -426,20 +417,6 @@ export function unitSummon(u: Unit, now: number, pixel: boolean): UnitSummonFram
         out.dx = off.x * (1 - q);
         out.dy = off.y * (1 - q);
         out.lift = GOO_ARC * Math.sin(Math.PI * q) + 4 * (1 - q);
-        out.sx = 0.86;
-        out.sy = 1.16;
-      } else {
-        const j = s - GOO_FLY;
-        if (j < 0.18) {
-          const k = 1 - j / 0.18; // landing squash
-          out.sx = 1 + 0.34 * k;
-          out.sy = 1 - 0.3 * k;
-        } else if (j < 0.7) {
-          const w = j - 0.18; // then a dying jiggle
-          const v = 0.07 * (1 - w / 0.52) * Math.sin(w * 32);
-          out.sx = 1 + v;
-          out.sy = 1 - v;
-        }
       }
       break;
     }
@@ -486,15 +463,13 @@ export function drawSummonBack(ctx: Ctx, u: Unit, now: number): void {
   const s = now - a.at;
   if (s < 0 || s >= LIFE_SEC) return;
   ctx.save();
-  backOf(ctx, a, u, s);
+  if (a.kind === "rift") onFeet(ctx, a, (c) => fireRing(c, s * 1000, riftOpen(s), RED_FIRE));
+  else backOf(ctx, a, u, s);
   ctx.restore();
 }
 
 function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
   switch (a.kind) {
-    case "rift":
-      rift(ctx, a.x, a.y + 1, riftW(s), s);
-      break;
     case "spirit": {
       if (s < SPIRIT_START || u.state === "dead") break;
       const spirit = 1 - easeOut((s - 0.22) / 0.42);
@@ -538,7 +513,7 @@ function groundPass(ctx: Ctx, now: number): void {
         graveGround(ctx, gx, gy, s, a.seed);
         break;
       case "rift": {
-        groundGlow(ctx, gx, gy, 20, 6.5, EMBER, (0.5 * riftW(s)) / RIFT_W);
+        onFeet(ctx, a, (c) => fireLight(c, riftOpen(s), RED_FIRE));
         const scorch = clamp01(s / 0.15) * (1 - clamp01((s - 0.7) / 0.8));
         if (scorch > 0) {
           ctx.fillStyle = rgba(SCORCH, 0.45 * scorch);
@@ -625,7 +600,7 @@ function overlayPass(ctx: Ctx, now: number): void {
         break;
       }
       case "rift":
-        riftOverlay(ctx, a, s);
+        onFeet(ctx, a, (c) => fireSparks(c, s * 1000, RED_FIRE, a.seed, 40, 460, 470));
         break;
       case "spirit":
         spiritOverlay(ctx, a, s);
@@ -867,94 +842,9 @@ function graveGround(ctx: Ctx, gx: number, gy: number, s: number, seed: number):
 
 // rift ---------------------------------------------------------------------------
 
-function riftW(s: number): number {
-  if (s < 0) return 0;
-  if (s < 0.12) return RIFT_W * easeOutBack(s / 0.12);
-  if (s < 0.4) return RIFT_W;
-  if (s < 0.52) return RIFT_W * (1 - easeIn((s - 0.4) / 0.12));
-  return 0;
-}
-
-/** An upright oval of fire: a black core, swirling orange arcs, flame tongues. */
-function rift(ctx: Ctx, cx: number, cy: number, w: number, s: number): void {
-  if (w <= 0.3) return;
-  const h = RIFT_H;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.save();
-  ctx.scale((w + 9) / (h + 9), 1);
-  glow(ctx, 0, 0, h + 9, EMBER, 0.5);
-  ctx.restore();
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, h);
-  g.addColorStop(0, "#050104");
-  g.addColorStop(0.7, "#1f0608");
-  g.addColorStop(1, "#5b0d0d");
-  ctx.save();
-  ctx.scale(w / h, 1);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, h, 0, TAU);
-  ctx.fill();
-  ctx.restore();
-  ctx.lineCap = "round";
-  ctx.lineWidth = 1.2;
-  for (let j = 0; j < 3; j++) {
-    const k = 0.8 - j * 0.22;
-    const a0 = s * 9 + j * 2.1;
-    ctx.strokeStyle = rgba(FLAME, 0.8 - j * 0.15);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, w * k, h * k, 0, a0, a0 + 1.7);
-    ctx.stroke();
-  }
-  for (let i = 0; i < 12; i++) {
-    const ang = (i / 12) * TAU + s * 2;
-    const fl = 2 + 3 * Math.abs(Math.sin(s * 23 + i * 1.7));
-    ctx.fillStyle = rgba(i % 2 ? FLAME : FIRE_RED, 0.8);
-    ctx.beginPath();
-    ctx.moveTo(Math.cos(ang - 0.14) * w, Math.sin(ang - 0.14) * h);
-    ctx.lineTo(Math.cos(ang) * (w + fl), Math.sin(ang) * (h + fl));
-    ctx.lineTo(Math.cos(ang + 0.14) * w, Math.sin(ang + 0.14) * h);
-    ctx.fill();
-  }
-  ctx.strokeStyle = rgba(EMBER, 1);
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, w, h, 0, 0, TAU);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(GOLD_LT, 0.85);
-  ctx.lineWidth = 0.7;
-  ctx.stroke();
-  ctx.restore();
-}
-
-function riftOverlay(ctx: Ctx, a: Arrival, s: number): void {
-  const cx = a.x;
-  const cy = a.y + 1;
-  // Snapping shut: a flash and a closing vertical streak.
-  const f = (s - 0.42) / 0.16;
-  if (f > 0 && f < 1) {
-    glow(ctx, cx, cy, 6 + 14 * (1 - f), GOLD_LT, 0.9 * (1 - f));
-    ctx.strokeStyle = rgba(WHITE_HOT, 0.9 * (1 - f));
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - RIFT_H * (1 - f));
-    ctx.lineTo(cx, cy + RIFT_H * (1 - f));
-    ctx.stroke();
-  }
-  // Embers peeling off the rim and drifting up.
-  for (let i = 0; i < 14; i++) {
-    const t = s - (0.02 + i * 0.035);
-    if (t < 0 || t > 0.8) continue;
-    const v = t / 0.8;
-    const ang = rnd(a.seed + i) * TAU;
-    const x = cx + Math.cos(ang) * (11 + t * 10) + Math.sin(t * 7 + i) * 3;
-    const y = cy + Math.sin(ang) * 18 - t * 34;
-    const r = 1.3 + (i % 2) * 0.6;
-    ctx.fillStyle = rgba(i % 3 ? EMBER_LT : EMBER, 1 - v);
-    ctx.fillRect(x - r / 2, y - r / 2, r, r);
-  }
-  bits(ctx, s, { x: cx, y: cy, t0: 0.44, n: 8, seed: a.seed + 70, vx: [-70, 70], vy: [10, 70], g: 120, life: 0.4, colors: [EMBER_LT, GOLD_LT], size: 1.4, floor: 40 });
-}
+/** The rift is the ring of fire the Sealed Vault's imps use too (engine/FireRing). */
+const riftOpen = (s: number): number => (s < 0 ? 0 : s < 0.14 ? s / 0.14 : s < 0.4 ? 1 : 1 - (s - 0.4) / 0.14);
+const onFeet = (ctx: Ctx, a: Arrival, draw: (c: Ctx) => void) => inPixels(ctx, { x: a.x, y: a.y + FEET }, 1, draw);
 
 // spirit -------------------------------------------------------------------------
 

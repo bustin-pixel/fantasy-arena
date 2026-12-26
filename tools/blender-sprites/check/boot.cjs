@@ -1,0 +1,8 @@
+// The first-boot loading screen as a visitor meets it. URL, W, H, D, MBPS, RTT, AT=0,30,70 (percent) or oN (ms after 100), NAME, KEEP=1 (don't clear)
+module.exports=async a=>{const {URL="http://127.0.0.1:5288/",W="390",H="844",D="2",MBPS="0",RTT="80",AT="10,50,90,o1200",NAME="boot",KEEP}=process.env;await a.size(+W,+H,+D);await a.send("Network.enable");if(URL.startsWith("https"))await a.send("Security.setIgnoreCertificateErrors",{ignore:true});
+await a.goto(URL+"boot/gate.png");if(!KEEP){await a.send("Network.clearBrowserCache");await a.js("localStorage.removeItem('fantasy-arena/art')")}
+await a.send("Network.emulateNetworkConditions",+MBPS?{offline:false,latency:+RTT,downloadThroughput:+MBPS*125000,uploadThroughput:250000}:{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+const out=[],t0=Date.now();a.send("Page.navigate",{url:URL});const pct=()=>a.js("(()=>{const e=document.querySelector('canvas[role=progressbar]');return e?+(e.getAttribute('aria-valuenow')||0):(document.querySelector('#root')?.childElementCount?999:-1)})()").catch(()=>-1);
+let n=0,full=0;for(const at of AT.split(",")){for(let i=0;i<3000;i++){const p=await pct();if(p>=100&&!full)full=Date.now();if(at[0]==="o"?full&&Date.now()-full>=+at.slice(1):p>=+at){out.push(at+"→"+p+" "+((Date.now()-t0)/1000).toFixed(1)+"s");break}await a.sleep(30)}await a.shot(NAME+"_"+n++)}
+out.push("stored "+await a.js("localStorage.getItem('fantasy-arena/art')"),"requests "+await a.js("performance.getEntriesByType('resource').length"));
+await a.send("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});return out.join("  ")};

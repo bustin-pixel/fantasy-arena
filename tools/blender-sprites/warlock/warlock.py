@@ -673,19 +673,20 @@ A_REST = unitv((-0.02, 0.0, 1.0))
 LH_REST = np.array([0.305, -0.215, 0.450])
 # per view: the head turns a little towards the picture plane, and the staff arm
 # reaches less where it would otherwise stand in front of the body
+# sink: the staff stands this much lower (its foot is out of sight behind the robe). nw carries the staff AHEAD of him, on
+# the far side of the body; it used to be held behind his shoulder there, which the owner saw as "too far back" (2026-12-24)
 VIEW_TWEAK = {0: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=0.55), 45: dict(h_yaw=-14.0, reach=1.0, gy=0.0, raise_=1.0),
               90: dict(h_yaw=-28.0, reach=0.56, gy=-0.45, raise_=1.0), 135: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=1.0),
               180: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=0.25),
               # the true left-facing views: the head-turn signs flip; the staff is still in the RIGHT hand, which
               # is now on the far side of the body, so it stands higher in the picture (it is planted farther away)
               # and would hide behind the robe if it were carried as in se / e / ne.
-              #   nw: out to the side and a little behind his shoulder line -> the picture's right, clear of the
-              #       right horn, the arm side-on so the hand shows on the shaft
+              #   nw: out to the side and a little ahead of him -> beside the right horn, clear of it, the arm reaching round
               #   w:  well forward (the picture's left) and only slightly out, so shaft, hand and claw are all
               #       in front of his face, never over the cowl
               #   sw: forward and out -> the picture's left, clear of the left horn, the far arm reaching to it
               # swing: in the death the staff comes round the sinking cowl on its way down, not through it
-              225: dict(h_yaw=0.0, reach=0.94, gy=0.21, raise_=1.0),
+              225: dict(h_yaw=0.0, reach=1.1, gy=-0.05, sink=0.06, raise_=0.8, swing=0.22),
               270: dict(h_yaw=28.0, reach=0.30, gy=-0.45, raise_=1.0, swing=0.22),
               315: dict(h_yaw=14.0, reach=0.84, gy=-0.25, raise_=1.0, swing=0.22)}
 
@@ -893,6 +894,8 @@ def pose(anim, f, view_deg):
         A = unitv(lerp(A, Ri @ unitv((side * 0.93, 0.26, 0.11)), t ** 1.5) + (0, 0, 0.35 * math.sin(math.pi * t)))
         if tw.get("swing"):   # from the far side it swings out round the sinking cowl, not through it
             G = G + Ri @ np.array([side * tw["swing"] * math.sin(math.pi * t), 0.0, 0.0])
+    sink = tw.get("sink", 0.0) * (1.0 - ease(C["fall"]))
+    G[2] -= sink
     lh = xform(B, C["lh"])
     for name, sho, tgt, hand in (("arm_r", SHO * (-1, 1, 1), G, "hand_r"), ("arm_l", SHO, lh, "hand_l")):
         s0 = xform(B, sho)
@@ -903,7 +906,7 @@ def pose(anim, f, view_deg):
         M[hand] = T(tgt) @ R4(Rm)
     # the staff's foot never sinks into the ground, nor below the cell's ground row
     foot = xform(ROOT, G - A * STAFF_BELOW)
-    need = max(-foot[2], ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV), 0.0)
+    need = max(-foot[2] - sink, ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV), 0.0)
     G = G + (0, 0, need)
     Rs = aim((0, 0, 1), (0, -1, 0), A, (0, -1, 0))
     M["shaft"] = M["claw"] = M["coal"] = T(G) @ R4(Rs)

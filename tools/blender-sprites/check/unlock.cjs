@@ -1,0 +1,3 @@
+// Opens every dungeon and meets every creature in the TEST browser's own save, never the player's.  MET=0 leaves the books shut
+module.exports=async a=>{await a.goto('http://127.0.0.1:5288/');await a.sleep(1200);
+return a.js(`(async()=>{const k='fantasy-arena/save/v1',s=JSON.parse(localStorage[k]);const {DUNGEONS,DUNGEON_IDS}=await import('/src/data/dungeons.ts');for(const d of DUNGEON_IDS){s.dungeons[d]={...(s.dungeons[d]||{}),highestClearedFloor:12};if(${process.env.MET!=='0'})for(const t of DUNGEONS[d].tiers)for(const m of [...Object.keys(t.monsters),t.boss,DUNGEONS[d].quest?.spawnId].filter(Boolean))s.bestiary[m]={encountered:true,defeated:true}}localStorage[k]=JSON.stringify(s);return Object.keys(s.bestiary).length})()`)};

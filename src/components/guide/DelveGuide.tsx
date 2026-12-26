@@ -28,18 +28,18 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useGameState } from "@/state/GameStateContext";
-import { GameIcon } from "@/components/icons/GameIcon";
-import { OMEN_META, type OmenArrow, type OmenDir } from "@/data/encounters";
+import { pathSignSrc } from "@/assets/arenaArt";
+import { type OmenArrow, type OmenDir } from "@/data/encounters";
 import type { CeremonyStage } from "@/hooks/ceremony";
 import {
   DELVE,
   DELVE_TEXT,
   OMEN_TEXT,
   pathsCard,
-  type OmenSign,
+  speakerOf,
 } from "@/meta/guides";
 import { fieldTransform } from "@/utils/constants";
-import { GuideArrow, GuideCard, rich } from "./GuideCard";
+import { GuideFrame, KeepArrow, KeepCard } from "./KeepCard";
 import { boxAround, findVisible, place, placeCard, type Box } from "./layout";
 
 interface Props {
@@ -62,14 +62,14 @@ interface Props {
 interface DelveCard {
   text: string;
   /** Path signs to list under the text. */
-  signs?: OmenSign[];
+  signs?: { src: string; text: string }[];
   /** What to ring: every visible match gets its own ring (up to three). */
   ring: string;
   pos?: "top";
 }
 
-const ARROW_W = 42;
-const ARROW_H = 45;
+/** Whoever speaks for every card down here. */
+const WHO = speakerOf(DELVE.floor);
 
 export function DelveGuide({
   active,
@@ -124,8 +124,11 @@ export function DelveGuide({
         if (paths) {
           next = {
             text: paths.head,
-            signs: paths.signs,
-            ring: paths.signs.map((s) => `.exit-arrow.omen-${s}`).join(", "),
+            signs: paths.signs.map((s) => ({
+              src: pathSignSrc(s, "n"),
+              text: OMEN_TEXT[s],
+            })),
+            ring: paths.signs.map((s) => `.path-sign.omen-${s}`).join(", "),
           };
           marks.push(...paths.marks);
         }
@@ -190,11 +193,12 @@ export function DelveGuide({
         arrow.style.display = "none";
         continue;
       }
-      const below = b.t < ARROW_H + 14; // no room above: point up from below
+      arrow.style.display = "block"; // before it is measured
+      const { offsetWidth: aw, offsetHeight: ah } = arrow;
+      const below = b.t < ah + 14; // no room above: point up from below
       arrow.classList.toggle("up", below);
-      arrow.style.display = "block";
-      arrow.style.left = `${b.l + b.w / 2 - ARROW_W / 2}px`;
-      arrow.style.top = `${below ? b.t + b.h + 6 : b.t - ARROW_H - 6}px`;
+      arrow.style.left = `${b.l + b.w / 2 - aw / 2}px`;
+      arrow.style.top = `${below ? b.t + b.h + 6 : b.t - ah - 6}px`;
     }
     // Rings: the first chest's box, or whatever the card points at.
     const ringBoxes: Box[] = card
@@ -243,7 +247,7 @@ export function DelveGuide({
   if (!live) return null;
 
   return createPortal(
-    <div className="guide-layer" data-kind="delve">
+    <GuideFrame kind="delve">
       {[0, 1, 2].map((i) => (
         <div
           key={i}
@@ -255,7 +259,7 @@ export function DelveGuide({
       ))}
       {chestStage &&
         [0, 1, 2].map((i) => (
-          <GuideArrow
+          <KeepArrow
             key={i}
             arrowRef={(el) => {
               arrowRefs.current[i] = el;
@@ -263,25 +267,12 @@ export function DelveGuide({
           />
         ))}
       {card && (
-        <GuideCard cardRef={cardRef} text={card.text} passive>
-          {card.signs && (
-            <div className="guide-omens">
-              {card.signs.map((sign) => (
-                <div className="guide-omen" key={sign}>
-                  <span className="guide-omen-glyph" aria-hidden>
-                    <GameIcon name={OMEN_META[sign].glyph} />
-                  </span>
-                  <span>{rich(OMEN_TEXT[sign])}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </GuideCard>
+        <KeepCard cardRef={cardRef} speaker={WHO} text={card.text} signs={card.signs} passive />
       )}
       {!card && showChestCard && (
-        <GuideCard cardRef={cardRef} text={DELVE_TEXT.chest} passive />
+        <KeepCard cardRef={cardRef} speaker={WHO} text={DELVE_TEXT.chest} passive />
       )}
-    </div>,
+    </GuideFrame>,
     document.body
   );
 }

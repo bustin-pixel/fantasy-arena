@@ -32,6 +32,7 @@ import {
 import { getKit } from "./kits/UnitKit";
 import { applyEffect, makeEffect } from "./StatusEffectSystem";
 import { buildFodderQueue } from "./WaveController";
+import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
@@ -76,9 +77,6 @@ import {
   endlessWaveToughness,
   themedRareFor,
 } from "@/data/endless";
-
-/** Same top-edge spawn line the WaveController uses. */
-const SPAWN_Y = 18;
 
 /** Per-wave lifecycle. Rare/boss waves open on "telegraph"; fodder waves skip
  *  straight to "spawning". A wave clears (→ "intermission") once its queue is
@@ -343,6 +341,7 @@ export class EndlessController {
 
     if (this.phase === "intermission") return; // frozen (guard; shouldn't be reached)
 
+    stepArrivals(state);
     this.trackProgress(state);
 
     // Berserker's Rhythm: ramp the live attack-speed bonus up over the wave.
@@ -473,6 +472,8 @@ export class EndlessController {
       this.telegraphTicks = secToTicks(BOSS_TELEGRAPH_SEC);
       this.phase = "telegraph";
       this.setBanner(state, kind, getUnitDef(id).name);
+      // The Slime and the Bloater come in DURING the announcement (engine/Arrivals).
+      if (entersOnTelegraph(id)) this.spawnMonster(state, this.queue.shift()!);
     }
 
     this.applyWaveStartBoons(state);
@@ -900,9 +901,12 @@ export class EndlessController {
     return state.units.filter((u) => uids.has(u.uid));
   }
 
+  /** Enemies on the field or on their way to it. */
   private enemiesAlive(state: SimState): number {
-    return state.units.filter((u) => u.team === "enemy" && u.state !== "dead")
-      .length;
+    return (
+      state.arrivals.length +
+      state.units.filter((u) => u.team === "enemy" && u.state !== "dead").length
+    );
   }
 
   private pruneDeadEnemies(state: SimState): void {
@@ -928,7 +932,7 @@ export class EndlessController {
     // carry note in dealDamage. Set together with the mitigation, always.
     unit.carryDamage = true;
     unit.damage = Math.round(unit.damage * mult.dmg);
-    state.units.push(unit);
+    sendIn(state, unit, x);
     this.bestiary.add(defId);
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
   }

@@ -54,3 +54,20 @@ Losing variants:
 Harness gotcha for future rounds: this session's embedded browser pane never
 fired `requestAnimationFrame`, so harness paint scheduling moved to
 `setTimeout(0)` — keep doing that in mockup harnesses.
+
+## Black Keep Compendium (pixel art, 2026-12-25)
+
+Three whole-screen concepts for the pixel remake, built in Blender by
+`tools/blender-sprites/keep/` (`bash keep.sh library case|covers|scribe`).
+
+| # | Concept | The idea |
+|---|---|---|
+| 1 | The Great Case | all 13 books as spines on tall shelves |
+| 2 | **The Vault of Covers (half of the pick)** | face-on tomes in stone niches, chained until their dungeon opens |
+| 3 | **The Archivist (half of the pick)** | a skeleton scribe with a candle on his skull; here he wrote on a pile of the 13 books |
+
+**CHOSEN & BUILT: 2 and 3 combined.** The Archivist's desk stays at the top with the
+four reference books pinned in its front, and the nine dungeon tomes scroll under
+it. Asked for on the way: a darker, more detailed study behind him, no
+"COMPENDIUM" title, and the moon moved off the middle of his window. Built as
+`KeepLibrary` in `src/components/keep/`, shown when Pixel sprites is on.

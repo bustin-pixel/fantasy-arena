@@ -37,7 +37,7 @@ export function commanderLevelFromXp(totalXp: number): number {
   return level;
 }
 
-/** The shared clamp for the grant fold and the RewardPanel preview. */
+/** The shared clamp for the grant fold and the results screen's preview. */
 export function addCommanderXp(total: number, gained: number): number {
   return Math.min(COMMANDER_XP_CAP, Math.max(0, total) + Math.max(0, gained));
 }

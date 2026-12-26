@@ -1,0 +1,4 @@
+// node rooms.cjs <out> <cols> <arena tag>... : shut pictures side by side
+const fs=require("fs"),path=require("path"),K=require("../chests/sheet.cjs"),{enc,blank,put}=require("../grubbins/png.cjs"),D=path.join(__dirname,"out"),G=path.join(D,"gates");const [as,cols,...tags]=process.argv.slice(2);
+const pic=t=>{const L=[];for(let i=0;i<4;i++){const f=path.join(G,t+"_shut"+i);if(!fs.existsSync(f+".png"))break;const p=K.decode(f+".png"),b=fs.readFileSync(f+".dep");p.y=b.readFloatLE(4);L.push(p)}const o=blank(L[0].w,Math.max(...L.map(p=>p.y+p.h)));L.forEach(p=>put(o,p,0,p.y));return o};
+const P=tags.filter(t=>fs.existsSync(path.join(G,t+"_shut0.png"))).map(pic),W=P[0].w,H=P[0].h,n=+cols,o=blank((W+6)*n-6,(H+6)*Math.ceil(P.length/n)-6);P.forEach((p,i)=>put(o,p,(i%n)*(W+6),(i/n|0)*(H+6)));fs.writeFileSync(path.join(D,as+".png"),enc(o));console.log(o.w+"x"+o.h);

@@ -43,12 +43,17 @@ export function makeEffect(
   };
 }
 
+/** Immune to this affliction (data-driven: bosses vs polymorph and fear, the
+ *  Aegis Knight vs burn/slow/poison). */
+export function isWarded(unit: Unit, type: ActiveStatusEffect["type"]): boolean {
+  return getUnitDef(unit.defId).wardedAgainst?.includes(type) === true;
+}
+
 /** Attach an effect, merging with an existing one of the same type (refresh). */
 export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
   if (unit.state === "dead") return;
-  // Warded units drop the afflictions they're immune to (data-driven, e.g. the
-  // Aegis Knight vs burn/slow/poison).
-  if (getUnitDef(unit.defId).wardedAgainst?.includes(effect.type)) return;
+  // Warded units drop the afflictions they're immune to.
+  if (isWarded(unit, effect.type)) return;
   const existing = unit.effects.find((e) => e.type === effect.type);
   if (existing) {
     // Refresh duration to the longer of the two; keep stronger magnitude.

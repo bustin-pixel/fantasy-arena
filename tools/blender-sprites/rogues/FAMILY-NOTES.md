@@ -108,7 +108,7 @@ key over the Rogue's; anything else replaces.
 ### Keys
 
 - `unit` — the game's unit id (file names and the output folder).
-- `top_row` — the hood point's row in the current se still (feet are on 72). Rogue 19, outlaw 20,
+- `top_row` — the hood point's row in the current se still (feet are on 72). 24 for all four since 2026-12-24; before that rogue 19, outlaw 20,
   assassin 22, trickster 24. The whole body is scaled to it in every view; do not change it.
 - `outline` — darkest shade of the unit's own hue; `line` — the line where one part stands before another.
 - `ramps` — name → (shadow, base, light, rim): `cloak`, `hood`, `mantle`, `lip` (the hood's edge round the
@@ -233,3 +233,19 @@ differ; the other 40 game files are byte-identical.
 Weak points of the stab, known: in **s** the blade is foreshortened (a short bright blade low in front, the
 speed lines beside it carry the read); in **ne** the left hand and in **nw** the right hand are behind the body,
 so that stab is a blade jabbing out past the hood, not an arm.
+
+## The grip, 2026-12-26
+
+The user, on the Assassin: "sticking out the fist". The blades ran straight on from the forearm (a bend of 0 to 9 degrees on the
+picture in the far hand of most views), and the Assassin's guard was too small and too dark to show. Now:
+
+- every hand that shows has a bend of 39 to 60 degrees between forearm and blade ON THE PICTURE standing, 28 or more walking;
+- `dagger` keys: `up` (how far the guard sits clear of the fist, default `BL_UP` 0.040), `guard_h` (its thickness, 0.034),
+  `guard_reg` (its colours, "metal"). The Assassin has a pale "hilt" guard and gloves a step lighter; the Rogue and the
+  Trickster a wider guard; the Outlaw only a new carry;
+- `scratch/grip/want.sh <id>` prints the bends of a carry table view by view (`want_<id>.json`), `same.cjs` compares old and new.
+- The slash build had to change with it (same carry, same guard). Its three older variants stood at `top_row` 19, 20 and 22, from
+  before the family was resized; they are at 24 now, the height the game's strips have. Always render it in full: a run with
+  `--anims attack` seeds the first and last frame differently and they no longer equal the still.
+- Locks: `SHARED.lock` bdd50b17c7e6, `SHARED.before-stab.lock` 3ace5f9de64d. Backups: `before_grip/`, `out_before_grip/`.
+- Left as it was: a small patch of the Rogue's elbow through the cloak in a few stab frames (it was there before).

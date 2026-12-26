@@ -625,7 +625,7 @@ describe("down the dungeon", () => {
     expect(pathsCard(seenIds, ["safe", "ominous", "safe"])).toBeNull();
     const card = pathsCard(seenIds, ["safe", "treasure", "ominous"])!;
     expect(card.signs).toEqual(["treasure"]);
-    expect(card.head).toBe("A new sign on the arrows:");
+    expect(card.head).toBe("A sign you haven't met:");
     expect(card.marks).toEqual([DELVE.sign("treasure")]);
   });
 });
@@ -644,7 +644,7 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(20);
+    expect(s.version).toBe(21);
     expect([...s.guides.seen].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);

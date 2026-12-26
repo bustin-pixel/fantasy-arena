@@ -1,0 +1,3 @@
+// node ui.cjs : the approved mockup's interface pieces (public/mockups/ui-remake/black-keep.html) -> ui.gen.js, which page.js draws with
+const fs = require("fs"), s = fs.readFileSync(require("path").join(__dirname, "../../../public/mockups/ui-remake/black-keep.html"), "utf8").split("\n"), at = p => { const i = s.findIndex(l => l.startsWith(p)); if (i < 0) throw new Error(p); return i; };
+fs.writeFileSync(require("path").join(__dirname, "ui.gen.js"), "// written by ui.cjs\n" + s.slice(at("// 1. palette"), at("// 6.") - 1).concat(s.slice(at("// 8. unit data"), at("// arched stone niche"))).join("\n"));

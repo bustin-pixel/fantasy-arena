@@ -175,6 +175,8 @@ export interface PlayerSave {
   /** Soul Shards — the premium currency. Earned from one-time first clears
    *  and a rare top-chest drip; spent on legendary-tier item merges. (Save v9.) */
   soulShards: number;
+  /** Lumps of Starmetal: one makes a legendary forge certain. (Save v21.) */
+  starmetal: number;
   /** Item inventory: STACK COUNTS keyed by ItemKey "lineId:quality:star"
    *  (equipped copies included — loadouts REFERENCE these stacks). The
    *  invariant references ≤ count is enforced by meta/inventory folds and
@@ -240,7 +242,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 20,
+  version: 21,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -256,6 +258,7 @@ export const DEFAULT_SAVE: PlayerSave = {
   endless: { bestWave: 0 },
   unitXp: {},
   soulShards: 0,
+  starmetal: 0,
   items: {},
   loadouts: {},
   shop: { day: -1, rerolls: 0, bought: [] },
@@ -355,6 +358,9 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.soulShards = Number.isFinite(rawShards)
     ? Math.max(0, Math.floor(rawShards))
     : 0;
+  // v21: Starmetal. Older saves simply have none.
+  const rawStarmetal = Number(parsed.starmetal ?? 0);
+  merged.starmetal = Number.isFinite(rawStarmetal) ? Math.max(0, Math.floor(rawStarmetal)) : 0;
   merged.items = sanitizeItems(parsed.items);
   merged.loadouts = sanitizeLoadouts(
     parsed.loadouts,

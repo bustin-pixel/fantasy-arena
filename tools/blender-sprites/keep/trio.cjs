@@ -1,0 +1,6 @@
+// node trio.cjs <folder of strips> out.png out.gif : Home, Collection and Compendium side by side, still (3x) and moving (2x). Strips are page.js's: s_home, s_collection (7 a second), s_arch (14 a second)
+const { gif, big, K } = require("./gif.cjs"), { enc, blank } = require("../grubbins/png.cjs"), fs = require("fs"), path = require("path"), [dir, png, out] = process.argv.slice(2), W = 195, H = 422, GAP = 8, TW = W * 3 + GAP * 4, TH = H + GAP * 2;
+const S = [["s_home", 1], ["s_collection", 1], ["s_arch", 2]].map(([n, k]) => [K.decode(path.join(dir, n + ".png")), k]);
+const frame = i => { const c = K.canvas(TW, TH, "0f0d13"); S.forEach(([m, k], q) => { const f = i * k, X = (f % 8) * W, Y = (f / 8 | 0) * H, ox = GAP + q * (W + GAP); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const p = ((Y + y) * m.w + X + x) * 4; m.data.copy(c.px, ((y + GAP) * TW + ox + x) * 3, p, p + 3); } }); return c; };
+const F = Array.from({ length: 24 }, (_, i) => frame(i)), b = big(F[1], 3), o = blank(b.w, b.h); for (let i = 0; i < b.w * b.h; i++) { b.px.copy(o.data, i * 4, i * 3, i * 3 + 3); o.data[i * 4 + 3] = 255; } fs.writeFileSync(png, enc(o)); console.log(b.w + "x" + b.h);
+gif(out, F.map(c => ({ c0: c, c: big(c, 2), dl: 14 })));

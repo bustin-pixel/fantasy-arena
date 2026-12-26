@@ -58,11 +58,17 @@ export type CeremonyEvent =
   /** The band finished walking off the field. */
   | { kind: "walkedOff"; encounter: EncounterKind };
 
+/** After the last blow: long enough to see a boss go all the way down
+ *  (engine/MotionFx) and lie there a moment. */
+export const BOSS_DOWN_MS = 2200;
+/** The same for anybody else, whose fall is shorter. */
+export const LAST_DOWN_MS = 900;
+
 export type CeremonyEffect =
   /** Materialize the chest up-field and gather the band at it. `reviveFallen`
    *  is false in the lair: the run is over, so there's no campfire to raise the
-   *  dead and they stay down where they fell. `delayMs` lets the victory
-   *  stinger and the "boss slain" beat land before the chest appears. */
+   *  dead and they stay down where they fell. `delayMs` lets the boss fall
+   *  before the chest appears. */
   | { kind: "startChest"; reviveFallen: boolean; delayMs: number }
   /** Stroll down to the campfire and heal. */
   | { kind: "startCamp" }
@@ -102,11 +108,11 @@ export function ceremonyStep(
       if (ctx.isBoss && ctx.hasChest && !ctx.reducedMotion) {
         return {
           stage: "chest",
-          // Let the victory stinger + the "boss slain" beat land first.
-          effects: [{ kind: "startChest", reviveFallen: false, delayMs: 900 }],
+          effects: [{ kind: "startChest", reviveFallen: false, delayMs: BOSS_DOWN_MS }],
         };
       }
-      return { stage: "result", effects: [{ kind: "showResult", delayMs: 700 }] };
+      const delayMs = ctx.isBoss ? BOSS_DOWN_MS : LAST_DOWN_MS;
+      return { stage: "result", effects: [{ kind: "showResult", delayMs }] };
     }
 
     case "treasureGranted": {

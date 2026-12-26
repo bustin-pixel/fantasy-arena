@@ -1,0 +1,3 @@
+// is the body the same picture in every idle and walk frame? compares a window of the drum and lens (moved by the idle's one pixel), worst count per view
+const { decode } = require("../sheets/briefs/png.cjs"); const dir = process.argv[2], up = [0,0,0,1,1,1,0,0];
+for (const d of ["s","se","e","ne","n","nw","w","sw"]) { const im = decode(`${dir}/clockwork_spider_${d}_idle.png`); const w = []; for (let f = 1; f < 8; f++) { let n = 0; for (let y = 30; y < 62; y++) for (let x = 25; x < 55; x++) { const p = (y * im.w + x) * 4, q = ((y - up[f]) * im.w + f * 80 + x) * 4; if (im.data[p+3] !== im.data[q+3] || im.data[p] !== im.data[q]) n++; } w.push(n); } console.log(d, "idle, middle of the picture against frame 0:", w.join(" ")); }

@@ -257,6 +257,11 @@ export const UNITS: Record<string, UnitDef> = {
         description:
           "The first lethal blow leaves it at 1 HP — stealthed and unable to die for 2.5s.",
       },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
+      },
     ],
   },
   rogue: {
@@ -279,6 +284,11 @@ export const UNITS: Record<string, UnitDef> = {
         description:
           "Deploys hidden — stealthed and untargetable — and stays unseen until its first strike reveals it.",
       },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
+      },
     ],
   },
   trickster: {
@@ -300,6 +310,11 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Cloak",
         description:
           "Deploys hidden and melts back into stealth ~1.5s after it stops acting — untargetable while it lurks, revealed only when it strikes.",
+      },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
       },
     ],
   },
@@ -503,8 +518,8 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.26, // shorter reach than its master
     ability: "lifesteal", // passive filler — never casts
     school: "magic",
-    color: "#601414", // emberheart — dark maroon body, distinct from the Sealed
-    accent: "#f97316", // Vault imp's brighter red; orange coal-flame in its hand
+    color: "#601414", // emberheart — dark maroon body, where the Sealed Vault's
+    accent: "#f97316", // imp is blue; orange coal-flame in its hand
   },
   skeleton: {
     id: "skeleton",
@@ -752,6 +767,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "bloater",
     name: "Bloater",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Bloated Horror",
     hp: 800, // rebalanced up from 380 — the winrate sweep had it folding to 4 units
@@ -762,7 +778,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "lifesteal", // passive filler — never casts
     color: "#8a9a3b", // pus green
     accent: "#d4e157",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     traits: [
       {
         name: "Putrid Burst",
@@ -862,6 +878,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "abomination",
     name: "Abomination",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Undead Horror",
     hp: 900,
@@ -977,6 +994,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "dire_alpha",
     name: "Dire Alpha",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Pack Alpha",
     hp: 850,
@@ -985,7 +1003,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 78, // fast for its size
     range: MELEE,
     ability: "call_of_the_wild",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3f4550", // near-black dire pelt
     accent: "#ef4444", // blood-red eyes
     traits: [
@@ -1049,8 +1067,8 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.28,
     ability: "lifesteal", // passive filler — never casts
     school: "magic",
-    color: "#b91c1c", // red imp
-    accent: "#fb923c", // ember
+    color: "#2563eb", // cold blue, against the Warlock's red one
+    accent: "#38bdf8", // and blue fire
   },
   cultist: {
     id: "cultist",
@@ -1075,6 +1093,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "rune_golem",
     name: "Rune Golem",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Warded Construct",
     hp: 750,
@@ -1083,7 +1102,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 34, // lumbering
     range: MELEE,
     ability: "runic_plating", // phase fight — the DR + shatter live in the kit
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#4a5568", // rune-carved stone
     accent: "#38bdf8", // glowing glyphs
     traits: [
@@ -1209,6 +1228,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "elder_treant",
     name: "Elder Treant",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Ancient Guardian",
     hp: 1000,
@@ -1217,7 +1237,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 28, // ponderous
     range: MELEE,
     ability: "grasping_roots",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#5b4327", // bark brown
     accent: "#4d7c0f", // canopy green
     traits: [
@@ -1322,6 +1342,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "eclipse_warden",
     name: "Eclipse Warden",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Warden of Dusk",
     hp: 680,
@@ -1331,7 +1352,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.34,
     ability: "momentum",
     school: "magic",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3730a3", // deep indigo
     accent: "#fcd34d",
     traits: [
@@ -1428,6 +1449,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "forge_golem",
     name: "Forge Golem",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Molten Colossus",
     hp: 900,
@@ -1436,7 +1458,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 30, // lumbering
     range: MELEE,
     ability: "magma_vents",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#7c2d12", // fire-blackened iron
     accent: "#f97316", // molten glow
     traits: [
@@ -1541,6 +1563,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "fallen_seraph",
     name: "Seraphiel the Forsworn",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Fallen Radiance",
     hp: 640,
@@ -1553,7 +1576,7 @@ export const UNITS: Record<string, UnitDef> = {
     // HEROES, and the boss's wave-mates are monsters — it can never fire.
     abilities: ["sanctuary"],
     school: "magic",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3f3348", // ash-stained ivory gone dusk
     accent: "#e8b04b", // tarnished halo gold
     traits: [
@@ -1667,6 +1690,7 @@ export const UNITS: Record<string, UnitDef> = {
     id: "bandit_king",
     name: "The Bandit King",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
+    immovable: true,
     rarity: "epic",
     role: "Crowned Cutthroat",
     hp: 780,
@@ -1676,7 +1700,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "fan_of_knives",
     tendency: "executioner",
-    wardedAgainst: ["polymorph"], // bosses don't fit in a sheep
+    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#4a2c3a", // wine-stained leathers
     accent: "#e8b04b", // stolen crown gold
     traits: [

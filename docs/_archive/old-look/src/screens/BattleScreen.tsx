@@ -1,0 +1,977 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { FormationMark, ItemLoadouts } from "@/types";
+import { useBattleEngine, type BattleMode } from "@/hooks/useBattleEngine";
+import { CHEST_POINT, type OutroDir } from "@/hooks/OutroCinematic";
+import { BattleHud, BattleTopBar } from "@/components/BattleHud";
+import { BattleUnitTip } from "@/components/BattleUnitTip";
+import { BoonPickOverlay, rarityColor } from "@/components/BoonPickOverlay";
+import { CardTray } from "@/components/CardTray";
+import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
+import { preloadPathSigns } from "@/assets/arenaArt";
+import { DelveGuide } from "@/components/guide/DelveGuide";
+import { FloorLootReveal } from "@/components/FloorLootReveal";
+import { prefersReducedMotion } from "@/utils/motion";
+import { getSettings, lowGraphics } from "@/state/settings";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { WAR_MARK } from "@/components/battle/art";
+import { useWarFit, WarScale } from "@/components/battle/parts";
+import { WarBar } from "@/components/battle/WarBar";
+import { WarBoons } from "@/components/battle/WarBoons";
+import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
+import { WarHud, WarLair, WarNews } from "@/components/battle/WarHud";
+import { WarResult, type WayOn } from "@/components/battle/WarResult";
+import { WarTip } from "@/components/battle/WarTip";
+import { WarSides } from "@/components/battle/WarSides";
+import { WarTray } from "@/components/battle/WarTray";
+import {
+  FIELD_HEIGHT,
+  FIELD_WIDTH,
+  PLAYER_ZONE,
+  fieldTransform,
+} from "@/utils/constants";
+import { clamp } from "@/utils/math";
+import { useGameState } from "@/state/GameStateContext";
+import {
+  endlessBestWave,
+  highestClearedFloorOf,
+  isTierCleared,
+} from "@/state/persistence";
+import type { TierId } from "@/data/tiers";
+import { ENDLESS_FINAL_WAVE } from "@/data/endless";
+import { resultWords } from "@/meta/resultWords";
+import {
+  computeBattleRewards,
+  computeTreasureRewards,
+  type BattleRewards,
+  type ChestResult,
+} from "@/meta/rewards";
+import {
+  assignOmens,
+  showcaseOmens,
+  type EncounterKind,
+} from "@/data/encounters";
+import { firstItemOwed, firstPathsOwed } from "@/meta/guides";
+import { ITEM_PITY_THRESHOLD } from "@/meta/economy";
+import {
+  ceremonyStep,
+  type CeremonyCtx,
+  type CeremonyEffect,
+  type CeremonyEvent,
+  type CeremonyStage,
+} from "@/hooks/ceremony";
+import { getDungeon } from "@/data/dungeons";
+import { addXp, levelFromXp } from "@/meta/leveling";
+import { buildSlayerBonusTable } from "@/meta/slayer";
+import {
+  addCommanderXp,
+  resolveCommanderMods,
+  type CommanderMods,
+} from "@/meta/commander";
+import { RewardPanel } from "@/components/RewardPanel";
+import { generateSeed } from "@/utils/rng";
+import { monthIndexLocal, weekIndexLocal } from "@/meta/shop";
+import { playStinger, setMusicTrack } from "@/audio/music";
+import { GameIcon } from "@/components/icons/GameIcon";
+import { playSfx } from "@/audio/sfx";
+
+interface Props {
+  deck: string[];
+  onExit: () => void;
+  /** Solo allows fast-forward; PVP hides it and locks the sim to 1×. */
+  mode?: BattleMode;
+  /** Depths floor being descended (ignored outside "depths"). */
+  floor?: number;
+  /** Which dungeon is being descended (ignored outside "depths"). */
+  dungeonId?: string;
+  /** This floor's encounter flavor, from the omen the player picked leaving the
+   *  previous floor ("normal" for a plain launch). Ignored outside "depths". */
+  encounter?: EncounterKind;
+  /** Whether THIS floor is the boss lair (the RNG "hunt for the boss" descent).
+   *  Drives the boss wave, the boss reward, and the Dungeon-Cleared beat. */
+  isBoss?: boolean;
+  /** Whether the NEXT floor is the boss lair — the exit choice collapses to a
+   *  single "Enter the Lair" telegraph instead of the three omen paths. */
+  nextIsBoss?: boolean;
+  /** The run already met its fusion-quest rare on a rare-quarry encounter: the
+   *  boss floor skips its rare roll, and no further rare quarry is offered. */
+  suppressQuestRare?: boolean;
+  /** Difficulty tier this dungeon run is fought at (Normal/Hard/Elite) — a
+   *  match input frozen for the whole run, like the level map. Shifts monster
+   *  levels + grades the rewards. Ignored outside "depths". */
+  tier?: TierId;
+  /** This floor's march-in marks — the previous floor's deploy positions, so
+   *  the warband auto-fields on entry (depths floors 2+). Absent = floor 1 /
+   *  manual placement. Frozen at mount, a match input like unitLevels. */
+  formation?: FormationMark[];
+  /** Which way round this descent goes through the dungeon's rooms. */
+  roomTurn?: number;
+  /** Post-victory "continue deeper" (depths, non-boss floor): the warband
+   *  gathers, the player picks an exit archway (its OMEN sets the next floor's
+   *  encounter) or enters the lair, the band walks out, and App advances the
+   *  run to the next floor IN PLACE (no atlas). Absent = plain Return to Hub.
+   *  `formation` is this floor's deploy marks, carried forward for the march-in. */
+  onContinueDeeper?: (
+    dungeonId: string,
+    encounter: EncounterKind,
+    formation: FormationMark[] | null
+  ) => void;
+  /** The boss on THIS floor was defeated — the dungeon is cleared. Shown after
+   *  the Dungeon-Cleared beat; App ends the run and returns to the atlas. */
+  onDungeonCleared?: (dungeonId: string) => void;
+}
+
+export function BattleScreen({
+  deck,
+  onExit,
+  mode = "solo",
+  floor = 1,
+  dungeonId = "depths",
+  encounter = "normal",
+  isBoss = false,
+  nextIsBoss = false,
+  suppressQuestRare = false,
+  tier = "normal",
+  formation,
+  roomTurn = 0,
+  onContinueDeeper,
+  onDungeonCleared,
+}: Props) {
+  const { save, recordResult, grantBattleRewards } = useGameState();
+  // Frozen at mount (useState initializers): the pre-battle XP snapshot and
+  // the level map the match runs at. MUST NOT re-derive from live `save` —
+  // the post-battle XP grant would change them and re-create the match under
+  // the results screen. xpAtStart also feeds the RewardPanel's bar animation.
+  const [xpAtStart] = useState<Record<string, number>>(() =>
+    Object.fromEntries(deck.map((id) => [id, save.unitXp[id] ?? 0]))
+  );
+  // Commander pool snapshot, frozen for the same reason as xpAtStart.
+  const [commanderXpAtStart] = useState<number>(() => save.commanderXp);
+  const [unitLevels] = useState<Record<string, number>>(() =>
+    Object.fromEntries(deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)]))
+  );
+  // Equipped items, frozen at mount like unitLevels — a match input. Only the
+  // fielded deck's entries matter; the sim resolves + bakes them at deploy.
+  const [itemLoadouts] = useState<ItemLoadouts>(() =>
+    Object.fromEntries(
+      deck.filter((id) => save.loadouts[id]).map((id) => [id, save.loadouts[id]])
+    )
+  );
+  // The march-in marks for this floor, frozen at mount (a match input like the
+  // levels/items above): null on floor 1, else the previous floor's deploy spots.
+  const [formationAtMount] = useState<FormationMark[] | null>(
+    () => formation ?? null
+  );
+  // Compendium slayer table, frozen at mount like unitLevels: this match's
+  // kills land in the save at resolution and pay out from the NEXT match.
+  const [slayerBonuses] = useState<Record<string, number>>(() =>
+    buildSlayerBonusTable(save.monsterKills)
+  );
+  // Commander talents resolved once at mount (a match input like the levels —
+  // XP earned this battle levels the commander for the NEXT one).
+  const [commanderMods] = useState<CommanderMods | null>(() =>
+    resolveCommanderMods(save.talents)
+  );
+  // The equipped commander spell, frozen at mount (its cast is a logged input).
+  const [commanderSpell] = useState(() => save.equippedSpell);
+  // Omens for the three exit arrows — what each path leads to on the NEXT floor.
+  // Frozen once (seeded meta stream), so re-renders can't reshuffle them; only
+  // meaningful in the depths continue-deeper flow, harmless elsewhere.
+  const [omens] = useState(() =>
+    // A new player's first choice of path shows one of each kind (the safe
+    // road, a cursed floor, a treasure room), so every sign is met at once.
+    mode === "depths" && floor === 1 && !nextIsBoss && firstPathsOwed(save)
+      ? showcaseOmens(generateSeed())
+      : assignOmens(
+          generateSeed(),
+          getDungeon(dungeonId),
+          floor + 1,
+          nextIsBoss,
+          // No further rare quarry once this run has already met its rare.
+          !suppressQuestRare
+        )
+  );
+  // A battle plays itself: keep the phone from dimming or locking mid-fight.
+  useWakeLock(getSettings().keepAwake);
+  const {
+    canvasRef,
+    ui,
+    deployAt,
+    selectCard,
+    speed,
+    setSpeed,
+    pickUnitAt,
+    inspectUnit,
+    enemyLedger,
+    pickBoon,
+    rerollBoons,
+    skipBoon,
+    retireEndless,
+    finishEndless,
+    wavesSurvived,
+    startOutroChest,
+    openOutroChestAt,
+    outroChestPoints,
+    startOutroCamp,
+    outroWalkOff,
+    signSpots,
+    preloadNextRoom,
+    regroup,
+    playerFormation,
+    castCommanderSpell,
+  } = useBattleEngine(
+    deck,
+    mode,
+    undefined,
+    floor,
+    dungeonId,
+    unitLevels,
+    itemLoadouts,
+    encounter,
+    isBoss,
+    suppressQuestRare,
+    tier,
+    formationAtMount,
+    slayerBonuses,
+    commanderMods,
+    commanderSpell,
+    roomTurn
+  );
+  const wrapRef = useRef<HTMLDivElement>(null);
+  // The Black Keep's look, and how many screen pixels one of its pixels takes.
+  const pixel = usePixelArt();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { k, slim, sides } = useWarFit(rootRef);
+  const recordedRef = useRef(false);
+  // Timestamp of the last touch, to suppress the synthetic click a touchscreen
+  // fires right after a tap (which would otherwise deploy a second unit).
+  const lastTouchRef = useRef(0);
+  const [showResult, setShowResult] = useState(false);
+  // The reward bundle for the overlay. Set once, alongside the grant.
+  const [rewards, setRewards] = useState<BattleRewards | null>(null);
+  // Endless: waves cleared this run, captured for the results screen.
+  const [endlessWaves, setEndlessWaves] = useState(0);
+  /** Endless: did this run take the capstone? Derived from the wave count, not
+   *  the phase — someone who claimed at 100 and someone who pressed on and fell
+   *  at 137 both conquered it. */
+  const endlessConquered = endlessWaves >= ENDLESS_FINAL_WAVE;
+  // Endless: the pre-run best, frozen at mount — the post-battle grant updates
+  // the save, so reading it live would always show this run as the best.
+  const [bestAtStart] = useState(() => endlessBestWave(save));
+  // Endless: the player chose to retire (bank + end) rather than fight on.
+  // Ref for the record-once effect (stinger choice), state for the result copy.
+  const retiredRef = useRef(false);
+  const [retired, setRetired] = useState(false);
+  // uid of the unit whose stat tooltip is open (tap a combatant to inspect).
+  const [inspectedUid, setInspectedUid] = useState<string | null>(null);
+  // Post-victory ceremony: open the reward chest on the floor → gather at the
+  // campfire → pick an exit → walk out → App opens the Dungeon Atlas. The GRAPH
+  // (which stage follows which, on every branch) lives in hooks/ceremony as a
+  // pure machine with specs; this screen renders the stage it reports and
+  // performs the effects it returns. "idle" = not playing.
+  const [outroStage, setOutroStage] = useState<CeremonyStage>("idle");
+  // The machine is driven from timers and cinematic callbacks, which close over
+  // stale renders — so the dispatcher reads the live stage/ctx from refs.
+  const stageRef = useRef<CeremonyStage>("idle");
+  const ceremonyCtxRef = useRef<CeremonyCtx>({
+    isBoss,
+    isTreasureRoom: false,
+    hasChest: false,
+    reducedMotion: false,
+  });
+  // The single reward chest's lid has landed and its loot is floating up.
+  const [chestRevealed, setChestRevealed] = useState(false);
+  // Treasure room (no-combat 3-chest floor): the hoard's data, which chests have
+  // popped their loot (each floats its own reveal), and the entry banner.
+  const isTreasureRoom = mode === "depths" && encounter === "treasure_room";
+  const [treasureChests, setTreasureChests] = useState<ChestResult[] | null>(
+    null
+  );
+  const [treasureRevealed, setTreasureRevealed] = useState<Set<number>>(
+    () => new Set()
+  );
+  const [treasureBanner, setTreasureBanner] = useState(false);
+  const treasureOpenedRef = useRef<Set<number>>(new Set());
+  const treasureStartedRef = useRef(false);
+  // Guards the continue-deeper handoff if the player exits mid-outro (the
+  // top-bar Leave stays live as an escape hatch and unmounts this screen).
+  const aliveRef = useRef(true);
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => {
+      aliveRef.current = false;
+    };
+  }, []);
+
+  // The reward bundle + treasure hoard, mirrored into refs so the effect
+  // performer (driven from timers/callbacks) reads the landed values.
+  const rewardsRef = useRef<BattleRewards | null>(null);
+
+  /** Perform ONE effect the machine asked for. Every side effect the ceremony
+   *  has — timers, SFX, OutroCinematic, the handoff — is performed here and
+   *  nowhere else, so the graph itself stays pure. */
+  const performCeremony = (fx: CeremonyEffect) => {
+    switch (fx.kind) {
+      case "startChest": {
+        const tier = rewardsRef.current?.chest?.tier;
+        if (!tier) return;
+        const start = () => {
+          if (!aliveRef.current) return;
+          startOutroChest(
+            tier,
+            () => {
+              /* band gathered at the chest; the tap opens it (handleTap). */
+            },
+            fx.reviveFallen
+          );
+        };
+        if (fx.delayMs > 0) window.setTimeout(start, fx.delayMs);
+        else start();
+        break;
+      }
+      case "startCamp":
+        startOutroCamp(() => {
+          if (!aliveRef.current) return;
+          playSfx("heal"); // the fire closes their wounds
+          dispatchCeremony({ kind: "campSettled" });
+        });
+        break;
+      case "walkOff":
+        outroWalkOff(fx.dir, () => {
+          if (!aliveRef.current) return;
+          dispatchCeremony({ kind: "walkedOff", encounter: fx.encounter });
+        });
+        break;
+      case "showResult":
+        if (fx.delayMs > 0) {
+          window.setTimeout(() => {
+            if (aliveRef.current) setShowResult(true);
+          }, fx.delayMs);
+        } else setShowResult(true);
+        break;
+      case "handOff":
+        // Carry this floor's deploy marks forward so the next floor's warband
+        // marches in on the same spots. Single advance point → uniform capture
+        // across every path (normal/cursed/vault/rare/treasure/lair).
+        onContinueDeeper?.(dungeonId, fx.encounter, playerFormation());
+        break;
+    }
+  };
+
+  const dispatchCeremony = (event: CeremonyEvent) => {
+    const step = ceremonyStep(stageRef.current, event, ceremonyCtxRef.current);
+    stageRef.current = step.stage;
+    setOutroStage(step.stage);
+    for (const fx of step.effects) performCeremony(fx);
+  };
+
+  const continueDeeper = () => {
+    if (!onContinueDeeper) return;
+    playSfx("uiConfirm");
+    setShowResult(false);
+    dispatchCeremony({ kind: "continueDeeper" });
+  };
+
+  // Player tapped chest `index`: play the open, float its loot at the reveal
+  // beat. The single reward chest is index 0; a treasure room fields three.
+  const openFloorChestAt = (index: number) => {
+    playSfx("chestCreak");
+    openOutroChestAt(index, () => {
+      if (!aliveRef.current) return;
+      playSfx("chestOpen");
+      playSfx("coinShower");
+      const contents = isTreasureRoom
+        ? treasureChests?.[index]?.contents
+        : rewards?.chest?.contents;
+      if (contents?.some((e) => e.kind === "item" || e.kind === "unit")) {
+        playSfx("itemReveal");
+      }
+      if (isTreasureRoom) {
+        setTreasureRevealed((prev) => new Set(prev).add(index));
+      } else {
+        setChestRevealed(true);
+      }
+    });
+    if (isTreasureRoom) {
+      treasureOpenedRef.current.add(index);
+      if (treasureOpenedRef.current.size === (treasureChests?.length ?? 3)) {
+        // Last chest opened — let the reveals settle, then to the campfire.
+        window.setTimeout(() => {
+          if (aliveRef.current) dispatchCeremony({ kind: "treasureSettled" });
+        }, 3400);
+      }
+    }
+  };
+
+  const chooseExit = (dir: OutroDir) => {
+    // The arrow's KIND decides what the next floor holds — which is not always
+    // what its omen showed (a rare quarry hides behind another arrow's omen).
+    dispatchCeremony({ kind: "exitChosen", dir, encounter: omens[dir].kind });
+  };
+
+  // The path signs are at hand before the fight is over (and asked for again
+  // once it is, should the line have dropped).
+  useEffect(() => {
+    if (mode === "depths") preloadPathSigns();
+  }, [mode, ui.phase]);
+
+  // While the band rests, the next room is fetched so it is there at once.
+  useEffect(() => {
+    if (ui.phase === "victory" && onContinueDeeper && !isBoss) preloadNextRoom(nextIsBoss);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.phase, isBoss, nextIsBoss, preloadNextRoom]);
+
+  // The campfire crackles while the band rests at it.
+  useEffect(() => {
+    if (outroStage !== "camp" && outroStage !== "choice") return;
+    let timer = 0;
+    const crackle = () => {
+      playSfx("torchCrackle", 0.7 + Math.random() * 0.3);
+      timer = window.setTimeout(crackle, 1400 + Math.random() * 1400);
+    };
+    timer = window.setTimeout(crackle, 500);
+    return () => clearTimeout(timer);
+  }, [outroStage]);
+
+  // Re-read live every render (~6/s on the throttled ui sync) so HP/effects and
+  // the unit's position stay current; clears itself when the unit dies.
+  const inspected = inspectedUid ? inspectUnit(inspectedUid) : null;
+
+  // Whether the reward chest opens ON the arena floor rather than as the result
+  // card's pop-up — true for both the non-boss "continue deeper" chest and the
+  // boss's Dungeon-Cleared chest (full motion, chest present). When true, the
+  // result card hides its own chest so the reward isn't shown twice. Reduced
+  // motion keeps the pop-up (its only reveal).
+  const chestOpenedOnFloor =
+    mode === "depths" &&
+    ui.phase === "victory" &&
+    !prefersReducedMotion() &&
+    !!rewards?.chest &&
+    (isBoss || !!onContinueDeeper);
+
+  // Size the render buffer to the field box's ASPECT (not a fixed 480×720), so
+  // the arena fills it edge-to-edge instead of leaving black letterbox bars.
+  // The renderer re-centers the 480×720 world inside this buffer, and
+  // handleTap/BattleUnitTip invert the same transform. See fieldTransform.
+  //
+  // The buffer is sized in DEVICE pixels, not a fixed 720-tall one. It used to
+  // be fixed, which meant the browser resampled the whole arena by an arbitrary
+  // fractional factor on its way to the screen — survivable for vector art,
+  // fatal for pixel sprites, whose 1px outlines average into grey. Matching
+  // device pixels makes that resample 1:1 and lets blitPixelFrame land sprites
+  // on whole pixels at a whole scale.
+  //
+  // This does NOT change the layout: the on-screen size of a world unit works
+  // out to min(r.width/480, r.height/720) either way. Only resolution moves.
+  //
+  // DPR is floored (integer scales only) and capped at 2: a 3x phone would mean
+  // ~8x the pixels of the old buffer every frame, and the arena is drawn
+  // procedurally, so that cost lands straight on the frame budget.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+    const apply = () => {
+      const r = wrap.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      // Low graphics paints the field at 1x: a quarter of the pixels on most
+      // phones.
+      const dpr = lowGraphics()
+        ? 1
+        : Math.min(2, Math.max(1, Math.floor(window.devicePixelRatio || 1)));
+      const w = Math.max(1, Math.round(r.width * dpr));
+      const h = Math.max(1, Math.round(r.height * dpr));
+      // Assigning canvas.width clears the canvas, so only touch it on a real
+      // change (the rAF loop repaints every frame regardless).
+      if (canvas.width !== w) canvas.width = w;
+      if (canvas.height !== h) canvas.height = h;
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [canvasRef]);
+
+  // Record win/loss + Compendium reveals + rewards once when the match
+  // resolves. The bestiary and rewards read the final field from the meta
+  // layer — the sim never knows. recordedRef makes this exactly-once (the
+  // grant re-renders via save, and StrictMode re-runs effects in dev).
+  useEffect(() => {
+    const outcome =
+      ui.phase === "victory" || ui.phase === "defeat" || ui.phase === "draw"
+        ? ui.phase
+        : null;
+    if (outcome && !recordedRef.current) {
+      recordedRef.current = true;
+      const isEndless = mode === "endless";
+      const survived = isEndless ? wavesSurvived() : 0;
+      if (isEndless) setEndlessWaves(survived);
+      // The battle track ends with the battle: victory/defeat play a one-shot
+      // stinger over its fade-out; a draw just falls silent. The hub theme
+      // returns via App's view effect when the player exits.
+      // A retirement resolves as "defeat" in the sim but is a banked win to the
+      // player — give it the victory fanfare.
+      if (outcome === "victory" || (isEndless && retiredRef.current)) {
+        playStinger("victory");
+      } else if (outcome === "defeat") playStinger("defeat");
+      else setMusicTrack(null);
+      // Endless runs are a survival score, not a win/loss — don't touch the W/L
+      // tally (every run "ends" in a wipe).
+      if (!isEndless) {
+        if (outcome === "victory") recordResult(true);
+        else if (outcome === "defeat") recordResult(false);
+      }
+      const { seen, slain } = enemyLedger();
+      // Grant-then-reveal: rewards are rolled (drop-time seed) and committed
+      // to the save NOW; the overlay's chest ceremony is pure presentation,
+      // so leaving early can't lose anything. The Compendium reveal rides the
+      // grant fold too (not its own write), so a discovery and the gold it
+      // pays land together.
+      const bundle = computeBattleRewards({
+        mode,
+        floor,
+        dungeonId,
+        outcome,
+        unlockedUnits: save.unlockedUnits,
+        chestSeed: generateSeed(),
+        // Rare-spawn quest check: the fielded warband + which enemies died.
+        deck,
+        slain,
+        // Bestiary payouts: the PRE-battle Compendium snapshots + this
+        // battle's sightings (read pre-grant, so first-time flips register).
+        seen,
+        priorBestiary: save.bestiary,
+        priorKills: save.monsterKills,
+        questUnlocks: save.questUnlocks,
+        wavesSurvived: survived,
+        bestWave: endlessBestWave(save),
+        itemLoadouts, // Lucky Coin: gold boost + seeded chest-tier upgrade
+        // Dry-streak insurance: forces the item roll at the threshold. A new
+        // player's chests always hold a piece until they own one.
+        itemPity: firstItemOwed(save) ? ITEM_PITY_THRESHOLD : save.itemPity,
+        encounter, // rich encounters bump the end-chest tier
+        // RNG "hunt for the boss" model: rewards key off the boss-lair flag +
+        // whether the dungeon is already cleared AT THIS TIER, not a per-floor
+        // high-water mark (read pre-grant, so the first boss kill at each tier
+        // reads as uncleared).
+        isBoss,
+        bossCleared: isTierCleared(save, dungeonId, tier),
+        tier,
+      });
+      grantBattleRewards(bundle, {
+        mode,
+        floor,
+        dungeonId,
+        wavesSurvived: survived,
+        deck,
+        // Quest-board progress facts (accepted quests tick in the grant fold).
+        outcome,
+        slain,
+        // Compendium reveals fold here too (see the grant's bestiary branch).
+        seen,
+        tier,
+        // Weekly/monthly cycle indices — the clock is read HERE (the impure
+        // edge) so every fold downstream stays pure and testable.
+        cycles: { week: weekIndexLocal(), month: monthIndexLocal() },
+      });
+      setRewards(bundle);
+      rewardsRef.current = bundle;
+      // Freeze the facts the ceremony branches on, THEN hand the resolution to
+      // the machine: a won lair with a chest opens it ON the arena floor (the
+      // band gathers, the player taps, the loot reveals, and only then does the
+      // "Dungeon Cleared!" card appear). Everything else — a loss, a chestless
+      // replay, reduced motion, an ordinary floor — routes to the result card.
+      // The grant already happened, so leaving mid-cinematic is safe.
+      ceremonyCtxRef.current = {
+        isBoss: mode === "depths" && outcome === "victory" && isBoss,
+        isTreasureRoom,
+        hasChest: !!bundle.chest,
+        reducedMotion: prefersReducedMotion(),
+      };
+      dispatchCeremony({ kind: "resolved" });
+    }
+  }, [
+    ui.phase,
+    recordResult,
+    enemyLedger,
+    grantBattleRewards,
+    wavesSurvived,
+    mode,
+    floor,
+    dungeonId,
+    tier,
+    save,
+  ]);
+
+  // Treasure room: no fight. On mount, grant the 3-chest hoard + record the
+  // clear (grant-then-reveal), then run the on-floor chest cinematic → campfire.
+  useEffect(() => {
+    if (!isTreasureRoom || treasureStartedRef.current) return;
+    treasureStartedRef.current = true;
+    const bundle = computeTreasureRewards({
+      floor,
+      highestClearedFloor: highestClearedFloorOf(save, dungeonId),
+      chestSeed: generateSeed(),
+      unlockedUnits: save.unlockedUnits,
+      itemPity: firstItemOwed(save) ? ITEM_PITY_THRESHOLD : save.itemPity,
+      tier,
+    });
+    setTreasureChests(bundle.chests);
+    // Fold all three chests' contents into ONE grant (+ the floor clear + XP);
+    // the per-chest reveals below are pure theater over the already-granted loot.
+    grantBattleRewards(
+      {
+        gold: 0,
+        xp: bundle.xp,
+        chest: {
+          tier: bundle.chests[0].tier,
+          seed: bundle.chests[0].seed,
+          contents: bundle.chests.flatMap((c) => c.contents),
+        },
+        shards: 0,
+        // A treasure room is mid-run loot, never the boss — it must not mark the
+        // dungeon cleared (completion is the first boss kill only).
+        firstClear: false,
+      },
+      // A treasure room reports mode "depths" + a victory, so it credits the
+      // depths_clears / tier_wins contracts — consistent with the daily board,
+      // which already counts treasure rooms the same way.
+      {
+        mode,
+        floor,
+        dungeonId,
+        deck,
+        outcome: "victory",
+        tier,
+        cycles: { week: weekIndexLocal(), month: monthIndexLocal() },
+      }
+    );
+    playSfx("questSting");
+    setTreasureBanner(true);
+    window.setTimeout(() => {
+      if (aliveRef.current) setTreasureBanner(false);
+    }, 2400);
+    // A treasure room has no fight to win, so the hoard's grant IS its
+    // resolution — hand it to the ceremony machine to open the chest stage.
+    ceremonyCtxRef.current = {
+      isBoss: false,
+      isTreasureRoom: true,
+      hasChest: true,
+      reducedMotion: prefersReducedMotion(),
+    };
+    dispatchCeremony({ kind: "treasureGranted" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A tap inspects a tapped unit (either team); on empty space it dismisses any
+  // tooltip and deploys a reinforcement if a slot is open in the player zone.
+  const handleTap = (clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    // Screen → buffer → world: the buffer is wider than the 480×720 world (the
+    // arena fills the margins), so undo the renderer's centering transform.
+    // Taps in the side margins clamp onto the field edge.
+    const { scale, offsetX, offsetY } = fieldTransform(canvas.width, canvas.height);
+    const bx = ((clientX - rect.left) / rect.width) * canvas.width;
+    const by = ((clientY - rect.top) / rect.height) * canvas.height;
+    const fx = clamp((bx - offsetX) / scale, 0, FIELD_WIDTH);
+    const fy = clamp((by - offsetY) / scale, 0, FIELD_HEIGHT);
+
+    // During the chest beat, a tap on a chest opens it (single reward chest, or
+    // a treasure room's three). Takes priority over inspecting a gathered unit.
+    if (outroStage === "chest") {
+      for (const { index, point, opened } of outroChestPoints()) {
+        if (opened) continue;
+        const dx = Math.abs(fx - point.x);
+        const dy = fy - point.y;
+        if (dx <= 40 && dy >= -64 && dy <= 14) {
+          openFloorChestAt(index);
+          return;
+        }
+      }
+    }
+
+    const hitUid = pickUnitAt({ x: fx, y: fy });
+    if (hitUid) {
+      // Tapping the same unit again closes its tooltip; a different unit switches.
+      setInspectedUid((prev) => (prev === hitUid ? null : hitUid));
+      return;
+    }
+    setInspectedUid(null);
+    if (ui.canDeploy && fy >= PLAYER_ZONE.top) {
+      // Tap ack only — the observer's deploy thud voices the actual placement.
+      playSfx("uiTap");
+      deployAt({ x: fx, y: fy });
+    }
+  };
+
+  // Endless: chime when a new intermission (boon offer) opens.
+  const prevIntermissionWave = useRef<number | null>(null);
+  useEffect(() => {
+    const wave = ui.intermission?.wave ?? null;
+    if (wave != null && wave !== prevIntermissionWave.current) playSfx("boonChime");
+    prevIntermissionWave.current = wave;
+  }, [ui.intermission]);
+
+  // --- the results screen, the same in both looks ---
+  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired });
+  const payout = {
+    mode,
+    dungeonId,
+    tier,
+    // The chest opens ON the arena floor (non-boss continue-deeper AND the
+    // boss's Dungeon-Cleared beat), so the panel leaves its own out. Reduced
+    // motion keeps it (its only reveal).
+    hideChest: chestOpenedOnFloor,
+    // Grant-then-reveal: the save already holds the new XP; the panel animates
+    // the frozen pre-grant snapshot forward with the SAME addXp clamp, so the
+    // preview matches what persisted.
+    xpGains: deck.map((id) => ({
+      defId: id,
+      before: xpAtStart[id] ?? 0,
+      after: addXp(xpAtStart[id] ?? 0, rewards?.xp ?? 0),
+    })),
+    commanderGain: {
+      before: commanderXpAtStart,
+      after: addCommanderXp(commanderXpAtStart, rewards?.xp ?? 0),
+    },
+  };
+  const wonFloor = mode === "depths" && ui.phase === "victory";
+  const ways: WayOn[] =
+    wonFloor && isBoss
+      ? // The boss is down — the dungeon is cleared. One button ends the run;
+        // App returns to the atlas (world map + unlock ceremony).
+        [{ label: "Return Victorious", main: true, go: () => (onDungeonCleared ? onDungeonCleared(dungeonId) : onExit()) }]
+      : wonFloor && onContinueDeeper
+        ? [
+            { label: "Continue Deeper", main: true, go: continueDeeper },
+            { label: "Return to Hub", go: onExit },
+          ]
+        : [{ label: "Return to Hub", main: true, go: onExit }];
+  const wayButton = (way: WayOn) => (
+    <button key={way.label} className={`btn ${way.main ? "btn-gold" : "btn-close-ghost"}`} onClick={way.go}>
+      {way.label}
+    </button>
+  );
+  const buffer = { bufW: canvasRef.current?.width ?? FIELD_WIDTH, bufH: canvasRef.current?.height ?? FIELD_HEIGHT };
+  const Boons = pixel ? WarBoons : BoonPickOverlay;
+  const FloorLoot = pixel ? WarFloorLoot : FloorLootReveal;
+
+  return (
+    <WarScale.Provider value={k}>
+    <div ref={rootRef} className={`screen battle${pixel ? " wide war" : ""}`} style={pixel ? ({ "--u": `${k}px` } as CSSProperties) : undefined}>
+      {/* Counter/timer bar sits ABOVE the field in normal flow so units at the
+          map's top edge are never hidden under it. */}
+      {pixel ? !sides && <WarBar ui={ui} mode={mode} onExit={onExit} /> : <BattleTopBar ui={ui} mode={mode} onExit={onExit} />}
+      <div className="field-wrap" ref={wrapRef}>
+        <canvas
+          ref={canvasRef}
+          width={FIELD_WIDTH}
+          height={FIELD_HEIGHT}
+          className="field-canvas"
+          onClick={(e) => {
+            // Skip the synthetic click a touchscreen fires ~300ms after a tap,
+            // so one tap deploys one unit (not two on the same spot).
+            if (Date.now() - lastTouchRef.current < 600) return;
+            handleTap(e.clientX, e.clientY);
+          }}
+          onTouchStart={(e) => {
+            lastTouchRef.current = Date.now();
+            const t = e.touches[0];
+            if (t) handleTap(t.clientX, t.clientY);
+          }}
+        />
+        {!isTreasureRoom && pixel && (
+          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} onSpeed={setSpeed} onRegroup={regroup} onCastSpell={castCommanderSpell} />
+        )}
+        {!isTreasureRoom && !pixel && (
+          <BattleHud
+            ui={ui}
+            speed={speed}
+            onSpeed={setSpeed}
+            mode={mode}
+            onRegroup={regroup}
+            onCastSpell={castCommanderSpell}
+          />
+        )}
+        {/* Out of the way of what a chest opened early holds. */}
+        {treasureBanner && pixel && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>Treasure Room</WarNews>}
+        {treasureBanner && !pixel && (
+          <div className="treasure-banner" role="status">
+            ✦ Treasure Room ✦
+          </div>
+        )}
+        {outroStage === "choice" &&
+          (nextIsBoss && pixel ? (
+            <WarLair onEnter={() => chooseExit("up")} />
+          ) : nextIsBoss ? (
+            <div className="lair-choice" role="dialog" aria-label="The boss lair">
+              <p className="lair-omen">
+                <GameIcon name="bossSkull" /> The boss&apos;s lair lies just ahead…
+              </p>
+              <button
+                className="btn btn-gold lair-enter"
+                onClick={() => chooseExit("up")}
+              >
+                Enter the Lair
+              </button>
+            </div>
+          ) : (
+            <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
+          ))}
+        {outroStage === "chest" && chestRevealed && rewards?.chest && (
+          <FloorLoot
+            contents={rewards.chest.contents}
+            anchor={{ x: CHEST_POINT.x, y: CHEST_POINT.y - 34 }}
+            {...buffer}
+            onDismiss={() => {
+              setChestRevealed(false);
+              // The lair ends the run ("Dungeon Cleared!"); an ordinary floor
+              // walks on to the campfire. The machine owns which.
+              dispatchCeremony({ kind: "revealDismissed" });
+            }}
+          />
+        )}
+        {isTreasureRoom &&
+          treasureChests &&
+          [...treasureRevealed].map((i) => {
+            const pt = outroChestPoints().find((p) => p.index === i)?.point;
+            if (!pt) return null;
+            return (
+              <FloorLoot
+                key={i}
+                contents={treasureChests[i].contents}
+                anchor={{ x: pt.x, y: pt.y - 34 }}
+                shared
+                {...buffer}
+                onDismiss={() =>
+                  setTreasureRevealed((prev) => {
+                    const n = new Set(prev);
+                    n.delete(i);
+                    return n;
+                  })
+                }
+              />
+            );
+          })}
+        {inspected && pixel && (
+          <WarTip
+            key={inspected.uid}
+            unit={inspected}
+            {...buffer}
+            onClose={() => setInspectedUid(null)}
+          />
+        )}
+        {inspected && !pixel && (
+          <BattleUnitTip
+            unit={inspected}
+            {...buffer}
+            onClose={() => setInspectedUid(null)}
+          />
+        )}
+      </div>
+
+      {pixel && sides && <WarSides ui={ui} mode={mode} sides={sides} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={onExit} />}
+      {!isTreasureRoom && !(pixel && sides) && (pixel ? (
+        <WarTray slim={slim} deck={deck} hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
+      ) : (
+        <CardTray hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
+      ))}
+
+      {/* Endless: the between-wave boon pick. The sim is frozen behind it.
+          The phase guard matters for retirement: the controller stays in its
+          intermission after a retire, but the match has resolved. */}
+      {mode === "endless" && ui.phase === "battle" && ui.intermission && (
+        <Boons
+          wave={ui.intermission.wave}
+          offers={ui.intermission.offers}
+          boonsPicked={ui.boonsPicked}
+          onPick={(i) => { playSfx("boonPick"); pickBoon(i); }}
+          rerollsLeft={ui.rerollsLeft}
+          onReroll={rerollBoons}
+          onSkip={() => { playSfx("boonPick"); skipBoon(); }}
+          atFinalWaveChoice={ui.atFinalWaveChoice}
+          legendarySlotUsed={ui.legendarySlotUsed}
+          mythicSlotUsed={ui.mythicSlotUsed}
+          onFinish={() => {
+            // A completion, not a retirement — the results card reads the
+            // difference off endlessWaves, so nothing else needs flagging.
+            retiredRef.current = true;
+            setRetired(true);
+            finishEndless();
+          }}
+          onRetire={() => {
+            playSfx("retireBank");
+            retiredRef.current = true;
+            setRetired(true);
+            retireEndless();
+          }}
+        />
+      )}
+
+      {showResult && pixel && (
+        <WarResult
+          words={words}
+          boons={mode === "endless" ? ui.boonsPicked : []}
+          rewards={rewards}
+          ways={ways}
+          {...payout}
+        />
+      )}
+      {showResult && !pixel && (
+        <div className="result-overlay">
+          <div
+            className={`result-card ${
+              mode === "endless"
+                ? endlessConquered
+                  ? "victory conquest"
+                  : retired
+                    ? "victory"
+                    : "defeat"
+                : ui.phase
+            }`}
+          >
+            <h2>{words.title}</h2>
+            <p>{words.say.map((s, i) => (typeof s === "number" ? <strong key={i}>{s}</strong> : s))}</p>
+            {mode === "endless" && ui.boonsPicked.length > 0 && (
+              <div className="boon-tally-chips result-boons">
+                {ui.boonsPicked.map((b) => (
+                  <span
+                    key={b.id}
+                    className="boon-chip"
+                    style={{ borderColor: rarityColor(b.rarity) }}
+                  >
+                    {b.name}
+                    {b.count > 1 && <strong> ×{b.count}</strong>}
+                  </span>
+                ))}
+              </div>
+            )}
+            {rewards && <RewardPanel rewards={rewards} floor={floor} {...payout} />}
+            {ways.length > 1 ? <div className="result-actions">{ways.map(wayButton)}</div> : ways.map(wayButton)}
+          </div>
+        </div>
+      )}
+
+      {/* The new-player guides' between-floor cards, and the arrow over every
+          reward chest (components/guide/DelveGuide). Never during a fight. */}
+      <DelveGuide
+        active={mode === "depths"}
+        stage={outroStage}
+        canContinue={
+          showResult &&
+          mode === "depths" &&
+          ui.phase === "victory" &&
+          !isBoss &&
+          onContinueDeeper != null
+        }
+        nextIsBoss={nextIsBoss}
+        omens={omens}
+        chestPoints={outroChestPoints}
+        canvasRef={canvasRef}
+      />
+    </div>
+    </WarScale.Provider>
+  );
+}

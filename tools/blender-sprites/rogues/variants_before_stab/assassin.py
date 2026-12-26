@@ -65,7 +65,7 @@ def attack_assassin(fx, P, C):
 
 VARIANT = dict(
     unit="assassin",
-    top_row=22,                # the current assassin's hood point in se
+    top_row=24,                # (since the family was resized 2026-12-24; the strips in the game were made at it)  # the current assassin's hood point in se
     outline="0d0b12",
     line="0d0b12",
     ramps=dict(
@@ -81,8 +81,9 @@ VARIANT = dict(
         leather=("211911", "3a2718", "5b3f26", "7d5a36"),    # belt: dark brown
         boot=("17141f", "211911", "3a2718", "5b3f26"),
         bracer=("17141f", "211911", "3a2718", "5b3f26"),
-        glove=("211911", "3a2718", "5b3f26", "5b3f26"),
+        glove=("3a2718", "5b3f26", "7d5a36", "7d5a36"),       # a step lighter than the bracer: the fist shows as a fist
         metal=("241f2e", "453f52", "667080", "8d97a6"),      # dark steel fittings, no brass
+        hilt=("453f52", "667080", "8d97a6", "8d97a6"),       # the cross-guards: steel, darker than the blades
     ),
     fx=dict(dim2="1b162f", dim="38195d", outer="704698", mid="c084fc", core="dde3ec"),
     eyes=dict(col="dde3ec", out="c084fc", hot=("dde3ec", "dde3ec"), dim="704698", shape="slant", gap=3),
@@ -95,18 +96,20 @@ VARIANT = dict(
     mantle=dict(drop=0.060, back=0.0, front=0.020, r=(0.212, 0.162), rag=0.0, teeth=1, trim=0.020),
     strap=dict(on=False),
     belt=dict(buckle=0.018, pouch=False),
-    dagger=dict(len=0.240, w=0.017, curve=0.0, guard=0.070, pommel=0.016),
-    # the carry: the hand on the side he faces holds its blade out, point forward and down; the other hangs by the hip.
+    dagger=dict(len=0.232, w=0.017, curve=0.0, guard=0.108, pommel=0.018, up=0.058, guard_h=0.024, guard_reg="hilt"),
+    # the carry: the hand on the side he faces holds its blade out, point forward; the other hangs by the hip. Each blade
+    # stands at a good angle to its forearm ON THE PICTURE (40 degrees and more; walking 30): one that runs straight on from the
+    # arm looks as if it grew out of the fist. scratch/grip/want.sh works them out.
     # (Mirrored between the views on his two sides, as the family does: the hands are never swapped.)
-    carry={0: dict(),
-           45: dict(R=((-0.192, -0.150, 0.452), (-0.22, -0.26, -0.94), 0.7), L=((0.150, -0.215, 0.488), (0.14, -0.84, -0.52), 0.7)),
-           315: dict(R=((-0.150, -0.215, 0.488), (-0.14, -0.84, -0.52), 0.7), L=((0.192, -0.150, 0.452), (0.22, -0.26, -0.94), 0.7)),
-           90: dict(R=((-0.150, -0.140, 0.456), (-0.05, -0.36, -0.93), 0.5), L=((0.130, -0.200, 0.505), (0.05, -0.90, -0.42), 0.5), c_open=0.0),
-           270: dict(L=((0.150, -0.140, 0.456), (0.05, -0.36, -0.93), 0.5), R=((-0.130, -0.200, 0.505), (-0.05, -0.90, -0.42), 0.5), c_open=0.0),
-           135: dict(R=((-0.236, -0.100, 0.440), (-0.26, -0.20, -0.94), 0.7), L=((0.228, -0.130, 0.450), (0.30, -0.30, -0.90), 0.7), c_open=0.0),
-           180: dict(R=((-0.236, -0.085, 0.438), (-0.26, -0.10, -0.96), 0.7), L=((0.236, -0.085, 0.438), (0.26, -0.10, -0.96), 0.7), c_open=0.0),
-           225: dict(R=((-0.228, -0.130, 0.450), (-0.30, -0.30, -0.90), 0.7), L=((0.236, -0.100, 0.440), (0.26, -0.20, -0.94), 0.7), c_open=0.0)},
-    regions=[("scarf", "scarf", 1.2, 0.00, 0.60, True)],
+    carry={0: dict(R=((-0.150, -0.150, 0.462), (-0.59, -0.64, -0.50)), L=((0.150, -0.150, 0.462), (0.59, -0.64, -0.50))),
+           45: dict(R=((-0.192, -0.130, 0.448), (-0.63, -0.29, -0.72)), L=((0.160, -0.190, 0.462), (0.51, -0.85, -0.12))),
+           90: dict(R=((-0.155, -0.100, 0.430), (-0.66, 0.07, -0.75)), L=((0.140, -0.170, 0.470), (0.03, -0.97, 0.24)), c_open=0.0),
+           135: dict(R=((-0.236, -0.100, 0.440), (-0.59, -0.81, 0.07)), L=((0.200, -0.120, 0.446), (-0.51, 0.03, -0.86)), c_open=0.0),
+           180: dict(R=((-0.236, -0.085, 0.438), (-0.92, 0.10, -0.37)), L=((0.236, -0.085, 0.438), (0.92, 0.10, -0.37)), c_open=0.0),
+           225: dict(R=((-0.200, -0.120, 0.446), (0.51, 0.03, -0.86)), L=((0.236, -0.100, 0.440), (0.59, -0.81, 0.07)), c_open=0.0),
+           270: dict(R=((-0.140, -0.170, 0.470), (-0.03, -0.97, 0.24)), L=((0.155, -0.100, 0.430), (0.66, 0.07, -0.75)), c_open=0.0),
+           315: dict(R=((-0.160, -0.190, 0.462), (-0.51, -0.85, -0.12)), L=((0.192, -0.130, 0.448), (0.63, -0.29, -0.72)))},
+    regions=[("scarf", "scarf", 1.2, 0.00, 0.60, True), ("hilt", "hilt", 1.7, -0.30, 0.45, False)],
     extra_parts=parts_assassin,
     ambient=ambient_assassin,
     attack=attack_assassin,

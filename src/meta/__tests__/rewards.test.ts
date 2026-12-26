@@ -23,6 +23,7 @@ import {
   replayGoldFor,
   SHARD_CHEST_DRIP,
   SHARD_REWARDS,
+  STARMETAL_BOSS_CHANCE,
   STARTER_UNIT_IDS,
   TIER_REWARDS,
   UNLOCK_PRICES,
@@ -416,6 +417,34 @@ describe("computeBattleRewards — the reward matrix", () => {
         }).chest === null;
     }
     expect(chestless).toBe(true);
+  });
+
+  it("a dungeon boss carries Starmetal about once in a hundred kills, first or replay", () => {
+    const N = 20000;
+    for (const bossCleared of [false, true]) {
+      let found = 0;
+      for (let seed = 1; seed <= N; seed++) {
+        const r = computeBattleRewards({ ...base, mode: "depths", floor: 5, outcome: "victory", isBoss: true, bossCleared, chestSeed: seed * 7919 });
+        if (r.starmetal !== undefined) {
+          expect(r.starmetal).toBe(1);
+          found++;
+        }
+      }
+      expect(STARMETAL_BOSS_CHANCE).toBe(0.01);
+      expect(found / N).toBeGreaterThan(0.007);
+      expect(found / N).toBeLessThan(0.013);
+    }
+  });
+
+  it("nothing but a beaten boss ever pays Starmetal", () => {
+    for (let seed = 1; seed <= 3000; seed++) {
+      const input = { ...base, floor: 5, chestSeed: seed };
+      for (const r of [
+        computeBattleRewards({ ...input, mode: "depths", outcome: "victory", isBoss: false }),
+        computeBattleRewards({ ...input, mode: "depths", outcome: "defeat", isBoss: true }),
+        computeBattleRewards({ ...input, mode: "solo", outcome: "victory" }),
+      ]) expect(r).not.toHaveProperty("starmetal");
+    }
   });
 
   it("depths defeat and draw both pay the consolation + fractional XP, no chest", () => {

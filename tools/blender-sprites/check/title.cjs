@@ -1,0 +1,2 @@
+// The title, cut from the game's display letters -> loading/out/title.png (then loading/pack.cjs)
+module.exports=async a=>{await a.goto("http://127.0.0.1:5288/tools/blender-sprites/loading/title.html");for(let i=0;i<40&&!(await a.js("!!window.READY"));i++)await a.sleep(200);const u=await a.js("TITLE(32,600).toDataURL()");require("fs").writeFileSync(require("path").join(__dirname,"../loading/out/title.png"),Buffer.from(u.split(",")[1],"base64"));return "ok"};

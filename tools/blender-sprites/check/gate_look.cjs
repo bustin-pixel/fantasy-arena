@@ -1,0 +1,5 @@
+// The loading screen with its bars where you want them, without loading anything. SIZES=390x844x2,... AT=0,0.5,1 NAME
+module.exports=async a=>{const {SIZES="390x844x2",AT="0.1,0.55,1",NAME="gl"}=process.env;const out=[];for(const z of SIZES.split(",")){const [w,h,d]=z.split("x").map(Number);await a.size(w,h,d||1);
+for(const [i,at] of AT.split(",").entries()){await a.goto("http://127.0.0.1:5288/boot/gate.png");await a.js(`(async()=>{document.body.innerHTML='';const m=await import('/src/boot/gate.ts');window.__g=m.openGate();window.__g.progress(${at});const r=performance.now;let t0=r.call(performance);performance.now=()=>r.call(performance)})()`);
+for(let k=0;k<60;k++){const v=+(await a.js("document.querySelector('canvas')?.getAttribute('aria-valuenow')||-1"));if(v>=Math.floor(at*100)-2)break;await a.sleep(100)}await a.sleep(250);await a.shot(`${NAME}_${w}_${i}`);out.push(w+"@"+at)}
+if(process.env.FILM){for(let i=0;i<+process.env.FILM;i++){await a.shot(`${NAME}_${w}_f${i}`);await a.sleep(60)}}}return out.join(" ")};

@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Fantasy Arena — Auto-Battler</title>
+    <!-- Night, until the first picture is here. -->
+    <style>
+      html { background: #07070b; }
+    </style>
+    <!-- The loading screen (src/boot/gate.ts), on every visit. -->
+    <link rel="preload" as="image" href="/boot/gate.png" />
+    <link rel="preload" as="image" href="/boot/parts.png" />
     <!-- High-fantasy display font (Grenze Gotisch) for titles/headings. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,6 +21,6 @@
   </head>
   <body>
     <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/boot/boot.ts"></script>
   </body>
 </html>

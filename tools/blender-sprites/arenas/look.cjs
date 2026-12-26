@@ -1,0 +1,2 @@
+// node look.cjs <out name> <picture>... : pictures side by side, to look at
+const fs=require("fs"),path=require("path"),K=require("../chests/sheet.cjs"),{enc,blank,put}=require("../grubbins/png.cjs"),D=path.join(__dirname,"out");const [as,...l]=process.argv.slice(2),n=l.map(f=>K.decode(path.join(D,f+".png")));const o=blank(n.reduce((a,q)=>a+q.w+6,-6),Math.max(...n.map(q=>q.h)));let x=0;for(const q of n){put(o,q,x,0);x+=q.w+6}fs.writeFileSync(path.join(D,as+".png"),enc(o));

@@ -12,11 +12,10 @@
 // Like the Renderer's swing/position memos, this READS snapshots and never
 // writes them. Nothing here feeds the sim, so determinism is untouched and a
 // headless replay never runs it. Time is the wall clock in seconds — the same
-// clock the procedural sprites already animate on.
+// clock everything else in the renderer animates on.
 // ============================================================================
 
-import type { SpriteMotion } from "@/assets/sprites";
-import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -42,17 +41,17 @@ const FLASH_DOT = 0.45;
 const SPARK_SEC = 0.16;
 const DUST_SEC = 0.5;
 const TOPPLE_SEC = 0.32;
-const TOPPLE_BOUNCE = 0.2;
-/** A fallen body stays down this long, then fades as its corpse decal fades in. */
+/** A fallen body stays down this long, then fades and leaves the floor clear. */
 const DEATH_LINGER = 2.1;
 const DEATH_FADE = 0.4;
+/** How long the pixel death clip takes; a boss is a lot to bring down. */
+const FALL_SEC = 0.6;
+const BIG_FALL_SEC = 1.5;
+const BIG_LINGER = 3.6;
 const DROP_SEC = 0.38;
 const DROP_PX = 64;
-const LAND_SEC = 0.2;
 const POP_SEC = 0.3;
 const POP_PX = 14;
-const CROUCH_SEC = 0.14;
-const STRETCH_SEC = 0.12;
 const SHAKE_SEC = 0.22;
 const SHAKE_KILL = 3.2;
 const SHAKE_CRIT = 1.6;
@@ -77,25 +76,17 @@ interface Track {
   flashPeak: number;
   /** Hit-stop window and the pose it holds (NaN until captured). */
   holdUntil: number;
-  holdAnim: number;
   holdPhase: number;
   /** Wall time first seen dead; -Infinity if it was already dead when first
    *  seen (nothing to replay); null while alive. */
   deadAt: number | null;
   spawnAt: number;
   spawnKind: number;
-  /** attackCooldown at the last tick, the last blow, and the predicted next. */
-  cd: number;
-  strikeAt: number;
-  blowAt: number;
 }
 
 const tracks = new Map<string, Track>();
 let lastTick = -1;
 let lastWall = -Infinity;
-let lastTickWall = -Infinity;
-/** Wall seconds per sim tick, learned — it follows the 1×/2×/3× speed. */
-let tickSec = 0.05;
 /** True for the first frame after a reset: what is on the field is just there. */
 let baseline = true;
 let shakeAt = -Infinity;
@@ -121,7 +112,6 @@ function reset(): void {
   sparks.length = 0;
   dusts.length = 0;
   lastTick = -1;
-  lastTickWall = -Infinity;
   baseline = true;
   shakeAt = -Infinity;
 }
@@ -158,22 +148,15 @@ function newTrack(u: Unit): Track {
     flashAt: -Infinity,
     flashPeak: 0,
     holdUntil: -Infinity,
-    holdAnim: NaN,
     holdPhase: NaN,
     deadAt: u.state === "dead" ? -Infinity : null,
     spawnAt: -Infinity,
     spawnKind: SPAWN_NONE,
-    cd: u.attackCooldown,
-    strikeAt: -Infinity,
-    blowAt: Infinity,
   };
 }
 
 function startHold(t: Track, now: number, hold: number): void {
-  if (now >= t.holdUntil) {
-    t.holdAnim = NaN;
-    t.holdPhase = NaN;
-  }
+  if (now >= t.holdUntil) t.holdPhase = NaN;
   t.holdUntil = Math.max(t.holdUntil, now + hold);
 }
 
@@ -213,27 +196,24 @@ function registerHit(
 
   // Spark on the side that was struck, at chest height.
   sparks.push({ x: u.pos.x - t.kx * 10, y: u.pos.y - 4 - t.ky * 6, at: now });
+  // A boss takes it standing: no slide (and no hop, in unitMotion).
+  if (isFirm(u)) t.kx = t.ky = 0;
   if (kill) addShake(now, SHAKE_KILL);
 }
 
 /**
  * Advance the memo to this snapshot. Call once per frame, before drawing.
+ * `entrances`: monsters that made their own way in were SEEN doing so
+ * (engine/EntranceFx), so they do not drop in on top of that.
  */
-export function observeMotion(snap: BattleSnapshot, now: number): void {
+export function observeMotion(snap: BattleSnapshot, now: number, entrances = false): void {
   // A new match (the tick ran backwards) or a long gap (another screen, a
   // backgrounded tab) restarts the memo, so nothing replays on return.
   if (snap.tick < lastTick || now - lastWall > 1) reset();
   lastWall = now;
 
   const advanced = snap.tick !== lastTick;
-  if (advanced) {
-    if (lastTick >= 0 && Number.isFinite(lastTickWall)) {
-      const sample = (now - lastTickWall) / Math.max(1, snap.tick - lastTick);
-      tickSec = tickSec * 0.8 + Math.max(0.01, Math.min(0.2, sample)) * 0.2;
-    }
-    lastTick = snap.tick;
-    lastTickWall = now;
-  }
+  lastTick = snap.tick;
 
   reduced = prefersReducedMotion();
   const byUid = new Map<string, Unit>();
@@ -246,7 +226,8 @@ export function observeMotion(snap: BattleSnapshot, now: number): void {
       tracks.set(u.uid, t);
       // Units with an entrance of their own (engine/SummonFx: skeletons rising,
       // imps through a rift, ...) arrive that way instead.
-      if (!baseline && u.state !== "dead" && !reduced && !entranceOf(u, snap.phase)) {
+      const seenIn = entrances && u.entered;
+      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.
@@ -275,11 +256,6 @@ export function observeMotion(snap: BattleSnapshot, now: number): void {
         registerHit(u, t, byUid, now, false);
       }
       t.flash = u.hitFlash;
-      // The cooldown re-arms the tick a blow lands; from what is left of it,
-      // predict the next one so the crouch can lead into it.
-      if (u.attackCooldown > t.cd) t.strikeAt = now;
-      t.cd = u.attackCooldown;
-      t.blowAt = now + u.attackCooldown * tickSec;
     }
   }
 
@@ -302,40 +278,29 @@ export function observeMotion(snap: BattleSnapshot, now: number): void {
 
 /** What the Renderer applies to one unit this frame. */
 export interface UnitMotionFrame {
-  sprite: SpriteMotion;
   /** Knockback slide, world px — moves the body AND its shadow. */
   dx: number;
   dy: number;
-  /** Body raised off the ground (already inside `sprite`); for overlays. */
+  /** Body raised off the ground, world px. */
   lift: number;
   /** 0..1 white hit-flash strength. */
   white: number;
   /** Body opacity (a fallen body fading out). */
   alpha: number;
-  /** Fully faded — draw nothing; the corpse decal owns the spot. */
+  /** Fully faded — draw nothing. */
   hidden: boolean;
   dir8: number;
   animPhase: number;
-  /** Held `animTime` during a hit-stop (procedural sprites), else null. */
-  animTime: number | null;
 }
 
 /**
- * Per-unit motion for this frame. `pixel` says whether the unit is drawn from
- * pixel art (vector-only effects are skipped for it); `dir8`/`animPhase` are
- * the Renderer's own values, returned possibly overridden by a hold. A turn is
+ * Per-unit motion for this frame. `dir8`/`animPhase` are the Renderer's own
+ * values, returned possibly overridden by a hold. A turn is
  * an instant flip, as it always was (the paper-flip turn was tried and removed).
  */
-export function unitMotion(
-  u: Unit,
-  dir8: number,
-  animPhase: number,
-  pixel: boolean,
-  now: number
-): UnitMotionFrame {
+export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number): UnitMotionFrame {
   const t = tracks.get(u.uid);
   const out: UnitMotionFrame = {
-    sprite: {},
     dx: 0,
     dy: 0,
     lift: 0,
@@ -344,25 +309,20 @@ export function unitMotion(
     hidden: false,
     dir8,
     animPhase,
-    animTime: null,
   };
   if (!t) return out;
   const dead = u.state === "dead";
 
   // Hit-stop: hold the pose captured on the first frame of the window.
   if (now < t.holdUntil) {
-    if (Number.isNaN(t.holdPhase)) {
-      t.holdPhase = animPhase;
-      t.holdAnim = u.animTime;
-    }
-    out.animPhase = t.holdPhase;
-    out.animTime = t.holdAnim;
+    if (Number.isNaN(t.holdPhase)) t.holdPhase = animPhase;
+    // Killed while still frozen from the blow before: that pose was a step of its
+    // swing, and the same step of its fall is the body on the ground.
+    if (!dead) out.animPhase = t.holdPhase;
   }
 
   // Knockback + hop, both starting once the freeze ends.
   let lift = 0;
-  let sx = 1;
-  let sy = 1;
   const k = now - t.hitAt - t.hold;
   if (k >= 0) {
     let push = 0;
@@ -371,7 +331,7 @@ export function unitMotion(
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !reduced) {
+    if (k < HOP_SEC && !reduced && !isFirm(u)) {
       lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }
@@ -382,69 +342,38 @@ export function unitMotion(
 
   if (dead) {
     const d = t.deadAt === null ? Infinity : now - t.deadAt;
-    if (d >= DEATH_LINGER + DEATH_FADE) out.hidden = true;
-    out.alpha = 1 - clamp01((d - DEATH_LINGER) / DEATH_FADE);
+    const linger = lingerOf(u);
+    if (d >= linger + DEATH_FADE) out.hidden = true;
+    out.alpha = 1 - clamp01((d - linger) / DEATH_FADE);
     const f = d - HOLD_KILL;
-    if (!pixel) {
-      // Topple backward, land, one small bounce.
-      out.sprite.topple = (Math.PI / 2) * clamp01(f / TOPPLE_SEC) ** 2;
-      if (f > TOPPLE_SEC && f < TOPPLE_SEC + TOPPLE_BOUNCE) {
-        lift += 3 * Math.sin((Math.PI * (f - TOPPLE_SEC)) / TOPPLE_BOUNCE);
-      }
-    } else if (f > 0.42 && f < 0.6) {
-      // The pixel death clip does the falling; add the bounce as it lands.
-      lift += 2 * Math.sin((Math.PI * (f - 0.42)) / 0.18);
-    }
+    // The death clip does the falling; add the bounce as it lands.
+    const land = (isBig(u) ? BIG_FALL_SEC : FALL_SEC) * 0.7;
+    if (f > land && f < land + 0.18) lift += 2 * Math.sin((Math.PI * (f - land)) / 0.18);
   } else if (t.spawnKind !== SPAWN_NONE) {
     const s = now - t.spawnAt;
     if (t.spawnKind === SPAWN_DROP) {
       if (s < DROP_SEC) lift += DROP_PX * (1 - (s / DROP_SEC) ** 2);
-      else if (!pixel && s < DROP_SEC + LAND_SEC) {
-        const q = 1 - (s - DROP_SEC) / LAND_SEC;
-        sy *= 1 - 0.14 * q;
-        sx *= 1 + 0.1 * q;
-      }
     } else if (s < POP_SEC) {
       lift += POP_PX * Math.sin((Math.PI * s) / POP_SEC);
     }
-    if (s > DROP_SEC + LAND_SEC) t.spawnKind = SPAWN_NONE;
-  }
-
-  // Crouch into each blow, stretch out of it (vector art only).
-  if (!pixel && !dead && u.animState === "attacking") {
-    const dn = t.blowAt - now;
-    if (dn > 0 && dn < CROUCH_SEC) {
-      const q = ease(1 - dn / CROUCH_SEC);
-      sy *= 1 - 0.07 * q;
-      sx *= 1 + 0.05 * q;
-    }
-    const du = now - t.strikeAt;
-    if (du >= 0 && du < STRETCH_SEC) {
-      const q = 1 - du / STRETCH_SEC;
-      sy *= 1 + 0.05 * q;
-      sx *= 1 - 0.03 * q;
-    }
+    if (s > DROP_SEC) t.spawnKind = SPAWN_NONE;
   }
 
   out.lift = lift;
-  if (lift !== 0) out.sprite.lift = lift;
-  if (sx !== 1) out.sprite.sx = sx;
-  if (sy !== 1) out.sprite.sy = sy;
   return out;
 }
 
-/** Corpse decal for a dead unit: fades in as the fallen body fades out, and
- *  sits where the killing blow pushed the body. */
-export function corpseMotion(u: Unit, now: number): { alpha: number; dx: number; dy: number } {
+const isBig = (u: Unit): boolean => (getUnitDef(u.defId).battleScale ?? 1) > 1;
+const isFirm = (u: Unit): boolean => getUnitDef(u.defId).immovable === true;
+const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
+
+/** How far through its fall a dead unit is, 0..1. On the wall clock and not the
+ *  sim's `deathFade`: the sim stops on the killing blow that ends a fight, and
+ *  whoever took it (the boss, always) would stand there dead on his feet. */
+export function fallPhase(u: Unit, now: number): number {
   const t = tracks.get(u.uid);
-  if (!t || t.deadAt === null) return { alpha: 1, dx: 0, dy: 0 };
-  const d = now - t.deadAt;
-  const push = t.kill ? KNOCK_KILL_PX : 0;
-  return {
-    alpha: clamp01((d - DEATH_LINGER) / DEATH_FADE),
-    dx: t.kx * push,
-    dy: t.ky * push,
-  };
+  if (!t || t.deadAt === null) return clamp01(u.deathFade);
+  return clamp01((now - t.deadAt - HOLD_KILL) / (isBig(u) ? BIG_FALL_SEC : FALL_SEC));
 }
 
 /** Screen-shake offset in world px (zero almost always). */

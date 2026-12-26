@@ -55,3 +55,31 @@ Three directions were shown:
 - Gate: typecheck + build + 518 tests all green. **Live Pixi render NOT
   self-verified** — the in-app Browser pane refuses to load this project's Pixi
   scenes (documented), so the render was confirmed by the user on their dev server.
+
+## Round 2 — pixel art with a smith (3 screens, 2026-12-24)
+
+Whole-screen mockups in the Black Keep look, built in Blender like the unit
+sprites. Each came with its own new smith at work. Harness:
+`public/mockups/forge.html` (gitignored; `node build.cjs` in
+`tools/blender-sprites/forge/` makes it again).
+
+| # | Screen | Signature bits |
+|---|--------|----------------|
+| **1** | **The Smithy (CHOSEN & BUILT)** | bald, ash-bearded dwarf at an anvil, brick hearth, barrel of swords, gear in a framed grid |
+| 2 | The Foundry | masked giant with a sledge, a ladle pouring metal under three racks of moulds |
+| 3 | The Furnace | living iron golem with a fire in its belly, three lockers side by side |
+
+Changes asked for before building: the beard braids end above the anvil; the
+swords stand in the barrel's water; the candles and the lantern flicker.
+
+Built as `src/components/forge/`, shown when Pixel sprites is on. The room was
+built out left, right and above (`wide.py`) so it fills any window, and the eight
+dungeon relics were drawn as pixel items (`relics.py`) for the racks.
+
+Changes asked for after the build: only the flames flicker, never the light on the
+walls; the hammer swings from behind his head, over the shoulder, straight down.
+
+Then (2026-12-25): longer forging by quality (4.6 / 7 / 10 s), no hammering unless
+there is an order, a smooth carry from the last blow to his resting pose, and
+scenes for a failed forge, a broken copy and Starmetal melting in. Rules in
+NOTES §11.

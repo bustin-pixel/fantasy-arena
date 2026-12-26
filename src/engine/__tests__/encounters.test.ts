@@ -69,7 +69,7 @@ function simulate(
     wc.step(s);
     if (s.waveBanner && s.waveBanner !== lastBanner) banners.push(s.waveBanner.kind);
     lastBanner = s.waveBanner;
-    if (s.units.length > before) spawns.push(s.units[s.units.length - 1].defId);
+    for (const u of s.units.slice(before)) spawns.push(u.defId);
     for (const u of s.units) if (u.team === "enemy") u.state = "dead";
     guard++;
   }

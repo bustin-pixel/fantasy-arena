@@ -3,13 +3,15 @@
 // short re-cloak countdown (onBeforeAttack), melts back into stealth when that
 // countdown lapses (onTick), and Shadow Steps to interrupt a nearby cast
 // (onReactTick — the pre-idle reactive slot). Its `shadow_step` ability slot is a
-// passive (reactive, no active cast), so the cast pipeline leaves it alone.
+// passive (reactive, no active cast), so the cast pipeline leaves it alone. Dodges
+// half of all hits (Slippery, kits/slippery.ts).
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
+import { rollDodge } from "./slippery";
 
 // Shadow Step is a reactive interrupt: a large reaction radius so it polices casts
 // across most of the board, a short interrupting stun, light damage (its value is
@@ -97,6 +99,11 @@ export const tricksterKit: UnitKit = {
   // countdown, so it slips back into stealth a beat after it stops swinging.
   onBeforeAttack(unit) {
     reveal(unit);
+  },
+
+  // Slippery: half of all incoming hits miss (shared by the rogue family).
+  onWouldTakeDamage(unit, _amount, _source, ctx) {
+    return rollDodge(unit, ctx);
   },
 
   // Pre-idle reactive slot: Shadow Step interrupts a nearby cast even when the

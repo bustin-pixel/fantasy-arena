@@ -11,6 +11,23 @@
 [build.environment]
   NODE_VERSION = "20"
 
+# The pictures stay in the browser: without this it asks after every one of them
+# again on every visit (/boot is the loading screen itself). The first-boot loading (src/boot) brings changed ones up
+# to date itself; any it doesn't cover are looked at again after a day, behind
+# the player's back.
+[[headers]]
+  for = "/sprites/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/boot/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/arenas/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+
 # Single-page-app fallback: serve index.html for any unknown path so deep
 # links never 404. (Harmless here since the game is a single screen.)
 [[redirects]]

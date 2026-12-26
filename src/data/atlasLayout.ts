@@ -6,14 +6,12 @@
 //   • WHERE nodes sit — hand-authored points for the 9-dungeon world trail
 //     (authored once; a new dungeon only needs one more point) and a
 //     procedural serpentine for every dungeon's floor trail (zero authoring).
-//   • HOW the trail bends — centripetal Catmull-Rom through the points,
-//     emitted as SVG cubic path strings, with per-segment sub-paths so the
-//     unlock ceremony can stroke-draw ONE segment and slide the marker along
-//     it via getPointAtLength.
+//   • HOW the trail bends — centripetal Catmull-Rom through the points, sampled
+//     per segment, so the unlock ceremony can draw ONE segment and walk it.
 //
 // All positions are normalized 0..1 (x across, y down; 0 = top). The atlas
-// component scales them into its viewBox and positions the DOM node buttons
-// from the SAME numbers, so the SVG curve and the clickable nodes can't drift.
+// positions its buttons from the SAME numbers it paints the trail with, so the
+// two can't drift.
 // ============================================================================
 
 import type { Vec2 } from "@/types";
@@ -28,10 +26,6 @@ import {
 // ---------------------------------------------------------------------------
 // World trail — authored points + edges derived from the gate chain.
 // ---------------------------------------------------------------------------
-
-/** Aspect of the world map box: height ÷ width. The 9-node serpentine wants
- *  roughly 1.7 screens of parchment on a phone; the atlas scrolls it. */
-export const WORLD_ASPECT = 1.7;
 
 /** Normalized (0..1) positions, authored bottom-to-top: the Depths (the
  *  entrance) at the bottom edge, the trunk winding upward, and the endgame
@@ -96,11 +90,7 @@ export function worldTrailPlan(): { trunk: string[]; branches: string[][] } {
 // Floor trails — procedural serpentine, deterministic per dungeon.
 // ---------------------------------------------------------------------------
 
-/** Aspect of a floor map box (5-ish nodes fit one phone screen). */
-export const FLOOR_ASPECT = 1.25;
-
-/** Tiny deterministic string hash → 0..1 (per-dungeon trail jitter; also the
- *  one hashing convention for the biome layer's scatter — see atlasBiomes). */
+/** Tiny deterministic string hash → 0..1 (per-dungeon trail jitter). */
 export function hash01(s: string): number {
   let h = 5381;
   for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
@@ -130,10 +120,8 @@ export function floorTrailPoints(dungeonId: string, count: number): Vec2[] {
 }
 
 // ---------------------------------------------------------------------------
-// Curve builder — centripetal Catmull-Rom → SVG cubic path.
+// Curve builder — centripetal Catmull-Rom.
 // ---------------------------------------------------------------------------
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
 
 /** One cubic bezier segment p1→p2 whose control points come from the
  *  centripetal Catmull-Rom through (p0, p1, p2, p3). Centripetal (alpha 0.5)
@@ -180,34 +168,24 @@ function crSegment(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2): [Vec2, Vec2] {
   return [c1, c2];
 }
 
-export interface TrailPath {
-  /** The whole trail as one SVG path `d`. */
-  d: string;
-  /** Per-segment sub-paths (segments[i] = points[i] → points[i+1]) built from
-   *  the SAME control points as `d`, so a segment overlays the trail exactly —
-   *  the unlock draw-in strokes one of these, and the marker slide samples it
-   *  with getPointAtLength. */
-  segments: string[];
-}
-
-/** Smooth trail through `points` (already in viewBox units). */
-export function trailPath(points: Vec2[]): TrailPath {
-  if (points.length < 2) return { d: "", segments: [] };
-  const segments: string[] = [];
-  let d = `M ${round2(points[0].x)} ${round2(points[0].y)}`;
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i];
+/** A smooth trail through `points` as points a pixel or so apart, one list per
+ *  segment: what walks the trail, or paints steps along it. */
+export function trailSamples(points: Vec2[]): Vec2[][] {
+  return points.slice(1).map((p2, i) => {
     const p1 = points[i];
-    const p2 = points[i + 1];
-    const p3 = points[i + 2] ?? points[i + 1];
-    const [c1, c2] = crSegment(p0, p1, p2, p3);
-    const curve = `C ${round2(c1.x)} ${round2(c1.y)}, ${round2(c2.x)} ${round2(
-      c2.y
-    )}, ${round2(p2.x)} ${round2(p2.y)}`;
-    d += ` ${curve}`;
-    segments.push(`M ${round2(p1.x)} ${round2(p1.y)} ${curve}`);
-  }
-  return { d, segments };
+    const [c1, c2] = crSegment(points[i - 1] ?? p1, p1, p2, points[i + 2] ?? p2);
+    const n = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y)));
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const t = k / n;
+      const u = 1 - t;
+      const at = (a: number, b: number, c: number, d: number) =>
+        u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+      return {
+        x: at(p1.x, c1.x, c2.x, p2.x),
+        y: at(p1.y, c1.y, c2.y, p2.y),
+      };
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -219,7 +197,7 @@ export type NodeState = "completed" | "current" | "locked";
 export interface TrailNode {
   /** dungeonId on the world trail; `${dungeonId}:${floor}` on a floor trail. */
   id: string;
-  /** Normalized 0..1 position (shared by the SVG curve and the DOM button). */
+  /** Normalized 0..1 position (shared by the trail and the button). */
   x: number;
   y: number;
   state: NodeState;

@@ -5,7 +5,7 @@
 // drops (acquisition numbers live in meta/economy.ts — power lives HERE).
 //
 // Model: an item is a (line, quality, star) triple packed into an ItemKey
-// string "lineId:quality:star". A LINE keeps its name/icon across all three
+// string "lineId:quality:star". A LINE keeps its name and look across all three
 // qualities (rare → epic → legendary, palette-swapped); stars run 1–3 within
 // a quality. Two identical items merge into +1 star; two 3★ merge into the
 // next quality at 1★; legendary 3★ is the cap (see meta/inventory.ts).
@@ -34,34 +34,6 @@ export const ITEM_QUALITIES: readonly ItemQuality[] = [
 export const MAX_STARS = 3;
 export const ITEM_SLOTS: readonly ItemSlot[] = ["weapon", "armor", "trinket"];
 
-/** Procedural icon shapes drawn by components/ItemIcon. */
-export type ItemIconKind =
-  | "sword"
-  | "axe"
-  | "spear"
-  | "jagged"
-  | "daggers"
-  | "saber"
-  | "scythe"
-  | "hammer"
-  | "plate"
-  | "shield"
-  | "cloak"
-  | "core"
-  | "shroud"
-  | "pelt"
-  | "bark"
-  | "flame"
-  | "snowflake"
-  | "fang"
-  | "ring"
-  | "hourglass"
-  | "idol"
-  | "sigil"
-  | "coin"
-  | "rune"
-  | "eclipse";
-
 export interface ItemLineDef {
   id: string;
   name: string;
@@ -71,9 +43,7 @@ export interface ItemLineDef {
   dungeonId?: string;
   /** One-line flavor for the Bag / detail panel. */
   desc: string;
-  icon: ItemIconKind;
-  /** Accent color for the icon's identifying detail (quality drives the rest
-   *  of the palette). */
+  /** Accent color of its identifying detail (quality drives the rest). */
   color: string;
   /** This line's modifiers at (qualityIndex 0–2, starIndex 0–2). Partial —
    *  resolveItemMods merges it onto identityItemMods(). */
@@ -263,7 +233,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Soldier's Blade",
     slot: "weapon",
     desc: "A dependable arena standard — it ends fights that are already ending.",
-    icon: "sword",
     color: "#cbd5e1",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -276,7 +245,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Bloodletter Axe",
     slot: "weapon",
     desc: "Its edge drinks — a wound for the foe is a meal for the wielder.",
-    icon: "axe",
     color: "#ef4444",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -289,7 +257,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Stormpiercer",
     slot: "weapon",
     desc: "A spear that remembers the lightning it was quenched in.",
-    icon: "spear",
     color: "#38bdf8",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -308,7 +275,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Hexblade",
     slot: "weapon",
     desc: "Forged to cut the word out of a caster's mouth.",
-    icon: "jagged",
     color: "#a855f7",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -327,7 +293,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Twinfang Daggers",
     slot: "weapon",
     desc: "Two blades, one intent — the second bite lands before the first is felt.",
-    icon: "daggers",
     color: "#f97316",
     mods: (q, s) => ({
       ...dmgOf(TWINFANG_PCT)(q, s),
@@ -342,7 +307,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Windlash Saber",
     slot: "weapon",
     desc: "It weighs nothing and arrives early.",
-    icon: "saber",
     color: "#5eead4",
     mods: (q, s) => ({
       atkDelayMult: asDelay(WINDLASH_AS_PCT, q, s),
@@ -367,7 +331,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "weapon",
     dungeonId: "bonefields",
     desc: "It murmurs the names of the fallen — and grows kinder to its bearer with each.",
-    icon: "scythe",
     color: "#86efac",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -381,7 +344,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "weapon",
     dungeonId: "deep_forge",
     desc: "Every fifth blow lands like the anvil strike that made it.",
-    icon: "hammer",
     color: "#fbbf24",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -395,7 +357,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "weapon",
     dungeonId: "rogues_den",
     desc: "Guild arithmetic: every kill pays the next one forward.",
-    icon: "daggers",
     color: "#e8b04b",
     mods: (q, s) => ({
       ...dmgOf(PRIMARY_PCT)(q, s),
@@ -419,7 +380,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Squire's Plate",
     slot: "armor",
     desc: "Honest steel. Strike it and learn why.",
-    icon: "plate",
     color: "#cbd5e1",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -432,7 +392,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Bulwark Shield",
     slot: "armor",
     desc: "A wall that walks.",
-    icon: "shield",
     color: "#94a3b8",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -445,7 +404,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Wanderer's Cloak",
     slot: "armor",
     desc: "Roads shorten under it.",
-    icon: "cloak",
     color: "#34d399",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -460,7 +418,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Golem Core",
     slot: "armor",
     desc: "A heart of stone lends you its first heartbeat.",
-    icon: "core",
     color: "#f59e0b",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -479,7 +436,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Phasecloak",
     slot: "armor",
     desc: "When the blow that should end you falls, you are briefly somewhere else.",
-    icon: "shroud",
     color: "#818cf8",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -500,7 +456,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "armor",
     dungeonId: "wilds",
     desc: "The pack fights harder around whoever wears the alpha's mantle.",
-    icon: "pelt",
     color: "#d6a75c",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -520,7 +475,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "armor",
     dungeonId: "overgrowth",
     desc: "Living wood — cut it and it simply grows back.",
-    icon: "bark",
     color: "#4ade80",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
@@ -539,7 +493,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Ember Charm",
     slot: "trinket",
     desc: "A coal that never went out. It wants everything else to burn too.",
-    icon: "flame",
     color: "#fb923c",
     mods: (q, s) => ({
       effects: [
@@ -570,7 +523,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Frostbite Locket",
     slot: "trinket",
     desc: "Winter, kept small and furious.",
-    icon: "snowflake",
     color: "#7dd3fc",
     mods: (q, s) => ({
       effects: [
@@ -599,7 +551,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Venom Fang",
     slot: "trinket",
     desc: "One bite is never one bite.",
-    icon: "fang",
     color: "#4ade80",
     mods: (q, s) => ({
       effects: [
@@ -633,7 +584,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Quicksilver Band",
     slot: "trinket",
     desc: "The hand wearing it finishes thoughts the mind hasn't had yet.",
-    icon: "ring",
     color: "#e2e8f0",
     mods: (q, s) => ({
       atkDelayMult: asDelay(QUICKSILVER_AS_PCT, q, s),
@@ -655,7 +605,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Chrono Amulet",
     slot: "trinket",
     desc: "It doesn't make you faster. It makes 'soon' arrive sooner.",
-    icon: "hourglass",
     color: "#c084fc",
     mods: (q, s) => ({
       cooldownMult: 1 - CHRONO_CDR_PCT[q][s] / 100,
@@ -669,7 +618,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Giant Slayer Idol",
     slot: "trinket",
     desc: "Carved by something small that won.",
-    icon: "idol",
     color: "#f87171",
     mods: (q, s) => ({ giantSlayerPct: SLAYER_FRAC[q][s] }),
   },
@@ -678,7 +626,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Summoner's Sigil",
     slot: "trinket",
     desc: "Whatever you call forth arrives better fed.",
-    icon: "sigil",
     color: "#a78bfa",
     mods: (q, s) => ({ summonStatPct: SLAYER_FRAC[q][s] }),
   },
@@ -687,7 +634,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     name: "Lucky Coin",
     slot: "trinket",
     desc: "It always lands edge-up, pointing at money.",
-    icon: "coin",
     color: "#fde047",
     // Meta-only: read by meta/rewards via luckyCoinBonus, never enters combat.
     mods: () => ({}),
@@ -699,7 +645,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "trinket",
     dungeonId: "sealed_vault",
     desc: "Vault-script that argues with incoming spells — and wins.",
-    icon: "rune",
     color: "#60a5fa",
     mods: (q, s) => ({
       magicTakenMult: 1 - RUNEWARD_PCT[q][s] / 100,
@@ -723,7 +668,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "trinket",
     dungeonId: "eclipse_spire",
     desc: "Every fourth strike falls under a black sun.",
-    icon: "eclipse",
     color: "#facc15",
     mods: (q, s) => ({
       effects: [
@@ -742,7 +686,6 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     slot: "trinket",
     dungeonId: "fallen_cathedral",
     desc: "Tarnished and tilted, it still keeps one last sanctuary lit.",
-    icon: "ring",
     color: "#ffd76a",
     // A Sanctuary bubble of its own: an absorb shield at deploy; the legendary
     // halo relights it every 14s instead of granting it once.

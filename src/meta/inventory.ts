@@ -27,6 +27,8 @@ export interface InventorySlice {
   loadouts: ItemLoadouts;
   gold: number;
   soulShards: number;
+  /** Lumps of Starmetal held (meta/blacksmith). Optional like `guides` below. */
+  starmetal?: number;
   /** The new-player guides' free first forge: the key whose next merge costs
    *  nothing (meta/guides). Optional so plain slices and tests need not carry
    *  it; PlayerSave does. */

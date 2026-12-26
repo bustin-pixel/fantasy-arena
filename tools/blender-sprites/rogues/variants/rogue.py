@@ -97,8 +97,10 @@ VARIANT = dict(
     strap=dict(on=True, slope=-0.55, z=0.612, w=0.034),      # across the chest: from his right shoulder to his left hip
     belt=dict(buckle=0.024, pouch=True),
     boots=dict(cuff=0.030),
-    # daggers: len = blade length, w = half width, curve = how far the point sweeps back, guard = the cross-guard's length.
-    dagger=dict(len=0.205, w=0.024, curve=0.014, guard=0.100, pommel=0.021, grip=0.045),
+    # daggers: len = blade length, w = half width, curve = how far the point sweeps back, guard = the cross-guard's length;
+    # up = where the blade starts above the fist's centre (the guard sits there: clear of the hand, so that the hand is seen to close
+    # round a grip), guard_h = how thick the guard is, guard_reg = its shading region ("metal").
+    dagger=dict(len=0.205, w=0.024, curve=0.014, guard=0.112, pommel=0.022, grip=0.045, up=0.054, guard_h=0.028),
     dagger_l=dict(),           # what differs in the LEFT hand's dagger (it stays in the left hand in all eight views)
     carry=dict(),              # per view angle: dict(R=(G, A, show), L=(G, A, show)) -- overrides rogue.py's CARRY
     # the stab, per view angle (or "*" for every view): dict(cock_r=, cock_l=, land_r=, land_l=) -- each (grip, blade

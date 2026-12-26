@@ -57,4 +57,25 @@ describe("Necromancer — Terrify (fear cast)", () => {
     for (let i = 0; i < 30; i++) stepSimulation(s); // past the 1.2s terrify cast
     expect(foe.effects.some((e) => e.type === "fear")).toBe(true);
   });
+
+  it("does not scare a boss, and does not waste the cast on him alone", () => {
+    const s = battleState(3);
+    const necro = place(s, "necromancer", "player", 240, 600);
+    const boss = makeDummy(place(s, "dire_alpha", "enemy", 240, 480));
+    necro.curseCooldown = 9999;
+    for (let i = 0; i < 40; i++) {
+      stepSimulation(s);
+      expect(necro.castTicks).toBe(0);
+      expect(boss.effects.some((e) => e.type === "fear")).toBe(false);
+    }
+    // With a lackey in reach too he wails: the lackey runs, the boss does not.
+    const lackey = makeDummy(place(s, "skeleton", "enemy", 280, 480));
+    let ran = false;
+    for (let i = 0; i < 40; i++) {
+      stepSimulation(s);
+      ran ||= lackey.effects.some((e) => e.type === "fear");
+      expect(boss.effects.some((e) => e.type === "fear")).toBe(false);
+    }
+    expect(ran).toBe(true);
+  });
 });

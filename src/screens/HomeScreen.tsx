@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useGameState } from "@/state/GameStateContext";
-import { ProfilePlate } from "@/components/ProfilePlate";
-import { ProfileSheet } from "@/components/ProfileSheet";
-import { CommanderSheet } from "@/components/CommanderSheet";
 import { titleLabel } from "@/meta/bestiaryRewards";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import { playSfx } from "@/audio/sfx";
 import { useHomeStatus } from "@/screens/useHomeStatus";
-import { HIT, useShellFrame, type HotKey } from "@/components/gatehouse/layout";
-import { setGatehouseHot } from "@/components/gatehouse/hot";
+import { KeepCommander } from "@/components/keep/KeepCommander";
+import { KeepHome, type HotKey } from "@/components/keep/KeepHome";
+import { KeepProfile } from "@/components/keep/KeepProfile";
 
 interface Props {
   onBattle: (mode: BattleMode, floor?: number, dungeonId?: string) => void;
@@ -20,9 +18,12 @@ interface Props {
   onOpenQuests: () => void;
   /** Open the Dungeon Atlas (rendered by AppShell as an overlay). */
   onOpenAtlas: () => void;
+  /** Open Settings. */
+  onOpenSettings: () => void;
 }
 
 const NEED_WARBAND = "Build a warband first: swipe to Collection";
+const NO_WARBAND_HINT = "← Swipe to Collection to build your warband";
 const TOAST_MS = 2200;
 
 interface Spot {
@@ -36,9 +37,8 @@ interface Spot {
 /**
  * The Gatehouse — Home as a place. Tap the gate to descend (the Dungeon
  * Atlas), the red banner for an Arena battle, the board for quests; Grubbins'
- * stall, the forge and the Endless pit stand on the floor. The art is drawn in
- * AppShell's hall (gatehouse/GatehouseScene); this screen lays invisible
- * buttons over it, plus the title and the profile plate with the Commander.
+ * stall, the forge and the Endless pit stand on the floor. KeepHome draws it;
+ * this screen decides what each place does, and when it can't be used.
  */
 export function HomeScreen({
   onBattle,
@@ -46,6 +46,7 @@ export function HomeScreen({
   onOpenShop,
   onOpenQuests,
   onOpenAtlas,
+  onOpenSettings,
 }: Props) {
   const { save } = useGameState();
   const st = useHomeStatus();
@@ -53,13 +54,10 @@ export function HomeScreen({
   const [showCommander, setShowCommander] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const frame = useShellFrame(rootRef);
 
   useEffect(
     () => () => {
       if (toastTimer.current !== null) clearTimeout(toastTimer.current);
-      setGatehouseHot(null);
     },
     []
   );
@@ -133,7 +131,6 @@ export function HomeScreen({
   ];
 
   const tap = (spot: Spot) => {
-    setGatehouseHot(null);
     if (spot.blocked) {
       playSfx("uiDeny");
       say(spot.blocked);
@@ -142,76 +139,45 @@ export function HomeScreen({
     spot.go();
   };
 
-  // Light the prop under the pointer (mouse hover, or a finger while pressed).
-  const enter = (k: HotKey) => () => setGatehouseHot(k);
-  const leave = () => setGatehouseHot(null);
+  const openProfile = () => {
+    playSfx("uiOpen");
+    setEditingProfile(true);
+  };
+  const openCommander = () => {
+    playSfx("uiOpen");
+    setShowCommander(true);
+  };
+  const sheets = (
+    <>
+      {editingProfile && <KeepProfile onClose={() => setEditingProfile(false)} />}
+      {showCommander && <KeepCommander onClose={() => setShowCommander(false)} />}
+    </>
+  );
 
+  const alerts: Partial<Record<HotKey, string>> = {
+    quests: st.questAlert ? "!" : undefined,
+    shop: st.newStock ? "!" : undefined,
+    forge: st.forgeable > 0 ? String(st.forgeable) : undefined,
+  };
+  const title = titleLabel(save.title);
   return (
-    <div className="screen gatehouse" ref={rootRef}>
-      <h1 className="title gatehouse-title">Fantasy Arena</h1>
-
-      <ProfilePlate
-        compact
+    <>
+      <KeepHome
+        places={spots.map((s) => ({ key: s.key, label: s.label, blocked: !!s.blocked, alert: alerts[s.key], go: () => tap(s) }))}
         name={save.username}
         avatarId={save.avatarId}
         wins={save.wins}
-        losses={save.losses}
-        title={titleLabel(save.title)}
-        onEdit={() => {
-          playSfx("uiOpen");
-          setEditingProfile(true);
-        }}
-        commander={{
-          level: st.commanderLevel,
-          freePoints: st.freePoints,
-          onOpen: () => {
-            playSfx("uiOpen");
-            setShowCommander(true);
-          },
-        }}
+        plateLabel={`${save.username}${title ? `, ${title}` : ""}: ${save.wins} wins, ${save.losses} losses. Edit profile`}
+        commander={{ level: st.commanderLevel, freePoints: st.freePoints }}
+        gold={save.gold}
+        shards={save.soulShards}
+        endless={{ open: st.endlessUnlocked, best: st.bestWave }}
+        notice={toast ?? (st.ready ? "" : NO_WARBAND_HINT)}
+        onProfile={openProfile}
+        onCommander={openCommander}
+        onSettings={onOpenSettings}
       />
-
-      {!st.ready && (
-        <p className="gatehouse-hint">← Swipe to Collection to build your warband</p>
-      )}
-
-      {/* Invisible buttons over the art in the hall (same mapping). */}
-      <div className="gatehouse-hits">
-        {frame &&
-          spots.map((spot) => {
-            const [x, y, w, h] = HIT[spot.key];
-            return (
-              <button
-                key={spot.key}
-                type="button"
-                className={`gatehouse-hit ${spot.key}`}
-                aria-label={spot.label}
-                aria-disabled={spot.blocked ? true : undefined}
-                style={{
-                  left: frame.ox + x * frame.s,
-                  top: frame.oy + y * frame.s,
-                  width: w * frame.s,
-                  height: h * frame.s,
-                }}
-                onPointerEnter={enter(spot.key)}
-                onPointerLeave={leave}
-                onPointerCancel={leave}
-                onFocus={(e) => {
-                  if (e.currentTarget.matches(":focus-visible")) setGatehouseHot(spot.key);
-                }}
-                onBlur={() => setGatehouseHot(null)}
-                onClick={() => tap(spot)}
-              />
-            );
-          })}
-      </div>
-
-      <div className={`gatehouse-toast${toast ? " show" : ""}`} role="status" aria-live="polite">
-        {toast}
-      </div>
-
-      {editingProfile && <ProfileSheet onClose={() => setEditingProfile(false)} />}
-      {showCommander && <CommanderSheet onClose={() => setShowCommander(false)} />}
-    </div>
+      {sheets}
+    </>
   );
 }

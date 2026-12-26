@@ -5,8 +5,9 @@
 // from (seed, floor) and feeds them onto the field.
 //
 // Two shapes:
-//  • Normal floors — a flat queue that TRICKLES in from the top edge whenever the
-//    enemy side has room, so the simultaneous count stays bounded.
+//  • Normal floors — a flat queue that TRICKLES in whenever the enemy side has
+//    room, so the simultaneous count stays bounded. How each one comes in (gate,
+//    out of the ground, ...) is engine/Arrivals; one on its way counts as here.
 //  • Boss floors — a phased CLIMAX: the fodder pool pours in (bounded by the enemy
 //    cap) and must be fully CLEARED (no enemies left alive) before anything else;
 //    then the rare quest catalyst (if it rolled) enters alone; then the boss. The
@@ -24,6 +25,7 @@ import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import type { SimState } from "./CombatSystem";
+import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
@@ -47,10 +49,6 @@ import {
   type EncounterKind,
 } from "@/data/encounters";
 import type { TierId } from "@/data/tiers";
-
-/** Spawn y — nudged to the top edge so monsters visibly creep in from
- *  off-screen (movement clamps them fully on-field on their first step). */
-const SPAWN_Y = 18;
 
 /** Spend `budget` on a cost-weighted monster pool (cheap fodder dominates). Pure
  *  + deterministic in `rng`'s call order — shared by the WaveController's floor
@@ -120,6 +118,8 @@ export class WaveController {
   private telegraphTicks = 0;
   private total = 0; // total monsters in the plan (for `remaining`)
   private spawned = 0;
+  /** How many are on their way in: sent, but not on the field yet. */
+  private arriving = 0;
 
   constructor(
     seed: number,
@@ -240,13 +240,15 @@ export class WaveController {
    *  spent. During a telegraph the field can be empty while this stays > 0, which
    *  is exactly what keeps the win check from firing before the boss arrives. */
   get remaining(): number {
-    return this.isPhased ? this.total - this.spawned : this.queue.length;
+    return (this.isPhased ? this.total - this.spawned : this.queue.length) + this.arriving;
   }
 
   /** Called once per battle tick (before stepSimulation). */
   step(state: SimState): void {
+    stepArrivals(state);
     if (this.isPhased) this.stepBoss(state);
     else this.stepTrickle(state);
+    this.arriving = state.arrivals.length;
   }
 
   // -- Normal floor: the original bounded trickle. --------------------------
@@ -266,6 +268,7 @@ export class WaveController {
     if (this.pendingBanner) {
       state.waveBanner = this.pendingBanner;
       this.pendingBanner = null;
+      this.enterWithBanner(state);
     }
     // Banner countdown runs every tick so it can linger past the spawn.
     if (state.waveBanner) {
@@ -281,12 +284,13 @@ export class WaveController {
         return;
       }
       if (this.phase === "rare_telegraph") {
-        this.pending = [this.catalyst!];
+        this.pending = this.entered ? [] : [this.catalyst!];
         this.phase = "rare";
       } else {
-        this.pending = [this.boss];
+        this.pending = this.entered ? [] : [this.boss];
         this.phase = "boss";
       }
+      this.entered = false;
       this.spawnCooldown = 0; // enter immediately after the pause
     }
 
@@ -339,16 +343,34 @@ export class WaveController {
       name: getUnitDef(id).name,
       ticks: secToTicks(BOSS_BANNER_SEC),
     };
-    if (state) state.waveBanner = banner;
-    else this.pendingBanner = banner;
+    if (state) {
+      state.waveBanner = banner;
+      this.enterWithBanner(state);
+    } else this.pendingBanner = banner;
+  }
+
+  /** The current telegraph's monster already set off with the banner. */
+  private entered = false;
+
+  /** Some make their entrance DURING the announcement (the Slime out of its
+   *  puddles, the Bloater stuck in the gate) instead of after it. */
+  private enterWithBanner(state: SimState): void {
+    const rare = this.phase === "rare_telegraph";
+    const id = rare ? this.catalyst! : this.boss;
+    if (!entersOnTelegraph(id)) return;
+    this.spawnMonster(state, id, rare ? "rare" : "boss");
+    this.entered = true;
   }
 
   /** Banner staged in the constructor before we held a state ref. */
   private pendingBanner: SimState["waveBanner"] = null;
 
+  /** Enemies on the field or on their way to it. */
   private enemiesAlive(state: SimState): number {
-    return state.units.filter((u) => u.team === "enemy" && u.state !== "dead")
-      .length;
+    return (
+      state.arrivals.length +
+      state.units.filter((u) => u.team === "enemy" && u.state !== "dead").length
+    );
   }
 
   private spawnMonster(
@@ -373,7 +395,7 @@ export class WaveController {
     unit.maxHp = Math.round(unit.maxHp * hpMult);
     unit.hp = unit.maxHp;
     unit.damage = Math.round(unit.damage * dmgMult);
-    state.units.push(unit);
+    sendIn(state, unit, x);
     if (this.isPhased) this.spawned++;
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
   }

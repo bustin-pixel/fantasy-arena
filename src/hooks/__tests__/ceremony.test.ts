@@ -10,6 +10,8 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  BOSS_DOWN_MS,
+  LAST_DOWN_MS,
   ceremonyStep,
   type CeremonyCtx,
   type CeremonyStage,
@@ -44,7 +46,7 @@ describe("the lair (boss floor) — the run ends here", () => {
     const step = ceremonyStep("idle", { kind: "resolved" }, ctx({ isBoss: true }));
     expect(step.stage).toBe("chest");
     expect(step.effects).toEqual([
-      { kind: "startChest", reviveFallen: false, delayMs: 900 },
+      { kind: "startChest", reviveFallen: false, delayMs: BOSS_DOWN_MS },
     ]);
   });
 
@@ -66,7 +68,7 @@ describe("the lair (boss floor) — the run ends here", () => {
       ctx({ isBoss: true, hasChest: false })
     );
     expect(step.stage).toBe("result");
-    expect(step.effects).toEqual([{ kind: "showResult", delayMs: 700 }]);
+    expect(step.effects).toEqual([{ kind: "showResult", delayMs: BOSS_DOWN_MS }]);
   });
 
   it("reduced motion skips the floor chest even in the lair", () => {
@@ -86,7 +88,7 @@ describe("the lair (boss floor) — the run ends here", () => {
       ctx({ isBoss: true, hasChest: false })
     );
     expect(step.stage).toBe("result");
-    expect(step.effects).toEqual([{ kind: "showResult", delayMs: 700 }]);
+    expect(step.effects).toEqual([{ kind: "showResult", delayMs: BOSS_DOWN_MS }]);
   });
 });
 
@@ -94,7 +96,7 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
   it("resolving shows the result card first (that's where continue-deeper lives)", () => {
     const step = ceremonyStep("idle", { kind: "resolved" }, ctx());
     expect(step.stage).toBe("result");
-    expect(step.effects).toEqual([{ kind: "showResult", delayMs: 700 }]);
+    expect(step.effects).toEqual([{ kind: "showResult", delayMs: LAST_DOWN_MS }]);
   });
 
   it("the full walk: continue → chest → camp → choice → walkout → handoff", () => {

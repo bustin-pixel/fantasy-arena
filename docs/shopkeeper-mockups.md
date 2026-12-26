@@ -62,6 +62,32 @@ Built as `components/GrubbinsScene.tsx` (same `width`/`reactNonce` interface;
 ShopScreen untouched). This added `pixi.js` + `pixi-filters` as the app's
 first WebGL dependency — gotchas in NOTES hazard 10.
 
+## Round 4 — pixel art to match the reworked units (3 screens, 2026-12-24)
+
+Whole-screen mockups in the Black Keep look, built in Blender like the unit
+sprites. Harness: `public/mockups/grubbins-shop.html` (deleted after the build;
+`node build.cjs` in `tools/blender-sprites/grubbins/` makes it again).
+
+| # | Screen | Signature bits |
+|---|--------|----------------|
+| **1** | **The Counter (CHOSEN & BUILT)** | Grubbins behind a plank counter, round vault door, shelves of pawned goods, coin stacks, balance scale, swinging lamp |
+| 2 | The Night Cart | the same goblin selling from a cart outdoors at night |
+| 3 | The Hoard | Grubbins enthroned on his gold, with a heavier king's chain |
+
+Changes asked for before building: ear shadows on the wall redone as one real
+silhouette; the coin flip redone so hand, thumb, eyes and coin move together; his
+necklace tucked under the gold-trimmed lapels; the "Grubbins' Pawn-Den" sign
+removed.
+
+Built as `src/components/shop/` on the shared pixel kit in
+`src/components/pixel/`, shown when Pixel sprites is on. With it off, the round 3
+scene still shows.
+
+The first build sat in a phone-width column with dark bars beside it in a wider
+window. The user asked for no bars, so the room was built out left, right and
+above (`wide.py`): longer shelves and counter, more lanterns, a weapon rack and
+cloaks on pegs. It now fills any window.
+
 ## Theme song
 
 Ear-tested 2026-07-09 on a gitignored harness (3 sketches): **2 — Jaunty

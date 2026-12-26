@@ -45,8 +45,8 @@ export function xpForNext(totalXp: number): number | null {
   return totalXpForLevel(level + 1) - totalXpForLevel(level);
 }
 
-/** The single clamp shared by the save-side grant fold and the RewardPanel
- *  preview, so the animated "after" always equals the persisted value. */
+/** The single clamp shared by the save-side grant fold and the results
+ *  screen's preview, so the animated "after" always equals the persisted value. */
 export function addXp(total: number, gained: number): number {
   return Math.min(TOTAL_XP_CAP, Math.max(0, total) + Math.max(0, gained));
 }

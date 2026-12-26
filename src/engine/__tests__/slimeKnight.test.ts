@@ -12,6 +12,7 @@ import { stepSimulation } from "@/engine/CombatSystem";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { getUnitDef } from "@/data/units";
 import { battleState, place, makeDummy } from "./helpers";
+import { warband } from "@/hooks/OutroCinematic";
 import type { Unit } from "@/types";
 
 /** Place a stationary one-shot killer next to a corpse-point. Melee, huge HP, so
@@ -93,6 +94,9 @@ describe("Slime Knight — Reconvene (reincarnates from a returning blob)", () =
       (u) => u.defId === "slime_squire" && u.state !== "dead"
     );
     expect(liveBlobs.length).toBe(0);
+    // After a win he walks to the chest once: this body, not the one he left.
+    for (const u of s.units) u.team = u === killer ? "enemy" : "player";
+    expect(warband(s.units)).toEqual([reborn]);
   });
 });
 

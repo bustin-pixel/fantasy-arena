@@ -1,22 +1,15 @@
 // ============================================================================
 // ChestSprite — the React reward-ceremony chest (results-screen pop-up). The
-// drawing itself lives in assets/chestArt.ts (shared with the on-floor chest in
-// Renderer.ts); this component owns the dpr-aware canvas, the opening timeline,
-// and the SFX voiced at the matching visual beats.
+// drawing itself lives in assets/chestPixels.ts (shared with the on-floor chest in
+// Renderer.ts); this component owns the canvas, the opening timeline, and the SFX
+// voiced at the matching visual beats.
 // ============================================================================
 
 import { useEffect, useRef } from "react";
 import type { ChestTier } from "@/meta/economy";
-import {
-  drawChest,
-  spawnSparkles,
-  OPEN_AT,
-  SPARKLE_MS,
-  VIEW_W,
-  VIEW_H,
-  type Sparkle,
-} from "@/assets/chestArt";
+import { CHEST_CELL, CHEST_REST, drawPixelChest, OPEN_AT } from "@/assets/chestPixels";
 import { playSfx } from "@/audio/sfx";
+import { prefersReducedMotion } from "@/utils/motion";
 
 interface Props {
   tier: ChestTier;
@@ -24,7 +17,7 @@ interface Props {
   opening: boolean;
   /** Fired once, the moment the lid lands fully open (reveal beat). */
   onOpened?: () => void;
-  /** CSS pixel width; height follows the sprite's aspect. */
+  /** CSS pixels a side. */
   width?: number;
 }
 
@@ -33,11 +26,6 @@ const CREAK_RATE: Record<ChestTier, number> = {
   wooden: 1, silver: 1.08, gold: 1.15, arcane: 1.2, dragon: 0.85,
   legendary: 0.78, // the heaviest lid of all
 };
-
-/** Tiers whose closed state is ANIMATED. Everything else draws one static frame
- *  and stops (a plain chest just sits there); the legendary chest has a living
- *  aura, so it needs a rAF loop even before it's tapped. */
-const AMBIENT_TIERS: ReadonlySet<ChestTier> = new Set<ChestTier>(["legendary"]);
 
 /** Extra reveal flavor layered on the shared chestOpen jingle (wooden stays
  *  bare — the plain tier should feel plain). */
@@ -60,38 +48,35 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
 
-  const height = Math.round((width * VIEW_H) / VIEW_W);
-
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    const scale = (width * dpr) / VIEW_W;
+    canvas.width = CHEST_CELL;
+    canvas.height = CHEST_CELL;
 
-    const setup = () => {
-      ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+    /** `t` is ms since the tap, `clock` runs on by itself. */
+    const paint = (t: number, clock: number): boolean => {
+      ctx.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
+      return drawPixelChest(ctx, tier, t, clock);
     };
+    // Every chest breathes, at a pace that suits it.
+    const alive = !prefersReducedMotion();
+    const beat = (ms: number) => Math.floor(ms / 66);
 
     if (!opening) {
       openedRef.current = false;
-      if (!AMBIENT_TIERS.has(tier)) {
-        setup();
-        drawChest(ctx, tier, 0, []);
-        return;
-      }
-      // Ambient tiers idle-animate until tapped.
+      // It lives until tapped; held still, it is drawn once (as soon as the
+      // picture is here).
       const idleStart = performance.now();
       let idleRaf = 0;
+      let drawn = -1;
       const idleFrame = (now: number) => {
-        setup();
-        drawChest(ctx, tier, 0, [], now - idleStart);
-        idleRaf = requestAnimationFrame(idleFrame);
+        const t = Math.max(0, now - idleStart);
+        if (beat(t) !== drawn && paint(0, alive ? t : 0)) drawn = beat(t);
+        if (alive || drawn < 0) idleRaf = requestAnimationFrame(idleFrame);
       };
       idleRaf = requestAnimationFrame(idleFrame);
       return () => cancelAnimationFrame(idleRaf);
@@ -101,7 +86,6 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
     playSfx("chestCreak", CREAK_RATE[tier]);
     const start = performance.now();
     let revealPlayed = false;
-    let sparkles: Sparkle[] = [];
     let raf = 0;
 
     const frame = (now: number) => {
@@ -111,31 +95,29 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
         revealPlayed = true;
         playSfx("chestOpen", CREAK_RATE[tier]);
         REVEAL_EXTRA[tier]?.();
-        sparkles = spawnSparkles(tier, t);
         if (!openedRef.current) {
           openedRef.current = true;
           onOpenedRef.current?.();
         }
       }
 
-      setup();
-      drawChest(ctx, tier, t, sparkles, now - start);
+      paint(Math.max(1, t), now - start);
 
-      // Keep animating through the sparkle tail, then rest on the final frame —
-      // except the ambient tiers, whose aura never stops turning.
-      if (t < OPEN_AT + SPARKLE_MS || AMBIENT_TIERS.has(tier)) {
+      // Keep animating through the last of the sparks, then rest on the final
+      // frame, unless it breathes.
+      if (t < OPEN_AT + CHEST_REST || alive) {
         raf = requestAnimationFrame(frame);
       }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [tier, opening, width, height]);
+  }, [tier, opening]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="chest-sprite"
-      style={{ width, height }}
+      className="chest-sprite px-canvas"
+      style={{ width, height: width }}
       aria-hidden
     />
   );

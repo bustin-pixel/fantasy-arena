@@ -1,0 +1,7 @@
+// What changes when the lights gutter or a blow lands: counts per picture, and a map of it. node flicker.cjs
+const fs=require("fs"),path=require("path"),{K,enc,blank,G,px}=require("./wide.cjs");const R=n=>K.decode(path.join(G,n+".png"));
+const sheets=fs.readFileSync(path.join(__dirname,"../../../src/components/forge/sheets.ts"),"utf8"),at=n=>{const m=sheets.match(new RegExp(`const ${n} = \\{ x: (\\d+), y: (\\d+), w: (\\d+), h: (\\d+)`));return m.slice(1).map(Number)};
+const lum=(m,i)=>m.data[i*4]*.3+m.data[i*4+1]*.59+m.data[i*4+2]*.11;
+for(const [room,list] of [["room",[["lamps","LAMPS",4],["candles","CANDLES",4],["flash",null,1]]],["wide",[["wide_lamps","WIDE_LAMPS",4],["wide_candles","WIDE_CANDLES",4],["wide_flash",null,1]]]]){const b=R(room),map=blank(b.w,b.h);for(let i=0;i<b.w*b.h;i++){const v=lum(b,i)*.5|0;map.data.set([v,v,v,255],i*4)}
+ for(const [n,k,c] of list){const m=R(n),[X,Y,w,h]=k?at(k):[0,0,b.w,b.h];const col=n.includes("lamp")?[255,160,0]:n.includes("cand")?[0,220,255]:null;for(let p=0;p<c;p++){let cnt=0,d=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const q=(p*h+y)*m.w+x;if(!m.data[q*4+3])continue;const t=(Y+y)*b.w+X+x;cnt++;d+=Math.abs(lum(m,q)-lum(b,t));if(col)map.data.set([...col,255],t*4)}console.log(n,p+1,"changes",cnt,"px =",(cnt/b.w/b.h*100).toFixed(1)+"% of the room, by",(d/Math.max(1,cnt)).toFixed(0))}}
+ fs.writeFileSync(path.join(__dirname,"out/_flick_"+room+".png"),enc(map));}

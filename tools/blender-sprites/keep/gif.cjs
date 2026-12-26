@@ -1,0 +1,15 @@
+// the GIF writer out of ../forge/build.cjs, on its own (that file rebuilds the Forge mockup whenever it is loaded)
+const fs = require("fs"), path = require("path"), K = require("../chests/sheet.cjs");
+function gif(file, frames) { // frames: {c, dl}; only what changed is written; the rarest colours join their nearest kin past 255
+  const cnt = new Map(); for (const { c } of frames) for (let i = 0; i < c.w * c.h; i += 3) { const k = c.px.readUIntBE(i * 3, 3); cnt.set(k, (cnt.get(k) || 0) + 1); }
+  const order = [...cnt].sort((a, b) => b[1] - a[1]).map(a => a[0]), keep = order.slice(0, 255), near = k => { let b = 0, bd = 1e9; keep.forEach((q, i) => { const d = ((q >> 16) - (k >> 16)) ** 2 * 2 + ((q >> 8 & 255) - (k >> 8 & 255)) ** 2 * 3 + ((q & 255) - (k & 255)) ** 2; if (d < bd) { bd = d; b = i; } }); return b; }, pal = new Map(keep.map((k, i) => [k, i]));
+  const ix = frames.map(({ c }) => { const o = Buffer.alloc(c.w * c.h); for (let i = 0; i < o.length; i++) { const k = c.px.readUIntBE(i * 3, 3); let v = pal.get(k); if (v === undefined) pal.set(k, v = near(k)); o[i] = v; } return o; });
+  for (let i = ix.length - 1; i > 0; i--) for (let q = 0; q < ix[i].length; q++) if (ix[i][q] === ix[i - 1][q]) ix[i][q] = 255;
+  const lzw = px => { const out = []; let cur = 0, nb = 0, size = 9, next = 258, dict = new Map(); const put = v => { cur |= v << nb; nb += size; while (nb >= 8) { out.push(cur & 255); cur >>>= 8; nb -= 8; } }; put(256); let p = px[0];
+    for (let i = 1; i < px.length; i++) { const k = p * 256 + px[i]; const e = dict.get(k); if (e !== undefined) { p = e; continue; } put(p); if (next < 4096) { dict.set(k, next++); if (next - 1 === 1 << size && size < 12) size++; } else { put(256); dict = new Map(); next = 258; size = 9; } p = px[i]; } put(p); put(257); if (nb) out.push(cur & 255); return Buffer.from(out); };
+  const { w, h } = frames[0].c, u16 = v => [v & 255, v >> 8], ct = Buffer.alloc(768); keep.forEach((k, i) => ct.writeUIntBE(k, i * 3, 3));
+  const parts = [Buffer.from("GIF89a"), Buffer.from([...u16(w), ...u16(h), 0xf7, 0, 0]), ct, Buffer.from([0x21, 0xff, 11, ...Buffer.from("NETSCAPE2.0"), 3, 1, 0, 0, 0])];
+  frames.forEach(({ dl }, i) => { parts.push(Buffer.from([0x21, 0xf9, 4, i ? 5 : 4, ...u16(dl), 255, 0, 0x2c, 0, 0, 0, 0, ...u16(w), ...u16(h), 0, 8])); const d = lzw(ix[i]); for (let p = 0; p < d.length; p += 255) { const s = d.subarray(p, p + 255); parts.push(Buffer.from([s.length]), s); } parts.push(Buffer.from([0])); });
+  parts.push(Buffer.from([0x3b])); fs.writeFileSync(file, Buffer.concat(parts)); console.log(path.basename(file), w + "x" + h, frames.length, "frames", cnt.size, "colours", Math.round(fs.statSync(file).size / 1024) + " KB"); }
+const big = (c, S, X = 0, Y = 0, w = c.w, h = c.h) => { const o = K.canvas(w * S, h * S, "000000"); for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) { const p = (((y / S | 0) + Y) * c.w + (x / S | 0) + X) * 3; c.px.copy(o.px, (y * o.w + x) * 3, p, p + 3); } return o; };
+module.exports = { gif, big, K };

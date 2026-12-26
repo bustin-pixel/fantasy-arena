@@ -6,7 +6,7 @@
 // recording fake context (node has no canvas). One spec runs the real sim to
 // check kits stamp `spawnedBy`, the tag SummonFx reads.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchController } from "@/engine/MatchController";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
 import {
@@ -21,6 +21,9 @@ import {
 } from "@/engine/SummonFx";
 import { createUnit } from "@/entities/createUnit";
 import type { BattleSnapshot, Unit } from "@/types";
+
+/** The rift's fire is painted on a canvas of its own, and there is none here. */
+vi.mock("@/engine/FireRing", () => ({ fireRing() {}, fireLight() {}, fireSparks() {}, RED_FIRE: {} }));
 
 function snap(
   tick: number,
@@ -49,6 +52,7 @@ function fakeCtx() {
     get(t, k: string) {
       if (k in t) return t[k];
       if (k === "createRadialGradient" || k === "createLinearGradient") return () => grad;
+      if (k === "getTransform") return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 });
       return () => {
         calls.push(k);
       };
@@ -112,7 +116,7 @@ describe("SummonFx", () => {
   it("what is on the field when it starts just stands there", () => {
     const skel = createUnit("skeleton", "player", { x: 200, y: 300 });
     observeSummons(snap(1, [skel]), T);
-    const f = unitSummon(skel, T + 0.01, false);
+    const f = unitSummon(skel, T + 0.01);
     expect(f.hidden).toBe(false);
     expect(f.sink).toBe(0);
     expect(f.bars).toBe(true);
@@ -120,72 +124,66 @@ describe("SummonFx", () => {
 
   it("a skeleton claws up out of the ground, then stands clear", () => {
     const { spawn, at } = arrive("necromancer", "skeleton", 0, -24);
-    expect(unitSummon(spawn, at, false).hidden).toBe(true);
-    const rising = unitSummon(spawn, at + 0.2, false);
+    expect(unitSummon(spawn, at).hidden).toBe(true);
+    const rising = unitSummon(spawn, at + 0.2);
     expect(rising.hidden).toBe(false);
     expect(rising.sink).toBeGreaterThan(5);
     expect(rising.bars).toBe(false);
     expect(rising.tints.length).toBe(1);
-    const up = unitSummon(spawn, at + 0.7, false);
+    const up = unitSummon(spawn, at + 0.7);
     expect(up.sink).toBe(0);
     expect(up.tints).toEqual([]);
     expect(up.bars).toBe(true);
   });
 
-  it("an imp grows out of its rift — but pixel art is never scaled", () => {
+  it("an imp steps out of its rift, still dark from the void", () => {
     const { spawn, at } = arrive("warlock", "void_imp", 34, 22);
-    expect(unitSummon(spawn, at + 0.04, false).hidden).toBe(true);
-    const out = unitSummon(spawn, at + 0.15, false);
-    expect(out.scale).toBeGreaterThan(0.4);
-    expect(out.scale).toBeLessThan(1);
-    expect(out.tints[0]?.color).toBe("#1a0505"); // still dark from the void
-    expect(unitSummon(spawn, at + 0.15, true).scale).toBe(1);
-    expect(unitSummon(spawn, at + 1, false).scale).toBe(1);
+    expect(unitSummon(spawn, at + 0.04).hidden).toBe(true);
+    const out = unitSummon(spawn, at + 0.15);
+    expect(out.hidden).toBe(false);
+    expect(out.tints[0]?.color).toBe("#1a0505");
+    expect(unitSummon(spawn, at + 1).tints).toEqual([]);
   });
 
-  it("a boar charges in from behind the Hunter and skids to a stop", () => {
+  it("a boar charges in from behind the Hunter and stops", () => {
     // The player's Hunter puts its boar 30px behind it (to the left).
     const { spawn, at } = arrive("hunter", "boar", -30, 12);
-    const running = unitSummon(spawn, at + 0.05, false);
+    const running = unitSummon(spawn, at + 0.05);
     expect(running.dx).toBeLessThan(-10); // still coming in from the left
-    const skid = unitSummon(spawn, at + 0.35, false);
-    expect(skid.dx).toBe(0);
-    expect(skid.sx).toBeGreaterThan(1);
-    expect(unitSummon(spawn, at + 1, false).sx).toBe(1);
+    expect(unitSummon(spawn, at + 0.35).dx).toBe(0);
   });
 
-  it("a split blob flies out of its parent and lands with a squash", () => {
+  it("a split blob flies out of its parent and lands", () => {
     const { spawn, at } = arrive("slime", "slime_clone", 30, 20);
-    const launch = unitSummon(spawn, at, false);
+    const launch = unitSummon(spawn, at);
     // It starts where the parent is.
     expect(launch.dx).toBeCloseTo(-30);
     expect(launch.dy).toBeCloseTo(-20);
-    const mid = unitSummon(spawn, at + 0.15, false);
+    const mid = unitSummon(spawn, at + 0.15);
     expect(mid.lift).toBeGreaterThan(20);
-    const landed = unitSummon(spawn, at + 0.32, false);
+    const landed = unitSummon(spawn, at + 0.32);
     expect(landed.dx).toBe(0);
-    expect(landed.sx).toBeGreaterThan(1.2);
-    expect(landed.sy).toBeLessThan(0.8);
+    expect(landed.lift).toBe(0);
   });
 
   it("a crate hides the turret until it bursts; a flower hides the dryad", () => {
     const { spawn, at } = arrive("engineer", "turret", 40, 0);
-    expect(unitSummon(spawn, at + 0.1, false).hidden).toBe(true);
-    expect(unitSummon(spawn, at + 0.3, false).hidden).toBe(false);
+    expect(unitSummon(spawn, at + 0.1).hidden).toBe(true);
+    expect(unitSummon(spawn, at + 0.3).hidden).toBe(false);
     const dryad = createUnit("dryad", "enemy", { x: 500, y: 300 });
     const heart = createUnit("wildheart", "enemy", { x: 474, y: 286 });
     observeSummons(snap(3, [spawn, heart]), at + 0.05);
     dryad.spawnedBy = heart.uid;
     observeSummons(snap(4, [spawn, heart, dryad]), at + 0.1);
-    expect(unitSummon(dryad, at + 0.2, false).hidden).toBe(true);
-    expect(unitSummon(dryad, at + 0.5, false).sink).toBeGreaterThan(0);
-    expect(unitSummon(dryad, at + 1, false).sink).toBe(0);
+    expect(unitSummon(dryad, at + 0.2).hidden).toBe(true);
+    expect(unitSummon(dryad, at + 0.5).sink).toBeGreaterThan(0);
+    expect(unitSummon(dryad, at + 1).sink).toBe(0);
   });
 
   it("a summon killed mid-entrance gets no entrance on its body", () => {
     const { spawn, at } = arrive("necromancer", "skeleton", 0, -24);
     spawn.state = "dead";
-    const f = unitSummon(spawn, at + 0.2, false);
+    const f = unitSummon(spawn, at + 0.2);
     expect(f.hidden).toBe(false);
     expect(f.sink).toBe(0);
   });
@@ -193,7 +191,7 @@ describe("SummonFx", () => {
   it("a new match or a long gap forgets every entrance", () => {
     const { spawn, at } = arrive("necromancer", "skeleton", 0, -24);
     observeSummons(snap(1, [spawn]), at + 0.1); // the tick ran backwards
-    expect(unitSummon(spawn, at + 0.2, false).sink).toBe(0);
+    expect(unitSummon(spawn, at + 0.2).sink).toBe(0);
   });
 
   it("MotionFx leaves these arrivals alone; other arrivals still drop in", () => {
@@ -204,8 +202,8 @@ describe("SummonFx", () => {
     // A dire wolf arriving with a wave: no spawnedBy.
     const wolf = createUnit("dire_wolf", "enemy", { x: 600, y: 200 });
     observeMotion(snap(2, [necro, skel, wolf]), T + 0.05);
-    expect(unitMotion(skel, 0, 0, false, T + 0.1).lift).toBe(0);
-    expect(unitMotion(wolf, 0, 0, false, T + 0.1).lift).toBeGreaterThan(20);
+    expect(unitMotion(skel, 0, 0, T + 0.1).lift).toBe(0);
+    expect(unitMotion(wolf, 0, 0, T + 0.1).lift).toBeGreaterThan(20);
   });
 
   it("every entrance draws through its whole run with balanced save/restore", () => {
@@ -242,7 +240,7 @@ describe("SummonFx", () => {
       drawSummonGround(ctx, now);
       for (const u of spawns) {
         drawSummonBack(ctx, u, now);
-        unitSummon(u, now, false);
+        unitSummon(u, now);
       }
       drawSummonOverlay(ctx, now);
     }
@@ -266,7 +264,7 @@ describe("SummonFx", () => {
     const { ctx } = fakeCtx();
     drawSummonGround(ctx, at + 0.1);
     drawSummonBack(ctx, spawn, at + 0.1);
-    unitSummon(spawn, at + 0.1, false);
+    unitSummon(spawn, at + 0.1);
     drawSummonOverlay(ctx, at + 0.1);
     expect(JSON.stringify(s)).toBe(before);
   });

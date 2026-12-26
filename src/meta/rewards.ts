@@ -50,6 +50,7 @@ import {
   SHARD_CHEST_DRIP,
   SHARD_REWARDS,
   SIGNATURE_DROP_CHANCE,
+  STARMETAL_BOSS_CHANCE,
   TIER_REWARDS,
   type ChestTier,
 } from "./economy";
@@ -106,6 +107,9 @@ export interface BattleRewards {
    *  Present (non-empty) only the first time each is earned — left undefined
    *  otherwise so exact reward comparisons stay stable. */
   questUnlocks?: string[];
+  /** Lumps of Starmetal the boss was carrying (STARMETAL_BOSS_CHANCE). Absent
+   *  when there was none, like questUnlocks. */
+  starmetal?: number;
   /** Bestiary/slayer/book payouts from this battle's discoveries + kills
    *  (meta/bestiaryRewards). Its gold/shards are ADDED by the grant fold on top
    *  of `gold`/`shards`; the lists drive the results screen. Present only when
@@ -225,6 +229,8 @@ function pickWeightedUnit(rng: RNG): string {
  *  off chestSeed (distinct from the Lucky Coin's 0x5eed and rollChest's plain
  *  chestSeed), so adding the replay chest never shifts a first-clear's contents. */
 const BOSS_REPLAY_CHEST_SALT = 0xb055;
+/** …and for the Starmetal roll on every boss kill, first or replay. */
+const STARMETAL_SALT = 0x57a2;
 
 /** XOR salts so a treasure room's three chests roll INDEPENDENT contents off the
  *  one drop-time seed (distinct from 0x5eed / 0xb055 and each other). */
@@ -447,6 +453,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     // nothing but XP/gold scaling; only the lair pays out.
     const boss = input.isBoss ?? false;
     const bossCleared = input.bossCleared ?? false;
+    const starmetal = boss && new RNG(chestSeed ^ STARMETAL_SALT).next() < STARMETAL_BOSS_CHANCE ? { starmetal: 1 } : {};
     if (boss && !bossCleared) {
       // First boss kill AT THIS TIER = that tier's first clear (its big
       // payout; Normal's clear also grants gifts in the state fold off
@@ -470,6 +477,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         shards,
         firstClear: true,
         questUnlocks: questUnlock,
+        ...starmetal,
       };
     }
     if (boss) {
@@ -497,6 +505,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         xp: winXp,
         chest: replayChest,
         questUnlocks: questUnlock,
+        ...starmetal,
       };
     }
     // A non-boss floor within a run: a modest, repeatable clear reward — gold
