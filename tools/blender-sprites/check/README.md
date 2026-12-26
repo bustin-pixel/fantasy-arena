@@ -23,6 +23,8 @@ browser on 9445 with its own `--user-data-dir`.
 | `faces.cjs` | every playable unit's face in each small square; with `PICK=1` (and `PART=0\|1`) the heads under a ruler, for `FACES` |
 | `tray.cjs` | the reserves at any windows while placing, then a fight at the first: `TAG`, `SIZES="393x682x3;820x1180x1"`, `DECK`, `PLACE=0` |
 | `desk.cjs` | the Compendium's desk at five sizes, while the Archivist talks and after; `STILL=1` with `AGAINST=<tag>` counts the pixels that changed since that run |
+| `forge.cjs` | the Forge at rest and scrolled at six sizes, with what moved; `WORK=1` also films an order given while scrolled |
+| `shop.cjs` | Grubbins' shop at rest and scrolled at seven sizes, with what moved; `AGAINST=<tag>` counts the pixels that changed at rest since that run |
 | `endsheet.cjs` | a contact sheet of a recorded run: `TAG`, `TIMES`, `CUT`, `SC`, `COLS`, `OUT` |
 | `sheetr.cjs` | any pictures side by side: `ITEMS="path\|x\|y\|w\|h\|scale;..."`, `COLS`, `OUT` |
 

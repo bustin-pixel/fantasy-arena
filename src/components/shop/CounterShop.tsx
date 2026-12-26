@@ -74,82 +74,92 @@ export function CounterShop(p: Props) {
   const gold = amount(p.save.gold);
   const shards = amount(p.save.soulShards);
   const purses = purseSpots(fit.view, gold, shards);
+  const px = (n: number) => n * fit.k;
+  /** Rows from the counter's trim to the foot of the shelf's heading. */
+  const head = at.cards - at.scene;
+  const scrolls = at.pinned && at.height > fit.rows;
 
   return (
-    <div className="shop-screen shop-counter px-screen" ref={rootRef} style={{ "--u": `${fit.k}px` } as CSSProperties}>
-      <div className="px-page" style={{ width: fit.cols * fit.k, height: at.height * fit.k }}>
+    <div className="shop-screen shop-counter px-screen" ref={rootRef} style={{ "--u": `${fit.k}px`, scrollPaddingTop: at.pinned ? px(at.cards + 2) : 0 } as CSSProperties}>
+      <div className="px-page shop-page" style={{ width: px(fit.cols) }}>
         <h1 className="px-sr">Grubbins&rsquo; Pawn-Den</h1>
+        <div className={`shop-stage${at.pinned ? " pinned" : ""}`} style={{ height: px(at.cards) }}>
+          <Box x={0} y={at.scene} w={fit.cols} h={head}>
+            <PixelCanvas w={fit.cols} h={head} deps={[scrolls]} draw={(g) => drawBack(g, fit.cols, head, scrolls)} />
+          </Box>
+          <Box x={0} y={0} w={fit.cols} h={at.scene}>
+            <CounterScene art={art} wide={bigger ? wideArt : null} cols={fit.cols} rows={at.scene} mid={at.mid} top={at.top} cheer={p.reactNonce + (greeted.current ? 1 : 0)} />
+          </Box>
 
-        {/* One row more than fits, for the part of a row left at the foot. */}
-        <Box x={0} y={at.scene} w={fit.cols} h={at.height - at.scene + 1}>
-          <PixelCanvas w={fit.cols} h={at.height - at.scene + 1} deps={[]} draw={(g) => drawBack(g, fit.cols, at.height - at.scene + 1)} />
-        </Box>
-        <Box x={0} y={0} w={fit.cols} h={at.scene}>
-          <CounterScene art={art} wide={bigger ? wideArt : null} cols={fit.cols} rows={at.scene} mid={at.mid} top={at.top} cheer={p.reactNonce + (greeted.current ? 1 : 0)} />
-        </Box>
+          <HomeButton className="shop-back" onTap={p.onHome} />
+          <Purse x={purses.shards} amount={shards} kind="gem" label={`${shards} Soul Shards`} />
+          <Purse x={purses.gold} amount={gold} kind="gold" label={`${gold} gold`} />
 
-        <HomeButton className="shop-back" onTap={p.onHome} />
-        <Purse x={purses.shards} amount={shards} kind="gem" label={`${shards} Soul Shards`} />
-        <Purse x={purses.gold} amount={gold} kind="gold" label={`${gold} gold`} />
+          <Tap
+            className="shop-reroll" x={at.uiX + at.ui - 84} y={at.shelfHead} w={80} h={17} disabled={p.rerollBlocked} title={p.rerollNote}
+            label={`Reroll the shelf for ${SHOP_REROLL_COST} gold`} onTap={p.onReroll}
+          >
+            <PixelCanvas w={80} h={17} deps={[p.rerollBlocked]} draw={(g) => drawReroll(g, p.rerollBlocked)} />
+          </Tap>
+          {/* After the button, so its note runs over the button's shadow row. */}
+          <Box className="px-label" x={at.uiX} y={at.shelfHead} w={at.ui} h={34}>
+            <PixelCanvas w={at.ui} h={34} deps={[p.rerollNote]} draw={(g) => drawShelfHead(g, p.rerollNote)} />
+            <h2 className="px-sr">Today&rsquo;s Shelf</h2>
+            <p className="px-sr">{p.rerollNote} New stock at midnight.</p>
+          </Box>
 
-        {p.bark && <Bark key={p.bark.nonce} line={p.bark.text} mid={at.mid} top={at.top} />}
+          {p.bark && <Bark key={p.bark.nonce} line={p.bark.text} mid={at.mid} top={at.top} />}
+        </div>
 
-        <Tap
-          className="shop-reroll" x={at.uiX + at.ui - 84} y={at.shelfHead} w={80} h={17} disabled={p.rerollBlocked} title={p.rerollNote}
-          label={`Reroll the shelf for ${SHOP_REROLL_COST} gold`} onTap={p.onReroll}
-        >
-          <PixelCanvas w={80} h={17} deps={[p.rerollBlocked]} draw={(g) => drawReroll(g, p.rerollBlocked)} />
-        </Tap>
-        {/* After the button, so its note runs over the button's shadow row. */}
-        <Box className="px-label" x={at.uiX} y={at.shelfHead} w={at.ui} h={34}>
-          <PixelCanvas w={at.ui} h={34} deps={[p.rerollNote]} draw={(g) => drawShelfHead(g, p.rerollNote)} />
-          <h2 className="px-sr">Today&rsquo;s Shelf</h2>
-          <p className="px-sr">{p.rerollNote} New stock at midnight.</p>
-        </Box>
+        <div className="shop-under" style={{ height: px(at.height - at.cards) }}>
+          {/* One row more than fits, for the part of a row left at the foot. */}
+          <Box x={0} y={0} w={fit.cols} h={at.height - at.cards + 1}>
+            <PixelCanvas w={fit.cols} h={at.height - at.cards + 1} deps={[head]} draw={(g) => drawWall(g, fit.cols, at.height - at.cards + 1, head)} />
+          </Box>
+          <Box className="shop-grid" x={at.uiX + 3} y={0} w={inner} h={fit.wide ? 44 : 90}>
+            {p.stock.map((offer) => {
+              const i = offer.slotIdx;
+              const name = ITEM_LINES[offer.lineId].name;
+              const sold = p.bought.includes(i);
+              const cant = !sold && p.save.gold < shopPriceFor(p.save, offer);
+              const free = p.firstFree && !sold;
+              return (
+                <Tap
+                  key={i}
+                  className={`shop-card${sold ? " sold" : ""}${p.justBought === i ? " just-bought" : ""}`}
+                  x={cards.at(i % across)} y={Math.floor(i / across) * 46} w={cards.w} h={44}
+                  label={
+                    sold ? `${name}, sold (tap to view)`
+                    : free ? `View ${name}, free, your first piece`
+                    : `View ${name}, ${offer.price} gold`
+                  }
+                  onTap={() => p.onInspect(i)}
+                >
+                  <PixelCanvas
+                    w={cards.w} h={44} deps={[art, offer.lineId, offer.quality, offer.price, sold, cant, free]}
+                    draw={(g) => drawCard(g, cards.w, art, offer, name, { sold, cant, free })}
+                  />
+                </Tap>
+              );
+            })}
+          </Box>
 
-        <Box className="shop-grid" x={at.uiX + 3} y={at.cards} w={inner} h={fit.wide ? 44 : 90}>
-          {p.stock.map((offer) => {
-            const i = offer.slotIdx;
-            const name = ITEM_LINES[offer.lineId].name;
-            const sold = p.bought.includes(i);
-            const cant = !sold && p.save.gold < shopPriceFor(p.save, offer);
-            const free = p.firstFree && !sold;
-            return (
+          <Box x={at.uiX} y={at.vaultHead - at.cards} w={at.ui} h={24}>
+            <PixelCanvas w={at.ui} h={24} deps={[]} draw={(g) => drawVaultHead(g, at.ui)} />
+            <h2 className="px-sr">Premium Vault</h2>
+            <p className="px-sr">Soul Shards and gold, for real coin. The mint isn&rsquo;t open yet: coming soon.</p>
+          </Box>
+          <Box className="shop-grid shop-premium-grid" x={at.uiX + 3} y={at.packs - at.cards} w={inner} h={fit.wide ? 44 : 89}>
+            {SHOP_PREMIUM_PACKS.map((pack, i) => (
               <Tap
-                key={i}
-                className={`shop-card${sold ? " sold" : ""}${p.justBought === i ? " just-bought" : ""}`}
-                x={cards.at(i % across)} y={Math.floor(i / across) * 46} w={cards.w} h={44}
-                label={
-                  sold ? `${name}, sold (tap to view)`
-                  : free ? `View ${name}, free, your first piece`
-                  : `View ${name}, ${offer.price} gold`
-                }
-                onTap={() => p.onInspect(i)}
+                key={pack.id} className="shop-card shop-pack" x={packs.at(i % packsAcross)} y={Math.floor(i / packsAcross) * 45} w={packs.w} h={44}
+                label={`${pack.label}: ${amount(pack.amount)} ${pack.kind}, coming soon`} onTap={p.onPack}
               >
-                <PixelCanvas
-                  w={cards.w} h={44} deps={[art, offer.lineId, offer.quality, offer.price, sold, cant, free]}
-                  draw={(g) => drawCard(g, cards.w, art, offer, name, { sold, cant, free })}
-                />
+                <PixelCanvas w={packs.w} h={44} deps={[art]} draw={(g) => drawPack(g, packs.w, art, pack)} />
               </Tap>
-            );
-          })}
-        </Box>
-
-        <Box x={at.uiX} y={at.vaultHead} w={at.ui} h={24}>
-          <PixelCanvas w={at.ui} h={24} deps={[]} draw={(g) => drawVaultHead(g, at.ui)} />
-          <h2 className="px-sr">Premium Vault</h2>
-          <p className="px-sr">Soul Shards and gold, for real coin. The mint isn&rsquo;t open yet: coming soon.</p>
-        </Box>
-        <Box className="shop-grid shop-premium-grid" x={at.uiX + 3} y={at.packs} w={inner} h={fit.wide ? 44 : 89}>
-          {SHOP_PREMIUM_PACKS.map((pack, i) => (
-            <Tap
-              key={pack.id} className="shop-card shop-pack" x={packs.at(i % packsAcross)} y={Math.floor(i / packsAcross) * 45} w={packs.w} h={44}
-              label={`${pack.label}: ${amount(pack.amount)} ${pack.kind}, coming soon`} onTap={p.onPack}
-            >
-              <PixelCanvas w={packs.w} h={44} deps={[art]} draw={(g) => drawPack(g, packs.w, art, pack)} />
-            </Tap>
-          ))}
-        </Box>
+            ))}
+          </Box>
+        </div>
       </div>
 
       {p.inspect !== null && p.stock[p.inspect] && (
@@ -182,12 +192,22 @@ function Bark({ line, mid, top }: { line: string; mid: number; top: number }) {
 
 // --- drawing ----------------------------------------------------------------
 
-/** Everything behind the shelf: the iron trim under the counter, then stone. */
-function drawBack(g: Ctx, w: number, h: number): void {
+/** Behind the shelf's heading: the iron trim under the counter, then stone, and
+ *  an edge at the foot if the goods go under it. */
+function drawBack(g: Ctx, w: number, h: number, edge: boolean): void {
   stoneWall(g, 0, 2, w, h - 2, 11);
   rect(g, 0, 0, w, 1, "K");
   plate(g, 0, 1, w, 5);
   nails(g, 5, 3, w - 7, 12);
+  if (edge) rect(g, 0, h - 1, w, 1, "K");
+}
+
+/** The same wall further down, behind the goods: from `above` rows below the trim. */
+function drawWall(g: Ctx, w: number, h: number, above: number): void {
+  g.save();
+  g.translate(0, -above);
+  stoneWall(g, 0, 2, w, above + h - 2, 11);
+  g.restore();
 }
 
 function drawShelfHead(g: Ctx, note: string): void {

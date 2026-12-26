@@ -6,7 +6,8 @@
 //
 // A window too short for the page loses some shelf above Grubbins and some
 // counter below him before anything has to scroll; a taller one gets a little
-// more air, then more wall above him.
+// more air, then more wall above him. When it does scroll, he and the shelf's
+// heading stay put and the goods go under them, unless that leaves too few.
 // ============================================================================
 
 /** The part of the room every window shows, and a phone's whole width. */
@@ -29,6 +30,8 @@ const PHONE = 440;
 const WIDE_MIN = 386;
 const WIDE_MAX = 480;
 const TALL_MAX = 300;
+/** Under the shelf's heading there must be this much left for the goods to keep it still. */
+const LEFT_FOR_GOODS = 92;
 /** Smallest readable size of an art pixel, in screen pixels. */
 const K_MIN = 1.6;
 
@@ -86,6 +89,8 @@ export interface CounterLayout {
   packs: number;
   /** The page's height. More than `rows` means it scrolls. */
   height: number;
+  /** Everything above the cards stays put while the rest scrolls. */
+  pinned: boolean;
 }
 export function counterLayout({ cols, view, rows, wide }: Fit): CounterLayout {
   const full = wide ? FULL_WIDE : FULL;
@@ -105,6 +110,7 @@ export function counterLayout({ cols, view, rows, wide }: Fit): CounterLayout {
   const shelf = scene - ROOM + airShelf;
   const vault = shelf + airVault - (wide ? 46 : 0);
   const ui = Math.min(view, wide ? WIDE_MAX : TALL_MAX);
+  const cards = 214 + shelf;
   return {
     top: cropTop - up,
     scene,
@@ -112,10 +118,11 @@ export function counterLayout({ cols, view, rows, wide }: Fit): CounterLayout {
     uiX: Math.floor((view - ui) / 2),
     ui,
     shelfHead: 178 + shelf,
-    cards: 214 + shelf,
+    cards,
     vaultHead: 306 + vault,
     packs: 331 + vault,
     height: Math.max(rows, full + shelf + airVault),
+    pinned: rows - cards >= LEFT_FOR_GOODS,
   };
 }
 

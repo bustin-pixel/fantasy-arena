@@ -994,7 +994,9 @@ the results; the PixiJS scene above is what shows with Pixel sprites off.
   `layout.ts` fits it to any window: a phone shows the middle 195 columns
   (`room.png`); anything bigger shows more of the same room (`wide.png`, only
   loaded then) and spreads the cards, four to a row once there is width. Short
-  windows crop the room before the page scrolls.
+  windows crop the room before the page scrolls, and then `.shop-stage` (Grubbins,
+  the purses, the shelf's heading with REROLL) stays put over the goods, as in the
+  Forge (the user's wish, 2026-12-26). The bubble comes last in it.
 - `wide.png`'s middle must stay identical to `room.png`, because Grubbins'
   frames are pasted over both. `bash wide.sh all` in the tools folder renders it
   and refuses to pack if the middle changed.
@@ -1130,7 +1132,9 @@ loading and the mirrored wide room).
   build also relit the bricks with every flicker and every blow, and the whole room
   flashed; `export.cjs` packs just the flames and a spec keeps the patches small.
 - The page is `overflow: clip`, not `hidden`: hidden would stop the forge from
-  staying put while the racks scroll.
+  staying put while the racks scroll. Forge All and Commission stay with him (the
+  user's wish, 2026-12-26): their `STRIP` is the foot of `.smith-stage`, first in it so
+  that work in hand flies over them, and before the bubble, which comes and goes.
 - **A new item needs a picture here too**, dungeon relics included (`relics.py` or
   the shop's `items.py`, then `node export.cjs` in `tools/blender-sprites/forge/`,
   which also writes `forge/sheets.ts`). `forge/__tests__/smithy.test.ts` fails if

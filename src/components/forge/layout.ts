@@ -4,7 +4,7 @@
 // room, and more pieces to a row. With enough width the weapons, armor and
 // trinkets stand side by side.
 //
-// The forge stays put while the racks scroll. A window too short for both loses
+// The forge and the two services stay put while the racks scroll. A window too short for both loses
 // some wall above the smith and some floor before him, and in the shortest ones
 // the forge scrolls away with the rest.
 // ============================================================================
@@ -32,7 +32,7 @@ const PHONE = 440;
 const ROWS = 300;
 /** Smallest readable size of an art pixel, in screen pixels. */
 const K_MIN = 1.6;
-/** Under the rail there must be this much left for the racks to keep it still. */
+/** Under the services there must be this much left for the racks to keep it all still. */
 const LEFT_FOR_RACKS = 96;
 
 /** A piece's alcove (the first row is headroom for a legendary's crest), and
@@ -71,7 +71,7 @@ export function fitForge(width: number, height: number, dpr: number): Fit {
 export interface Rack {
   slot: ItemSlot;
   x: number;
-  /** From the foot of the rail. */
+  /** From the foot of the services' strip. */
   y: number;
   w: number;
   h: number;
@@ -85,7 +85,7 @@ export interface ForgeLayout {
   top: number;
   /** Rows of room on show, so also the row the rail starts on. */
   scene: number;
-  /** The forge stays put while the racks scroll. */
+  /** The forge and the services stay put while the racks scroll. */
   pinned: boolean;
   /** Column where the middle of the room starts. */
   mid: number;
@@ -95,16 +95,18 @@ export interface ForgeLayout {
   racks: Rack[];
   /** Where the words go when there are no racks: first column and width. */
   words: { x: number; w: number };
-  /** Rows under the rail; with the forge, more than `rows` means it scrolls. */
+  /** Rows under the services; with what is above, more than `rows` means it scrolls. */
   under: number;
 }
-/** From the foot of the rail to the services, and to the first rack. */
+/** The strip under the rail for the two services, and where on it they start. */
+export const STRIP = 31;
 export const SERVICES = 3;
-export const RACKS = 33;
+/** From the foot of the strip to the first rack. */
+export const RACKS = 2;
 export const RACK_HEAD = 10;
 
 export function forgeLayout({ cols, view, rows }: Fit, stacks: Record<ItemSlot, number>): ForgeLayout {
-  const lack = Math.max(0, Math.min(CROP_TOP + CROP_FOOT, ROOM + RAIL + RACKS + LEFT_FOR_RACKS - rows));
+  const lack = Math.max(0, Math.min(CROP_TOP + CROP_FOOT, ROOM + RAIL + STRIP + RACKS + LEFT_FOR_RACKS - rows));
   const cropTop = Math.min(CROP_TOP, Math.ceil(lack * 0.6));
   const up = Math.min(UP, Math.max(0, Math.floor((rows - FULL) / 2)));
   const scene = ROOM - lack + up;
@@ -141,12 +143,12 @@ export function forgeLayout({ cols, view, rows }: Fit, stacks: Record<ItemSlot, 
   return {
     top: cropTop - up,
     scene,
-    pinned: rows - scene - RAIL >= LEFT_FOR_RACKS + RACKS - 6,
+    pinned: rows - scene - RAIL - STRIP >= LEFT_FOR_RACKS + RACKS - 6,
     mid: Math.floor((cols - W) / 2),
     all: { x: left, w: allW },
     commission: { x: left + allW + 3, w: both - 3 - allW },
     racks,
     words: { x: (view - Math.min(view - 10, 260)) >> 1, w: Math.min(view - 10, 260) },
-    under: Math.max(rows - scene - RAIL, foot),
+    under: Math.max(rows - scene - RAIL - STRIP, foot),
   };
 }

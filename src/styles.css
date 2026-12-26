@@ -3097,20 +3097,25 @@ html.gfx-low .shell-bg::before {
     transform: translateY(calc(8 * var(--u)));
   }
 }
-/* The Smithy. His forge stays put while the racks scroll under it; a window too
+/* The Smithy. His forge and the two services stay put while the racks scroll under them; a window too
    short for that lets it scroll away with them. (clip, not hidden: hidden would
-   be a scroller of its own and nothing would stick.) */
+   be a scroller of its own and nothing would stick.) Grubbins and his shelf's
+   heading do the same over his goods. */
+.shop-page,
 .smith-page {
   overflow: clip;
 }
+.shop-under,
 .smith-under {
   position: relative;
 }
+.shop-stage,
 .smith-stage {
   position: relative;
   z-index: 3;
   overflow: hidden;
 }
+.shop-stage.pinned,
 .smith-stage.pinned {
   position: sticky;
   top: 0;

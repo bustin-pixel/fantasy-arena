@@ -15,7 +15,7 @@ import { STARMETAL_PRICE } from "@/meta/economy";
 import type { SmithAct } from "@/components/BlacksmithScene";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { PIECE, pieceAt } from "../art";
-import { CELL, CELL_ROW, fitForge, forgeLayout, RACKS, RAIL, ROOM, SERVICES, UP, W, WING } from "../layout";
+import { CELL, CELL_ROW, fitForge, forgeLayout, RACKS, RAIL, ROOM, SERVICES, STRIP, UP, W, WING } from "../layout";
 import { forgeOdds, resultOf, runOdds } from "../odds";
 import { commissionLayout, forgeOffer } from "../panels";
 import { bySlot, racksDuring } from "../racks";
@@ -121,9 +121,9 @@ describe("the page", () => {
           expect(p.view * p.k, at).toBeLessThanOrEqual(w + 0.5);
           expect(p.view, at).toBeGreaterThanOrEqual(W);
           expect(p.mid, at).toBeGreaterThanOrEqual(0);
-          expect(p.scene + RAIL + p.under, at).toBeGreaterThanOrEqual(p.rows);
-          // Kept still, the forge always leaves the racks a row and more.
-          if (p.pinned) expect(p.rows - p.scene - RAIL, at).toBeGreaterThanOrEqual(RACKS + 2 * CELL.h);
+          expect(p.scene + RAIL + STRIP + p.under, at).toBeGreaterThanOrEqual(p.rows);
+          // Kept still, the forge and the services always leave the racks two rows.
+          if (p.pinned) expect(p.rows - p.scene - RAIL - STRIP, at).toBeGreaterThanOrEqual(RACKS + 2 * CELL.h);
           // He, the anvil and the bubble are never cropped away.
           expect(p.top, at).toBeGreaterThanOrEqual(-UP);
           expect(p.top, at).toBeLessThanOrEqual(22);
@@ -134,7 +134,7 @@ describe("the page", () => {
           p.racks.forEach((r, i) => {
             expect(r.x, at).toBeGreaterThanOrEqual(0);
             expect(r.x + r.w, at).toBeLessThanOrEqual(p.view);
-            expect(r.y, at).toBeGreaterThanOrEqual(SERVICES + 26);
+            expect(r.y, at).toBeGreaterThanOrEqual(0);
             expect(r.y + r.h, at).toBeLessThanOrEqual(p.under);
             const last = r.at(FULL_BAG[r.slot] - 1);
             expect(last.y + CELL.h, at).toBeLessThanOrEqual(r.h);
@@ -147,6 +147,7 @@ describe("the page", () => {
       }
     }
     expect(CELL_ROW).toBeGreaterThan(CELL.h);
+    expect(STRIP).toBeGreaterThan(SERVICES + 26);
   });
 
   it("hides empty racks, and leaves room for the words when all are", () => {

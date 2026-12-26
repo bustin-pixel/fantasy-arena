@@ -105,6 +105,16 @@ describe("the page", () => {
     }
   });
 
+  it("keeps Grubbins and REROLL in place on every phone held upright", () => {
+    for (const [w, h] of [[320, 568], [360, 600], [360, 640], [375, 553], [390, 664], [393, 678], [412, 700], [430, 932]]) {
+      const p = page(w, h, 3);
+      expect(p.pinned, `${w}x${h}`).toBe(true);
+      // Two rows of cards on show under the heading.
+      expect(p.rows - p.cards, `${w}x${h}`).toBeGreaterThanOrEqual(90);
+    }
+    expect(page(844, 390, 3).pinned).toBe(false);
+  });
+
   it("keeps the art on whole device pixels in anything bigger than a phone", () => {
     for (const [w, h, dpr] of [[526, 769, 1.5], [768, 1024, 2], [1280, 800, 1.5], [1366, 650, 1], [1920, 950, 1], [2560, 1300, 1]]) {
       const { k } = fitScreen(w, h, dpr);

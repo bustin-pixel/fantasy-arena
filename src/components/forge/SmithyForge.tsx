@@ -30,7 +30,7 @@ import { COMMISSION_PRICE } from "@/meta/economy";
 import { countReferences } from "@/meta/inventory";
 import type { PlayerSave } from "@/state/persistence";
 import { piece, useForgeArt, useWideForgeArt, type ForgeArt } from "./art";
-import { CELL, fitForge, forgeLayout, RACK_HEAD, RAIL, SERVICES, W } from "./layout";
+import { CELL, fitForge, forgeLayout, RACK_HEAD, RAIL, SERVICES, STRIP, W } from "./layout";
 import { resultOf } from "./odds";
 import { BuyPanel, CommissionPanel, ConfirmPanel, DetailPanel, ServiceFace } from "./panels";
 import { bySlot, racksDuring, type Phase } from "./racks";
@@ -153,41 +153,25 @@ export function SmithyForge(p: SmithyForgeProps) {
   const merges = plan.steps.length;
   const cost = amount(plan.totalGold);
   const px = (n: number) => n * fit.k;
+  /** Rows that stay put: the forge, the rail and the services. */
+  const still = at.scene + RAIL + STRIP;
 
   return (
     <div
       className="smith-screen px-screen" ref={rootRef}
-      style={{ "--u": `${fit.k}px`, scrollPaddingTop: at.pinned ? px(at.scene + RAIL + 2) : 0 } as CSSProperties}
+      style={{ "--u": `${fit.k}px`, scrollPaddingTop: at.pinned ? px(still + 2) : 0 } as CSSProperties}
     >
       <div className="px-page smith-page" style={{ width: px(fit.cols) }}>
         <h1 className="px-sr">The Forge</h1>
-        <div className={`smith-stage${at.pinned ? " pinned" : ""}`} style={{ height: px(at.scene + RAIL) }}>
-          <Box x={0} y={0} w={fit.cols} h={at.scene}>
-            <SmithyScene
-              art={art} wide={bigger ? wideArt : null} cols={fit.cols} rows={at.scene} windowRows={fit.rows} mid={at.mid} top={at.top}
-              act={p.act} cheer={p.cheer} from={from} where={where} purseX={purses.gold}
-              onReveal={onReveal} onHome={onHome} onFree={onFree}
-              scrolled={() => (at.pinned ? 0 : (rootRef.current?.scrollTop ?? 0) / fit.k)}
-            />
-          </Box>
+        <div className={`smith-stage${at.pinned ? " pinned" : ""}`} style={{ height: px(still) }}>
+          {/* These first, so that work in hand flies over them. */}
           <Box x={0} y={at.scene} w={fit.cols} h={RAIL}>
             <PixelCanvas w={fit.cols} h={RAIL} deps={[]} draw={(g) => drawRail(g, fit.cols)} />
           </Box>
-          <HomeButton className="smith-back" onTap={p.onHome} />
-          <Purse x={purses.shards} amount={shards} kind="gem" label={`${shards} Soul Shards`} />
-          <Purse x={purses.gold} amount={gold} kind="gold" label={`${gold} gold`} />
-          {p.save.starmetal > 0 && starsX > HOME_END && <Purse x={starsX} amount={stars} kind="star" label={`${stars} Starmetal`} />}
-          <span className="px-sr" role="status">{p.act && busy && work.phase === "shown" ? resultOf(p.act) : p.act?.tally && !busy ? resultOf(p.act) : ""}</span>
-          {p.bark && <Bark key={p.bark.nonce} line={p.bark.text} mid={at.mid} top={at.top} />}
-        </div>
-
-        <div className="smith-under" style={{ height: px(at.under) }}>
-          {/* One row more than fits, for the part of a row left at the foot. */}
-          <Box x={0} y={0} w={fit.cols} h={at.under + 1}>
-            <PixelCanvas w={fit.cols} h={at.under + 1} deps={[]} draw={(g) => stoneWall(g, 0, 0, fit.cols, at.under + 1, 11)} />
+          <Box x={0} y={at.scene + RAIL} w={fit.cols} h={STRIP}>
+            <PixelCanvas w={fit.cols} h={STRIP} deps={[]} draw={(g) => drawStrip(g, fit.cols)} />
           </Box>
-
-          <Box className="smith-actions" x={at.all.x} y={SERVICES} w={at.all.w + 3 + at.commission.w} h={26}>
+          <Box className="smith-actions" x={at.all.x} y={at.scene + RAIL + SERVICES} w={at.all.w + 3 + at.commission.w} h={26}>
             <Tap
               className="smith-service" x={0} y={0} w={at.all.w} h={26} disabled={busy || merges === 0}
               title={merges === 0 ? "Nothing gold-mergeable right now. Shard-fee work stays manual." : `${merges} merge${merges === 1 ? "" : "s"}, ${cost} gold total`}
@@ -204,7 +188,29 @@ export function SmithyForge(p: SmithyForgeProps) {
             </Tap>
           </Box>
 
-          {at.racks.length === 0 && <Bare {...at.words} y={40} />}
+          <Box x={0} y={0} w={fit.cols} h={at.scene}>
+            <SmithyScene
+              art={art} wide={bigger ? wideArt : null} cols={fit.cols} rows={at.scene} windowRows={fit.rows} mid={at.mid} top={at.top}
+              act={p.act} cheer={p.cheer} from={from} where={where} purseX={purses.gold}
+              onReveal={onReveal} onHome={onHome} onFree={onFree}
+              scrolled={() => (at.pinned ? 0 : (rootRef.current?.scrollTop ?? 0) / fit.k)}
+            />
+          </Box>
+          <HomeButton className="smith-back" onTap={p.onHome} />
+          <Purse x={purses.shards} amount={shards} kind="gem" label={`${shards} Soul Shards`} />
+          <Purse x={purses.gold} amount={gold} kind="gold" label={`${gold} gold`} />
+          {p.save.starmetal > 0 && starsX > HOME_END && <Purse x={starsX} amount={stars} kind="star" label={`${stars} Starmetal`} />}
+          <span className="px-sr" role="status">{p.act && busy && work.phase === "shown" ? resultOf(p.act) : p.act?.tally && !busy ? resultOf(p.act) : ""}</span>
+          {p.bark && <Bark key={p.bark.nonce} line={p.bark.text} mid={at.mid} top={at.top} />}
+        </div>
+
+        <div className="smith-under" style={{ height: px(at.under) }}>
+          {/* One row more than fits, for the part of a row left at the foot. */}
+          <Box x={0} y={0} w={fit.cols} h={at.under + 1}>
+            <PixelCanvas w={fit.cols} h={at.under + 1} deps={[]} draw={(g) => stoneWall(g, 0, -STRIP, fit.cols, STRIP + at.under + 1, 11)} />
+          </Box>
+
+          {at.racks.length === 0 && <Bare {...at.words} y={40 - STRIP} />}
           {at.racks.map((r) => (
             <Box key={r.slot} className="smith-section" x={r.x} y={r.y} w={r.w} h={r.h}>
               <Box x={0} y={0} w={r.w} h={RACK_HEAD}>
@@ -300,6 +306,13 @@ function drawRail(g: Ctx, w: number): void {
   rect(g, 0, 0, w, 1, "K");
   plate(g, 0, 1, w, 5);
   nails(g, 5, 3, w - 7, 12);
+}
+
+/** The wall behind the services: the top of the one behind the racks, with an
+ *  edge for them to go under. */
+function drawStrip(g: Ctx, w: number): void {
+  stoneWall(g, 0, 0, w, STRIP, 11);
+  rect(g, 0, STRIP - 1, w, 1, "K");
 }
 
 function drawRackHead(g: Ctx, w: number, title: string): void {
