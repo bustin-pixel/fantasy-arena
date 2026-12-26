@@ -8,7 +8,7 @@
 // ============================================================================
 
 import type { ChestTier } from "@/meta/economy";
-import { shelf } from "./loadImage";
+import { loadImage, shelf } from "./loadImage";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -44,7 +44,7 @@ const LIGHT: Record<ChestTier, Light> = {
 };
 
 /** The chest's strip, or null until it is here (asking fetches it). */
-export const chestStrip = shelf((tier: ChestTier) => `${import.meta.env.BASE_URL}sprites/chests/${tier}.png`);
+export const chestStrip = shelf((tier: ChestTier) => loadImage(`${import.meta.env.BASE_URL}sprites/chests/${tier}.png`));
 
 const TAU = Math.PI * 2;
 /** Everything alive about a closed or open chest repeats on this. */

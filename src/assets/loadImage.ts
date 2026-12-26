@@ -21,26 +21,24 @@ export async function insist<T>(get: () => Promise<T>): Promise<T> {
   }
 }
 
-export const loadImage = (src: string): Promise<HTMLImageElement> =>
-  insist(
-    () =>
-      new Promise((resolve, reject) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error(`picture failed: ${src}`));
-        img.src = src;
-      })
-  );
+export const onePicture = (src: string): Promise<HTMLImageElement> =>
+  new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error(`picture failed: ${src}`));
+    img.src = src;
+  });
+export const loadImage = (src: string): Promise<HTMLImageElement> => insist(() => onePicture(src));
 
 /** Pictures that are asked for by name on every frame: null until one is here,
  *  and asking fetches it. */
-export function shelf<N extends string>(srcOf: (name: N) => string): (name: N) => HTMLImageElement | null {
+export function shelf<N extends string>(get: (name: N) => Promise<HTMLImageElement>): (name: N) => HTMLImageElement | null {
   const have = new Map<N, HTMLImageElement | null>();
   return (name) => {
     const img = have.get(name);
     if (img !== undefined) return img;
     have.set(name, null);
-    loadImage(srcOf(name)).then(
+    get(name).then(
       (got) => have.set(name, got),
       () => setTimeout(() => have.delete(name), AGAIN_MS)
     );

@@ -1,10 +1,12 @@
 /**
- * Unit art registry: every unit's strips, loaded from the PNGs the manifest
- * names, and which cell of them to draw (`sprites.ts` draws it).
+ * Unit art registry: every unit's strips, the PNGs the manifest names, and which
+ * cell of them to draw (`sprites.ts` draws it).
  *
  * Nobody waits for their whole set to be seen: a unit is drawn from whatever of
  * it is here, at the least standing and facing us. That one picture of everybody
  * is fetched at the gate (boot/plan), and a battle waits for it (useBattleEngine).
+ * The pictures come in packs, a file for each unit and one with everybody
+ * standing (./pack, build/packs.ts).
  *
  * The generation recipe and the palette/anchor contract live in
  * `docs/pixel-sprite-style.md`. Cell geometry is PUBLISHED IN THE MANIFEST and
@@ -21,7 +23,8 @@
  * what every unit did before idle clips existed.
  */
 
-import { AGAIN_MS, insist, loadImage } from "./loadImage";
+import { AGAIN_MS, insist } from "./loadImage";
+import { fromPack, imageOf, openPack } from "./pack";
 
 /**
  * FALLBACK cell geometry, used only until the manifest loads.
@@ -70,7 +73,7 @@ interface UnitManifest {
    * See blitPixelFrame.
    */
   authoredScale?: number;
-  /** Export stamp, appended to this unit's image URLs as a cache key. */
+  /** Export stamp, appended to the address of this unit's pack as a cache key. */
   version?: number;
   still: Partial<Record<Dir8, string>>;
   /** Optional: manifests exported before idle clips existed have no key. */
@@ -242,15 +245,15 @@ function ensureLoaded(defId: string): LoadedUnit | null {
 
 // ---------------------------------------------------------------------------
 // How a unit stands in the menus: facing us, breathing. That is ONE picture of
-// its fifty, so it is fetched by itself and first, and a page full of units is
-// ready at once. The other pictures follow by themselves, a few units at a
-// time, so that a battle finds them here.
+// its fifty, so everybody's is in a pack that comes first, and a page full of
+// units is ready at once. The other pictures follow by themselves, a few units
+// at a time, so that a battle finds them here.
 // ---------------------------------------------------------------------------
 const stances = new Map<string, LoadedUnit>();
 const stancesAsked = new Set<string>();
 const stancesWanted = new Set<string>();
-/** The very pictures, for loadUnit to use again. */
-const stancePictures = new Map<string, Promise<HTMLImageElement>>();
+const openStances = () => fromPack(`${ROOT}stances.pack?v=${__ART_VERSION__}`);
+let stancePicture = openStances();
 let stancesDue = 0;
 /** Whose other pictures are still to come, in order. */
 let queue: string[] = [];
@@ -302,12 +305,9 @@ function askStance(defId: string): void {
   const strip = di ? m.idle![di] : undefined;
   const file = strip?.file ?? (ds ? m.still[ds] : undefined);
   if (!file) return;
-  const src = ROOT + file + (m.version ? `?v=${m.version}` : "");
-  const picture = loadImage(src);
-  stancePictures.set(src, picture);
   stancesDue++;
   const mine = era;
-  picture
+  stancePicture(file)
     .then(
       (img) => {
         if (mine !== era) return;
@@ -318,7 +318,6 @@ function askStance(defId: string): void {
         stances.set(defId, out);
       },
       () => {
-        stancePictures.delete(src);
         if (mine === era) setTimeout(() => mine === era && stancesAsked.delete(defId), AGAIN_MS);
       }
     )
@@ -406,27 +405,30 @@ function measure(defId: string, out: LoadedUnit, views: [Dir8, HTMLImageElement]
 }
 
 async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
-  // ⚠ Cache key. The PNG filenames never change between exports, so without
+  // ⚠ Cache key. The pack's name never changes between exports, so without
   // this a returning player pairs CACHED IMAGES with a FRESH manifest — and
   // the manifest is what says how big a cell is. When the cell went 64 -> 80
   // that combination read the old 512x64 strips at 80px offsets: garbage
   // frames, some of them completely blank. Hit during verification, and it
   // would have shipped silently.
-  // (build/artList.ts writes the same stamp: the first loading must fetch these
-  // very addresses.)
+  // (build/packs.ts writes the same stamp: the first loading must fetch this
+  // very address.)
   const v = m.version ? `?v=${m.version}` : "";
   // What came the last time stays: only what is missing is asked for again.
-  const out = partly.get(defId) ?? geometry(m);
+  const before = partly.get(defId);
+  const out = before ?? geometry(m);
   partly.set(defId, out);
+  const pack = openPack(`${ROOT}${defId}.pack${v}`, !!before);
+  const picture = async (file: string) => imageOf(await pack, file);
   const jobs: Promise<void>[] = [];
   const ones = (files: Partial<Record<Dir8, string>>, into: Partial<Record<Dir8, HTMLImageElement>>) => {
     for (const [d, file] of Object.entries(files) as [Dir8, string][])
-      if (!into[d]) jobs.push(loadImage(ROOT + file + v).then((img) => void (into[d] = img)));
+      if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = img)));
   };
   const strips = (set: Partial<Record<Dir8, StripEntry>> | undefined, into: Partial<Record<Dir8, Strip>>) => {
     // `?? {}` covers a manifest exported before that motion existed.
     for (const [d, { file, frames, hit }] of Object.entries(set ?? {}) as [Dir8, StripEntry][])
-      if (!into[d]) jobs.push((stancePictures.get(ROOT + file + v) ?? loadImage(ROOT + file + v)).then((img) => void (into[d] = { img, frames, hit })));
+      if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = { img, frames, hit })));
   };
   ones(m.still, out.still);
   const stills = [...jobs];
@@ -682,7 +684,8 @@ export function resetPixelSprites(): void {
   started.clear();
   partly.clear();
   everybody = false;
-  for (const s of [early, missed, stances, stancesAsked, stancesWanted, stancePictures]) s.clear();
+  for (const s of [early, missed, stances, stancesAsked, stancesWanted]) s.clear();
+  stancePicture = openStances();
   queue = [];
   busy = stancesDue = 0;
   era++;
