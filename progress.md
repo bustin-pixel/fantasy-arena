@@ -479,11 +479,9 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   `docs/pixel-*` files, which describe the older sprites.
 
 **Next: monsters and bosses, one dungeon at a time, each shown for review first.**
-- **The Bonefields — PAUSED until the Fable limit resets (2026-12-27, 7pm New
-  York).** Unfinished scripts, only on the main PC and not committed. Ghoul and
-  Abomination have a first, unreviewed render; Bonecaller, Skeleton Archer and
-  Lich have no sprites yet. The Lich should walk, built like the mage family, and
-  needs a walking attack.
+- **The Bonefields:** Ghoul, Abomination, Bonecaller, Skeleton Archer and Lich are
+  drawn as previews and wait for the user's yes. They are not in the game, and their
+  scripts are only on the main PC.
 - **Then:** The Wilds, The Overgrowth, The Sealed Vault, The Deep Forge, The
   Eclipse Spire, The Fallen Cathedral, The Rogue's Den, each with its boss and
   rare spawn. Until then they show older pixel art (Lich, Rune Golem, imp) or the
