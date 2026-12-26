@@ -718,11 +718,17 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
 `Renderer` calls it. Changes there never touch determinism.
 - **There is no other look to fall back on** (since 2026-12-26), so nobody may depend on their whole
   set of pictures. `getPixelFrame` draws from whatever is here: the clip if it is, else a still
-  turned the right way, else the one picture of the unit standing and facing us. ⚠ That picture of
-  EVERYBODY is fetched at the gate (`STANCE` in `boot/plan.ts`) and decoded once the hub is up
-  (`preloadEverybody`), so its file must be called `<id>_s_idle.png` (`stances.test.ts` checks).
-- **A picture that fails is tried four times in about 3 s** (`assets/loadImage.ts`: units, rooms,
-  entrances, chests, menus), then again every 4 s. Only that one: what came is kept.
+  turned the right way, else the one picture of the unit standing and facing us. That picture of
+  EVERYBODY comes in one file of its own (`stances.pack`), fetched at the gate and decoded once
+  the hub is up (`preloadEverybody`).
+- **The game never asks for a unit's PNGs one by one** (since 2026-12-26). They stay separate files
+  in `public/`, drawn and installed as ever; the build (and the dev server, on the fly) puts each
+  unit's into one `<id>.pack` and the entrances' into `arenas/fx.pack` (`build/packs.ts`, read by
+  `assets/pack.ts`). Nobody edits a pack. Why: a first visit asked for about 4,400 files, and
+  Netlify then stopped answering that connection for minutes (measured on the live site
+  2026-12-26). ⚠ So do not add pictures by the hundred as files of their own.
+- **What fails is tried four times in about 3 s** (`assets/loadImage.ts`: units, rooms,
+  entrances, chests, menus), then again every 4 s, past the browser's cache. What came is kept.
 - **A battle's clock stands still until it can be seen** (`hooks/firstSight.ts`): its room, one
   picture of everybody in it and its monsters' entrances. No longer than 8 s, never in PvP, and
   units can be placed meanwhile. The fighters' other pictures are asked for after that, so
@@ -1726,7 +1732,7 @@ drawn: without that wait a refresh showed black, then signs on black, then the h
 picture the hub needs has to load through `pictures()` or `getStance` to be waited for.
 A browser that has not got them waits at the gate while `loadArt.ts` fetches them: the menus, every playable unit and
 the solo arenas, **the whole of the Depths** (every player's first dungeon; the user's wish, 2026-12-26)
-and one picture of every monster (`plan.ts`). The other dungeons' rooms and the rest of their monsters follow once the
+and one picture of everybody (`plan.ts`). The other dungeons' rooms and the rest of their monsters follow once the
 player is inside (`dungeonArt.ts`), and any dungeon opened on the
 map jumps the queue (`dungeonFirst`).
 
@@ -1742,13 +1748,16 @@ map jumps the queue (`dungeonFirst`).
   (`Cache-Control` for `/sprites` and `/arenas` in `netlify.toml`). The loader asks
   with `cache: "no-cache"`, which is what brings changed ones up to date. Nothing
   else in the game had to change. ⚠ The list must hold the game's addresses **letter
-  for letter**: unit sheets carry `?v=<version>`, and without it every one of them
+  for letter**: packs carry a `?v=` stamp, and without it every one of them
   was downloaded twice. `check/boot_bg.cjs` (PART=order) counts files fetched twice.
-- **New art:** unit sheets (through the manifest) and arenas are listed by
+- **New art:** unit sheets (through the manifest), entrance strips and arenas are listed by
   themselves. A new FOLDER of pictures must be added to `FOLDERS` in
   `build/artList.ts`, or it loads late as it used to.
 - One of the four arena shapes is fetched, chosen by `arenaShape` (battle/fit.ts)
   from the battle's own layout rules; change the bar or tray there and it follows.
+- **The bar counts bytes as they come**, not whole files: some are two megabytes. A file is
+  given up on after 20 s in which nothing came for ANY file (one may just be waiting its
+  turn), and a server that says 403, 429 or 503 is asked again.
 - It never locks anyone out: four goes at a file, then the game does without; with
   no connection at all it lets the player in and finishes on the next visit.
 - **Menus draw stances, battles draw units** (`assets/imageSprites.ts`). A unit has about 50
@@ -1762,6 +1771,7 @@ map jumps the queue (`dungeonFirst`).
   by picture (SIZE, CPU, MBPS); `check/first_visit.cjs` times both on a built copy. Checks: `tools/blender-sprites/check/boot_all.cjs`
   (first, second, update, dropped), `arenasize.cjs`, `boot_film.cjs`, on `serve.cjs`
   (a finished build served with netlify.toml's headers).
-- Measured: a tall phone is in the hub after about 17 s at 9 Mbps (15 MB), and has the
-  dungeons (10 MB more) about 22 s later; a 1080p computer at 50 Mbps after 7 s and
-  10 s more; second visit 0.1 s and 6 requests.
+- Measured 2026-12-26 on a built copy, first visit on a tall phone: 183 requests (19.6 MB) to
+  the hub and 277 (44.5 MB) with every dungeon; before the packs 2,551 and 4,437. On a
+  1080p computer 200 and 301. At 4 Mbps the phone is in the hub after 40 s (52 before).
+  A refresh: about 1.3 s and 6 to 14 requests.

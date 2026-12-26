@@ -8,7 +8,7 @@ import { fetchAll, type ArtFile, type Fetch } from "./loadArt";
 import type { ArtPlan } from "./plan";
 
 /** Few enough to leave the line to whatever the player is doing. */
-const LANES = 10;
+const LANES = 4;
 
 let waiting: ArtPlan["dungeons"] = [];
 

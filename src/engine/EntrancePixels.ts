@@ -5,12 +5,14 @@
 // ============================================================================
 import type { Vec2 } from "@/types";
 import { shelf } from "@/assets/loadImage";
+import { fromPack } from "@/assets/pack";
 
 export type Ctx = CanvasRenderingContext2D;
 export type Rgb = readonly [number, number, number];
 
 export const TAU = Math.PI * 2;
-const ROOT = `${import.meta.env.BASE_URL}arenas/fx/`;
+/** The pictures in public/arenas/fx (build/packs.ts). */
+const fx = fromPack(`${import.meta.env.BASE_URL}arenas/fx.pack?v=${__ART_VERSION__}`);
 
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 export const ease = (v: number) => {
@@ -34,7 +36,7 @@ export const lit = (c: Rgb, f: number): Rgb => [
 ];
 
 /** A picture from arenas/fx, or null while it loads. */
-export const picture = shelf((name) => `${ROOT}${name}.png`);
+export const picture = shelf((name) => fx(`${name}.png`));
 export function canvas(w: number, h: number): { cv: HTMLCanvasElement; c: Ctx } {
   const cv = document.createElement("canvas");
   cv.width = w;

@@ -314,7 +314,7 @@ handshake with file anchors + commit sequencing in
    dungeon signatures, never legendary quality) + one 200g pre-purchase
    reroll + shop theme track + coinSpend SFX; save v10 `shop` bookkeeping;
    invariants in NOTES hazard 10. **Redrawn in pixel art as "The Counter"
-   (built 2026-12-24, not merged yet)**, same rules. Cut by the user: boosts/potions of any
+   (built 2026-12-24, merged in PR #82)**, same rules. Cut by the user: boosts/potions of any
    kind. **Still open for later slices:** the distinction goods this slice
    absorbed — unit skins (palette swaps — mostly cheap via `color`/`accent`,
    but the sprite glow-up added hardcoded literals — knight `KnightLivery`
@@ -416,10 +416,10 @@ folds in `meta/blacksmith.ts` over existing fields (NOTES §11). Audio:
 `blacksmithTheme` ("hearth and hammer", A-rooted, anvil backbeats) + the
 smith gibberish voice family (95 Hz gravel) + quench/bellows SFX. Home FAB
 pip = `forgeableStackCount` (merge-ready stacks, self-clearing).
-- **Redrawn in pixel art as "The Smithy" (built 2026-12-24, not merged yet)**: a
+- **Redrawn in pixel art as "The Smithy" (built 2026-12-24, merged in PR #82)**: a
   dwarf smith who hammers, talks and hands the finished piece back. Same rules
   (NOTES §11).
-- **Forging can fail, and Starmetal (built 2026-12-25, not merged yet)**: 5% / 15% /
+- **Forging can fail, and Starmetal (built 2026-12-25, merged in PR #82)**: 5% / 15% /
   30% for Rare / Epic / Legendary work, one failure in four breaks a copy
   (never Epic ★★★ or Legendary). Starmetal, 1% from bosses or 1,000 shards,
   makes a Legendary forge certain. Forging takes 4.6 / 7 / 10 seconds by
@@ -477,48 +477,53 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   `docs/pixel-*` files, which describe the older sprites.
 
 **Next: monsters and bosses, one dungeon at a time, each shown for review first.**
-- **The Bonefields (built 2026-12-25, not merged yet):** Skeleton Archer, Ghoul,
+- **The Bonefields (built 2026-12-25, merged in PR #82):** Skeleton Archer, Ghoul,
   Bonecaller, the Abomination and the Lich are in the local game for the user to check.
   Their scripts are only on the main PC.
-- **The Wilds (built 2026-12-25, not merged yet):** Dire Wolf (the Druid's wolf recoloured,
+- **The Wilds (built 2026-12-25, merged in PR #82):** Dire Wolf (the Druid's wolf recoloured,
   as the user asked), Grizzly, Razorback, the Dire Alpha and the rare Apex Beast, in the
   local game for the user to check.
-- **The Overgrowth (built 2026-12-26, not merged yet):** Thornbeast, Spore Pod, Dryad, the
+- **The Overgrowth (built 2026-12-26, merged in PR #82):** Thornbeast, Spore Pod, Dryad, the
   rare Wildheart and the Elder Treant, in the local game for the user to check.
-- **The Sealed Vault (built 2026-12-26, not merged yet):** Arcane Wisp, a blue Imp, the Vault
+- **The Sealed Vault (built 2026-12-26, merged in PR #82):** Arcane Wisp, a blue Imp, the Vault
   Cultist and the Rune Golem, in the local game for the user to check. The rare Archmage kept
   the look he already had and got his own way in. The Warlock's imps now come out of the same
   new ring of fire, in red.
-- **The Deep Forge (built 2026-12-26, not merged yet):** Clockwork Spider, Forge Sentry, Animated
+- **The Deep Forge (built 2026-12-26, merged in PR #82):** Clockwork Spider, Forge Sentry, Animated
   Armor, the rare Ancient Automaton and the Forge Golem, in the local game for the user to check.
-- **The Eclipse Spire (built 2026-12-26, not merged yet):** Light Wisp, Shadow Wraith, Eclipse
+- **The Eclipse Spire (built 2026-12-26, merged in PR #82):** Light Wisp, Shadow Wraith, Eclipse
   Acolyte, the rare Eclipse Herald and the Eclipse Warden, in the local game for the user to check.
-- **The Fallen Cathedral (built 2026-12-26, not merged yet):** Heretic Zealot, Grave Chorister,
+- **The Fallen Cathedral (built 2026-12-26, merged in PR #82):** Heretic Zealot, Grave Chorister,
   Gargoyle, the rare Penitent and Seraphiel the Forsworn, in the local game for the user to check.
-- **The Rogue's Den (built 2026-12-26, not merged yet):** Cutpurse, Knife Thrower, Den Bruiser, the
+- **The Rogue's Den (built 2026-12-26, merged in PR #82):** Cutpurse, Knife Thrower, Den Bruiser, the
   rare Silencer and the Bandit King, in the local game for the user to check. **With this every
   monster and boss of all nine dungeons is redrawn.**
-- **Weapons held properly (built 2026-12-26, not merged yet):** the Rogue, Outlaw, Assassin and
+- **Weapons held properly (built 2026-12-26, merged in PR #82):** the Rogue, Outlaw, Assassin and
   Trickster grip their daggers (stab and slash), the Bandit King and the Silencer their blades; the
   Heretic Zealot cuts with the outside of his curved blade; the Eclipse Warden holds his bow edge-on.
 - **The `/dungeon` command** runs this whole process for the next one, and first asks how
   each creature should enter, from a menu. It lives in `.claude/skills/dungeon/` on the
   main PC only.
-- **The old art is archived and out of the game (built 2026-12-26, not merged yet):** the
+- **The old art is archived and out of the game (built 2026-12-26, merged in PR #82):** the
   hand-drawn units, arenas, chests and screens, the "Pixel sprites" setting that switched to
   them, 968 old sprite sheets, the old styles and two libraries only the old scenes used. A full
   copy is in `docs/_archive/old-look/`. Every screen and fight was compared with the version
   before it, picture by picture.
-- **Units always show (built 2026-12-26, not merged yet):** one lost or late picture used to
+- **Units always show (built 2026-12-26, merged in PR #82):** one lost or late picture used to
   hide a whole unit for four seconds or more. Now a unit is drawn from whatever has arrived, one
   picture of every monster comes with the loading screen, a lost picture is tried again within a
   second, and a battle waits (8 seconds at most) until its room and fighters can be seen.
   The loading screen also brings all of the Depths; the other dungeons still load while you play.
+- **One file per unit (built 2026-12-26, not merged yet):** after PR #82 went live, a first visit
+  asked for about 4,400 files and Netlify stopped answering that connection for minutes, so a
+  refresh failed. The build now puts each unit's pictures into one file (about 280 requests in
+  all); the pictures themselves stay separate in the project and look the same, frame by frame.
+  To check once it is live: a first visit, then a refresh a few seconds later.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
   battle. The big bosses' health bar crossed their eyes and they were half size on a
-  1080p screen; both fixed 2026-12-25, not merged yet. Same day, also not merged: a
+  1080p screen; both fixed 2026-12-25 (PR #82). Same day: a
   boss killed last froze on his feet until the chest came; he now falls first. Bosses
   can no longer be pushed by a crowd or rocked back by hits,
   and fear no longer works on them.
@@ -533,34 +538,34 @@ A grimdark remake of the whole interface: home, menus, backgrounds and arenas.
 The mockups are in `public/mockups/ui-remake/`, which git ignores, so they exist
 only on the main PC.
 
-- **Home, Collection and Compendium (built 2026-12-25, not merged yet)**: moonlit
+- **Home, Collection and Compendium (built 2026-12-25, merged in PR #82)**: moonlit
   keep, armoury with pedestals, and the Archivist's desk over a vault of tomes.
   They fill any window (NOTES §11b); the Compendiums
   that were not picked are in `docs/library-compendium-mockups.md`.
-- **Unit info, the bag and equipping (built 2026-12-25, not merged yet)**: the unit
+- **Unit info, the bag and equipping (built 2026-12-25, merged in PR #82)**: the unit
   in a torchlit alcove, an open satchel, and the list of units to hand a piece to.
   The Compendium's creatures use the same panel. The name styles not picked are in
   `docs/keep-panels-mockups.md`.
-- **Open Compendium books (built 2026-12-25, not merged yet)**: the same pop-up with
+- **Open Compendium books (built 2026-12-25, merged in PR #82)**: the same pop-up with
   a new opening and page turns, and chunky 16-bit scenes on all 13 first pages. The
   rooms drawn around the book were turned down (`docs/keep-panels-mockups.md`).
-- **Quests, the War Table, Profile and Settings (built 2026-12-25, not merged yet)**:
+- **Quests, the War Table, Profile and Settings (built 2026-12-25, merged in PR #82)**:
   a notice board with paper sheets, a map table, a framed portrait on a banner, and
   brass wheels over iron switches.
-- **Dungeon Atlas (built 2026-12-25, not merged yet)**: one painted map under cloud,
+- **Dungeon Atlas (built 2026-12-25, merged in PR #82)**: one painted map under cloud,
   a close-up page for each of the nine dungeons, and the leftmost warband unit as a
   miniature that walks the roads.
-- **Battles, rewards and the last small panels (built 2026-12-25, not merged yet)**: top
+- **Battles, rewards and the last small panels (built 2026-12-25, merged in PR #82)**: top
   bar, countdown, banners, health bars, spells, remains, results, boon picker, all six
   chests, item details, the slow-device question and the crash screen (NOTES §11b). On
   computer windows the reserves tray is a slim strip, about 6% of the height, not 21%, and
   in full screen the bar and the tray go altogether: clock, counts, buttons and reserves
   hang at the arena's sides. Phones and tablets keep theirs.
 - **Still in the old look:** only the dev panel.
-- **Arenas and dungeon rooms (built 2026-12-25, not merged yet)**: 18 arenas and 27 more
+- **Arenas and dungeon rooms (built 2026-12-25, merged in PR #82)**: 18 arenas and 27 more
   dungeon rooms, a lair for every boss, ways out that open for the band, new path signs,
   and battles that fill any window (NOTES §11b).
-- **Monster entrances (built 2026-12-25, not merged yet)**: in the Depths, zombies and
+- **Monster entrances (built 2026-12-25, merged in PR #82)**: in the Depths, zombies and
   skeletons climb out of the ground, rats slip under the gate, the rare slime forms from
   a puddle and the Bloater breaks out of the gate. In the Bonefields, archers and ghouls
   dig out, the Bonecaller appears inside a ring of circling bones, the Lich rises through a
@@ -716,7 +721,7 @@ that link on push so changes can be tried on the phone BEFORE a merge.
 
 ---
 
-## Loading screen (built 2026-12-25, local only; since 2026-12-26 on every visit and refresh)
+## Loading screen (built 2026-12-25, merged 2026-12-26 in PR #82; on every visit and refresh)
 
 The keep's gate under the game's name; the portcullis rises as the menus' and the
 units' pictures come in, and the dungeons' follow while the player is in the hub
@@ -724,7 +729,7 @@ units' pictures come in, and the dungeons' follow while the player is in the hub
 then for just this: first boot only, all the files, the title and the keep. The
 other three (a torchlit stair, a sword being cast, the Archivist drawing) were
 drawn once and not built; the scenes are in `tools/blender-sprites/loading/scenes.py`.
-Not tried on a real phone or on Netlify yet.
+Live on Netlify since 2026-12-26.
 
 ---
 
