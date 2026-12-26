@@ -1,5 +1,5 @@
-"""How a Depths monster comes in: extra clips made from the approved models, which are only read here.
-  blender -b --factory-startup -P enter.py -- <zombie_shambler|skeleton|bloater>
+"""How a dungeon monster comes in: extra clips made from the approved models, which are only read here.
+  blender -b --factory-startup -P enter.py -- <zombie_shambler|skeleton|bloater|skeleton_archer|ghoul|abomination>
 The unit's own script is loaded up to where it starts drawing, a clip of new poses is added (facing south), and the frames are
 drawn by the script's own ray caster and shading. Everything below the ground (or, for the Bloater, squeezed in the gate) is
 handled here. -> out/<unit>_<clip>.png (a strip), out/<unit>_<clip>.json"""
@@ -18,6 +18,9 @@ cut("            if hit[0] is not None:", "            if hit[0] is not None and
 cut("    W[:, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)\n", "    if not UNDER and not FREE: W[:, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)\n")
 if WHO == "bloater":
     cut("CELL = 160 if BOSS else 80", "CELL = 240 if BOSS else 80")
+elif WHO == "abomination":
+    cut("CELL = 160   ", "CELL = 240   ")
+    cut("            Vr[:, 2] = np.maximum(Vr[:, 2], 0.006)\n", "            if not UNDER: Vr[:, 2] = np.maximum(Vr[:, 2], 0.006)\n")
 else:
     cut("        Vr[:, 2] = np.maximum(Vr[:, 2], 0.004)\n", "        if not UNDER: Vr[:, 2] = np.maximum(Vr[:, 2], 0.004)\n")
 UNDER = FREE = False
@@ -82,21 +85,69 @@ if WHO == "skeleton":       # (written with the sword on +x; the script turns it
         C.update(b=(0.0, -fw, -d), pitch=pit, yaw=yaw, roll=roll, h_pitch=hp, jaw=jaw, G=np.array(G), A=unitv(A), E=carry_edge(A),
                  SG=np.array(SG), SN=unitv(SN), SU=np.array(SU, dtype=float), feet=(fl or hang(FEET0[0]), fr or hang(FEET0[1])))
         return C
-if WHO != "bloater":
+if WHO == "skeleton_archer":    # (written, like its script, with the bow on -x; the script turns it over to its left hand)
+    # sunk, forward, pitch, yaw, roll, skull pitch, jaw; bow: grip, the stave's direction, the belly's; string hand; feet (+x, -x)
+    K_ = [
+        (1.00, 0.0, 0, 0, 0, 0, 0, (-0.10, -0.05, -0.13), (0.10, -0.05, 1.0), (-0.7, -0.7, 0), (0.18, 0.0, -0.5), None, None),
+        (0.84, 0.0, 0, -14, 0, -8, 0, (-0.17, -0.06, 0.09), (-0.16, -0.10, 1.0), (-0.7, -0.7, 0), (0.18, -0.05, -0.30), None, None),
+        (0.67, 0.02, -6, -4, 0, -14, 1, (-0.27, -0.15, 0.05), (-0.95, -0.42, 0.10), (-0.42, 0.95, 0), (0.25, -0.15, 0.045), None, None),
+        (0.50, 0.02, 0, 0, -5, -16, 1, (-0.28, -0.15, 0.05), (-0.95, -0.42, 0.10), (-0.42, 0.95, 0), (0.27, -0.16, 0.045), None, None),
+        (0.34, 0.02, 10, 0, 5, -12, 0, (-0.28, -0.15, 0.05), (-0.95, -0.42, 0.10), (-0.42, 0.95, 0), (0.27, -0.17, 0.045), None, None),
+        (0.22, 0.00, 20, -4, 3, -8, 0, (-0.28, -0.17, 0.09), (-0.80, -0.44, 0.40), (-0.55, 0.5, -0.5), (0.27, -0.19, 0.05), (0.15, -0.10, 0.0, 20.0, 0.0), None),
+        (0.12, 0.00, 14, 0, 0, -4, 1, (-0.28, -0.18, 0.28), (-0.40, -0.40, 0.82), (-0.72, -0.55, -0.4), (0.27, -0.13, 0.22), (0.15, -0.08, 0.0, 20.0, 0.0), (-0.13, 0.08, 0.02, -24.0, 34.0)),
+        (0.05, 0.00, 6, 6, 0, 0, 1, (-0.265, -0.170, 0.43), (-0.16, -0.32, 0.93), (-0.72, -0.69, 0.0), (0.272, -0.05, 0.37), (0.15, -0.04, 0.0, 22.0, 0.0), (-0.15, 0.03, 0.0, -22.0, 8.0))]
+    def CLIP(i):
+        d, fw, pit, yaw, roll, hp, jaw, G, U, F, R, fl, fr = K_[i]
+        C = base_pose()
+        hang = lambda ft: (ft[0] * 0.7, ft[1] * 0.4, -d + 0.02, ft[3], 20.0)
+        C.update(b=(0.0, -fw, -d), pitch=pit, yaw=yaw, roll=roll, h_pitch=hp, jaw=jaw, BG=np.array(G), BU=unitv(U), BF=unitv(F), RG=np.array(R),
+                 feet=(fl or hang(FEET0[0]), fr or hang(FEET0[1])))
+        if i < 6:
+            C["pole_r"] = np.array((1.0, 0.4, 0.3))
+        return C
+if WHO == "ghoul":
+    # It does not climb, it bursts out: both claws, then the whole of it in one heave and a leap, and down on all fours.
+    # sunk, forward, hips' pitch, chest pitch, yaw, roll, head pitch, jaw; hands in the world (right, left), claws' curl; feet (left, right)
+    AIR = lambda x, y, z, p: (x, y, z, 20.0 * (1 if x > 0 else -1), p)
+    K_ = [
+        (0.86, 0.02, 0, -30, 0, 0, 0, 0, (-0.15, -0.08, 0.21), (0.17, -0.02, 0.17), -24, None, None),
+        (0.66, 0.02, 0, -34, 6, 4, -14, 2, (-0.21, -0.17, 0.05), (0.22, -0.13, 0.05), 24, None, None),
+        (0.44, 0.03, 4, -26, -6, -4, -18, 3, (-0.23, -0.20, 0.05), (0.24, -0.17, 0.05), 30, None, None),
+        (0.26, 0.02, 12, -6, 0, 0, -10, 2, (-0.23, -0.24, 0.05), (0.24, -0.22, 0.05), 30, AIR(0.15, -0.06, 0.0, 0.0), AIR(-0.14, 0.02, -0.02, 20.0)),
+        (0.06, 0.03, 26, -16, 0, 0, -16, 3, (-0.24, -0.34, 0.62), (0.24, -0.32, 0.66), -20, AIR(0.13, 0.26, 0.02, 60.0), AIR(-0.12, 0.30, 0.0, 66.0)),
+        (0.05, 0.05, 40, -10, 0, 0, -10, 3, (-0.20, -0.46, 0.40), (0.20, -0.44, 0.44), -20, AIR(0.12, 0.24, 0.10, 60.0), AIR(-0.11, 0.28, 0.08, 66.0)),
+        (0.27, 0.00, 24, 8, 0, 0, -12, 2, (-0.21, -0.17, 0.075), (0.21, -0.15, 0.075), 16, AIR(0.15, -0.02, 0.0, 0.0), AIR(-0.15, 0.03, 0.0, 0.0)),
+        (0.18, 0.00, 18, 4, 4, 2, -6, 1, None, None, 10, FEET0[0], FEET0[1])]
+    def CLIP(i):
+        d, fw, pp, pit, yaw, roll, hp, jaw, rh, lh, curl, fl, fr = K_[i]
+        C = base_pose()
+        hang = lambda ft: (ft[0] * 0.8, ft[1] * 0.4 + 0.05, -d + 0.03, ft[3], 40.0)
+        C.update(b=(0.0, C["b"][1] - fw - (0.07 if i < 3 else 0.03 if i < 6 else 0), -d), p_pitch=pp, pitch=pit, yaw=yaw, roll=roll, h_pitch=hp, jaw=jaw, curl_r=curl, curl_l=curl,
+                 feet=(fl or hang(FEET0[0]), fr or hang(FEET0[1])))
+        sr, sl, HD = sho_of(C)
+        for k, w, s in (("rh", rh, sr), ("lh", lh, sl)):
+            if w is not None:
+                C[k] = HD.T @ (np.array(w) - s)
+        if i < 7:
+            C.update(pole_r=(-1.0, 0.6, 0.35), pole_l=(1.0, 0.6, 0.35)) if i else C.update(pole_r=(-0.3, 0.4, -1.0), pole_l=(0.3, 0.4, -1.0))
+        return C
+if WHO not in ("bloater", "abomination"):
     AY0 = seat(0)
     UNDER = True
     SEEN = lambda h: h[2] > 0.0
     imgs, st = [], None
     for i in range(len(K_)):
         P = pose("enter", i, 0)
-        if WHO == "zombie_shambler" and i == 0:          # first only the hand
+        if WHO in ("zombie_shambler", "ghoul") and i == 0:          # first only the hand (the Ghoul: both)
             for p in PARTS:
-                if p["m"] not in ("ua_r", "fa_r"):
+                if p["m"] not in (("ua_r", "fa_r") if WHO != "ghoul" else ("ua_r", "fa_r", "hand_r", "ua_l", "fa_l", "hand_l")):
                     P["W"][p["off"]:p["off"] + len(p["V"]), 2] -= 1.0
         B = cast(P["W"])
+        if WHO == "skeleton_archer":
+            stamp_arrow(B, P)
         imgs.append(shade(B, P, None)[0])
     strip(WHO + "_climb", imgs, dict(ground=AY0, scale=S_PX))
-else:
+elif WHO == "bloater":
     # The gate stands on the line y = 0 (his front is -y): what is behind it is squeezed to the opening, what has come through
     # swells out again. b = how far his feet have come past the line.
     AY = -1e5
@@ -198,3 +249,116 @@ else:
         print("[bloater]", i, "b", K_[i][0], "rows", ys.min(), ys.max(), "cols", xs.min(), xs.max(), flush=True)
     save_rgba(os.path.join(OUT_, "bloater_squeeze_y.png"), np.concatenate(ys_, 1))
     strip("bloater_squeeze", imgs, dict(ground=AY, scale=S_PX, hw=HW, out=[k[0] for k in K_]))
+if WHO == "abomination":
+    # The graves give him up piece by piece, and he puts himself together: the big arm digs itself out, the trunk heaves up in
+    # the middle, the threads draw the rest in, and last the big hand picks his head up off the ground and sets it on.
+    # The body is the approved rig; a piece that is not on it yet has a place of its own (AT), or is t of the way there (heap).
+    DOWN = T((0.0, 0.0, -3.0))
+    def armr(S_, E_, H_):
+        S_, E_, H_ = np.array(S_, float), np.array(E_, float), np.array(H_, float)
+        return dict(sho_r=T(S_) @ R4(aim((0, 0, -1), (0, -1, 0), unitv(E_ - S_), (0, -1, 0.3))) @ T(-SHO_R), ua_r=limb_m(S_, E_), fa_r=limb_m(E_, H_))
+    def arml(S_, E_, H_, ref=(0, -1, 0.3)):
+        return dict(ua_l=limb_m(S_, E_), fa_l=limb_m(E_, H_, ref))
+    trunk_ = lambda x, y, z, yaw, pitch, roll=0.0: dict(B=T((x, y, z)) @ R4(ypr(yaw, pitch, roll)) @ T((0.0, 0.0, -0.900)))
+    big = lambda x, y, z, yaw, pitch, roll: dict(H=T((x, y, z)) @ R4(ypr(yaw, pitch, roll)))
+    dead = lambda x, y, z, yaw, pitch, roll: dict(H2=T((x, y, z)) @ R4(ypr(yaw, pitch, roll)))
+    LEGS = ("P", "th_l", "sh_l", "foot_l", "th_r", "sh_r", "foot_r")
+    ARMR, ARML = ("sho_r", "ua_r", "fa_r"), ("ua_l", "fa_l")
+    HX, HY = -0.40, -0.52                       # where the big head lies
+    gone_ = lambda names: {n: DOWN for n in names}
+    SIT = dict(feet=((0.300, -0.330, 0.0, 26.0, 0.0), (-0.270, -0.250, 0.0, -26.0, 0.0)))
+    LOOK = big(HX, HY, 0.02, 8.0, -14.0, -10.0)
+    K_ = [
+        # 0 a fist comes up through the ground
+        (dict(), {**gone_(LEGS + ARML + ("B", "H", "H2")), **armr((-0.84, 0.06, -0.62), (-0.82, 0.02, -0.17), (-0.80, -0.06, 0.32))}, ()),
+        # 1 it falls over on its knuckles
+        (dict(), {**gone_(LEGS + ARML + ("B", "H", "H2")), **armr((-0.84, 0.08, -0.12), (-0.83, 0.02, 0.26), (-0.68, -0.38, 0.10))}, ()),
+        # 2 and drags its own shoulder out; the hump stirs in the middle; the hook feels its way up
+        (dict(), {**gone_(LEGS + ("H", "H2")), **trunk_(0.0, 0.10, -0.17, 0, 66), **armr((-0.86, 0.20, 0.13), (-0.80, -0.06, 0.42), (-0.62, -0.42, 0.10)),
+                  **arml((0.80, 0.06, -0.50), (0.80, 0.02, -0.24), (0.80, -0.02, 0.05), (-1, 0, 0))}, ()),
+        # 3 the back breaks through; the crown of a head
+        (dict(), {**gone_(LEGS + ("H2",)), **trunk_(0.0, 0.10, 0.02, 3, 60), **armr((-0.84, 0.20, 0.14), (-0.78, -0.06, 0.43), (-0.60, -0.40, 0.10)),
+                  **arml((0.80, 0.06, -0.24), (0.80, 0.02, 0.02), (0.80, -0.04, 0.30), (-1, 0, 0)), **big(HX, HY, -0.17, 0, -8, 0)}, ()),
+        # 4 the head is out, and looks about; the trunk heaves itself up on nothing
+        (dict(), {**gone_(LEGS), **trunk_(0.0, 0.08, 0.20, -4, 46), **armr((-0.78, 0.18, 0.14), (-0.74, -0.08, 0.43), (-0.60, -0.42, 0.10)),
+                  **arml((0.90, 0.12, 0.08), (0.80, -0.06, 0.26), (0.62, -0.26, 0.08), (0, 0, -1)), **LOOK, **dead(0.36, -0.56, -0.12, -20, -10, 10)}, (1, 1, 0)),
+        # 5 it sits up out of the hole; the threads are out
+        (dict(b=(0.0, 0.04, -0.44), pitch=14, roll=4, **SIT), {**armr((-0.74, 0.12, 0.16), (-0.72, -0.12, 0.46), (-0.60, -0.44, 0.12)),
+                  **arml((0.74, 0.08, 0.10), (0.66, -0.08, 0.30), (0.56, -0.30, 0.10), (0, 0, -1)), **LOOK, **dead(0.36, -0.56, 0.0, -20, -10, 24)}, (1, 1, 1)),
+        # 6 the small arm is drawn on
+        (dict(b=(0.0, 0.03, -0.36), pitch=6, roll=-4, hl=(0.560, -0.060, 0.700), **SIT), {**armr((-0.66, 0.08, 0.34), (-0.70, -0.14, 0.56), (-0.60, -0.42, 0.16)),
+                  **LOOK, **dead(0.38, -0.48, 0.10, -10, -10, 40)}, (1, 0, 1)),
+        # 7 the big one: it lands with a jolt, the fist on the ground
+        (dict(b=(0.0, 0.02, -0.32), pitch=12, roll=6, hr_w=(-0.62, -0.30, 0.13), hl=(0.540, -0.040, 0.660), **SIT), {**LOOK, **dead(0.40, -0.34, 0.46, 0, -10, 60)}, (0, 0, 1)),
+        # 8 he pushes himself up on it; the dead head is on
+        (dict(b=(0.0, 0.01, -0.17), pitch=16, roll=4, hr_w=(-0.60, -0.28, 0.13), hl=(0.520, -0.080, 0.600), h2=(18, -10)), LOOK, ()),
+        # 9 on his feet, he feels for the other one
+        (dict(b=(0.0, 0.02, -0.10), pitch=25, yaw=6, roll=-5, hr_w=(HX - 0.02, HY - 0.02, 0.40), hl=(0.560, 0.060, 0.620), h2=(-10, 8)), LOOK, ()),
+        # 10 up it comes
+        (dict(b=(0.0, 0.01, -0.03), pitch=6, yaw=-4, roll=0, hr=(-0.500, -0.480, 1.000), pole_r=(1.0, 0.1, -0.3), hl=(0.520, -0.060, 0.600), h2=(6, -4)), "held", ()),
+        # 11 on to the neck, and pressed down
+        (dict(b=(0.0, 0.01, 0.0), pitch=-3, yaw=0, roll=0, hr=(-0.130, -0.230, 1.500), pole_r=(1.0, -0.1, 0.35), hl=(0.510, -0.120, 0.580), h_up=5, jaw=6, h2=(-6, 2)), {}, ()),
+        (dict(b=(0.0, 0.01, -0.035), pitch=0, yaw=0, roll=0, hr=(-0.120, -0.220, 1.430), pole_r=(1.0, -0.1, 0.35), hl=(0.515, -0.110, 0.590), h_up=-1, jaw=4, h2=(8, -4)), {}, ()),
+        # 13, 14 he bellows
+        (dict(b=(0.0, 0.02, 0.02), pitch=-10, yaw=-3, roll=2, hr=(-0.880, -0.080, 0.720), pole_r=(0.6, 0.6, 0.2), hl=(0.700, -0.100, 0.860), h_pitch=-12, jaw=50, h2=(-14, 10), chest=(1.05, 1.08, 1.0)), {}, ()),
+        (dict(b=(0.0, 0.02, 0.02), pitch=-9, yaw=3, roll=-1, hr=(-0.860, -0.110, 0.690), pole_r=(0.6, 0.6, 0.2), hl=(0.690, -0.130, 0.840), h_pitch=-11, jaw=44, h2=(-4, -6), chest=(1.05, 1.08, 1.0)), {}, ()),
+        (dict(b=(0.0, 0.005, -0.03), pitch=5, hl=(0.505, -0.130, 0.575), h2=(6, -3)), {}, ())]
+    THREADS = []
+    def CLIP(i):
+        ch, at, _ = K_[i]
+        C = base_pose()
+        ch = dict(ch)
+        h2 = ch.pop("h2", (0.0, 0.0))
+        C.update(h2_pitch=h2[0], h2_roll=h2[1], **{k: (np.array(v, float) if k in ("hr", "hl", "hr_w") else v) for k, v in ch.items()})
+        HEAP.clear(); HEAP_T.clear()
+        if at == "held":                 # the head hangs from the big fist: found from the pose without it
+            P0 = pose_plain(C)
+            f_ = xform(P0, (0.0, 0.0, -FA_R - FIST_R))
+            at = dict(H=T(f_ + np.array((0.03, -0.10, -0.25))) @ R4(ypr(10.0, 0.0, 16.0)))
+        for k, m in at.items():
+            HEAP[k] = m
+            HEAP_T[k] = (0.0, 1.0)
+        C["heap"] = 1.0 if at else 0.0
+        return C
+    def pose_plain(C):
+        global CLIP
+        keep, CLIP = CLIP, (lambda i: dict(C, heap=0.0))
+        M = pose("enter", 0, 0)["M"]["fa_r"]
+        CLIP = keep
+        return np.linalg.inv(R4(rot("z", 0)) @ T((0.0, ROOT_Y, 0.0))) @ M
+    AY = -1e5
+    AY = BOT_ROW - 0.1 + S_PX * float((pose("idle", 0, 0)["W"][FEETV] @ UPV).min()) - 62
+    UNDER = True
+    SEEN = lambda h: h[2] > 0.0
+    LIGHT_, DARK_ = ci(L3), ci("17141f")
+    def thread(im, a, b, sag, solid):       # a stitch drawn across the gap: it hangs, and is pulled straight as the gap closes
+        n = 40
+        for k in range(n + 1):
+            u = k / n
+            p = a + (b - a) * u + np.array([0.0, 0.0, -sag * 4 * u * (1 - u)])
+            p[2] = max(p[2], 0.01)
+            x, y = project(p)
+            x, y = int(x), int(y)
+            if 0 <= x < CELL and 0 <= y < CELL - 1:
+                im[y, x] = LIGHT_
+                if im[y + 1, x] < 0:
+                    im[y + 1, x] = DARK_
+    imgs, st = [], None
+    for i in range(len(K_)):
+        P = pose("enter", i, 0)
+        off = set(HEAP)
+        TEAR, ARM_OFF = (1.0 if off - {"H"} else 0.0), "ua_r" in off
+        B = cast(P["W"])
+        if "H" in off and HEAP["H"][2, 3] < -0.05:
+            P["C"]["blink"] = 1
+        im = shade(B, P, None)[0].copy()
+        M_ = P["M"]
+        for on, seat_, piece in zip(K_[i][2] or (0, 0, 0), (SHO_R, SHO_L, NECK2), ("ua_r", "ua_l", "H2")):
+            if on:
+                for k in range(3):
+                    o_ = np.array(((-0.05, 0.0, 0.10), (0.02, -0.12, 0.02), (0.05, -0.10, -0.10))[k])
+                    thread(im, xform(M_["B"], seat_ + o_), xform(M_[piece], o_ * 0.7), 0.05 + 0.03 * k, None)
+        imgs.append(im)
+        ys, xs = np.nonzero(im >= 0)
+        print("[abomination]", i, "rows", ys.min(), ys.max(), "cols", xs.min(), xs.max(), "off", sorted(off), flush=True)
+    strip("abomination_gather", imgs, dict(ground=AY, scale=S_PX))

@@ -1,0 +1,12 @@
+// The Warlock's imp portal as the game plays it, frame by frame.  OUT=portal  N=12 EVERY=2 (ticks) S=3
+module.exports=async a=>{const E=process.env,N=+(E.N||12),EV=+(E.EVERY||2),S=+(E.S||3),FLOOR=E.FLOOR||'sealedVault';await a.size(1500,900,1,false);await a.goto("http://127.0.0.1:5288/");await a.sleep(900);
+const r=await a.js(`(async()=>{const pick=n=>[...new Set(performance.getEntriesByType('resource').map(e=>e.name))].filter(u=>u.includes(n));const {renderBattle}=await import('/src/engine/Renderer.ts');const {MatchController}=await import('/src/engine/MatchController.ts');const {createUnit}=await import('/src/entities/createUnit.ts');const IS=await Promise.all(pick('/src/assets/imageSprites.ts').map(u=>import(u)));
+for(let i=0;i<80;i++){for(const m of IS)for(const u of ['warlock','void_imp','ogre'])m.getPixelFrame(u,2,'walk',0);if(IS.every(m=>['warlock','void_imp','ogre'].every(u=>m.hasPixelArt(u))))break;await new Promise(r=>setTimeout(r,100))}
+const mc=new MatchController(5,['knight'],[],{mode:'depths',floor:1,dungeonId:'sealed_vault'});const st=mc.state;const {stepSimulation}=await import('/src/engine/CombatSystem.ts');st.phase='battle';st.units.length=0;
+for(let i=0;i<40;i++)createUnit('knight','player',{x:0,y:0}); // hot reloads can leave two id counters: keep them apart
+const w=createUnit('warlock','player',{x:195,y:420}),o=createUnit('ogre','enemy',{x:195,y:180});o.hp=o.maxHp=99999;st.units.push(w,o);
+const C=130,cols=Math.ceil(${N}/2);document.body.innerHTML='';document.body.style.cssText='margin:0;background:#222';const out=document.createElement('canvas');out.width=C*2*cols;out.height=C*2*2+0;document.body.append(out);const X=out.getContext('2d');X.imageSmoothingEnabled=false;
+const cv=document.createElement('canvas');cv.width=390*2;cv.height=720*2;const ctx=cv.getContext('2d');let seen=-1,shots=0,log='';
+for(let i=0;i<900&&shots<${N};i++){stepSimulation(st);renderBattle(ctx,mc.snapshot(),'${FLOOR}');const imp=st.units.find(u=>u.defId==='void_imp');if(imp&&seen<0){seen=i;log='imp at '+Math.round(imp.pos.x)+','+Math.round(imp.pos.y)+' tick '+i;window.__p={...imp.pos}}
+if(seen>=0){await new Promise(r=>setTimeout(r,50));renderBattle(ctx,mc.snapshot(),'${FLOOR}');if((i-seen)%${EV}===0){const p=window.__p;X.drawImage(cv,(p.x-C/2)*2,(p.y-C*.65)*2,C*2,C*2,(shots%cols)*C*2,Math.floor(shots/cols)*C*2,C*2,C*2);shots++}}}
+return log+' shots '+shots+' units '+st.units.map(u=>u.defId+':'+u.state)})()`);await a.shot(E.OUT||'portal');return r};

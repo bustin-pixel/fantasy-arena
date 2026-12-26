@@ -156,7 +156,6 @@ def hall_wide(sc, ph):
             if i: sc.add(box(x - 6.6, x + 6.6, -5.6, 0, 45, 49), "stone", "pier", f"c{x}", False, bricks(20, 20, seed=x + 3), ink=True, boost=.09, line=.6)
             if i % 2: storch(sc, x, -4, 63, ph + i, .92, .98, 38)
         for x in mids: sc.add(box(s * x - 2.4, s * x + 2.4, -8, 0, 87.4, 95.6), "black", "beam", f"st{s}{x}", False, lambda R, N, P: dict(add=np.where(np.abs(R[:, 2] - 91.5) < 1.1, .3, 0)), ink=True, line=.6, boost=.12)
-        for x in (112, 139, 163, 187, 211, 235, 259, 283, 307, 331): sword(sc, (s * x, -5, 88), rot("y", 180), f"sww{s}{x}", .62)
         glow(sc, (s * 190, -90, 40), .28, 90, True, False); glow(sc, (s * 310, -90, 40), .28, 90, True, False); glow(sc, (s * 170, -120, -90), .07, 150, False, False); glow(sc, (s * 310, -120, -90), .07, 150, False, False)
     # below the phone's last row: more of the same quiet wall
     sc.add(box(-E_ - 4, E_ + 4, -46, -44, -470, -320), "stone", "low", "lower", False, bricks(10.4, 19, seed=44, rough=.75), boost=-.06)

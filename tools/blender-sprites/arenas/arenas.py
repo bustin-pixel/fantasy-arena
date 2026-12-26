@@ -71,11 +71,11 @@ def wilds(sc):
     """the pack's ground: pines, painted stones, a trampled trail"""
     key(sc, .19, .46); sky(sc, moon=(96, 20, 11), hill=(48, 62), crag="needle")
     if F.ways:
-        begin(sc, 0, 24, True); t = ease(way("n")); u = way("n"); passage(sc, 0, 24, "trod", drop=0, step=96, fn=lambda P, d, r: dict(mat=np.where(np.abs(P[:, 0] + (n2(P[:, 1] / 9, P[:, 1] * 0, 4) - .5) * 14) < 22 - d * 9, MI["trod"], MI["heath"]), add=-.02 - d * .55 + (bay(np.floor(P[:, 0]), np.floor(P[:, 1] * SE)) - .5) * .08), end=False)
+        begin(sc, 0, 24, True); passage(sc, 0, 24, "trod", drop=0, step=96, fn=lambda P, d, r: dict(mat=np.where(np.abs(P[:, 0] + (n2(P[:, 1] / 9, P[:, 1] * 0, 4) - .5) * 14) < 22 - d * 9, MI["trod"], MI["heath"]), add=-.02 - d * .55 + (bay(np.floor(P[:, 0]), np.floor(P[:, 1] * SE)) - .5) * .08), end=False, top=40, deep=95)                  # every way here is trees: they never move, whoever comes through shakes them (bake.py, RUSTLE)
         for c, r, s in ((-13, 34, 3.4), (12, 37, 3.3), (0, 26, 3.6)): pine(sc, at(c, r), s, 300 + c)
-        for c, r, to, s in ((-15, 85, -45, 3.0), (17, 86, 47, 3.1), (1, 80, 42, 3.3), (-8, 66, -43, 3.4), (22, 64, 46, 3.3)): pine(sc, at(c + (to - c) * t, r), s, 320 + c)
+        for c, r, s in ((-15, 85, 3.0), (17, 86, 3.1), (1, 80, 3.3), (-8, 66, 3.4), (22, 64, 3.3)): pine(sc, at(c, r), s, 320 + c)
         for sd, d in SIDES:
-            for i, r in enumerate(range(112, 650, 27)): pine(sc, at(Real(sd * (CW() + 9 + (i % 2) * 5)), lane(sd, r)), 2.5 + float(h1(i * 3.1 + sd)) * .7, 400 + i * 2 + sd)
+            for i, r in enumerate(range(112, 650, 27)): pine(sc, at(Real(sd * (CW() + 9 + (i % 2) * 5)), stay(r)), 2.5 + float(h1(i * 3.1 + sd)) * .7, 400 + i * 2 + sd)
     grove(sc, [x for x in spread(33) if x or not F.ways], 62, lambda c, r, i: pine(sc, at(c, r), 3.5 + i % 3 * .4, 10 + i)); grove(sc, [x + 15 for x in spread(38) if abs(x + 15) > 34], 82, lambda c, r, i: pine(sc, at(c, r), 2.9 + i % 3 * .35, 60 + i))
     def claws(q):
         for c, r, t in ((-92, 252, .5), (96, 392, -.45), (-70, 520, .4)):
@@ -107,7 +107,7 @@ def overgrowth(sc):
                 x = 2.5 + i * 5.6; x1 = x + (31 + i * 1.5 - x) * t; f = lambda u, z: p[1] - math.sqrt(max((41 + (6 - z * .1 if z < 20 else 0)) ** 2 - u * u, 60)); sway = math.sin(i * 2.1 + q) * 2.4
                 sc.add(tube([(q * (x1 * 1.12 + 3 * t), f(x1, 0) - 9 - i % 2 * 3, -1), (q * x1 + sway, f(x1, 14) - 5, 14), (q * (x1 * .97) - sway, f(x1, 34) - 3, 34), (q * (x1 * .86), f(x1 * .86, 58) - 1, 60 - x * .5)], lambda v, i=i: 3.7 - v * 1.3 + (i % 2) * .5, 9), "bark", f"root{q}{i}", "r", True, lambda R, N, P, i=i: dict(add=np.where(np.sin(P[:, 2] * .45 + i) > .55, .10, 0)), ink=True, line=.4, boost=.0)
         for sd, d in SIDES:
-            for i, r in enumerate(range(116, 660, 25)): bush(sc, at(Real(sd * (CW() + 5 + 10 * float(h1(i * 7.7 + sd)))), lane(sd, r)), 2.3 + float(h1(i * 3.1 + sd)) * .7, 400 + i * 2 + sd, "jungle" if i % 3 else "leaf")
+            for i, r in enumerate(range(116, 660, 25)): bush(sc, at(Real(sd * (CW() + 5 + 10 * float(h1(i * 7.7 + sd)))), stay(r)), 2.3 + float(h1(i * 3.1 + sd)) * .7, 400 + i * 2 + sd, "jungle" if i % 3 else "leaf")
             u = ease(way(d))
             for n, (r, s) in enumerate(((G0 - 4, -1), (G1 + 2, 1))):                        # thorns across the way, drawing back into either side
                 for k in range(4): b = at(Real(sd * (CW() - 2 + k * 4)), Real(M(r))); L = 62 * (1 - u) + 5; e = [b + [math.sin(j * 1.9 + k) * 5 * (1 - u * .5), s * L * j / 4 * (1 if k % 2 else .86), (5 + 21 * math.sin(math.pi * min(j / 3.6, 1)) * (.7 + .1 * k)) * (1 - u * .35)] for j in range(5)]; sc.add(tube(e, lambda v: 2.5 * (1 - v * .7), 7), "thorn", f"way{d}{n}", f"b{k}", True, ink=True, line=.4); [sc.add(tube([w_, w_ + [2 * (j % 3 - 1), -1, 5]], lambda v: 1.2 * (1 - v) + .1, 5, bend=False), "bone", f"way{d}{n}", "th", False, ink=True, boost=-.2, line=.3) for j, w_ in enumerate(curve(e, 3)[1:-1])]

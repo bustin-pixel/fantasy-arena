@@ -12,11 +12,9 @@ def hall(sc, ph=0):
     sc.add(box(-99, 99, 11, 12, 0, 80), "stone", "wall", "nback", False, bricks(8.4, 13, seed=15, rough=.6), boost=-.17)
     for x in (-48, 0, 48):                                                                   # piers between them, with a moulded cap
         sc.add(box(x - 5, x + 5, -4, 0, 0, 58), "stone", "pier", f"p{x}", False, bricks(9.4, 11, seed=31 + x), ink=True, boost=.02, line=.7); sc.add(box(x - 6.6, x + 6.6, -5.6, 0, 45, 49), "stone", "pier", f"c{x}", False, bricks(20, 20, seed=x + 3), ink=True, boost=.09, line=.6)
-    # a beam overhead with arms hung from it
+    # a beam overhead
     sc.add(box(-99, 99, -7, 0, 88, 95), "wood", "beam", "beam", False, planks(20, "z", "x", 7, .9, "wood", 66), ink=True, boost=.03)
     for x in (-72, -24, 24, 72): sc.add(box(x - 2.4, x + 2.4, -8, 0, 87.4, 95.6), "black", "beam", f"st{x}", False, lambda R, N, P: dict(add=np.where(np.abs(R[:, 2] - 91.5) < 1.1, .3, 0)), ink=True, line=.6, boost=.12)
-    for x, a in ((-88, 180), (-57, 180), (57, 180), (88, 180)): sword(sc, (x, -5, 88), rot("y", a), f"sw{x}", .62)
-    for x in (-34, 34): f = Fig(sc, (x, -5, 84), grp=f"axe{x}"); f.add(tube([(0, 0, 4), (0, 0, -20)], .95, 8, bend=False), "wood", "haft", boost=.06); q = 1 if x > 0 else -1; f.add(slab([(-.8 * q, -14), (-7 * q, -11), (-8.2 * q, -15), (-7 * q, -19.4), (-.8 * q, -17)], 1.5), "iron", "bit", False, lambda R, N, P: dict(add=np.where(np.abs(R[:, 0]) > 6.2, .22, .02)))
     # a shield over crossed blades in the middle
     for a in (38, -38): sword(sc, (13.5 * (1 if a > 0 else -1) * -1, -3.5, 62), rot("y", a), f"cross{a}", .62)
     item_in(sc, lambda s: goods.shield(s), 0, -8, 62, "crest", .50)

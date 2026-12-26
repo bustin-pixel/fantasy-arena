@@ -84,6 +84,9 @@ def lane(c, r, half=40, rc=336):
     """something growing where a side path runs: it steps north or south out of it as the way opens"""
     t = ease(way("w" if c < 0 else "e")); rr = float(r) if isinstance(r, Real) else M(r); m = M(rc); e = rr - m
     return Real(m + (1 if e >= 0 else -1) * (abs(e) + (half - abs(e)) * t)) if abs(e) < half else r
+def stay(r):
+    """a side tree's row. Told as a row of this very window, so its column is not moved out a second time in a wide one: the trees line the field's edge everywhere"""
+    return Real(M(r)) if F.dx else r
 def threshold(q, mat=None, add=.05, w=26, r0=310, r1=362):
     """worn ground in front of the side ways"""
     d = CW() + 10 - np.abs(q.c); on = (d < w + n2(q.x / 7, q.y / 7, 3) * 14) & (q.r > M(r0) + n2(q.x / 9, q.y / 9, 5) * 8) & (q.r < M(r1) - n2(q.x / 9, q.y / 9, 7) * 8); over(q, on, mat, None); q.a = np.where(on, q.a + add, q.a)

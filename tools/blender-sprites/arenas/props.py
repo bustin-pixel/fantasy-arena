@@ -22,10 +22,10 @@ def stone_room(sc, mat, hw=27, sp=52, holes=(), shut="port", side="bars", fl=Non
     return top
 def curtain(sc, x, hw, h, t, mat):
     for q in (-1, 1): a = x + q * (hw + 1); b = x + q * (hw + 1) * t * .74; hang(sc, min(a, b), max(a, b), 6, 1, h, mat, f"curt{q}", tail=0, folds=2 + 1.2 * t, wave=1.4 + t, seed=q, rod=False)
-def edge(sc, fn, gap=27, r0=112, r1=650, off=9, z=5):
-    """things growing or lying down both sides, stepping out of a side way as it opens: fn(column, row, a number, the side)"""
+def edge(sc, fn, gap=27, r0=112, r1=650, off=9, z=5, moves=True):
+    """things lying down both sides, stepping out of a side way as it opens (moves), or trees, which stay where they are: fn(column, row, a number, the side)"""
     for sd, d in SIDES:
-        for i, r in enumerate(range(r0, r1, gap)): fn(Real(sd * (CW() + off + (i % 2) * z)), lane(sd, r), i * 2 + (sd > 0), sd)
+        for i, r in enumerate(range(r0, r1, gap)): fn(Real(sd * (CW() + off + (i % 2) * z)), lane(sd, r) if moves else stay(r), i * 2 + (sd > 0), sd)
 def skulls(R, N, P):
     """a wall built of them"""
     u, v = R[:, 0], R[:, 2] * CE; j = np.floor(v / 8); u = u + np.mod(j, 2) * 4.5 + (h1(j * 3.3) - .5) * 3; i = np.floor(u / 9); g = h1(i * 3.7 + j * 9.1); lx, lz = u - i * 9 - 4.5 + (h1(i * 5.1 + j * 2.3) - .5) * 1.0, v - j * 8 - 4

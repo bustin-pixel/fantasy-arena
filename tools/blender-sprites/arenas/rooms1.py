@@ -144,13 +144,13 @@ def bonefields4(sc):
 # ================================================================== The Hunting Grounds
 def wilds2(sc):
     """the ford: the stream comes off the crag and has to be crossed"""
-    key(sc, .20, .46); sky(sc, moon=(-20, 14, 10), hill=(20, 34), crag="needle"); begin(sc, 0, 24, True); t = ease(way("n")); u = way("n")
-    passage(sc, 0, 24, "trod", drop=0, step=96, fn=lambda P, d, r: dict(mat=np.where(np.abs(P[:, 0]) < 22 - d * 9, MI["trod"], MI["glen"]), add=-.02 - d * .6 + (bay(np.floor(P[:, 0]), np.floor(P[:, 1] * SE)) - .5) * .08), end=False)
+    key(sc, .20, .46); sky(sc, moon=(-20, 14, 10), hill=(20, 34), crag="needle"); begin(sc, 0, 24, True)
+    passage(sc, 0, 24, "trod", drop=0, step=96, fn=lambda P, d, r: dict(mat=np.where(np.abs(P[:, 0]) < 22 - d * 9, MI["trod"], MI["glen"]), add=-.02 - d * .6 + (bay(np.floor(P[:, 0]), np.floor(P[:, 1] * SE)) - .5) * .08), end=False, top=40, deep=95)
     [cliff(sc, "cragr", x0=a, x1=b, z1=H(92), seed=n, amp=20, grp=f"cliff{n}") for n, (a, b) in enumerate(((-F.half - 50, -30), (30, F.half + 50)), 3)]
     for q in (-1, 1): sc.add(([(q * 31, 0, 0), (q * 31, 70, 0), (q * 31, 70, H(92)), (q * 31, 0, H(92))], QUAD), "cragr", f"cut{q}", "c", False, lambda R, N, P: dict(add=-.10 - P[:, 1] * .006 - (h1(np.floor(P[:, 1] / 9) * 3.1 + np.floor(P[:, 2] / 11) * 7.7) > .7) * .1))
     zt = H(92); grove(sc, [x for x in spread(30) if abs(x) > 34], 90, lambda c, r, i: pine(sc, v3(c, 22 + 14 * RD(i * 3.1), zt - 4), 2.4 + i % 3 * .4, 10 + i))
     for c, r, s in ((-13, 34, 3.4), (12, 37, 3.3), (0, 26, 3.6)): pine(sc, at(c, r), s, 300 + c)
-    for c, r, to, s in ((-15, 88, -50, 2.7), (15, 88, 50, 2.8), (0, 80, 46, 3.2), (-9, 66, -48, 3.3), (18, 64, 50, 3.2)): pine(sc, at(c + (to - c) * t, r), s, 320 + c)
+    for c, r, s in ((-15, 88, 2.7), (15, 88, 2.8), (0, 80, 3.2), (-9, 66, 3.3), (18, 64, 3.2)): pine(sc, at(c, r), s, 320 + c)
     for x in rep([-118]): sc.add(tube([(x, 14, zt + 2), (x, -8, zt - 6), (x + 2, -13, zt * .5), (x, -18, 0)], lambda v: 11 + 5 * v, 14), "water", f"fall{x}", "w", True, lambda R, N, P: dict(add=np.where(n2(P[:, 0] / 2.6, P[:, 2] / 21, 4) > .58, .20, np.where(n2(P[:, 0] / 2.6, P[:, 2] / 21, 4) < .38, -.12, 0))), ink=True, cast=False, line=9); sc.lamp((x, -44, 34), .30, 50, False, False)
     pts = [(-118, 96), (-104, 150), (-62, 196), (0, 214), (74, 206), (140, 214), (230 + F.dx, 200)]; far = [(230 + F.dx, 200), (F.half + 80, 214)] if F.half > 260 else []
     A = lands.road([(C(a, b), Y(b)) for a, b in pts + far[1:]], 24)
@@ -161,7 +161,7 @@ def wilds2(sc):
     def side(c, r, i, sd):
         if sd > 0 and 176 < float(r) - F.foot + 90 < 236: return
         pine(sc, at(c, r), 2.5 + RD(i * 3.1) * .7, 400 + i) if i % 5 else boulder(sc, c, r, 11, i, "peak", 1.0)
-    edge(sc, side)
+    edge(sc, side, moves=False)
     for i, (c, r, w) in enumerate(((-140, 178, 9), (-66, 158, 6), (52, 178, 6), (112, 240, 8), (-36, 246, 6), (150, 182, 7), (-158, 440, 9), (152, 520, 10), (138, 536, 6))): boulder(sc, c, r, w, i, "peak")
     def reed(c, r, sd): [sc.add(tube([at(c, r) + [(RD(sd + k * 7.7) - .5) * 20, RD(sd + k * 3.3) * 8, 0], at(c, r) + [(RD(sd + k * 7.7) - .5) * 30, 0, 15 + 9 * RD(k + sd)]], lambda v: 1.1 - .6 * v, 5, bend=False), "thorn", f"reed{c}_{r}", f"r{k % 2}", False, ink=True, line=.3, boost=.05) for k in range(6)]
     for i, (c, r) in enumerate(((-88, 206), (36, 232), (-150, 148), (160, 236), (100, 186))): reed(c, r, i * 5)
@@ -268,7 +268,7 @@ def overgrowth3(sc):
     more_ = [(c, r, 56, 22, n) for c, r, n in more(150, .8, 8, row=.6)]
     Ground(sc, "jungle")(blotch(46, .57, .08, 2), blotch(34, .60, -.10, 6), *[pool(c, r, a, b, "slime", s, -.16, 1.0, 1.7) for c, r, a, b, s in PO + more_], pads, walk, tufts(.85, 3, hi=.17, where=QM("jungle")), art([["g..", ".gg", "gg."], ["gg", "gg"]], 30, 20, .30, 8, {"g": ("moss", .10)}, QM("slime")), speck(.03, -.13), aura([(c, r) for c, r, *_ in PO[:4]], "g_gild", 74, QM("jungle")), soft(), shade()).done()
     for c, r, a, b, s in PO: sc.lamp(at(c, r, 14), .30, 44, False, False)
-    edge(sc, lambda c, r, i, sd: bush(sc, at(c, r), 2.3 + RD(i * 3.1) * .7, 400 + i, "jungle" if i % 3 else "leaf"), 25, 116, 660, 6, 6)
+    edge(sc, lambda c, r, i, sd: bush(sc, at(c, r), 2.3 + RD(i * 3.1) * .7, 400 + i, "jungle" if i % 3 else "leaf"), 25, 116, 660, 6, 6, moves=False)
     trap(-164, 250, .8, 5); trap(160, 262, .75, 6, "dusk"); trap(-158, 416, .8, 7, "dusk"); trap(162, 520, .85, 8); trap(-160, 548, .7, 9)
     for i, x in enumerate(spread(52)): trap(x, 668, 1.2, 30 + i, ("crimson", "dusk")[i % 2]) if i % 2 else bush(sc, at(x, 672), 2.8, 60 + i, "jungle")
     for c, r, n in more(56, .8, 5, row=.7): (oak(sc, c, r, n, "jungle") if n % 4 == 0 else trap(c, r, 1.2, n, ("crimson", "dusk")[n % 2]) if n % 4 == 1 else bush(sc, at(c, r), 2.8, n, "jungle"))
