@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { createPerfWatch } from "@/meta/perfWatch";
 import { getSettings, subscribeSettings, updateSettings } from "@/state/settings";
 import { playSfx } from "@/audio/sfx";
+import { KeepOffer } from "@/components/keep/KeepOffer";
+import { usePixelArt } from "@/hooks/usePixelArt";
 
 const owed = () => {
   const s = getSettings();
@@ -45,11 +47,13 @@ export function PerfOffer({ show }: { show: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [watching, slow]);
 
+  const pixel = usePixelArt();
   if (!slow || !show) return null;
   const answer = (low: boolean) => {
     playSfx("uiSelect");
     updateSettings(low ? { graphics: "low", lowGfxOffered: true } : { lowGfxOffered: true });
   };
+  if (pixel) return <KeepOffer onAnswer={answer} />;
   return (
     <div className="perf-offer" role="dialog" aria-label="Graphics suggestion">
       <p className="perf-offer-text">

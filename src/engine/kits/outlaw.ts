@@ -1,7 +1,6 @@
 // Outlaw (defId "outlaw") — a legendary evasive duelist. Three mechanics:
-//   Slippery — a 50% chance to fully dodge any incoming hit (onWouldTakeDamage,
-//     the HP-funnel's full-negate veto). Rolls the seeded sim RNG so replays stay
-//     byte-identical.
+//   Slippery — a 50% chance to fully dodge any incoming hit (shared with
+//     the whole rogue family — kits/slippery.ts).
 //   Ghost — deploys hidden in stealth (onSpawn), revealed by its first strike
 //     (onBeforeAttack), Assassin-style.
 //   Killing Spree — its ultimate charges over the first 10s alive (onTick ticks
@@ -14,8 +13,8 @@ import type { UnitKit } from "./UnitKit";
 import type { StatusEffectType } from "@/types";
 import { MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
+import { rollDodge } from "./slippery";
 
-const DODGE_CHANCE = 0.5;
 const ULT_CHARGE_SEC = 10; // the first spree charges after 10s alive
 const ULT_COOLDOWN_SEC = 60; // and every 60s thereafter
 const SPREE_DURATION_SEC = 5;
@@ -86,10 +85,6 @@ export const outlawKit: UnitKit = {
       ctx.spawnFloatingText(unit, "Immune", "heal");
       return true;
     }
-    if (ctx.rng.next() < DODGE_CHANCE) {
-      ctx.spawnFloatingText(unit, "Dodge!", "heal");
-      return true;
-    }
-    return false;
+    return rollDodge(unit, ctx);
   },
 };

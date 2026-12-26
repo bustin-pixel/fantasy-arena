@@ -2,10 +2,12 @@
 // first strike (onBeforeAttack), and envenoms every melee hit with a short,
 // fast-ticking poison that refreshes (never stacks) so it keeps damaging between
 // its quick swings (onAfterAttack). Its `venom` ability slot is a passive (no
-// active cast), so the cast pipeline leaves it alone.
+// active cast), so the cast pipeline leaves it alone. Dodges half of all hits
+// (Slippery, kits/slippery.ts).
 import type { UnitKit } from "./UnitKit";
 import { MATCH_TIME_SEC } from "@/utils/constants";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { rollDodge } from "./slippery";
 
 export const rogueKit: UnitKit = {
   roleClass: "melee",
@@ -20,6 +22,11 @@ export const rogueKit: UnitKit = {
   onBeforeAttack(unit) {
     // Reveal on the strike (a no-op once already revealed).
     unit.effects = unit.effects.filter((e) => e.type !== "stealth");
+  },
+
+  // Slippery: half of all incoming hits miss (shared by the rogue family).
+  onWouldTakeDamage(unit, _amount, _source, ctx) {
+    return rollDodge(unit, ctx);
   },
 
   onAfterAttack(unit, target) {

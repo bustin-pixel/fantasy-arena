@@ -340,6 +340,19 @@ export const SALVAGE_GOLD: Record<Rarity, [number, number, number]> = {
   legendary: [1000, 2000, 4000],
 };
 
+/** How often a forge fails, by the quality being MADE (so rare 3★ → epic 1★ is
+ *  an epic forge). The fee is lost either way. Picked by the user 2026-12-25.
+ *  A commission, and the guides' free first forge, never fail. */
+export const FORGE_FAIL_CHANCE: Record<Rarity, number> = { rare: 0.05, epic: 0.15, legendary: 0.3 };
+/** How many of those failures also break ONE of the two copies. Only rare
+ *  pieces and epic 1★/2★ can break; epic 3★ is hardened and legendary never
+ *  breaks (canBreak in meta/blacksmith). */
+export const FORGE_BREAK_CHANCE = 0.25;
+/** Starmetal: spend one on a legendary forge and it cannot fail. Ultra rare. */
+export const STARMETAL_PRICE = 1000; // Soul Shards, at the Forge
+/** Chance that beating a dungeon's boss turns one up (first kill or replay). */
+export const STARMETAL_BOSS_CHANCE = 0.01;
+
 /** Commission: forge a CHOSEN base-pool line at rare 1★, no RNG. Priced 2× the
  *  shop's random rare — exact + unlimited vs cheap + random + daily-limited —
  *  so Grubbins keeps his niche and this stays a late-game gold sink. */

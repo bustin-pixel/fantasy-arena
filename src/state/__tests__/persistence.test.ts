@@ -52,7 +52,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(20);
+    expect(save.version).toBe(21);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -460,7 +460,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(20);
+    expect(save.version).toBe(21);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -654,6 +654,13 @@ describe("migrateSave", () => {
     expect(b.loadouts).toEqual({});
     expect(DEFAULT_SAVE.items).toEqual({});
     expect(DEFAULT_SAVE.loadouts).toEqual({});
+  });
+
+  it("v21: Starmetal starts at none and only ever loads as a whole number", () => {
+    expect(migrateSave({ version: 20 }).starmetal).toBe(0);
+    expect(migrateSave({ version: 21, starmetal: 3 }).starmetal).toBe(3);
+    expect(migrateSave({ version: 21, starmetal: -2.5 }).starmetal).toBe(0);
+    expect(migrateSave({ version: 21, starmetal: "lots" as unknown as number }).starmetal).toBe(0);
   });
 
   // ---- v9: soulShards + items + loadouts ----------------------------------

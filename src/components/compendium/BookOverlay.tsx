@@ -7,6 +7,9 @@
 // bestiary's 3-tier reveal; the boss showcase closes every dungeon book; the
 // items book pages hand off to ItemDetailPane. Defeated monsters bubble up
 // via onOpenUnit — the screen renders the existing UnitDetail on top.
+//
+// That is the hand-drawn look. With pixel sprites on, keep/KeepBook opens
+// instead, under the same props and class names.
 // ============================================================================
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -26,9 +29,11 @@ import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { ItemIcon } from "@/components/ItemIcon";
 import { playSfx } from "@/audio/sfx";
 import type { BestiaryEntry, PlayerSave } from "@/state/persistence";
-import { ownsLine, shadeHex, type BookDef, type BookPage } from "./books";
+import { ownsLine, shadeHex, type BookPage } from "./books";
 import { ItemDetailPane } from "./ItemDetailPane";
 import { drawSplash } from "./splashArt";
+import { KeepBook, type BookProps } from "@/components/keep/KeepBook";
+import { usePixelArt } from "@/hooks/usePixelArt";
 
 // --- the bestiary 3-tier reveal (same contract the flat compendium had) -----
 
@@ -384,21 +389,13 @@ interface Flip {
   to: number;
 }
 
-export function BookOverlay({
-  book,
-  save,
-  keysSuspended = false,
-  onOpenUnit,
-  onClose,
-}: {
-  book: BookDef;
-  save: PlayerSave;
-  /** True while a UnitDetail is stacked on top — its own Escape handler closes
-   *  it, and ours must not also close the book on the same keypress. */
-  keysSuspended?: boolean;
-  onOpenUnit: (defId: string) => void;
-  onClose: () => void;
-}) {
+export function BookOverlay(props: BookProps) {
+  return usePixelArt() ? <KeepBook {...props} /> : <DrawnBook {...props} />;
+}
+
+/** `keysSuspended`: a UnitDetail is stacked on top — its own Escape handler
+ *  closes it, and ours must not also close the book on the same keypress. */
+function DrawnBook({ book, save, keysSuspended = false, onOpenUnit, onClose }: BookProps) {
   const [phase, setPhase] = useState<Phase>("enter");
   const [idx, setIdx] = useState(0);
   const [flip, setFlip] = useState<Flip | null>(null);

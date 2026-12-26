@@ -313,7 +313,9 @@ handshake with file anchors + commit sequencing in
    daily 4-slot shelf (rare/epic only, 1★, from `BASE_LINES_BY_SLOT`; never
    dungeon signatures, never legendary quality) + one 200g pre-purchase
    reroll + shop theme track + coinSpend SFX; save v10 `shop` bookkeeping;
-   invariants in NOTES hazard 10. Cut by the user: boosts/potions of any
+   invariants in NOTES hazard 10. **Redrawn in pixel art as "The Counter"
+   (built 2026-12-24, not merged yet)**, same rules; the older scene shows with
+   Pixel sprites off. Cut by the user: boosts/potions of any
    kind. **Still open for later slices:** the distinction goods this slice
    absorbed — unit skins (palette swaps — mostly cheap via `color`/`accent`,
    but the sprite glow-up added hardcoded literals — knight `KnightLivery`
@@ -415,8 +417,15 @@ folds in `meta/blacksmith.ts` over existing fields (NOTES §11). Audio:
 `blacksmithTheme` ("hearth and hammer", A-rooted, anvil backbeats) + the
 smith gibberish voice family (95 Hz gravel) + quench/bellows SFX. Home FAB
 pip = `forgeableStackCount` (merge-ready stacks, self-clearing).
-- Still open: the smith CHARACTER art (mockup round pending pick — the scene
-  ships with a placeholder forge set until then), "Salvage all free ×N" QoL.
+- **Redrawn in pixel art as "The Smithy" (built 2026-12-24, not merged yet)**: a
+  dwarf smith who hammers, talks and hands the finished piece back. Same rules;
+  the older scene shows with Pixel sprites off (NOTES §11).
+- **Forging can fail, and Starmetal (built 2026-12-25, not merged yet)**: 5% / 15% /
+  30% for Rare / Epic / Legendary work, one failure in four breaks a copy
+  (never Epic ★★★ or Legendary). Starmetal, 1% from bosses or 1,000 shards,
+  makes a Legendary forge certain. Forging takes 4.6 / 7 / 10 seconds by
+  quality, and the smith only hammers when given an order. Save v21.
+- Still open: "Salvage all free ×N" QoL.
 
 ### Anticipated meta systems (still out of scope)
 Trophies / ranks, accounts / auth, replay-playback UI. (Gold, chests, and unit
@@ -447,35 +456,142 @@ and the "adding a unit" checklist in `NOTES.md`.
 - **Spellbreaker** (epic) — silences casters; anti-mage.
 - **Phoenix** (legendary) — immolation aura + a once-per-match rebirth.
 
-### Hi-bit PIXEL sprites — whole-game visual upgrade (IN PROGRESS, round 4)
-Replace procedural unit art with hi-bit **diagonal-4** pixel sprites (80px cell,
-idle/walk/attack/death/corpse), generated in ComfyUI and run through a deterministic
-pixelizer (locked palette, anchor, height rule). Integration is DONE and permanent:
-`imageSprites` registry + `drawImage`/pixel-frame seam in `drawUnitSprite`, 8-facing
-snap via `nearestFacingWithArt`, procedural art is the permanent fallback. Adding a
-unit = run `export_to_game.py`, no game code.
+### PIXEL sprites rebuilt in Blender — playable roster + The Depths ✅ SHIPPED (PR #80 and #81 merged 2026-12-24)
+Live, and **on by default** (Settings → Pixel sprites turns the hand-drawn art
+back on; returning players were switched on once). Grimdark direction. Every
+sprite is rendered headless from a Blender script, in **eight real facings**
+(nothing mirrored, weapons stay in the same hand).
 
-**State 2026-07-23:** 13 of 39 bodies converted + integrated (the original 12 +
-aegis_knight). The **round-4 batch** (this session's mandate) is converting the
-**22 remaining deckable units + summons** (bear form, turret, void imp, mirror image,
-slime clone) and gave **every legendary a themed engine-drawn aura** (all 8 built +
-verified). ~24 units' clip generation remains — a multi-hour serial-GPU grind.
+- **Done, 42 bodies:** all 29 deckable units; their summons and forms (Skeleton,
+  void imp, wolf, bear form, slime blob, turret, boar; Mirror Image borrows the
+  Archmage); and The Depths (Giant Rat, Zombie Shambler, Bloater, Bloatling,
+  Slime, Slimeling).
+- **Walking attacks** for every ranged playable unit that walks. Flyers get none.
+- **One height:** the archers and rogues stand 49 px, level with the knights and
+  mages; the Berserker went up to 45. Change a unit's size by re-rendering at
+  another scale, never by restyling its build (stocky archers were tried and
+  rejected).
+- **Bosses** are painted at battlefield size in a 160 px cell, with
+  `authoredScale: 2` in the manifest so the game does not enlarge them again.
+- Builders: `tools/blender-sprites/<unit>/`. Game files:
+  `public/sprites/pixel/blender/` + `public/sprites/pixel/manifest.json`. This
+  replaces the ComfyUI route in `docs/pixel-sprite-style.md` and the other
+  `docs/pixel-*` files, which describe the older sprites.
 
-- **Legendary auras: ALL 8 BUILT** (`AURA_BY_ID`+`drawAura` in `Renderer.ts`,
-  presentation-only, defId-keyed, verified 21/21 in `/mockups/aura-verify.html`).
-- **Owed before ship:** the ranged advance-fire winrate sweep (ranged units advance
-  while firing now — a user-approved gameplay change, no sweep run yet).
-- **Recipe of record: `docs/pixel-sprite-style.md`; live handoff:
-  `docs/pixel-next-unit-handoff.md`; per-unit picks/FAILs:
-  `docs/pixel-batch-review-notes.md`.** Tooling in `comfyui-2d-character-pipeline/tools/`.
-  Review vehicle = the "diagonal-4 roster" artifact (republished per unit).
+**Next: monsters and bosses, one dungeon at a time, each shown for review first.**
+- **The Bonefields (built 2026-12-25, not merged yet):** Skeleton Archer, Ghoul,
+  Bonecaller, the Abomination and the Lich are in the local game for the user to check.
+  Their scripts are only on the main PC.
+- **The Wilds (built 2026-12-25, not merged yet):** Dire Wolf (the Druid's wolf recoloured,
+  as the user asked), Grizzly, Razorback, the Dire Alpha and the rare Apex Beast, in the
+  local game for the user to check.
+- **The Overgrowth (built 2026-12-26, not merged yet):** Thornbeast, Spore Pod, Dryad, the
+  rare Wildheart and the Elder Treant, in the local game for the user to check.
+- **The Sealed Vault (built 2026-12-26, not merged yet):** Arcane Wisp, a blue Imp, the Vault
+  Cultist and the Rune Golem, in the local game for the user to check. The rare Archmage kept
+  the look he already had and got his own way in. The Warlock's imps now come out of the same
+  new ring of fire, in red.
+- **The Deep Forge (built 2026-12-26, not merged yet):** Clockwork Spider, Forge Sentry, Animated
+  Armor, the rare Ancient Automaton and the Forge Golem, in the local game for the user to check.
+- **The Eclipse Spire (built 2026-12-26, not merged yet):** Light Wisp, Shadow Wraith, Eclipse
+  Acolyte, the rare Eclipse Herald and the Eclipse Warden, in the local game for the user to check.
+- **The Fallen Cathedral (built 2026-12-26, not merged yet):** Heretic Zealot, Grave Chorister,
+  Gargoyle, the rare Penitent and Seraphiel the Forsworn, in the local game for the user to check.
+- **The Rogue's Den (built 2026-12-26, not merged yet):** Cutpurse, Knife Thrower, Den Bruiser, the
+  rare Silencer and the Bandit King, in the local game for the user to check. **With this every
+  monster and boss of all nine dungeons is redrawn.**
+- **Weapons held properly (built 2026-12-26, not merged yet):** the Rogue, Outlaw, Assassin and
+  Trickster grip their daggers (stab and slash), the Bandit King and the Silencer their blades; the
+  Heretic Zealot cuts with the outside of his curved blade; the Eclipse Warden holds his bow edge-on.
+- **The `/dungeon` command** runs this whole process for the next one, and first asks how
+  each creature should enter, from a menu. It lives in `.claude/skills/dungeon/` on the
+  main PC only.
+- **Next:** the old hand-drawn art can be archived and taken out of the game now, as the user
+  planned for when every monster and boss is redrawn. Ask first.
 
-*(The earlier 8-direction and PAINTED-sprite directions are both superseded. Their
-mockups/scripts remain on disk; learnings in the memories.)*
+**Still open:**
+- Nobody has signed off the resized units or The Depths' monsters in a real
+  battle. The big bosses' health bar crossed their eyes and they were half size on a
+  1080p screen; both fixed 2026-12-25, not merged yet. Same day, also not merged: a
+  boss killed last froze on his feet until the chest came; he now falls first. Bosses
+  can no longer be pushed by a crowd or rocked back by hits,
+  and fear no longer works on them.
+- Known and left alone: the hood opening wobbles slightly between frames on the
+  Warlock and the five mages, and the Druid's left boot toe is drawn vine-green.
+- Balance: ranged units advance while firing, for the player and for 15 of the
+  monsters (two bosses among them). The winrate sweep of that is still owed; it
+  is the user's call, so do not run one unprompted.
+
+### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
+A grimdark remake of the whole interface: home, menus, backgrounds and arenas.
+The mockups are in `public/mockups/ui-remake/`, which git ignores, so they exist
+only on the main PC.
+
+- **Home, Collection and Compendium (built 2026-12-25, not merged yet)**: moonlit
+  keep, armoury with pedestals, and the Archivist's desk over a vault of tomes.
+  They fill any window. Shown with Pixel sprites on (NOTES §11b); the Compendiums
+  that were not picked are in `docs/library-compendium-mockups.md`.
+- **Unit info, the bag and equipping (built 2026-12-25, not merged yet)**: the unit
+  in a torchlit alcove, an open satchel, and the list of units to hand a piece to.
+  The Compendium's creatures use the same panel. The name styles not picked are in
+  `docs/keep-panels-mockups.md`.
+- **Open Compendium books (built 2026-12-25, not merged yet)**: the same pop-up with
+  a new opening and page turns, and chunky 16-bit scenes on all 13 first pages. The
+  rooms drawn around the book were turned down (`docs/keep-panels-mockups.md`).
+- **Quests, the War Table, Profile and Settings (built 2026-12-25, not merged yet)**:
+  a notice board with paper sheets, a map table, a framed portrait on a banner, and
+  brass wheels over iron switches.
+- **Dungeon Atlas (built 2026-12-25, not merged yet)**: one painted map under cloud,
+  a close-up page for each of the nine dungeons, and the leftmost warband unit as a
+  miniature that walks the roads.
+- **Battles, rewards and the last small panels (built 2026-12-25, not merged yet)**: top
+  bar, countdown, banners, health bars, spells, remains, results, boon picker, all six
+  chests, item details, the slow-device question and the crash screen (NOTES §11b). On
+  computer windows the reserves tray is a slim strip, about 6% of the height, not 21%, and
+  in full screen the bar and the tray go altogether: clock, counts, buttons and reserves
+  hang at the arena's sides. Phones and tablets keep theirs.
+- **Still in the old look:** only the dev panel.
+- **Arenas and dungeon rooms (built 2026-12-25, not merged yet)**: 18 arenas and 27 more
+  dungeon rooms, a lair for every boss, ways out that open for the band, new path signs,
+  and battles that fill any window (NOTES §11b).
+- **Monster entrances (built 2026-12-25, not merged yet)**: in the Depths, zombies and
+  skeletons climb out of the ground, rats slip under the gate, the rare slime forms from
+  a puddle and the Bloater breaks out of the gate. In the Bonefields, archers and ghouls
+  dig out, the Bonecaller appears inside a ring of circling bones, the Lich rises through a
+  burning rune circle and the Abomination comes up in pieces and puts itself together.
+  In the Wilds, wolves leap out of the trees, the Grizzly rears and roars, the Razorback
+  charges in and skids, the Dire Alpha stalks out of the den and howls, and the Apex Beast
+  wakes under its moss. In the Overgrowth (2026-12-26, each picked by the user), the
+  Thornbeast rolls in as a ball of brambles, the Spore Pod sprouts and swells, the Dryad
+  shoots up out of the ground, golden light runs together under the floor and a heart rises
+  that grows into the Wildheart, and roots creep in from every side and weave themselves into
+  the Elder Treant. In the Sealed Vault (2026-12-26, picked by the user), sparks spin together
+  into the Wisp, Imps climb out of a ring of blue fire, an empty shadow slides in and the
+  Cultist stands up out of it, the Rune Golem crashes down from the ceiling, and the Archmage
+  blinks to two wrong spots, leaving a pale copy at each, before the right one. In the Deep Forge (2026-12-26, picked by the user), the Spider comes down on
+  a chain, the Sentry falls in an iron-bound crate that bursts open, the Armor is thrown in as scrap and
+  pulls itself together, the Automaton's core rolls in and calls its parts through the side gates, and
+  the Forge Golem melts the gate and squeezes through the hole. In the Eclipse Spire (same day), a
+  sunbeam falls and the Wisp gathers in it, the Wraith seeps under the gate as smoke, the Acolyte walks
+  in praying, a light and a dark half slide together into the Herald, and three arrows of light strike
+  the floor before the Warden lands among them. In the Fallen Cathedral, Zealots burst the doors open,
+  the Chorister rises from the grave in cold mist, the Gargoyle's shadow circles before it lands, the
+  Penitent falls from the sky and gets up, and Seraphiel sinks down until his feet touch and the gold
+  light turns dark. In the Rogue's Den, the Cutpurse jumps off the roof and rolls, the Knife Thrower
+  slides down a rope, the Bruiser kicks the gate in, a guard falls over and the Silencer was standing
+  behind him, and the Bandit King squeezes out of a door far too small for him after his guards. Where a
+  way is trees or bushes nothing slides aside any more: they
+  rustle, and monsters (and the band, leaving) push through between them. Elsewhere monsters walk in through the gates. **The user's rules:**
+  only what belongs underground (undead, skeletons, roots and shoots) comes up through the floor, and
+  nothing appears out of thin air.
+- A PC version proper is saved for later.
 
 ### New-player guides ✅ SHIPPED (PR #77 merged 2026-12-22, save v20)
-Grubbins teaches the menus and systems. Live on the site. Invariants and "adding
-a guide" are in NOTES §12; the looks that were not picked are in
+Live on the site with Grubbins on every card. **Built locally 2026-12-25, not
+committed:** the cards in the Black Keep look, each place taught by whoever keeps
+it (Grubbins the shop, the Smith the forge, the Archivist everything else), with
+talking portraits and wording in each one's voice. Same guides, same order, same
+gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were not picked are in
 `docs/guides-mockups.md`. What a new player gets, in order:
 
 - **First launch:** Welcome → gate → The Depths, then the dungeon's panel is
@@ -591,6 +707,18 @@ reviewers' throwaway specs for the findings that were left unfixed.
 **Workflow lesson:** every pushed PR gets a Netlify preview at
 `deploy-preview-<PR number>--fantasy-arena-game.netlify.app`. Hand the user
 that link on push so changes can be tried on the phone BEFORE a merge.
+
+---
+
+## Loading screen (built 2026-12-25, local only; since 2026-12-26 on every visit and refresh)
+
+The keep's gate under the game's name; the portcullis rises as the menus' and the
+units' pictures come in, and the dungeons' follow while the player is in the hub
+(NOTES, "Loading screen"). The user asked for four concepts,
+then for just this: first boot only, all the files, the title and the keep. The
+other three (a torchlit stair, a sword being cast, the Archivist drawing) were
+drawn once and not built; the scenes are in `tools/blender-sprites/loading/scenes.py`.
+Not tried on a real phone or on Netlify yet.
 
 ---
 

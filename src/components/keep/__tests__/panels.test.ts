@@ -1,0 +1,244 @@
+// What the Collection's panels promise at every window, for every unit, piece
+// and creature: nothing runs out of its box, every word can be written, and the
+// guides find what they point at.
+
+import { describe, expect, it, vi } from "vitest";
+import { TAB_LABEL } from "@/components/armoury/BagSheet";
+import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
+import { cardName } from "@/components/shop/goods";
+import { questForUnlock } from "@/data/dungeons";
+import { describeItemKey, ITEM_LINES, ITEM_QUALITIES, ITEM_SLOTS, makeItemKey, parseItemKey } from "@/data/items";
+import { TENDENCIES } from "@/data/tendencies";
+import { DECKABLE_UNIT_IDS, getUnitDef, UNITS } from "@/data/units";
+import { unitFacts } from "@/meta/unitFacts";
+import type { ItemLoadout, ItemSlot } from "@/types";
+import { fitPage } from "../fit";
+import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
+import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
+import { aboutBlocks, footing, footPlan, skillBlocks } from "../KeepUnit";
+import { holderLines, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
+import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
+import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
+import { pages, reach, size } from "./helpers";
+
+// It needs a browser canvas as it loads, and nothing here draws.
+vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
+
+/** The panels lie over the tab bar as well. */
+const windows = pages.map(({ name, k, w, h, page }) => ({ name, page, over: fitPage(k, w, h) }));
+const EVERYONE = Object.keys(UNITS);
+const KEYS = Object.values(ITEM_LINES).flatMap((l) => ITEM_QUALITIES.flatMap((q) => [1, 2, 3].map((s) => makeItemKey(l.id, q, s)))).filter((k) => parseItemKey(k));
+/** Rows of its alcove. */
+const tall = (id: string): number => {
+  try {
+    return nicheFor(reach(id).up);
+  } catch {
+    return ALCOVE.h; // no pixel sprite yet
+  }
+};
+const MAXED = 1e9;
+/** The heaviest a unit can be decked out, a few ways. */
+const LOADOUTS: ItemLoadout[] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
+  Object.fromEntries(ITEM_SLOTS.map((slot) => {
+    const keys = KEYS.filter((k) => parseItemKey(k)!.line.slot === slot && k.endsWith("legendary:3"));
+    return [slot, keys[n % keys.length]];
+  }))
+);
+const nobody = () => {};
+const about = (id: string, loadout?: ItemLoadout, slot: ItemSlot | null = null) =>
+  aboutBlocks({
+    defId: id, facts: unitFacts(id, MAXED - 1, loadout), slot, pieces: null, onRead: nobody, onEmpty: nobody,
+    gear: { items: Object.fromEntries(KEYS.map((k) => [k, 1])), loadouts: loadout ? { [id]: loadout } : {}, onEquip: nobody, onUnequip: nobody },
+  });
+
+describe("a unit's Info", () => {
+  it("stands inside any window with room to read in", () => {
+    for (const id of EVERYONE) {
+      const [a, s] = [about(id).h, skillBlocks(unitFacts(id)).h];
+      for (const { name, over } of windows) {
+        const foot = footPlan({ defId: id, deck: [], onToggle: nobody, onClose: nobody, locked: true, lockHint: questForUnlock(id)?.hint });
+        const at = infoFit(over, a, s, foot.h, tall(id));
+        const who = `${id} in ${name}`;
+        expect(at.x, who).toBeGreaterThanOrEqual(1);
+        expect(at.x + at.w, who).toBeLessThanOrEqual(over.view - 1);
+        expect(at.y, who).toBeGreaterThanOrEqual(1);
+        expect(at.y + at.h, who).toBeLessThanOrEqual(over.rows - 1);
+        expect(at.body.h, who).toBeGreaterThanOrEqual(60);
+      }
+    }
+  });
+
+  it("keeps its size when a slot's list opens", () => {
+    for (const { name, over } of windows) {
+      const shut = infoFit(over, about("knight").h, 100, 24);
+      if (!shut.two) expect(infoFit(over, about("knight", undefined, "weapon").h, 100, 24), name).toEqual(shut);
+    }
+  });
+
+  it("has room for every name, number and skill", () => {
+    for (const id of EVERYONE) {
+      const def = getUnitDef(id);
+      expect(textWidth(def.name), def.name).toBeLessThanOrEqual(COL - 12);
+      const t = TENDENCIES[def.tendency ?? "brawler"];
+      for (const line of roleLines(def.role, t.name, BODY.w).beside ? [`${def.role} \u00b7 ${t.name}`] : [def.role, t.name]) {
+        expect(textWidth(line), line).toBeLessThanOrEqual(BODY.w);
+      }
+      // Creatures have no levels and wear nothing.
+      const deckable = DECKABLE_UNIT_IDS.includes(id);
+      for (const loadout of [undefined, ...(deckable ? LOADOUTS : [])]) {
+        const facts = unitFacts(id, deckable ? MAXED : undefined, loadout);
+        for (const s of facts.stats) expect(statEnd(s), `${id} ${s.label} ${s.value} ${s.bonus}`).toBeLessThanOrEqual(STAT_ROOM + 1);
+        for (const s of facts.skills) {
+          const plan = skillPlan(s, BODY.w);
+          expect(14 + textWidth(s.name, "bold") + textWidth(s.kind, "narrow") + 6, s.name).toBeLessThanOrEqual(BODY.w - 2);
+          for (const l of plan.L) expect(textWidth(l), l).toBeLessThanOrEqual(BODY.w - 14);
+        }
+      }
+    }
+  });
+
+  it("stands every pixel unit wholly in the alcove, clear of its gear", () => {
+    let seen = 0;
+    for (const id of EVERYONE) {
+      let r;
+      try {
+        r = reach(id);
+      } catch {
+        continue; // no pixel sprite yet
+      }
+      seen++;
+      expect(footing(r.up) - r.up, `${id}, top`).toBeGreaterThanOrEqual(0);
+      expect(footing(r.up), `${id}, feet`).toBeLessThanOrEqual(nicheFor(r.up) - 2);
+      const side = DECKABLE_UNIT_IDS.includes(id) ? 51 : 88;
+      expect(r.left, `${id}, left`).toBeLessThanOrEqual(side);
+      expect(r.right, `${id}, right`).toBeLessThanOrEqual(side);
+    }
+    expect(seen).toBeGreaterThanOrEqual(DECKABLE_UNIT_IDS.length);
+  });
+
+  it("lists every piece without a word outside its row", () => {
+    for (const key of KEYS) {
+      const plan = pickPlan(key, BODY.w);
+      for (const l of plan.effects) expect(textWidth(l, "narrow"), `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 80);
+      plan.name.L.forEach((l, i) => {
+        const end = textWidth(l) + (i === plan.name.L.length - 1 ? 3 + plan.name.star * 6 : 0);
+        expect(end, `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 42);
+      });
+    }
+  });
+});
+
+describe("the Bag", () => {
+  it("opens inside any window, every tile between its sides", () => {
+    for (const { name, over } of windows) {
+      for (const n of [0, 1, 7, 60]) {
+        const at = bagFit(over, n);
+        expect(at.x, name).toBeGreaterThanOrEqual(0);
+        expect(at.x + at.w, name).toBeLessThanOrEqual(over.view);
+        expect(at.y, name).toBeGreaterThanOrEqual(15);
+        expect(at.y + at.h, name).toBeGreaterThanOrEqual(over.rows);
+        expect(at.tiles.h, name).toBeGreaterThanOrEqual(TILE.h);
+        for (let i = 0; i < n; i++) {
+          const { x, y } = at.tiles.at(i);
+          expect(x, name).toBeGreaterThanOrEqual(8);
+          expect(x + TILE.w, name).toBeLessThanOrEqual(at.w - 8);
+          expect(y + TILE.h, name).toBeLessThanOrEqual(at.tiles.tall);
+        }
+        for (const s of ITEM_SLOTS) {
+          const label = `${TAB_LABEL[s]} 999`;
+          expect(textWidth(label, tabFace(label, at.tabs.w)), name).toBeLessThanOrEqual(at.tabs.w - 2);
+        }
+        expect(wrapText(BAG_FOOT, at.w - 22, "narrow").length, name).toBeLessThanOrEqual(3);
+      }
+    }
+  });
+
+  it("has room for every piece's name and whoever wears it", () => {
+    for (const { name } of Object.values(ITEM_LINES)) {
+      const { lines, face } = cardName(name, TILE.w - 3);
+      for (const l of lines) expect(textWidth(l, face), l).toBeLessThanOrEqual(TILE.w - 3);
+    }
+    for (const id of DECKABLE_UNIT_IDS) {
+      const { name } = getUnitDef(id);
+      const L = holderLines(name, TILE.w - 26);
+      expect(L.length, name).toBeLessThanOrEqual(2);
+      for (const l of L) expect(textWidth(l, "narrow"), l).toBeLessThanOrEqual(TILE.w - 26);
+    }
+  });
+});
+
+describe("equipping from it", () => {
+  const widths = [...new Set(windows.map(({ page }) => equipFit(page).row))];
+
+  it("fills any window with one, two or three units to a row", () => {
+    for (const { name, page } of windows) {
+      const { per, x, w, row } = equipFit(page);
+      expect(x, name).toBeGreaterThanOrEqual(0);
+      expect(x + w, name).toBeLessThanOrEqual(page.view);
+      expect(3 + per * row + (per - 1) * 3, name).toBeLessThanOrEqual(w - 3);
+      expect(row, name).toBeGreaterThanOrEqual(180);
+    }
+  });
+
+  it("names every unit inside its row", () => {
+    for (const id of DECKABLE_UNIT_IDS) {
+      expect(nameWidth(getUnitDef(id).name, unitFacts(id, MAXED).level), id).toBeLessThanOrEqual(Math.min(...widths) - 4);
+    }
+  });
+
+  it("says what comes off and what changes inside the row", () => {
+    const { level } = unitFacts("knight", MAXED);
+    for (const id of DECKABLE_UNIT_IDS) {
+      for (const key of KEYS) {
+        const slot = parseItemKey(key)!.line.slot;
+        const other = KEYS.find((k) => k !== key && parseItemKey(k)!.line.slot === slot)!;
+        for (const on of [undefined, key, other]) {
+          // The words start at column 49 and stop short of the button.
+          for (const w of [Math.min(...widths), 200, Math.max(...widths)]) {
+            const plan = rowPlan(id, key, level, on ? { [slot]: on } : undefined, w);
+            const now = plan.now?.L.map((l, i, L) => textWidth(l, "narrow") + (i === L.length - 1 ? 3 + plan.now!.star * 6 : 0)) ?? [];
+            for (const end of [...now, ...plan.change.L.map((l) => textWidth(l, "narrow"))]) if (49 + end > w - ROW_END) throw new Error(`${id}, ${key} in ${w}: ${end}`);
+            if (plan.h > 80) throw new Error(`${id}, ${key}: ${plan.h} rows`);
+          }
+        }
+      }
+    }
+  });
+
+  it("fits every piece on its banner", () => {
+    for (const { name, page } of windows) {
+      const { w } = equipFit(page);
+      for (const key of KEYS) {
+        for (const wearers of [null, ["knight"], ["aegis_knight", "holy_knight", "slime_knight"]]) {
+          const plan = bannerPlan(key, wearers, w);
+          for (const { L } of plan.effects) for (const l of L) if (textWidth(l, "narrow") > w - 62) throw new Error(`${name}, ${key}: ${l}`);
+          for (const l of plan.name.L) if (textWidth(l, plan.name.face) > w - 103) throw new Error(`${name}, ${key}: ${l}`);
+          if (page.rows - plan.h < 100) throw new Error(`${name}, ${key}: banner ${plan.h} of ${page.rows}`);
+        }
+      }
+    }
+  });
+});
+
+describe("the words and pictures", () => {
+  it("can all be written", () => {
+    const words = [
+      BAG_FOOT, ...ITEM_SLOTS.map(bagEmpty), "0123456789,+%/\u00d7\u00b7\u2014",
+      ...Object.values(ITEM_LINES).flatMap((l) => [l.name, l.desc]), ...KEYS.flatMap(describeItemKey),
+      ...Object.values(TENDENCIES).flatMap((t) => [t.name, t.blurb]),
+      ...EVERYONE.flatMap((id) => {
+        const def = getUnitDef(id);
+        return [def.name, def.role, questForUnlock(id)?.hint ?? "", ...unitFacts(id).skills.flatMap((s) => [s.name, s.text])];
+      }),
+    ];
+    expect([...new Set(words)].filter((s) => !canWrite(s))).toEqual([]);
+  });
+
+  it("are the sizes the code cuts them by", () => {
+    expect(size("keep/alcove.png")).toEqual([ALCOVE.w, ALCOVE.h]);
+    expect(size("keep/satchel.png")).toEqual([SATCHEL.w, SATCHEL.h]);
+    expect(size("keep/alcove_fx.png")).toEqual([TORCHES.flames.reduce((n, f) => n + f[2], 0), TORCHES.step * 3]);
+    expect(ALCOVE.w).toBe(COL);
+    expect(PLATE_H).toBeGreaterThan(20);
+  });
+});

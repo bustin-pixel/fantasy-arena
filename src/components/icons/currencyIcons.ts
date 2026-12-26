@@ -29,3 +29,14 @@ export const shard: IconDef = {
     p("M17.4 10.2 L18.7 13.9 L16.6 13.2 Z", "accent"),
   ],
 };
+
+/** Starmetal — a lump of metal off a fallen star, glowing in its cracks. */
+export const starmetal: IconDef = {
+  hue: PAL.steel,
+  parts: [
+    p("M12 9 L24 5 L34 13 L36 25 L27 35 L13 34 L5 24 L6 14 Z", "dark"),
+    p("M13.5 11 L23.5 7.5 L31.5 14 L24 17 L15 16 Z", "base"),
+    p("M8.5 15 L14 18 L13 29 L8 23.5 Z", "base"),
+    p("M20 13 L22.4 18.6 L28.4 19.2 L23.8 23.2 L25.2 29.2 L20 26 L14.8 29.2 L16.2 23.2 L11.6 19.2 L17.6 18.6 Z", "accent"),
+  ],
+};

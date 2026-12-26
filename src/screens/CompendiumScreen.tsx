@@ -16,6 +16,8 @@ import { buildBooks, shadeHex, type BookDef } from "@/components/compendium/book
 import { BookOverlay } from "@/components/compendium/BookOverlay";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import { KeepLibrary } from "@/components/keep/KeepLibrary";
 
 /** Spine heights (px) walked in shelf order — an uneven row reads as a real
  *  shelf, not a bar chart. */
@@ -32,7 +34,7 @@ function BookSpine({
   book: BookDef;
   height: number;
   onOpen: (book: BookDef) => void;
-  onRattle: (book: BookDef, el: HTMLButtonElement) => void;
+  onRattle: (book: BookDef, el: HTMLElement) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   return (
@@ -78,6 +80,7 @@ function BookSpine({
 
 export function CompendiumScreen() {
   const { save } = useGameState();
+  const pixelArt = usePixelArt();
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [openUnitId, setOpenUnitId] = useState<string | null>(null);
   const [gateToast, setGateToast] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function CompendiumScreen() {
     playSfx("uiSelect");
     setOpenBookId(book.id);
   };
-  const handleRattle = (book: BookDef, el: HTMLButtonElement) => {
+  const handleRattle = (book: BookDef, el: HTMLElement) => {
     playSfx("chainRattle");
     // Restart the shake even on rapid re-taps.
     el.classList.remove("rattling");
@@ -101,6 +104,42 @@ export function CompendiumScreen() {
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setGateToast(null), 1900);
   };
+
+  const overlays = (
+    <>
+      {openBook && (
+        <BookOverlay
+          book={openBook}
+          save={save}
+          keysSuspended={!!openUnitId}
+          onOpenUnit={setOpenUnitId}
+          onClose={() => setOpenBookId(null)}
+        />
+      )}
+
+      {openUnitId && (
+        <UnitDetail
+          defId={openUnitId}
+          deck={save.deck}
+          onToggle={() => {}}
+          onClose={() => {
+            playSfx("uiClose");
+            setOpenUnitId(null);
+          }}
+          readonly
+        />
+      )}
+    </>
+  );
+
+  if (pixelArt) {
+    return (
+      <>
+        <KeepLibrary books={books} onOpen={handleOpen} onRattle={handleRattle} notice={gateToast ?? ""} />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <div className="screen compendium">
@@ -138,28 +177,7 @@ export function CompendiumScreen() {
         Face a creature to sight it; slay one to record its lore.
       </p>
 
-      {openBook && (
-        <BookOverlay
-          book={openBook}
-          save={save}
-          keysSuspended={!!openUnitId}
-          onOpenUnit={setOpenUnitId}
-          onClose={() => setOpenBookId(null)}
-        />
-      )}
-
-      {openUnitId && (
-        <UnitDetail
-          defId={openUnitId}
-          deck={save.deck}
-          onToggle={() => {}}
-          onClose={() => {
-            playSfx("uiClose");
-            setOpenUnitId(null);
-          }}
-          readonly
-        />
-      )}
+      {overlays}
     </div>
   );
 }

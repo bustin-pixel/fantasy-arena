@@ -37,9 +37,9 @@ const GROUPS = [
     ["electric_mage", "Electric Mage", "saved"],
     ["arcane_mage", "Arcane Mage", "saved"],
     ["archmage", "Archmage", "saved"],
-    ["necromancer", "Necromancer", "saved"],
+    ["necromancer", "Necromancer", "saved", "Staff held in front when facing up-left"],
     ["skeleton", "Skeleton", "saved", "Raised by the Necromancer"],
-    ["warlock", "Warlock", "saved"],
+    ["warlock", "Warlock", "saved", "Staff held in front when facing up-left"],
     ["void_imp", "Void Imp", "saved", "Summoned by the Warlock"],
     ["summoner", "Druid", "saved"],
     ["summoner_bear", "Bear form", "saved", "The Druid, shapeshifted"],
@@ -62,6 +62,33 @@ const GROUPS = [
     ["slime", "Slime", "saved", "Rare spawn"],
     ["slime_clone", "Slimeling", "saved", "What the Slime splits into"],
   ]},
+  { id: "bonefields", title: "Monsters: The Bonefields", units: [
+    ["skeleton_archer", "Skeleton Archer", "local"],
+    ["ghoul", "Ghoul", "local"],
+    ["bonecaller", "Bonecaller", "local"],
+    ["abomination", "Abomination", "local", "The boss. Drawn in a double-size frame"],
+    ["lich", "Lich", "local", "Rare spawn"],
+  ]},
+  { id: "wilds", title: "Monsters: The Wilds", units: [
+    ["dire_wolf", "Dire Wolf", "local", "The Druid's wolf in darker colours"],
+    ["grizzly", "Grizzly", "local"],
+    ["razorback", "Razorback", "local"],
+    ["dire_alpha", "Dire Alpha", "local", "The boss. Drawn in a double-size frame"],
+    ["apex_beast", "Apex Beast", "local", "Rare spawn"],
+  ]},
+  { id: "overgrowth", title: "Monsters: The Overgrowth", units: [
+    ["thornbeast", "Thornbeast", "local"],
+    ["spore_pod", "Spore Pod", "local"],
+    ["dryad", "Dryad", "local"],
+    ["elder_treant", "Elder Treant", "local", "The boss. Drawn in a double-size frame"],
+    ["wildheart", "Wildheart", "local", "Rare spawn"],
+  ]},
+  { id: "sealed_vault", title: "Monsters: The Sealed Vault", units: [
+    ["arcane_wisp", "Arcane Wisp", "local"],
+    ["imp", "Imp", "local", "Blue, so nobody takes it for the Warlock's"],
+    ["cultist", "Vault Cultist", "local"],
+    ["rune_golem", "Rune Golem", "local", "The boss. Drawn in a double-size frame"],
+  ]},
 ];
 
 // Units with a walking attack (attack beside walk_attack, built with --anims=attack,walk_attack).
@@ -69,7 +96,33 @@ const WALKERS = [
   ["engineer", "Engineer"], ["mage", "Mage"], ["fire_mage", "Fire Mage"], ["ice_mage", "Ice Mage"],
   ["electric_mage", "Electric Mage"], ["arcane_mage", "Arcane Mage"], ["archmage", "Archmage"],
   ["necromancer", "Necromancer"], ["warlock", "Warlock"], ["summoner", "Druid"], ["healer", "Cleric"], ["priest", "Priest"],
+  ["skeleton_archer", "Skeleton Archer", "local"], ["bonecaller", "Bonecaller", "local"], ["lich", "Lich", "local"],
+  ["dryad", "Dryad", "local"], ["cultist", "Vault Cultist", "local"],
 ];
+
+// Moments in the arena, shown wide under a group's cards: [file, title, note, width, height].
+const SCENES = { bonefields: [
+  ["bonefields_monsters.gif", "Coming in: Skeleton Archer, Bonecaller, Ghoul", "The archer digs himself out, the Bonecaller appears inside a ring of circling bones, the Ghoul bursts out and leaps clear.", 600, 420],
+  ["abomination_entrance.gif", "Coming in: the Abomination", "The boss comes up in pieces, stitches himself together and puts his own head on.", 600, 420],
+  ["lich_entrance.gif", "Coming in: the Lich", "A rune circle burns itself into the floor and he rises through it.", 480, 320],
+  ["room_to_room.gif", "From one room to the next", "The gate swings open, the band walks out and into the crossroads.", 390, 844],
+  ["bonefields_rooms.png", "The four rooms, every way open", "Graveyard, crypt, crossroads, and the boss's lair.", 1560, 682],
+], wilds: [
+  ["wilds_monsters.gif", "Coming in: Dire Wolf, Razorback, Grizzly", "The trees rustle first. Then the wolves leap out, the Razorback charges in and skids, and the Grizzly pushes through and roars.", 675, 420],
+  ["dire_alpha_entrance.gif", "Coming in: the Dire Alpha", "Red eyes in the dark of the den, then the boss stalks out and howls.", 540, 360],
+  ["apex_beast_entrance.gif", "Coming in: the Apex Beast", "What looked like a mossy mound wakes up.", 540, 360],
+], overgrowth: [
+  ["overgrowth_monsters.gif", "Coming in: Thornbeast, Spore Pod, Dryad", "The Thornbeast rolls in as a ball of thorns, the Spore Pod sprouts and swells, the Dryad shoots up out of the ground.", 600, 420],
+  ["elder_treant_entrance.gif", "Coming in: the Elder Treant", "Roots creep in from every side and weave themselves into the boss.", 660, 630],
+  ["wildheart_entrance.gif", "Coming in: the Wildheart", "Golden light runs together under the floor, a heart rises, and the body grows round it.", 540, 450],
+], sealed_vault: [
+  ["imp_entrance.gif", "Coming in: the Imp", "A ring of blue fire tears open and an Imp climbs out of it.", 666, 334],
+  ["arcane_wisp_entrance.gif", "Coming in: the Arcane Wisp", "Sparks gather, spin faster and snap together.", 512, 312],
+  ["cultist_entrance.gif", "Coming in: the Vault Cultist", "A shadow with nobody in it slides in, and the Cultist stands up out of it.", 800, 312],
+  ["rune_golem_entrance.gif", "Coming in: the Rune Golem", "The boss drops from the ceiling, breaks the floor and straightens up.", 666, 478],
+  ["archmage_entrance.gif", "Coming in: the Archmage", "The rare. Two wrong spots, a pale copy left at each, then the right one.", 666, 422],
+  ["warlock_portal.gif", "The Warlock's new ring of fire", "The same ring in red, for the imps the Warlock calls.", 560, 420],
+] };
 
 const here = __dirname;
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -95,12 +148,22 @@ const card = ([id, name, status, note]) => {
       </article>`;
 };
 
-const walkCard = ([id, name]) => {
+const scenes = (id) => !SCENES[id] ? "" : `    <div class="scenes">
+${SCENES[id].map(([file, title, note, w, h]) => {
+  if (!fs.existsSync(path.join(here, file))) throw new Error("missing " + file);
+  return `      <figure${w > 1000 ? ' class="full"' : ""}>
+        <img src="${file}" alt="${esc(title)}" width="${w}" height="${h}" decoding="async">
+        <figcaption><b>${esc(title)}</b> ${esc(note)}</figcaption>
+      </figure>`; }).join("\n")}
+    </div>
+`;
+
+const walkCard = ([id, name, status = "saved"]) => {
   if (!fs.existsSync(path.join(here, id + "_walk_attack.gif"))) throw new Error("missing " + id + "_walk_attack.gif");
   return `      <article class="card">
         <header>
           <h3>${esc(name)}</h3>
-          <span class="tag saved">Saved</span>
+          <span class="tag ${status}">${TAGS[status]}</span>
         </header>
         <div class="sheet">
           <div class="cols two" aria-hidden="true"><span>Attack</span><span>Walking attack</span></div>
@@ -115,7 +178,7 @@ const html = `<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unit sprite gallery</title>
-<meta name="claude:search" content="A gallery of animated pixel-art unit sprites for a fantasy auto-battler. Each card shows one unit's idle, walk, attack and death animations in all eight facings as a looping GIF, grouped by family: knights, rogues, archers, casters, healers and the engineer. Dark stone page with a jump bar; each card is tagged as saved or on this PC only. Also called a sprite sheet viewer or animation preview board.">
+<meta name="claude:search" content="A gallery of animated pixel-art unit sprites for a fantasy auto-battler. Each card shows one unit's idle, walk, attack and death animations in all eight facings as a looping GIF, grouped by family: knights, rogues, archers, casters, healers, the engineer and dungeon monsters, with short clips of monsters entering the arena. Dark stone page with a jump bar; each card is tagged as saved or on this PC only. Also called a sprite sheet viewer or animation preview board.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -169,6 +232,13 @@ h3 { font: 700 1.15rem/1.2 var(--display); margin: 0; overflow-wrap: anywhere; }
 .wide h3 { margin-bottom: 4px; }
 .wide .sheet { margin-top: 8px; max-width: 900px; }
 .wide .sheet.wider { max-width: 1326px; }
+.scenes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px; margin-bottom: 16px; align-items: start; }
+.scenes figure { margin: 0; background: var(--slab); border-radius: 10px; padding: 12px; min-width: 0; }
+.scenes .full { grid-column: 1 / -1; }
+@media (min-width: 800px) { .scenes .full { grid-column: 2 / -1; } }
+.scenes img { display: block; width: 100%; max-height: 640px; height: auto; object-fit: contain; border-radius: 6px; background: var(--stone); image-rendering: pixelated; }
+.scenes figcaption { color: var(--ash); font-size: .9rem; margin-top: 8px; }
+.scenes b { display: block; color: var(--bone); font: 700 1.05rem/1.3 var(--display); }
 footer { color: var(--ash); font-size: .85rem; padding: 26px 0 40px; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 </style>
@@ -191,7 +261,7 @@ ${GROUPS.map((g) => `  <a href="#${g.id}">${esc(g.title)}</a>`).join("\n")}
   </div>
 ${GROUPS.map((g) => `  <section id="${g.id}">
     <h2>${esc(g.title)} <small>${g.units.length}</small></h2>
-    <div class="grid">
+${scenes(g.id)}    <div class="grid">
 ${g.units.map(card).join("\n")}
     </div>${g.id === "archers" ? `
     <div class="wide">

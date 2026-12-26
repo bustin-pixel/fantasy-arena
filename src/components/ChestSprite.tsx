@@ -1,8 +1,9 @@
 // ============================================================================
 // ChestSprite — the React reward-ceremony chest (results-screen pop-up). The
 // drawing itself lives in assets/chestArt.ts (shared with the on-floor chest in
-// Renderer.ts); this component owns the dpr-aware canvas, the opening timeline,
-// and the SFX voiced at the matching visual beats.
+// Renderer.ts), or in assets/chestPixels.ts with Pixel sprites on; this component
+// owns the canvas, the opening timeline, and the SFX voiced at the matching
+// visual beats.
 // ============================================================================
 
 import { useEffect, useRef } from "react";
@@ -16,7 +17,10 @@ import {
   VIEW_H,
   type Sparkle,
 } from "@/assets/chestArt";
+import { CHEST_CELL, CHEST_REST, drawPixelChest } from "@/assets/chestPixels";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { playSfx } from "@/audio/sfx";
+import { prefersReducedMotion } from "@/utils/motion";
 
 interface Props {
   tier: ChestTier;
@@ -60,7 +64,10 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
   const onOpenedRef = useRef(onOpened);
   onOpenedRef.current = onOpened;
 
-  const height = Math.round((width * VIEW_H) / VIEW_W);
+  // The pixel chest is square and one art pixel to a canvas pixel. Drawn as wide
+  // as the old one, its box is the wider of the two by a hair.
+  const pixel = usePixelArt();
+  const height = pixel ? width : Math.round((width * VIEW_H) / VIEW_W);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,29 +76,36 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
     if (!ctx) return;
 
     const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
+    canvas.width = pixel ? CHEST_CELL : Math.round(width * dpr);
+    canvas.height = pixel ? CHEST_CELL : Math.round(height * dpr);
     const scale = (width * dpr) / VIEW_W;
 
-    const setup = () => {
+    /** `t` is ms since the tap, `clock` runs on by itself. */
+    const paint = (t: number, sparkles: Sparkle[], clock: number): boolean => {
+      if (pixel) {
+        ctx.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
+        return drawPixelChest(ctx, tier, t, clock);
+      }
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
       ctx.clearRect(0, 0, VIEW_W, VIEW_H);
+      drawChest(ctx, tier, t, sparkles, clock);
+      return true;
     };
+    // Every pixel chest breathes, at a pace that suits it.
+    const alive = pixel ? !prefersReducedMotion() : AMBIENT_TIERS.has(tier);
+    const beat = (ms: number) => Math.floor(ms / (pixel ? 66 : 1));
 
     if (!opening) {
       openedRef.current = false;
-      if (!AMBIENT_TIERS.has(tier)) {
-        setup();
-        drawChest(ctx, tier, 0, []);
-        return;
-      }
-      // Ambient tiers idle-animate until tapped.
+      // Ambient tiers idle-animate until tapped; the rest are drawn once (as
+      // soon as the picture is here).
       const idleStart = performance.now();
       let idleRaf = 0;
+      let drawn = -1;
       const idleFrame = (now: number) => {
-        setup();
-        drawChest(ctx, tier, 0, [], now - idleStart);
-        idleRaf = requestAnimationFrame(idleFrame);
+        const t = Math.max(0, now - idleStart);
+        if (beat(t) !== drawn && paint(0, [], alive ? t : 0)) drawn = beat(t);
+        if (alive || drawn < 0) idleRaf = requestAnimationFrame(idleFrame);
       };
       idleRaf = requestAnimationFrame(idleFrame);
       return () => cancelAnimationFrame(idleRaf);
@@ -118,23 +132,22 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
         }
       }
 
-      setup();
-      drawChest(ctx, tier, t, sparkles, now - start);
+      paint(Math.max(1, t), sparkles, now - start);
 
       // Keep animating through the sparkle tail, then rest on the final frame —
       // except the ambient tiers, whose aura never stops turning.
-      if (t < OPEN_AT + SPARKLE_MS || AMBIENT_TIERS.has(tier)) {
+      if (t < OPEN_AT + (pixel ? CHEST_REST : SPARKLE_MS) || alive) {
         raf = requestAnimationFrame(frame);
       }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [tier, opening, width, height]);
+  }, [tier, opening, width, height, pixel]);
 
   return (
     <canvas
       ref={canvasRef}
-      className="chest-sprite"
+      className={`chest-sprite${pixel ? " px-canvas" : ""}`}
       style={{ width, height }}
       aria-hidden
     />

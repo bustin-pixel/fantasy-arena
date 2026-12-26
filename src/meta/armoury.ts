@@ -10,9 +10,9 @@
 // (The item-first equip / move-a-worn-item action is inventory.giveItem — it
 // lives with the references ≤ counts invariant it preserves.)
 
-import type { ItemLoadout } from "@/types";
+import type { ItemLoadout, ItemSlot } from "@/types";
 import { getUnitDef, UNITS } from "@/data/units";
-import { parseItemKey, resolveLoadoutMods, type ItemKey } from "@/data/items";
+import { ITEM_QUALITIES, parseItemKey, resolveLoadoutMods, type ItemKey } from "@/data/items";
 import { levelStatMultipliers } from "@/meta/leveling";
 import { MAX_DECK } from "@/utils/constants";
 
@@ -112,4 +112,19 @@ export function equipDelta(
   if (a.dmg !== b.dmg) parts.push(`DMG ${a.dmg} → ${b.dmg}`);
   if (a.hp !== b.hp) parts.push(`HP ${a.hp} → ${b.hp}`);
   return { text: parts.join(" · "), down: b.dmg < a.dmg || b.hp < a.hp };
+}
+
+/** Owned stacks in one slot, best first: quality, then stars, then name. */
+export function bagKeys(items: Record<string, number>, slot: ItemSlot): ItemKey[] {
+  return Object.keys(items)
+    .filter((k) => (items[k] ?? 0) > 0 && parseItemKey(k)?.line.slot === slot)
+    .sort((a, b) => {
+      const pa = parseItemKey(a)!;
+      const pb = parseItemKey(b)!;
+      return (
+        ITEM_QUALITIES.indexOf(pb.quality) - ITEM_QUALITIES.indexOf(pa.quality) ||
+        pb.star - pa.star ||
+        pa.line.name.localeCompare(pb.line.name)
+      );
+    });
 }

@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { BattleMode, BattleUiState } from "@/hooks/useBattleEngine";
 import { getUnitDef } from "@/data/units";
 import { SPELLS } from "@/meta/commander";
 import { getSettings, updateSettings } from "@/state/settings";
 import { GameIcon } from "@/components/icons/GameIcon";
+import { useCountdownSound } from "@/hooks/useCountdownSound";
 import { playSfx } from "@/audio/sfx";
 
 interface Props {
@@ -91,19 +92,7 @@ export function BattleHud({
 }: Omit<Props, "onExit">) {
   const next = ui.playerNext ? getUnitDef(ui.playerNext) : null;
 
-  // Countdown ticks: the throttled ui snapshot (~6/s) is plenty for a 1s
-  // cadence. Guard the mount so loading mid-countdown doesn't tick, and only
-  // voice "go" on a seen 1→0 transition (not on entering battle some other way).
-  const prevCount = useRef<number | null | undefined>(undefined);
-  useEffect(() => {
-    const cur = ui.startCountdownSec;
-    const prev = prevCount.current;
-    prevCount.current = cur;
-    if (prev === undefined || cur === prev) return;
-    if (cur != null && cur > 0) playSfx("countTick", 1 + (3 - Math.min(cur, 3)) * 0.06);
-    // "Fight!": the 0 frame, or straight to null if the throttled sync skipped it.
-    else if (prev != null && prev > 0) playSfx("countGo");
-  }, [ui.startCountdownSec]);
+  const quietCountdown = useCountdownSound(ui.startCountdownSec);
 
   return (
     <div className="hud">
@@ -167,9 +156,7 @@ export function BattleHud({
             type="button"
             className="btn regroup-btn"
             onClick={() => {
-              // A regroup can collapse a live countdown straight to null; reset
-              // the SFX guard so that doesn't voice a false "Fight!".
-              prevCount.current = null;
+              quietCountdown();
               playSfx("uiSelect");
               onRegroup();
             }}

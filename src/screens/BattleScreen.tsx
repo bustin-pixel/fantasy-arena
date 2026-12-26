@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FormationMark, ItemLoadouts } from "@/types";
 import { useBattleEngine, type BattleMode } from "@/hooks/useBattleEngine";
 import { CHEST_POINT, type OutroDir } from "@/hooks/OutroCinematic";
@@ -7,11 +7,23 @@ import { BattleUnitTip } from "@/components/BattleUnitTip";
 import { BoonPickOverlay, rarityColor } from "@/components/BoonPickOverlay";
 import { CardTray } from "@/components/CardTray";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
+import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
 import { FloorLootReveal } from "@/components/FloorLootReveal";
 import { prefersReducedMotion } from "@/utils/motion";
 import { getSettings, lowGraphics } from "@/state/settings";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { useWakeLock } from "@/hooks/useWakeLock";
+import { WAR_MARK } from "@/components/battle/art";
+import { useWarFit, WarScale } from "@/components/battle/parts";
+import { WarBar } from "@/components/battle/WarBar";
+import { WarBoons } from "@/components/battle/WarBoons";
+import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
+import { WarHud, WarLair, WarNews } from "@/components/battle/WarHud";
+import { WarResult, type WayOn } from "@/components/battle/WarResult";
+import { WarTip } from "@/components/battle/WarTip";
+import { WarSides } from "@/components/battle/WarSides";
+import { WarTray } from "@/components/battle/WarTray";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -27,6 +39,7 @@ import {
 } from "@/state/persistence";
 import type { TierId } from "@/data/tiers";
 import { ENDLESS_FINAL_WAVE } from "@/data/endless";
+import { resultWords } from "@/meta/resultWords";
 import {
   computeBattleRewards,
   computeTreasureRewards,
@@ -91,6 +104,8 @@ interface Props {
    *  the warband auto-fields on entry (depths floors 2+). Absent = floor 1 /
    *  manual placement. Frozen at mount, a match input like unitLevels. */
   formation?: FormationMark[];
+  /** Which way round this descent goes through the dungeon's rooms. */
+  roomTurn?: number;
   /** Post-victory "continue deeper" (depths, non-boss floor): the warband
    *  gathers, the player picks an exit archway (its OMEN sets the next floor's
    *  encounter) or enters the lair, the band walks out, and App advances the
@@ -118,6 +133,7 @@ export function BattleScreen({
   suppressQuestRare = false,
   tier = "normal",
   formation,
+  roomTurn = 0,
   onContinueDeeper,
   onDungeonCleared,
 }: Props) {
@@ -198,6 +214,8 @@ export function BattleScreen({
     outroChestPoints,
     startOutroCamp,
     outroWalkOff,
+    signSpots,
+    preloadNextRoom,
     regroup,
     playerFormation,
     castCommanderSpell,
@@ -216,9 +234,14 @@ export function BattleScreen({
     formationAtMount,
     slayerBonuses,
     commanderMods,
-    commanderSpell
+    commanderSpell,
+    roomTurn
   );
   const wrapRef = useRef<HTMLDivElement>(null);
+  // The Black Keep's look, and how many screen pixels one of its pixels takes.
+  const pixel = usePixelArt();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { k, slim, sides } = useWarFit(rootRef);
   const recordedRef = useRef(false);
   // Timestamp of the last touch, to suppress the synthetic click a touchscreen
   // fires right after a tap (which would otherwise deploy a second unit).
@@ -385,6 +408,18 @@ export function BattleScreen({
     // what its omen showed (a rare quarry hides behind another arrow's omen).
     dispatchCeremony({ kind: "exitChosen", dir, encounter: omens[dir].kind });
   };
+
+  // The path signs are at hand before the fight is over (and asked for again
+  // once it is, should the line have dropped).
+  useEffect(() => {
+    if (mode === "depths") preloadPathSigns();
+  }, [mode, ui.phase]);
+
+  // While the band rests, the next room is fetched so it is there at once.
+  useEffect(() => {
+    if (ui.phase === "victory" && onContinueDeeper && !isBoss) preloadNextRoom(nextIsBoss);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ui.phase, isBoss, nextIsBoss, preloadNextRoom]);
 
   // The campfire crackles while the band rests at it.
   useEffect(() => {
@@ -679,11 +714,56 @@ export function BattleScreen({
     prevIntermissionWave.current = wave;
   }, [ui.intermission]);
 
+  // --- the results screen, the same in both looks ---
+  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired });
+  const payout = {
+    mode,
+    dungeonId,
+    tier,
+    // The chest opens ON the arena floor (non-boss continue-deeper AND the
+    // boss's Dungeon-Cleared beat), so the panel leaves its own out. Reduced
+    // motion keeps it (its only reveal).
+    hideChest: chestOpenedOnFloor,
+    // Grant-then-reveal: the save already holds the new XP; the panel animates
+    // the frozen pre-grant snapshot forward with the SAME addXp clamp, so the
+    // preview matches what persisted.
+    xpGains: deck.map((id) => ({
+      defId: id,
+      before: xpAtStart[id] ?? 0,
+      after: addXp(xpAtStart[id] ?? 0, rewards?.xp ?? 0),
+    })),
+    commanderGain: {
+      before: commanderXpAtStart,
+      after: addCommanderXp(commanderXpAtStart, rewards?.xp ?? 0),
+    },
+  };
+  const wonFloor = mode === "depths" && ui.phase === "victory";
+  const ways: WayOn[] =
+    wonFloor && isBoss
+      ? // The boss is down — the dungeon is cleared. One button ends the run;
+        // App returns to the atlas (world map + unlock ceremony).
+        [{ label: "Return Victorious", main: true, go: () => (onDungeonCleared ? onDungeonCleared(dungeonId) : onExit()) }]
+      : wonFloor && onContinueDeeper
+        ? [
+            { label: "Continue Deeper", main: true, go: continueDeeper },
+            { label: "Return to Hub", go: onExit },
+          ]
+        : [{ label: "Return to Hub", main: true, go: onExit }];
+  const wayButton = (way: WayOn) => (
+    <button key={way.label} className={`btn ${way.main ? "btn-gold" : "btn-close-ghost"}`} onClick={way.go}>
+      {way.label}
+    </button>
+  );
+  const buffer = { bufW: canvasRef.current?.width ?? FIELD_WIDTH, bufH: canvasRef.current?.height ?? FIELD_HEIGHT };
+  const Boons = pixel ? WarBoons : BoonPickOverlay;
+  const FloorLoot = pixel ? WarFloorLoot : FloorLootReveal;
+
   return (
-    <div className="screen battle">
+    <WarScale.Provider value={k}>
+    <div ref={rootRef} className={`screen battle${pixel ? " wide war" : ""}`} style={pixel ? ({ "--u": `${k}px` } as CSSProperties) : undefined}>
       {/* Counter/timer bar sits ABOVE the field in normal flow so units at the
           map's top edge are never hidden under it. */}
-      <BattleTopBar ui={ui} mode={mode} onExit={onExit} />
+      {pixel ? !sides && <WarBar ui={ui} mode={mode} onExit={onExit} /> : <BattleTopBar ui={ui} mode={mode} onExit={onExit} />}
       <div className="field-wrap" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -702,7 +782,10 @@ export function BattleScreen({
             if (t) handleTap(t.clientX, t.clientY);
           }}
         />
-        {!isTreasureRoom && (
+        {!isTreasureRoom && pixel && (
+          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} onSpeed={setSpeed} onRegroup={regroup} onCastSpell={castCommanderSpell} />
+        )}
+        {!isTreasureRoom && !pixel && (
           <BattleHud
             ui={ui}
             speed={speed}
@@ -712,13 +795,17 @@ export function BattleScreen({
             onCastSpell={castCommanderSpell}
           />
         )}
-        {treasureBanner && (
+        {/* Out of the way of what a chest opened early holds. */}
+        {treasureBanner && pixel && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>Treasure Room</WarNews>}
+        {treasureBanner && !pixel && (
           <div className="treasure-banner" role="status">
             ✦ Treasure Room ✦
           </div>
         )}
         {outroStage === "choice" &&
-          (nextIsBoss ? (
+          (nextIsBoss && pixel ? (
+            <WarLair onEnter={() => chooseExit("up")} />
+          ) : nextIsBoss ? (
             <div className="lair-choice" role="dialog" aria-label="The boss lair">
               <p className="lair-omen">
                 <GameIcon name="bossSkull" /> The boss&apos;s lair lies just ahead…
@@ -731,14 +818,13 @@ export function BattleScreen({
               </button>
             </div>
           ) : (
-            <ExitChoiceOverlay omens={omens} onChoose={chooseExit} />
+            <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
           ))}
         {outroStage === "chest" && chestRevealed && rewards?.chest && (
-          <FloorLootReveal
+          <FloorLoot
             contents={rewards.chest.contents}
             anchor={{ x: CHEST_POINT.x, y: CHEST_POINT.y - 34 }}
-            bufW={canvasRef.current?.width ?? FIELD_WIDTH}
-            bufH={canvasRef.current?.height ?? FIELD_HEIGHT}
+            {...buffer}
             onDismiss={() => {
               setChestRevealed(false);
               // The lair ends the run ("Dungeon Cleared!"); an ordinary floor
@@ -753,12 +839,12 @@ export function BattleScreen({
             const pt = outroChestPoints().find((p) => p.index === i)?.point;
             if (!pt) return null;
             return (
-              <FloorLootReveal
+              <FloorLoot
                 key={i}
                 contents={treasureChests[i].contents}
                 anchor={{ x: pt.x, y: pt.y - 34 }}
-                bufW={canvasRef.current?.width ?? FIELD_WIDTH}
-                bufH={canvasRef.current?.height ?? FIELD_HEIGHT}
+                shared
+                {...buffer}
                 onDismiss={() =>
                   setTreasureRevealed((prev) => {
                     const n = new Set(prev);
@@ -769,25 +855,35 @@ export function BattleScreen({
               />
             );
           })}
-        {inspected && (
+        {inspected && pixel && (
+          <WarTip
+            key={inspected.uid}
+            unit={inspected}
+            {...buffer}
+            onClose={() => setInspectedUid(null)}
+          />
+        )}
+        {inspected && !pixel && (
           <BattleUnitTip
             unit={inspected}
-            bufW={canvasRef.current?.width ?? FIELD_WIDTH}
-            bufH={canvasRef.current?.height ?? FIELD_HEIGHT}
+            {...buffer}
             onClose={() => setInspectedUid(null)}
           />
         )}
       </div>
 
-      {!isTreasureRoom && (
+      {pixel && sides && <WarSides ui={ui} mode={mode} sides={sides} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={onExit} />}
+      {!isTreasureRoom && !(pixel && sides) && (pixel ? (
+        <WarTray slim={slim} deck={deck} hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
+      ) : (
         <CardTray hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
-      )}
+      ))}
 
       {/* Endless: the between-wave boon pick. The sim is frozen behind it.
           The phase guard matters for retirement: the controller stays in its
           intermission after a retire, but the match has resolved. */}
       {mode === "endless" && ui.phase === "battle" && ui.intermission && (
-        <BoonPickOverlay
+        <Boons
           wave={ui.intermission.wave}
           offers={ui.intermission.offers}
           boonsPicked={ui.boonsPicked}
@@ -814,7 +910,16 @@ export function BattleScreen({
         />
       )}
 
-      {showResult && (
+      {showResult && pixel && (
+        <WarResult
+          words={words}
+          boons={mode === "endless" ? ui.boonsPicked : []}
+          rewards={rewards}
+          ways={ways}
+          {...payout}
+        />
+      )}
+      {showResult && !pixel && (
         <div className="result-overlay">
           <div
             className={`result-card ${
@@ -827,131 +932,24 @@ export function BattleScreen({
                 : ui.phase
             }`}
           >
-            {mode === "endless" ? (
-              <>
-                {/* Three endings now, not two: conquered the capstone, retired
-                    early, or fell. Conquest is read off the WAVE COUNT rather
-                    than the phase, so a player who pressed on past 100 and died
-                    at 137 is still, correctly, someone who conquered it. */}
-                <h2>
-                  {endlessConquered
-                    ? "Endless Conquered"
-                    : retired
-                      ? "Run Complete"
-                      : "Run Over"}
-                </h2>
-                <p>
-                  {endlessConquered ? (
-                    <>
-                      Your warband reached the summit at wave{" "}
-                      <strong>{ENDLESS_FINAL_WAVE}</strong>
-                      {endlessWaves > ENDLESS_FINAL_WAVE ? (
-                        <> and pressed on to <strong>{endlessWaves}</strong></>
-                      ) : null}
-                      . The Legendary Reliquary is yours.
-                    </>
-                  ) : retired ? (
-                    <>
-                      You banked your winnings after{" "}
-                      <strong>{endlessWaves}</strong>{" "}
-                      {endlessWaves === 1 ? "wave" : "waves"}.
-                    </>
-                  ) : (
-                    <>
-                      Your warband cleared <strong>{endlessWaves}</strong>{" "}
-                      {endlessWaves === 1 ? "wave" : "waves"} and fell on wave{" "}
-                      {endlessWaves + 1}.
-                    </>
-                  )}{" "}
-                  Best: <strong>{Math.max(bestAtStart, endlessWaves)}</strong>
-                </p>
-                {ui.boonsPicked.length > 0 && (
-                  <div className="boon-tally-chips result-boons">
-                    {ui.boonsPicked.map((b) => (
-                      <span
-                        key={b.id}
-                        className="boon-chip"
-                        style={{ borderColor: rarityColor(b.rarity) }}
-                      >
-                        {b.name}
-                        {b.count > 1 && <strong> ×{b.count}</strong>}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <h2>
-                  {ui.phase === "victory"
-                    ? mode === "depths" && isBoss
-                      ? "Dungeon Cleared!"
-                      : "Victory"
-                    : ui.phase === "defeat"
-                    ? "Defeat"
-                    : "Draw"}
-                </h2>
-                <p>
-                  {ui.phase === "victory"
-                    ? mode === "depths" && isBoss
-                      ? "The boss is slain — the dungeon is yours."
-                      : "Your warband stands triumphant."
-                    : ui.phase === "defeat"
-                    ? "Your warband has fallen."
-                    : "Neither side could break the other."}
-                </p>
-              </>
-            )}
-            {rewards && (
-              <RewardPanel
-                rewards={rewards}
-                floor={floor}
-                mode={mode}
-                dungeonId={dungeonId}
-                tier={tier}
-                // The chest opens ON the arena floor (non-boss continue-deeper
-                // AND the boss's Dungeon-Cleared beat), so suppress the pop-up's
-                // own chest here. Reduced motion keeps it (its only reveal).
-                hideChest={chestOpenedOnFloor}
-                // Grant-then-reveal: the save already holds the new XP; the
-                // panel animates the frozen pre-grant snapshot forward with
-                // the SAME addXp clamp, so the preview matches what persisted.
-                xpGains={deck.map((id) => ({
-                  defId: id,
-                  before: xpAtStart[id] ?? 0,
-                  after: addXp(xpAtStart[id] ?? 0, rewards.xp),
-                }))}
-                commanderGain={{
-                  before: commanderXpAtStart,
-                  after: addCommanderXp(commanderXpAtStart, rewards.xp),
-                }}
-              />
-            )}
-            {mode === "depths" && ui.phase === "victory" && isBoss ? (
-              // The boss is down — the dungeon is cleared. One button ends the
-              // run; App returns to the atlas (world map + unlock ceremony).
-              <button
-                className="btn btn-gold"
-                onClick={() =>
-                  onDungeonCleared ? onDungeonCleared(dungeonId) : onExit()
-                }
-              >
-                Return Victorious
-              </button>
-            ) : mode === "depths" && ui.phase === "victory" && onContinueDeeper ? (
-              <div className="result-actions">
-                <button className="btn btn-gold" onClick={continueDeeper}>
-                  Continue Deeper
-                </button>
-                <button className="btn btn-close-ghost" onClick={onExit}>
-                  Return to Hub
-                </button>
+            <h2>{words.title}</h2>
+            <p>{words.say.map((s, i) => (typeof s === "number" ? <strong key={i}>{s}</strong> : s))}</p>
+            {mode === "endless" && ui.boonsPicked.length > 0 && (
+              <div className="boon-tally-chips result-boons">
+                {ui.boonsPicked.map((b) => (
+                  <span
+                    key={b.id}
+                    className="boon-chip"
+                    style={{ borderColor: rarityColor(b.rarity) }}
+                  >
+                    {b.name}
+                    {b.count > 1 && <strong> ×{b.count}</strong>}
+                  </span>
+                ))}
               </div>
-            ) : (
-              <button className="btn btn-gold" onClick={onExit}>
-                Return to Hub
-              </button>
             )}
+            {rewards && <RewardPanel rewards={rewards} floor={floor} {...payout} />}
+            {ways.length > 1 ? <div className="result-actions">{ways.map(wayButton)}</div> : ways.map(wayButton)}
           </div>
         </div>
       )}
@@ -974,5 +972,6 @@ export function BattleScreen({
         canvasRef={canvasRef}
       />
     </div>
+    </WarScale.Provider>
   );
 }

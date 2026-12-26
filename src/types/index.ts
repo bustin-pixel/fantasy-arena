@@ -178,6 +178,9 @@ export interface UnitDef {
    *  simulation — collision `radius` and the digest are untouched. It does not
    *  apply to the fixed-size hub portrait, so unit cards stay uniform. Absent = 1. */
   battleScale?: number;
+  /** Stands its ground: a crowd never shoves it (whoever bumps into it gives way)
+   *  and a hit does not rock it back. The dungeon bosses. */
+  immovable?: boolean;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
   traits?: { name: string; description: string }[];
 }
@@ -209,6 +212,9 @@ export interface ActiveStatusEffect {
 export interface Unit {
   /** Stable runtime id (deterministic, assigned at deploy). */
   uid: string;
+  /** Made its own way in (engine/Arrivals): presentation must not play a second
+   *  arrival when it joins the fight. */
+  entered?: boolean;
   defId: string;
   team: Team;
   state: UnitState;
@@ -658,6 +664,69 @@ export interface BattleSnapshot {
   clockTicks: number;
   /** Boss-floor telegraph banner, or null. */
   waveBanner: WaveBanner | null;
+  /** Monsters still making their entrance (presentation reads `age`). Absent on
+   *  snapshots that come from elsewhere (PVP). */
+  arrivals?: Arrival[];
+}
+
+/** How a dungeon monster comes into the arena (engine/Arrivals). */
+export type EntranceKind =
+  | "north"
+  | "west"
+  | "east"
+  | "grave"
+  | "puddle"
+  | "squeeze"
+  | "gather"
+  | "bones"
+  | "rite"
+  | "leap"
+  | "roar"
+  | "charge"
+  | "howl"
+  | "wake"
+  | "roll"
+  | "sprout"
+  | "grow"
+  | "heart"
+  | "weave"
+  | "sparks"
+  | "portal"
+  | "shade"
+  | "images"
+  | "crash"
+  | "chain"
+  | "crate"
+  | "scrap"
+  | "core"
+  | "melt"
+  | "beam"
+  | "smoke"
+  | "pray"
+  | "halves"
+  | "arrows"
+  | "storm"
+  | "wail"
+  | "glide"
+  | "plunge"
+  | "descend"
+  | "rooftop"
+  | "rope"
+  | "kick"
+  | "behind"
+  | "retinue";
+
+/** A monster on its way in: made, but not in the fight until `age` reaches
+ *  `ticks`. Its `unit.pos` is where it will stand when it joins. */
+export interface Arrival {
+  unit: Unit;
+  kind: EntranceKind;
+  age: number;
+  ticks: number;
+  /** The last this-many ticks are the visible entrance; before that, nothing. */
+  shown: number;
+  /** The side it comes from, where the kind alone does not say. */
+  from?: "n" | "w" | "e";
 }
 
 /** Recorded inputs sufficient to replay a match deterministically. */

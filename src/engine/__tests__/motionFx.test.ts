@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { createUnit } from "@/entities/createUnit";
 import {
-  corpseMotion,
+  fallPhase,
   observeMotion,
   resetMotion,
   unitMotion,
@@ -93,7 +93,7 @@ describe("MotionFx", () => {
     expect(after.lift).toBe(0);
   });
 
-  it("a kill topples the body, keeps it down, then fades it into its corpse", () => {
+  it("a kill topples the body, keeps it down, then fades it and leaves the floor clear", () => {
     const { knight, orc } = duel();
     observeMotion(snap(1, [knight, orc]), T);
     orc.state = "dead";
@@ -106,15 +106,13 @@ describe("MotionFx", () => {
     expect(fallen.alpha).toBe(1);
     // Knocked back, away from the knight below it (-y), and it stays there.
     expect(fallen.dy).toBeLessThan(-8);
-    expect(corpseMotion(orc, T + 1).alpha).toBe(0);
+    expect(unitMotion(orc, 0, 1, false, T + 1).alpha).toBe(1);
 
     const fading = unitMotion(orc, 0, 1, false, T + 0.05 + 2.3);
     expect(fading.alpha).toBeGreaterThan(0);
     expect(fading.alpha).toBeLessThan(1);
-    expect(corpseMotion(orc, T + 0.05 + 2.3).alpha).toBeCloseTo(1 - fading.alpha);
 
     expect(unitMotion(orc, 0, 1, false, T + 3).hidden).toBe(true);
-    expect(corpseMotion(orc, T + 3).alpha).toBe(1);
   });
 
   it("pixel art never topples — its own death clip does the falling", () => {
@@ -163,7 +161,39 @@ describe("MotionFx", () => {
     const before = JSON.stringify(s2);
     observeMotion(s2, T + 0.05);
     for (const u of s2.units) unitMotion(u, 0, 0.5, false, T + 0.1);
-    corpseMotion(orc, T + 0.1);
     expect(JSON.stringify(s2)).toBe(before);
+  });
+
+  it("the blow that ends a fight is seen through to the ground, though the sim has stopped", () => {
+    const { knight, orc } = duel();
+    const boss = createUnit("abomination", "enemy", { x: 240, y: 200 });
+    observeMotion(snap(1, [knight, orc, boss]), T);
+    orc.state = "dead";
+    boss.state = "dead";
+    // The sim never ticks again: deathFade stays 0 from here on.
+    observeMotion(snap(2, [knight, orc, boss], "victory"), T + 0.05);
+    expect(fallPhase(orc, T + 0.1)).toBe(0);
+    expect(fallPhase(orc, T + 0.9)).toBe(1);
+    // A boss takes longer to go down, and lies there longer before he fades.
+    expect(fallPhase(boss, T + 0.9)).toBeGreaterThan(0.3);
+    expect(fallPhase(boss, T + 0.9)).toBeLessThan(0.7);
+    expect(fallPhase(boss, T + 1.8)).toBe(1);
+    expect(unitMotion(boss, 0, 1, true, T + 3).alpha).toBe(1);
+    expect(unitMotion(boss, 0, 1, true, T + 4.5).hidden).toBe(true);
+  });
+
+  it("killed while still frozen from the blow before, it starts its fall standing", () => {
+    const { knight, orc } = duel();
+    observeMotion(snap(1, [knight, orc]), T);
+    orc.hitFlash = 4;
+    orc.attackedByUid = knight.uid;
+    observeMotion(snap(2, [knight, orc]), T + 0.05);
+    // Frozen near the end of its swing ...
+    expect(unitMotion(orc, 0, 0.9, true, T + 0.05).animPhase).toBe(0.9);
+    orc.state = "dead";
+    orc.hitFlash = 0;
+    observeMotion(snap(3, [knight, orc]), T + 0.08);
+    // ... which in the fall would be the body on the ground.
+    expect(unitMotion(orc, 0, fallPhase(orc, T + 0.08), true, T + 0.08).animPhase).toBe(0);
   });
 });

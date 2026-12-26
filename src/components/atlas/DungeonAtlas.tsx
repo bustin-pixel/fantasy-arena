@@ -31,22 +31,20 @@ import {
   worldTrailPlan,
   type TrailNode,
 } from "@/data/atlasLayout";
-import { DUNGEONS, getDungeon } from "@/data/dungeons";
-import { questUnlockIds } from "@/data/depths";
+import { getDungeon } from "@/data/dungeons";
 import { ATLAS_BIOMES, FOG_GROUND } from "@/data/atlasBiomes";
-import { averageDeckLevel, LEVEL_CAP, levelFromXp } from "@/meta/leveling";
+import { LEVEL_CAP } from "@/meta/leveling";
 import type { TierId } from "@/data/tiers";
 import { highestClearedFloorOf } from "@/state/persistence";
 import { useGameState } from "@/state/GameStateContext";
 import { playSfx } from "@/audio/sfx";
 import { prefersReducedMotion } from "@/utils/motion";
-import {
-  markAllSeen,
-  pendingUnlocks,
-  readAtlasSeen,
-} from "./atlasSeen";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import { markAllSeen } from "./atlasSeen";
+import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel, type WorldPending } from "./atlasRules";
 import { GameIcon } from "@/components/icons/GameIcon";
-import { AtlasTrail, type TrailNote } from "./AtlasTrail";
+import { KeepAtlas } from "@/components/keep/KeepAtlas";
+import { AtlasTrail } from "./AtlasTrail";
 import { FloorInfoPanel } from "./FloorInfoPanel";
 
 type View = { level: "world" } | { level: "floors"; dungeonId: string };
@@ -59,12 +57,6 @@ const DRAW_MS = 700;
 const SLIDE_MS = 600;
 const SHAKE_MS = 420;
 const TOAST_MS = 2000;
-
-/** A world-trail ceremony (a gate flip revealed new dungeon node(s)). */
-interface WorldPending {
-  fromId: string;
-  unlockedIds: string[];
-}
 
 /** The ceremony currently animating. Concealed nodes render still-locked with
  *  their inbound segment undrawn; the marker starts on `markerFrom`. */
@@ -129,10 +121,12 @@ export interface DungeonAtlasProps {
   onClose: () => void;
 }
 
-export function DungeonAtlas({
-  onEnterDungeon,
-  onClose,
-}: DungeonAtlasProps) {
+/** The pixel map, or (with Pixel sprites off) the hand-drawn parchment. */
+export function DungeonAtlas(props: DungeonAtlasProps) {
+  return usePixelArt() ? <KeepAtlas {...props} /> : <ParchmentAtlas {...props} />;
+}
+
+function ParchmentAtlas({ onEnterDungeon, onClose }: DungeonAtlasProps) {
   const { save } = useGameState();
   const [view, setView] = useState<View>({ level: "world" });
   const [phase, setPhase] = useState<Phase>("enter");
@@ -161,16 +155,7 @@ export function DungeonAtlas({
   // save meeting the atlas for the first time → seed silently, celebrate
   // nothing. (Per-floor ceremonies are gone: the RNG descent never returns to
   // the atlas between floors, so there is nothing to animate node-to-node.)
-  const [pendingWorld, setPendingWorld] = useState<WorldPending[]>(() => {
-    const seen = readAtlasSeen();
-    if (seen === null) {
-      markAllSeen(save); // first meeting — seed so old progress never replays
-      return [];
-    }
-    return pendingUnlocks(save, seen)
-      .filter((p) => p.unlockedDungeonIds.length > 0)
-      .map((p) => ({ fromId: p.dungeonId, unlockedIds: p.unlockedDungeonIds }));
-  });
+  const [pendingWorld, setPendingWorld] = useState<WorldPending[]>(() => owedUnlocks(save));
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const segmentRefs = useRef(new Map<string, SVGPathElement>());
@@ -186,12 +171,7 @@ export function DungeonAtlas({
   const saveRef = useRef(save);
   saveRef.current = save;
 
-  const warbandLv = averageDeckLevel(
-    save.deck,
-    Object.fromEntries(
-      save.deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)])
-    )
-  );
+  const warbandLv = warbandLevel(save);
 
   const beginClose = () => {
     if (closingRef.current) return;
@@ -363,19 +343,7 @@ export function DungeonAtlas({
     if (ceremony) return;
     if (node.state === "locked") {
       shakeNode(node.id);
-      if (node.uncharted) {
-        // Fog of war: don't leak the name or the gate — only that it's beyond.
-        showToast("Uncharted — the path beyond is not yet drawn…");
-        return;
-      }
-      const gate = getDungeon(node.id).gate;
-      // Gate wording drops the floor number (floors are hidden now): the gate
-      // opens by CLEARING the prerequisite dungeon, i.e. defeating its boss.
-      showToast(
-        gate
-          ? `Locked — clear ${getDungeon(gate.dungeonId).name} first`
-          : "Locked"
-      );
+      showToast(lockedWords(node));
       return;
     }
     // Move the "you are here" marker onto the picked dungeon, then zoom in AND
@@ -394,7 +362,7 @@ export function DungeonAtlas({
     // dungeon is cleared) opens the dungeon overview + "Enter Dungeon".
     if (node.state === "locked") {
       shakeNode(node.id);
-      showToast("Uncharted — descend from the entrance to reach it");
+      showToast(LOCKED_FLOOR);
       return;
     }
     playSfx("uiSelect");
@@ -507,27 +475,12 @@ export function DungeonAtlas({
         })();
 
   // Wax-seal "!" on the floor hosting this dungeon's unfinished quest.
-  let pinnedIds: Set<string> | undefined;
-  if (dungeon?.quest) {
-    const questDone = questUnlockIds(dungeon.quest).every(
-      (id) => save.questUnlocks.includes(id) || save.unlockedUnits.includes(id)
-    );
-    if (!questDone) pinnedIds = new Set([`${dungeon.id}:${dungeon.quest.floor}`]);
-  }
+  const quest = dungeon && openQuest(dungeon, save);
+  const pinnedIds = quest ? new Set([`${dungeon.id}:${quest.floor}`]) : undefined;
 
   // Hand-written margin notes (world view only): lore beside the frontier
   // dungeons, plus a tease on the next visible gate. Capped to avoid clutter.
-  let notes: TrailNote[] | undefined;
-  if (!dungeon) {
-    notes = nodes
-      .filter((n) => n.state === "current")
-      .map((n) => ({ nodeId: n.id, text: DUNGEONS[n.id].entryHint }));
-    const nextGate = nodes.find((n) => n.state === "locked" && !n.uncharted);
-    if (nextGate) {
-      notes.push({ nodeId: nextGate.id, text: DUNGEONS[nextGate.id].entryHint });
-    }
-    notes = notes.slice(0, 3);
-  }
+  const notes = dungeon ? undefined : marginNotes(nodes);
 
   // The atlas whispers when the pointer crosses the frontier (world view).
   const onNodeHover = (node: TrailNode) => {

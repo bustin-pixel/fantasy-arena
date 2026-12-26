@@ -7,37 +7,27 @@
 // emptied field reverts to the previous name.
 // ============================================================================
 
-import { useEffect, useMemo, useState } from "react";
-import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
-import { rarityRank } from "@/data/rarities";
+import { useEffect } from "react";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import { getUnitDef } from "@/data/units";
 import { MAX_USERNAME_LENGTH } from "@/state/persistence";
-import { earnedTitleIds, titleLabel } from "@/meta/bestiaryRewards";
-import { useGameState } from "@/state/GameStateContext";
+import { titleLabel } from "@/meta/bestiaryRewards";
 import { AvatarPortrait } from "@/components/ProfilePlate";
 import { GameIcon } from "@/components/icons/GameIcon";
-import { playSfx } from "@/audio/sfx";
+import { NO_TITLES, useProfile } from "@/components/profile/useProfile";
+import { KeepProfile } from "@/components/keep/KeepProfile";
 
-interface Props {
+export interface ProfileProps {
   onClose: () => void;
 }
 
-export function ProfileSheet({ onClose }: Props) {
-  const { save, setUsername, setAvatar, setTitle } = useGameState();
-  const [draft, setDraft] = useState(save.username);
+/** The pixel Profile, or (with Pixel sprites off) the hand-drawn sheet. */
+export function ProfileSheet(props: ProfileProps) {
+  return usePixelArt() ? <KeepProfile {...props} /> : <DrawnProfile {...props} />;
+}
 
-  // Titles are DERIVED (boss first-kills + a complete bestiary), never stored —
-  // only the equipped choice is. Recompute whenever the underlying progress moves.
-  const earnedTitles = useMemo(
-    () => earnedTitleIds(save.bestiary, save.monsterKills),
-    [save.bestiary, save.monsterKills]
-  );
-
-  // Every way out funnels through here so the name is never left uncommitted.
-  const commitAndClose = () => {
-    playSfx("uiClose");
-    setUsername(draft);
-    onClose();
-  };
+function DrawnProfile({ onClose }: ProfileProps) {
+  const { save, draft, setDraft, titles: earnedTitles, icons: rosterIds, commitAndClose, wearTitle, wearIcon } = useProfile(onClose);
 
   // Close on Escape + freeze the background scroll, like the floor picker.
   useEffect(() => {
@@ -52,20 +42,6 @@ export function ProfileSheet({ onClose }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft]);
-
-  // Unlike the hub (a shop, rarest-first), a picker leads with what you can
-  // actually wear: owned faces first, rarest-first within each group. Locked
-  // faces stay visible below as unlock advertising (the bestiary trick).
-  const rosterIds = useMemo(() => {
-    const ownedFirst = (a: string, b: string) =>
-      Number(!save.unlockedUnits.includes(a)) -
-      Number(!save.unlockedUnits.includes(b));
-    return [...DECKABLE_UNIT_IDS].sort(
-      (a, b) =>
-        ownedFirst(a, b) ||
-        rarityRank(getUnitDef(b).rarity) - rarityRank(getUnitDef(a).rarity)
-    );
-  }, [save.unlockedUnits]);
 
   return (
     <div className="detail-overlay" onClick={commitAndClose}>
@@ -102,7 +78,7 @@ export function ProfileSheet({ onClose }: Props) {
         <span className="profile-field-label">Title</span>
         {earnedTitles.length === 0 ? (
           <p className="profile-title-empty">
-            No titles yet — fell a dungeon boss to earn your first.
+            {NO_TITLES}
           </p>
         ) : (
           <div className="title-grid" role="listbox" aria-label="Choose a title">
@@ -111,7 +87,7 @@ export function ProfileSheet({ onClose }: Props) {
               role="option"
               aria-selected={save.title === null}
               className={`title-cell${save.title === null ? " selected" : ""}`}
-              onClick={() => { playSfx("uiSelect"); setTitle(null); }}
+              onClick={() => wearTitle(null)}
             >
               None
             </button>
@@ -122,7 +98,7 @@ export function ProfileSheet({ onClose }: Props) {
                 role="option"
                 aria-selected={save.title === id}
                 className={`title-cell${save.title === id ? " selected" : ""}`}
-                onClick={() => { playSfx("uiSelect"); setTitle(id); }}
+                onClick={() => wearTitle(id)}
               >
                 {titleLabel(id)}
               </button>
@@ -146,7 +122,7 @@ export function ProfileSheet({ onClose }: Props) {
                   locked ? " locked" : ""
                 }`}
                 disabled={locked}
-                onClick={() => { playSfx("uiSelect"); setAvatar(id); }}
+                onClick={() => wearIcon(id)}
                 aria-label={locked ? `${def.name} (locked)` : def.name}
                 title={locked ? `${def.name} — unlock to wear` : def.name}
               >

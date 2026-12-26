@@ -37,16 +37,21 @@ import {
   FORGE_GIFT_LINES,
   GUIDE_BY_ID,
   guideStep,
+  MAX_SEEK,
   nextGuide,
   nextIntro,
   PLACES,
+  speakerOf,
   startGuide,
   type GuideDef,
   type GuideEvent,
   type GuideRun,
+  type GuideStep,
   type IntroDef,
 } from "@/meta/guides";
+import { usePicture } from "@/components/keep/art";
 import { GuideCard } from "./GuideCard";
+import { GuideFrame } from "./KeepCard";
 import {
   anchorEls,
   boxAround,
@@ -71,6 +76,8 @@ export function GuideLayer() {
     useGameState();
   const saveRef = useRef(save);
   saveRef.current = save;
+  // The speakers' portraits, here before the first card is.
+  usePicture("guides");
 
   // The guide being walked (a ref for the timers, state for the render).
   const runRef = useRef<GuideRun | null>(null);
@@ -87,6 +94,8 @@ export function GuideLayer() {
   const holdUntil = useRef(0);
   const waitSince = useRef(0);
   const scrolled = useRef(false);
+  /** Clicks a step's `seek` still has. */
+  const seeks = useRef(0);
   /** A click the layer made itself (a step's `pre`) — not the player's tap. */
   const selfClick = useRef(false);
   /** The guide about to start, and since when its root has been on screen. */
@@ -122,22 +131,34 @@ export function GuideLayer() {
     setIntroState(i);
   };
 
+  /** Click a control for the player. False when it isn't there, or is off. */
+  const press = (selector: string): boolean => {
+    const el = findAll(selector)[0];
+    if (!el || (el instanceof HTMLButtonElement && el.disabled)) return false;
+    selfClick.current = true;
+    try {
+      el.click();
+    } finally {
+      selfClick.current = false;
+    }
+    return true;
+  };
+  /** One more page towards what the step talks about, unless it is here. */
+  const seek = (step: GuideStep): boolean => {
+    if (!step.seek || !step.anchor || seeks.current <= 0) return false;
+    if (isPresent(step.anchor)) return false;
+    seeks.current--;
+    return press(step.seek);
+  };
+
   /** A step comes up: do its `pre` clicks, then hold the card while the
    *  screen settles. */
   const enterStep = (r: GuideRun) => {
     const step = r.steps[r.index];
     let clicked = false;
-    for (const sel of step.pre ?? []) {
-      const el = findAll(sel)[0];
-      if (!el) continue;
-      selfClick.current = true;
-      try {
-        el.click();
-      } finally {
-        selfClick.current = false;
-      }
-      clicked = true;
-    }
+    for (const sel of step.pre ?? []) if (press(sel)) clicked = true;
+    seeks.current = MAX_SEEK;
+    if (seek(step)) clicked = true;
     holdUntil.current = clicked ? performance.now() + (step.settle ?? 300) : 0;
     setHeld(clicked);
     scrolled.current = false;
@@ -217,13 +238,19 @@ export function GuideLayer() {
         return;
       }
       if (holdUntil.current && now >= holdUntil.current) {
-        holdUntil.current = 0;
-        setHeld(false);
+        const at = cur.steps[cur.index];
+        if (seek(at)) {
+          holdUntil.current = now + (at.settle ?? 300);
+        } else {
+          holdUntil.current = 0;
+          setHeld(false);
+        }
       }
       if (cur.phase === "wait") {
         const step = cur.steps[cur.index];
         const next = cur.steps[cur.index + 1];
         const since = now - waitSince.current;
+        const sign = next?.arrive ?? next?.anchor;
         // The next step has arrived once ITS control is up. Its fallback
         // only counts when the wait runs out: the fallback is often already
         // on screen (the chest's panel while the lid is still swinging), and
@@ -232,8 +259,8 @@ export function GuideLayer() {
         if (
           next &&
           since >= (next.settle ?? 350) &&
-          next.anchor &&
-          findVisible(next.anchor).length > 0
+          sign &&
+          findVisible(sign).length > 0
         ) {
           apply({ kind: "arrived" });
         } else if (timedOut && next && anchorEls(next).length > 0) {
@@ -475,7 +502,7 @@ export function GuideLayer() {
     const live = showing && step.tap === true && anchored;
     const last = run.index === run.steps.length - 1;
     return createPortal(
-      <div className="guide-layer" data-kind="guide">
+      <GuideFrame kind="guide">
         {showing && anchored && <div className="guide-hole" ref={holeRef} />}
         {showing && !anchored && !step.anyTap && <div className="guide-veil" />}
         {live ? (
@@ -501,6 +528,7 @@ export function GuideLayer() {
         {showing && (
           <GuideCard
             cardRef={cardRef}
+            speaker={speakerOf(run.id)}
             text={step.text}
             steps={run.steps.length}
             index={run.index}
@@ -512,17 +540,17 @@ export function GuideLayer() {
             passive={step.anyTap}
           />
         )}
-      </div>,
+      </GuideFrame>,
       document.body
     );
   }
 
   if (intro) {
     return createPortal(
-      <div className="guide-layer" data-kind="intro">
+      <GuideFrame kind="intro">
         {anchored && <div className="guide-ring" ref={ringRef} />}
-        <GuideCard cardRef={cardRef} text={intro.text(save)} />
-      </div>,
+        <GuideCard cardRef={cardRef} speaker={speakerOf(intro.id)} text={intro.text(save)} />
+      </GuideFrame>,
       document.body
     );
   }

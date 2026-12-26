@@ -987,6 +987,27 @@ gotchas live in both component headers: `Application.init()` is async (the
 textures (`texCache`, and the smith's `iconTexCache`) are module-scope +
 shared across mounts, so `app.destroy` must NOT pass `texture: true`.
 
+**With Pixel sprites on, the shop is a different screen: The Counter**
+(2026-12-24). `ShopScreen` keeps every rule and hands `components/shop/CounterShop.tsx`
+the results; the PixiJS scene above is what shows with Pixel sprites off.
+- Everything is drawn in art pixels on canvases inside real `<button>`s.
+  `layout.ts` fits it to any window: a phone shows the middle 195 columns
+  (`room.png`); anything bigger shows more of the same room (`wide.png`, only
+  loaded then) and spreads the cards, four to a row once there is width. Short
+  windows crop the room before the page scrolls, and then `.shop-stage` (Grubbins,
+  the purses, the shelf's heading with REROLL) stays put over the goods, as in the
+  Forge (the user's wish, 2026-12-26). The bubble comes last in it.
+- `wide.png`'s middle must stay identical to `room.png`, because Grubbins'
+  frames are pasted over both. `bash wide.sh all` in the tools folder renders it
+  and refuses to pack if the middle changed.
+- Words use the pixel typeface in `components/pixel/font.ts`, which only has the
+  letters in it. **A new shop item needs a picture** (`items.py`, then
+  `export.cjs` in `tools/blender-sprites/grubbins/`) and a place in `goods.ts`;
+  `components/shop/__tests__/counter.test.ts` fails if the picture, a letter or
+  room for the name is missing.
+- The class names the shop guide points at (`.shop-card`, `.shop-grid`,
+  `.shop-reroll`, `.shop-detail-buy`) are kept on both screens.
+
 ### 10b. Weekly contracts + the monthly saga (save v18, 2026-07-28)
 
 `meta/questCycles.ts` layers two longer cadences over the daily board. Same
@@ -1033,17 +1054,29 @@ a second Reliquary erase an unclaimed, already-paid-for pick.
 Specs: `meta/__tests__/questCycles.test.ts`; clock helpers in `shop.test.ts`;
 v18 cases in `state/__tests__/persistence.test.ts`.
 
-### 11. The Blacksmith is stateless meta
+### 11. The Blacksmith: pure folds, one save field (Starmetal, v21)
 
 The Forge (BlacksmithScreen + `meta/blacksmith.ts`) replaced the Bag as the
-items home and added Salvage / Commission / Forge All. Its whole design is
-that it adds NO save state:
+items home and added Salvage / Commission / Forge All. There is no
+BlacksmithState: every fold works on `gold`, `soulShards`, `items`,
+`loadouts` and, since save v21, a `starmetal` count.
 
-- **Every fold operates on existing fields only** (`gold`, `soulShards`,
-  `items`, `loadouts`) — no BlacksmithState, no version bump, nothing for
-  `migrateSave` to do. If a future smith feature wants daily deals, limits,
-  or smith XP, THAT is the moment a schema migration arrives; don't add one
-  casually.
+- **Forging can fail (the user's numbers, 2026-12-25).** By the quality being
+  MADE: Rare 5%, Epic 15%, Legendary 30% (`FORGE_FAIL_CHANCE`). A failure loses
+  the fee and gives both copies back, except that one failure in four
+  (`FORGE_BREAK_CHANCE`) also breaks a copy. Epic ★★★ ("hardened") and
+  Legendary pieces never break (`canBreak`). A spare breaks before a worn one.
+  The free first forge and commissions never fail.
+- **Starmetal** makes one Legendary forge certain (`takesStarmetal`: epic ★★★ and
+  up). It drops from 1% of beaten dungeon bosses, first clear or replay, on its
+  own salted stream (`STARMETAL_SALT`, so no other reward moved), or costs
+  1,000 Soul Shards.
+- **The folds stay pure; the luck comes in from outside.** `BlacksmithScreen`
+  owns an RNG seeded per visit and calls `rollForge` / `rollForgeAll`, then hands
+  the outcomes to `forgeFold` / `forgeAllFold`. Never roll inside a `setSave`
+  updater: React may run it twice.
+- **What the player is told lives in `components/forge/odds.ts`**, for both looks
+  of the Forge. Change a chance in `economy.ts` and the wording follows.
 - **Salvage yields gold ONLY, never shards** (a shard yield would be a
   gold→shards pump on the premium currency), and only a FREE copy melts
   (`availableCount ≥ 1` — the smith never strips worn gear). The `SALVAGE_GOLD`
@@ -1056,13 +1089,15 @@ that it adds NO save state:
   currency is never auto-spent; legendary work stays a manual act. It walks
   keys in CANONICAL order (quality ↑ → star ↑ → line declaration order, never
   `Object.keys` insertion order) to fixpoint, and `planForgeAll`/`forgeAllFold`
-  share one private walk so the preview always equals the commit.
+  share one private walk so the preview always equals the commit. It tries each
+  planned pair once: a failed pair is not retried, whatever needed its result is
+  skipped with its fee kept, and it never spends more than the preview said.
 - **Commission is RNG-free** (chosen line, flat `COMMISSION_PRICE`, rare 1★,
   base pool only — dungeon-signature lines refused like the shop's pool), so
   there's no roll-before-fold dance.
 - **Commit-first-then-theater still holds**: the fold lands, then the
   `BlacksmithScene` act plays and one scheduled timeout fires the reveal cues
-  at the scene's exported beats (`CRAFT_REVEAL_MS` etc.). The SCENE owns
+  at the scene's exported beats (`craftRevealMs` etc.). The SCENE owns
   frame-synced anvil/quench clangs; the SCREEN owns transactional cues.
 - The Home FAB pip is `forgeableStackCount` — stacks with an OK merge right
   now (any currency), so it self-clears; it deliberately counts shard-fee
@@ -1070,10 +1105,337 @@ that it adds NO save state:
 
 Specs: `meta/__tests__/blacksmith.test.ts`.
 
+**With Pixel sprites on, the Forge is a different screen: The Smithy**
+(2026-12-24). `BlacksmithScreen` keeps every rule and hands
+`components/forge/SmithyForge.tsx` the results; the PixiJS scene shows with Pixel
+sprites off. It is built like The Counter (§10) from the same shared pieces in
+`components/pixel/` (`page.tsx`: window fitting, buttons, purses; `pictures.ts`:
+loading and the mirrored wide room).
+- **`forge/smith.ts` is the one timetable.** Blows, flights, the reveal sound
+  (`revealMs`) and the smith's frames all come from `beatsOf`. Change a beat there,
+  never with a second timer. FIRST, GAP and TAIL must match FIRST1, GAP1 and
+  TAIL1 in the tools' `smiths.py`; after changing the swing run `frames.sh`, then
+  `node export.cjs`.
+- **Better work takes longer** (`WORK`): Rare 3 blows (4.6 s until it is on the
+  rack), Epic 5 (7 s), Legendary 8 with a long last draw (10 s). Less motion
+  gives every quality the Rare length. An outcome never changes the length.
+- **He only swings for an order.** Idle is breathing, blinking and looking round.
+  His head has eight steps (`HEAD`) and `turn` moves it one step a frame, so any
+  pose runs into any other; a spec fails if a step is jumped.
+- The save still changes first, so `forge/racks.ts` decides what the racks may
+  show: during a forge they look identical whether it is going to work, fail or
+  break. He takes one order at a time (`busy`) for the same reason. While a piece
+  is in the air its
+  cell has `data-spot` but **no `data-key`**, which is how the first-forge guide
+  knows to wait; its `wait` must stay longer than a craft takes (a spec checks).
+- **Lights: only the flames move.** The light on the walls stays still. The first
+  build also relit the bricks with every flicker and every blow, and the whole room
+  flashed; `export.cjs` packs just the flames and a spec keeps the patches small.
+- The page is `overflow: clip`, not `hidden`: hidden would stop the forge from
+  staying put while the racks scroll. Forge All and Commission stay with him (the
+  user's wish, 2026-12-26): their `STRIP` is the foot of `.smith-stage`, first in it so
+  that work in hand flies over them, and before the bubble, which comes and goes.
+- **A new item needs a picture here too**, dungeon relics included (`relics.py` or
+  the shop's `items.py`, then `node export.cjs` in `tools/blender-sprites/forge/`,
+  which also writes `forge/sheets.ts`). `forge/__tests__/smithy.test.ts` fails if
+  a picture or a letter is missing.
+- The guide's class names (`.smith-service`, `.smith-section`, `.smith-cell`,
+  `.smith-detail-counts`, `.smith-forge-btn`, `.smith-salvage-btn`) are kept on both
+  screens.
+
+### 11b. The Black Keep: Home, Collection and Compendium with Pixel sprites on
+
+(2026-12-25) `HomeScreen`, `HubScreen` and `CompendiumScreen` keep every rule and
+hand `components/keep/` (`KeepHome`, `KeepArmoury`, `KeepLibrary`) the results.
+With Pixel sprites off the hand-drawn screens show, unchanged. Every panel these
+screens open has a pixel look too, and so do battles (see the end of this section).
+Still in the old look: the dev panel. Every dungeon's monsters and bosses are redrawn since 2026-12-26.
+
+- **One pixel size for the shell.** `AppShell` measures itself with `fitShell` and
+  gives the tab bar and all three pages the same `--u`; a page only works out its
+  own columns and rows (`usePage`). All sizing is in `keep/fit.ts`. A phone shows
+  the middle 195 columns; wider windows show more of the same room, up to ten
+  cards a row and 3, 5 or 9 tomes a shelf. Past a picture's ends, only its empty
+  parts are mirrored (`drawWide`'s `band`, `SPARE` in `art.ts`), so an ultrawide
+  never shows a second gate or tomes that do not exist.
+- **Cards face south and fit.** Every unit stands wholly inside its card at full
+  size (`CARD`, `CARD_FOOT`, `sidestep`). `keep/__tests__/keep.test.ts` reads the
+  real sprites and fails if a new one is too tall or too wide: make the card
+  taller, never shrink the sprite.
+- **One clock** (`keep/clock.ts`) paints everything that moves, only what is on
+  screen, and stops while the pages slide. Its -1px margin matters: the next
+  tab's page touches this one's edge, and touching counts as seen. Low graphics
+  stops flames and mist; less motion stops everything.
+- **Only flames change the scene.** The light on the walls never does.
+- **Class names are for the guides.** `.armoury-stand`, `.gatehouse-hit`,
+  `.shelf-book` and the like carry no styling here: `.keep-page.keep-page .px-box`
+  resets them, so a new rule for such a piece needs `.keep-page.keep-page` too.
+  The Compendium's DOM order matters: the dungeon row is the first child of its
+  parent and the pinned four are the last of theirs.
+- **A new dungeon needs** a tome in the vault pictures (`archivist.py`, then
+  `node export.cjs` in `tools/blender-sprites/keep/`, which also writes
+  `keep/sheets.ts`) and a mark in `keep/marks.ts`. The spec fails without them.
+
+**The panels.** `UnitDetail` and `BagSheet` pick their look themselves
+(`usePixelArt`), so `HubScreen` and `CompendiumScreen` don't care:
+
+- `KeepUnit` (also the Compendium's creatures), `KeepBag` and `KeepEquip`. Both
+  looks read the same facts: `meta/unitFacts.ts` (level, stats with gear, skills,
+  the deck button), `bagKeys` and `equipDelta` in `meta/armoury.ts`.
+- Sizes are in `keep/panelFit.ts`, the drawing of rows, tags and stats in
+  `keep/panelArt.ts`. A plan function (`skillPlan`, `pickPlan`, `rowPlan`,
+  `bannerPlan`) wraps the words and says how tall the piece is; the drawing only
+  follows it. `panels.test.ts` runs every unit, creature, piece and window size
+  through them, so a long new name fails there, not on a phone.
+- A boss taller than the info panel's alcove (the Elder Treant) raises it: `nicheFor` adds
+  whole courses of wall over the arch (`paintAlcove`), and everybody else's panel stays as it was.
+- `Overlay` portals to `<body>` and sets its own `--u`, because the shell's does
+  not reach there. In a layout effect, never return what `scrollTo` returns: new
+  Chromes hand back a promise and React takes it for a clean-up and crashes.
+- A creature without a pixel sprite is drawn as the battle draws it (`Drawn`);
+  one taller than the arch (the Bloater) stands in front of the pedestal.
+- The guides need `.detail-role`, `.detail-xp`, `.detail-stats`, `.detail-section`,
+  `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
+  are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
+  `.detail-close` as a direct child of `.detail-modal`.
+- Names are in plain letters, not doubled ones (the user's choice). The pictures
+  come from `panels.py`, then `node export_panels.cjs`.
+
+**The open book.** `BookOverlay` picks the look; `KeepBook` is the Pixel one, and
+`splashArt.ts` now serves only the hand-drawn one.
+
+- One canvas fills the window at one canvas pixel per art pixel. `bookPages.ts`
+  lays a book out for the window (`layBook`), `bookShow.ts` prints every page once
+  (`printBook`) and draws the opening and the page turns from those prints.
+- A phone's pages are small, so a long page is split over several rather than cut
+  off. `book.test.ts` lays out every book at every window size.
+- **First-page scenes** are chunky on purpose (the user asked for a 16-bit look):
+  one picture pixel is `BIG` = 2 art pixels, flat colours, black outlines. All 13
+  are in `public/sprites/keep/scenes.png`; `scenes.ts` cuts the part that fits the
+  frame, and `START` there keeps a moon or a window from being cut off at the top.
+- To change one: `bash keep.sh plates <book> plate_<book>` in
+  `tools/blender-sprites/keep/` (`plates.py`, `plates2.py`, surfaces in `chunk.py`),
+  then `node plates.cjs`, which also writes `sceneSheet.ts`. A new dungeon's book
+  needs a scene too; the spec fails without one.
+
+**Quests, War Table, Profile, Settings.** One set of rules, two looks: a hook holds
+the state, the sounds and the rules, and the old component picks who draws it.
+
+| Rules | Hand-drawn | Pixel | Its sizes |
+|---|---|---|---|
+| `quests/useQuestBoard` | `QuestBoardSheet` | `KeepQuests`, `KeepLoot` | `questPlan.ts` |
+| `commander/useWarTable` | `CommanderSheet` | `KeepCommander` | `sheetFit.ts` |
+| `profile/useProfile` | `ProfileSheet` | `KeepProfile`, `NameField` | `sheetFit.ts` |
+| `settings/useSettings` | `SettingsPanel` | `KeepSettings` | `settingsPlan.ts` |
+
+- A new rule goes in the hook, never in one of the looks. A new setting needs a
+  line in `settingsPlan` and one in `DrawnSettings`; the spec fails without the first.
+- `sheets.test.ts` puts every quest, talent, title and setting through every window
+  size: words that don't fit, letters we can't write and pieces that overlap all
+  fail there.
+- These panels cover the tab bar, so they are fitted to the whole window
+  (`fitPage(k, w, h)`), not to the page between the bars.
+- `NameField` is a real input under painted letters, with its own caret. Letters
+  our font lacks show in the system font. Sliders are real range inputs too, over a
+  painted rail; the thumb's width in CSS must stay `SLIDER.knob`.
+
+**The Dungeon Atlas.** `KeepAtlas` (map and dungeon pages), `LandCard` (the card),
+`Mini` (the miniature). Rules are shared in `atlas/atlasRules.ts`; places, roads and
+fits are in `atlasPlan.ts`.
+
+- **The miniature** is `save.deck[0]`, the leftmost unit of the warband, drawn from
+  its own sprite at a smaller size (`miniature.ts`). It is the one place a sprite is
+  shrunk, at the user's request. It walks `route(from, to)` along the roads, 1.8 s at
+  most, and a tap skips the walk. With less motion it is simply there.
+- It draws on its own small canvas, so the map under it is never painted again.
+- New roads are celebrated once: `owedUnlocks` compares the save with what was seen
+  (`fantasy-arena:atlas-seen:v1`).
+- **A new dungeon needs** a place in `data/atlasLayout.ts` and on the map
+  (`lands.py`, `world` and `world_w`), and a close-up (`floor_<id>`), then
+  `node export_atlas.cjs`, which writes `atlasSheets.ts`. `atlas.test.ts` fails
+  without them.
+- The panels' own scenes (board, table, frame, wheels) come from `sheets.py` and the
+  same exporter.
+
+**Arenas, ways out and entrances** (Pixel sprites on; with them off, or if a picture
+fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
+
+- **Pictures:** `public/arenas/<room>_<size>.png` plus a `.json` (flames in three more
+  phases, ways opening in seven steps, what stands in front of someone in a way).
+  Loaded one at a time by `assets/arenaArt.ts`, never all at once: the set is 28 MB.
+  Sizes: `tall` for windows narrower than the field, `w1`/`w2`/`w3` for wider ones.
+- **Rooms:** every dungeon has four. Floor 1 is room 1, the boss is in room 4, and the
+  floors between go round 2-3-1 or 3-2-1 by the run's seed, so two in a row always
+  differ. Arena and PvP use `solo_<room>`, which has no ways. Endless uses
+  the Depths' first room, with its gates.
+- **`engine/ArenaStage.ts`** fits the room to the canvas. Art pixels are whole screen
+  pixels where they can be. In a short window the room shrinks with the field, so its
+  ways stay where the band walks, and scenery past the picture's ends is carried on
+  mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
+- **The sheep** (whoever Polymorph takes) has its own pixel pictures under the id `sheep`, which is no
+  unit: only a still, an idle, a death and a corpse, as a sheep cannot walk or strike. `pixelArtId` in
+  `sprites.ts` and `artOf` in `Renderer.ts` swap it in; it keeps looking the way its victim looked. Drawn
+  by `tools/blender-sprites/sheep/`, installed with `install.cjs … --stands`, filmed with `check/sheep.cjs`.
+  The hand-drawn one stays as the fallback (pixel art off, or not loaded yet).
+  A puff of smoke hides the change both ways (`SheepFx.ts`): the body swaps 0.14 s after the spell, inside
+  the smoke, so the drawing asks `isSheep(uid)` and not the effects. Its colours are tones `PixelPass` keeps.
+- **The side walls are always on the screen** (`pickSize`). A window only a little wider than the
+  field (a big phone, once the tray got small) used to get a wide window's room, whose walls stand
+  farther out than it could show: no walls, no side ways (user, 2026-12-26). `arenaDoors.test.ts` tries
+  every window; `check/edges.cjs` shows one. The user's own phone is 440 wide, about 763 tall.
+- **The doors at the sides stand in the room.** Their two leaves swing towards the fight, so
+  each is a piece of its own (`backs`, `covers`, on the rows `leaf`), and the Renderer sorts them
+  in among the bodies (`ArenaStage.doors`): whoever walks between them goes in front of the
+  farther one and behind the nearer. As plain floor they looked walked over (user, 2026-12-26).
+  `bake.py <room>:<size>:leaves` cuts them again without redrawing a room.
+- **Ways that are trees never open** (user's rule: a whole tree sliding aside looked wrong). Every
+  tree there is a piece of its own: still, and in three shaken poses (`trees` in the picture's JSON).
+  `engine/Thicket.ts` shakes the ones somebody touches (`ArenaStage.brush`), drops leaves, and draws
+  those nearer than a walker in front of him. The Wilds' rooms 1 and 2 (all three ways) and the
+  Overgrowth's 1 and 3 (the sides) are like that: `RUSTLE` in `arenas/bake.py` and `arenas/pack.cjs`;
+  `node trees.cjs <room> <size>` lays the poses over the room.
+- **Arrivals are simulation** (`engine/Arrivals.ts`: seeded, ordered by uid), so they are
+  part of the replay. The pictures of them are not (`engine/EntranceFx.ts`). A monster
+  still arriving can neither be hit nor act. Every boss and rare enters during the
+  boss banner, and everybody who lives in a dungeon has a way in (`arrivals.test.ts` checks it). The Bonefields' two
+  rites (Bonecaller, Lich) and the Abomination's timing are in `engine/EntranceBones.ts`, the
+  Wilds' beasts in `engine/EntranceWilds.ts`, the Overgrowth's plants in
+  `engine/EntranceGrove.ts`, the Vault's in `engine/EntranceVault.ts`, the Forge's in
+  `engine/EntranceForge.ts`, the Spire's in `engine/EntranceSpire.ts`, the Cathedral's in
+  `engine/EntranceCathedral.ts`, the Den's in `engine/EntranceDen.ts`, the shared pixel helpers in
+  `engine/EntrancePixels.ts`. Sounds: one row per way in in `BEATS` (`audio/sfx.ts`).
+- **Nothing may appear out of thin air** (user's rule, 2026-12-26): whatever comes in, parts and props
+  too, is seen coming from a gate, over the wall, out of the sky or through the floor.
+- **The Forge Golem melts the far gate** (`GateMelt`): the shut gate is cut out of the room's own picture
+  (`ArenaStage.farDoor`), heated, sagged and torn by code; `GAP` follows his hands in the strip, picture
+  by picture. The hole stays, and `stage.ruined` keeps the gate's cover from being drawn over it.
+- **The Bandit King is taller than a computer's window is above the gate**, so the view tilts up while he
+  climbs out and comes back down as he steps forward (`EntranceLayers.tilt`, rows of the screen;
+  `ArenaStage.drawLoft` draws the wall going up into the dark, which needs a room whose top row is
+  plain wall). A phone shows enough wall and never tilts. What of him is still inside the doorway is a
+  second strip, `bandit_king_s_door_in`, cut to the opening's shape (`Doorway`).
+- **The Bandit King's cell is 224 px, not 160** (anchor 112,216): his slash needs the arm and the sword at full
+  stretch, 105 px from his feet. He is no bigger for it; his two door strips stay 160, for the game cuts them
+  to the doorway. The steel in the air behind the blade is part of the strips (`draw_trail` in his script).
+- **The Silencer has two attacks**, taken in turn like the rogues': `attack` is the one-two stab, `attack_alts` the
+  crossing cut. `check/install.cjs` writes that row by itself when `<id>_<dir>_attack_slash.png` is there. His cell is
+  112 px (anchor 56,104) for the reach of the stab; he is no bigger for it, and his entrance strip stays 96.
+  `check/duel.cjs` films any creature striking from every side.
+- **What stays on the floor a while** (the Sentry's crate, the Silencer's guard) goes through `holeFor`,
+  like the pits.
+- **Burning vents:** a trap with a burn rider (the Forge Golem's) is drawn as a glowing crack
+  (`pixelVent`), not as a Hunter's bear trap. Looks only.
+- **Smoke, mist and dust in heaps** are built from `clump` in `EntrancePixels.ts` (lit from the upper left, four
+  tones). For a mist, draw the clumps to one canvas and that canvas half see-through; clump by clump it
+  looks like a ring of stones.
+- **A killing blow lets go of the freeze** (`unitMotion` in `MotionFx.ts`): a unit killed while still frozen
+  from the blow before used to show its lying pose for a moment before it fell.
+- **The ring of fire** (`engine/FireRing.ts`) is one drawing in two colours: blue for the Vault's
+  Imp coming in, red for the Void Imps the Warlock summons (`SummonFx.ts`, only with pixel
+  sprites). A change to it shows in both.
+- **The Rune Golem's landing:** `LANDS` in `EntranceVault.ts` is the one moment the drop, the
+  crater, the dust, the shake and the sound all use. Its crater (`craterArt`) is a beaten-in
+  floor, not the pit that things climb out of (`holeArt`).
+- **The Elder Treant's roots** (`rootNet`) are drawn by code, not a strip: how far they have to
+  creep depends on the window. Their five colours (`ROOT`) are the ones of its own picture.
+  Painted 20 times a second onto a canvas of their own.
+- **Boss-size art on every screen:** sprite pixels are whole screen pixels, so how tall a
+  boss stands in field units depends on the window. The health bar is placed from the art's
+  measured height (`bigSpriteHeight`), and an entrance should land a boss at y 114 or
+  lower, or its head is off a 1080p screen. Film entrances at 1920×1080 too.
+- **Remaking a dungeon:** the whole process is the `/dungeon` command (a skill on the main
+  PC only: `.claude/` is git-ignored). Its tools are in `tools/blender-sprites/check/`
+  (README there): filming entrances, playing a dungeon, installing a finished creature.
+- **Only what belongs underground comes up through the floor** (undead, skeletons, roots and
+  shoots): the user's rule. Everybody else leaps, charges, drops or steps out of the dark.
+- **The user picks each monster's entrance** from a menu before it is drawn (`/dungeon`).
+- **A beast taller than 64 px** that is not a boss (the Apex Beast) also gets its health bar
+  from its measured height (`standsTall` in `Renderer.ts`, one height per view), and a taller plate in the open
+  book (`TALL`, `BROAD` in `keep/bookPages.ts`). A smaller one whose halo or crown the usual bar
+  would cross is named in `REACHES_UP` (`assets/imageSprites.ts`): look at 1920x1080, where the art is
+  drawn larger than on a phone.
+- **Faces in small boxes** (dungeon card): `drawFace` starts at the top of the sprite; whoever carries the
+  head lower has a line in `FACES` (`keep/sprites.ts`). A foe not met yet shows the same face in shadow; the
+  boss of a cleared dungeon always counts as met.
+- **A boss on an ordinary creature's card** (the Book of Tendencies names the Bandit King) is a portrait,
+  crown and face (`isBust` in `keep/bookPages.ts`). Across the fold, both halves of a boss page have equally
+  tall headings (`headingBlock`).
+- **A new monster's entrance:** a row in `Arrivals.ts` and a drawing in `EntranceFx.ts`. It joins
+  no sooner than it would have walked there (`arrivals.test.ts` checks). Anything without one walks in through a gate; oversized bosses drop in.
+- **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. They are fetched when the
+  battle starts (`preloadPathSigns`), and a plain labelled board stands in for one that will not
+  load: with the server gone the player was once asked to choose a path with none to see. No sign may ever
+  look different for the fusion-quest rare (see `assignOmens`).
+- **Redrawing:** `tools/blender-sprites/arenas/`: scenes in `arenas.py` and `rooms1-3.py`,
+  `exits.py` for the ways, then `bake.sh` and `node pack.cjs`. Entrances are in
+  `tools/blender-sprites/entrances/`. The dev server does not watch `tools/` (thousands of
+  files kept it busy), so a change there needs a reload.
+
+**The battle itself** (`components/battle/`, Pixel sprites on). `BattleScreen` chooses
+between each piece and its old twin; what they share (wording, timing, sounds) lives
+outside both: `meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSound`,
+`components/compendium/itemLadder`.
+
+- **One pixel size for all of it:** `fit.ts` `fitWar`, handed down as `WarScale` and
+  `--u`. It is smaller than the menus' on purpose: the fight comes first.
+- **Two reserves trays.** Upright phones get heads and shoulders over their names (`TRAY`,
+  40 rows); a window lying down or 700px and wider gets a strip of faces with the names
+  beside them (`slimTray`, 29 rows). Both are sized for the whole deck, not for who is
+  left, so the field never moves. On a phone the height left over decides how big the
+  fight is: every row added to that tray shrinks it (it was 93 rows with whole units until
+  2026-12-26, and the fight a fifth smaller; the user asked for the room).
+- **On a full-screen computer window there is no bar and no tray** (`fit.ts` `sidesOf`):
+  the field takes the whole height and `WarSides` hangs the clock, counts, leave and sound
+  on the left and the reserves with the placing time on the right, over the scenery past
+  the side walls. `WarHud` moves its own buttons there too. It needs a mouse as the main
+  pointer AND the room: size alone cannot tell a tablet lying down from a small laptop.
+  `controls.tsx` holds the buttons both layouts share.
+- **The Compendium's desk is one picture** (`KeepLibrary.tsx` `Desk`): the Archivist, his speech
+  bubble and the four desk books' emblems, counts and names. As canvases of their own over the
+  moving, sticky desk they were missing on an iPhone (2026-12-26) and nowhere else; every iPhone
+  browser is WebKit, which none of our checks run. Words that must show go into the moving picture.
+- **A face in a small square** (`keep/sprites.ts` `drawFace`: reserves, results, bag, Home's
+  nameplate, the avatar picker, the dungeon card) is centred on the eyes by `FACES`, one row
+  for each playable unit and for monsters whose head is not on top. A new or redrawn unit
+  needs its row, or its hat or crest fills the square; `check/faces.cjs` with `PICK=1` lays
+  the heads out under a ruler, without it shows every square.
+- **Panels are laid out by `Flow`**: each block says how many rows it takes, so drawing and
+  tap targets agree. Results keep their buttons at the foot while the rewards scroll.
+  Keep the class names `result-actions`, `btn-gold`, `lair-enter`, `path-sign`,
+  `reward-chest` and `item-pane-ladder`: the guides point at them.
+- **On the field** (`engine/PixelPass`, `PixelMarks`, `assets/chestPixels`): spells,
+  auras, bars, words, traps, remains and the chest are painted small and blown up to the
+  size of the units' own pixels. `getSettings().pixelArt` picks the look every frame.
+- The crash screen (`ErrorBoundary`) only borrows the colours: it must work when the
+  pixel kit is what broke.
+
 ### 12. New-player guides (save v20) — a layer over the game, not in it
 
-Grubbins teaches the menus. Nothing is locked or hidden except the first
-launch; the guides only explain. The whole thing sits OUTSIDE the screens:
+Whoever keeps a place teaches it: **Grubbins** the shop, **the Smith** the
+forge, and **the Archivist** (the candle-headed scribe of the Compendium)
+everything else, Home and the dungeons included. Nothing is locked or hidden
+except the first launch; the guides only explain. The whole thing sits OUTSIDE
+the screens:
+
+- **Speakers.** `GuideDef.speaker` ("grubbins" | "smith"; left out = the
+  Archivist), read through `speakerOf(id)`. Write in the speaker's voice:
+  the Archivist is dry and patient ("I know the rest. I won't tell."),
+  Grubbins speaks of himself by name and says "ya", the smith is short.
+- **Two looks, one set of rules**, as everywhere in §11b. `GuideCard` picks
+  `KeepCard` (pixel sprites on) or the old wooden card, which shows the same
+  speaker's head as its medal. The pixel card's layout is pure
+  (`cardPlan.ts`); its letters are the bitmap face, which has **no ★ or ✓**
+  (they print as "?"), and `components/guide/__tests__/card.test.ts` holds
+  every line up against the face and every window.
+- **Portraits:** `public/sprites/keep/guides.png`, one row a speaker, 54×74
+  each, rendered from the same models as their rooms by
+  `tools/blender-sprites/guides/` (`busts.sh`, then `export.cjs`). They talk
+  while a card is new, then idle; motion off holds one picture.
+- **How far a thing is into a book depends on the window**, so a step there
+  names `seek` (the Next pages button) instead of a fixed `pre` click: the
+  layer turns pages until the step's `anchor` is on screen. `arrive` names what
+  shows that a tap has landed when the next `anchor` only comes up after that
+  step's own `pre` (equipping from the Bag: the unit's row turns "worn").
 
 - **Rules are pure and tested** — `meta/guides.ts` holds every card's wording
   (`INTROS`, `GUIDES`, `DELVE_TEXT`), which one is next (`nextIntro`,
@@ -1170,7 +1532,7 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
    attribute only when nothing stable exists. `pre` clicks something first
    (close a sheet, turn a tab); `fallback` is ringed when the anchor is not
    there; `wait` is how long a try-it tap may take to show the next control.
-3. If Grubbins should point the way from Home, add an `IntroDef` to
+3. If the Archivist should point the way from Home, add an `IntroDef` to
    `INTROS` with a `ready(save)` and set the guide's `intro` to its id.
 4. Add the id to `REPLAY_ORDER` so Settings lists it in a sensible place.
 5. Walk it in the browser on a new save (DevPanel → "Reset guides (and
@@ -1199,6 +1561,12 @@ GameStateProvider" once. Reload the page; it is not a real error.
   drifts out of range they switch only when another enemy is in range, else they
   commit to chasing it (no flip-flop between two far targets). Fear is handled
   separately (feared units flee in MovementSystem, can't acquire targets).
+- **Bosses cannot be pushed** (`UnitDef.immovable`, the nine dungeon bosses).
+  Collisions are the only thing in the sim that shoves a unit; whoever overlaps a
+  boss gives way entirely. MotionFx also skips his hit slide and hop. A new boss
+  needs the flag (`__tests__/immovable.test.ts` checks every dungeon's). They are
+  also all `wardedAgainst` fear (same spec), and the Necromancer does not spend
+  Terrify when only a boss is in reach. Rare spawns can be pushed and scared.
 - **The renderer only reads state, never mutates it.** Presentation-only fields
   (hitFlash, animTime, deathFade) are advanced by AnimationSystem.
 - **Battle motion lives in `engine/MotionFx.ts`** (hit-stop, white hit flash,
@@ -1210,10 +1578,21 @@ GameStateProvider" once. Reload the page; it is not a real error.
   is read off the `state` change instead); a burn/poison tick is told apart
   by its effect's `tickCountdown` having just re-armed, and gets a soft flash
   with no knock.
-  A fallen body now lingers ~2.1s before fading, so the body fade and corpse
-  decal are timed by MotionFx, NOT `deathFade` (which still drives the pixel
-  death clip's phase). Vector-only effects (squash, topple) skip pixel art.
+  A fallen body lingers ~2.1s before fading (3.6s for a boss) and leaves the floor clear:
+  the hand-drawn remains that took its place are gone (the user's wish, 2026-12-26; kept in
+  `docs/_archive/corpseArt.ts`). The body fade AND the pixel death clip (`fallPhase`) are timed by MotionFx, NOT
+  `deathFade`: the sim stops on the blow that ends a fight, so anything timed by
+  sim ticks freezes for whoever took it, which on a boss floor is often the boss.
+  Vector-only effects (squash, topple) skip pixel art. After that blow
+  `settleField` (hooks/OutroCinematic) finishes the last swings and numbers, and
+  `BOSS_DOWN_MS` / `LAST_DOWN_MS` (hooks/ceremony) hold the chest or result card
+  back. Lengthen a boss's fall (`BIG_FALL_SEC`) and `BOSS_DOWN_MS` together.
   Spec: `__tests__/motionFx.test.ts`; variants: `docs/sprite-motion-mockups.md`.
+- **After a won dungeon room only the warband goes on** (the user's wish, 2026-12-26). Summons
+  still standing fade at once and leave `state.units` (`dismissSummons`), before the card or
+  the chest; fallen ones stay down. `warband()` (hooks/OutroCinematic) says who is who: no
+  `spawnedBy`, except that the reborn Slime Knight, who has one, takes his old body's place.
+  A new unit that comes back as a new body works by itself if it keeps its `defId`.
 - **Spell effects live in `engine/SpellFx.ts`** (heal light + ribbons, heal-over-time
   glow, cast rune circles / release flashes, arcing shots, Fireball / Frost Blast
   impacts, ground slams, shield bubbles, stun stars). Same rules as MotionFx:
@@ -1405,3 +1784,52 @@ backup never touches them). Two are mirrored as classes on `<html>` by
 - **Build line** at the bottom of Settings: `vite.config.ts` defines
   `__BUILD_INFO__` (Netlify's `COMMIT_REF`, else `git rev-parse`, and the
   build date); `utils/buildInfo.ts` formats it.
+
+## Loading screen (2026-12-25, `src/boot`)
+
+`index.html` runs `src/boot/boot.ts` (11 KB gzipped), not the game. **Every visit and
+every refresh comes in by the gate** (`gate.ts`; the user's wish, 2026-12-26). A browser
+that has the hub's pictures is through in about a second: the hub is mounted behind the
+bars, and they rise as its pictures come (`drawn.ts`, 8 s at most). ⚠ Mounted is not
+drawn: without that wait a refresh showed black, then signs on black, then the hub. A
+picture the hub needs has to load through `pictures()` or `getStance` to be waited for.
+A browser that has not got them waits at the gate while `loadArt.ts` fetches them: the menus, every playable unit and
+the solo arenas (`plan.ts`). The dungeons' rooms and monsters follow once the
+player is inside (`dungeonArt.ts`): the Depths first, and any dungeon opened on the
+map jumps the queue (`dungeonFirst`).
+
+- **What is in the gate** is Home itself (`keep/home.py`), drawn at half size by `hub()` in
+  `tools/blender-sprites/loading/scenes.py` and laid in by `pack.cjs`, which also prints
+  `HUB_FLAMES` and the height of `FIRE` for `gate.ts`. ⚠ Change Home's picture and this one
+  has to be drawn again. `check/gate_look.cjs` shows the screen at any size and progress.
+- **How the download happens only once:** `localStorage["fantasy-arena/art"]` (and `art-dungeons` for
+  the second part, which carries on next visit if cut short) holds the art version,
+  a hash of the pictures (`build/artList.ts`). A code-only deploy never brings the
+  download back; one that changes pictures does, and fetches only those.
+- **The pictures stay in the browser's own cache** under their usual addresses
+  (`Cache-Control` for `/sprites` and `/arenas` in `netlify.toml`). The loader asks
+  with `cache: "no-cache"`, which is what brings changed ones up to date. Nothing
+  else in the game had to change. ⚠ The list must hold the game's addresses **letter
+  for letter**: unit sheets carry `?v=<version>`, and without it every one of them
+  was downloaded twice. `check/boot_bg.cjs` (PART=order) counts files fetched twice.
+- **New art:** unit sheets (through the manifest) and arenas are listed by
+  themselves. A new FOLDER of pictures must be added to `FOLDERS` in
+  `build/artList.ts`, or it loads late as it used to.
+- One of the four arena shapes is fetched, chosen by `arenaShape` (battle/fit.ts)
+  from the battle's own layout rules; change the bar or tray there and it follows.
+- It never locks anyone out: four goes at a file, then the game does without; with
+  no connection at all it lets the player in and finishes on the next visit.
+- **Menus draw stances, battles draw units** (`assets/imageSprites.ts`). A unit has about 50
+  pictures; a menu needs one, facing us (`getStance`). `start()` asks for every playable
+  unit's, so the Collection is ready before it is opened; the other pictures follow two units
+  at a time, the warband's first (`fetchFirst`). ⚠ In a menu use `getStance`/`hasStance`, not
+  `getPixelFrame`/`hasPixelArt`: those fetch all 50 before anything shows.
+- **Only the warband on its pedestals breathes** in the Collection (the user's wish,
+  2026-12-26); the cards under it are painted once.
+- See the first visit again in dev: `/?gate`. `check/refresh_film.cjs` films a refresh picture
+  by picture (SIZE, CPU, MBPS); `check/first_visit.cjs` times both on a built copy. Checks: `tools/blender-sprites/check/boot_all.cjs`
+  (first, second, update, dropped), `arenasize.cjs`, `boot_film.cjs`, on `serve.cjs`
+  (a finished build served with netlify.toml's headers).
+- Measured: a tall phone is in the hub after about 17 s at 9 Mbps (15 MB), and has the
+  dungeons (10 MB more) about 22 s later; a 1080p computer at 50 Mbps after 7 s and
+  10 s more; second visit 0.1 s and 6 requests.

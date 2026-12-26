@@ -589,10 +589,12 @@ LH_REST = np.array([0.300, -0.215, 0.385])
 #   late    the falling staff stays behind the body until this much of the fall is done
 #   back    ... and first swings this far behind his mid-plane, so it never shows through the cowl's mouth
 #   swing   how much of the walking staff's fore-aft swing is kept (w: its foot stays clear of the near hand)
+# sink: the staff stands this much lower (its foot is out of sight behind the robe). nw carries the staff AHEAD of him, on
+# the far side of the body; it used to be held behind his shoulder there, which the owner saw as "too far back" (2026-12-24)
 VIEW_TWEAK = {0: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=0.55), 45: dict(h_yaw=-14.0, reach=1.0, gy=0.0, raise_=1.0),
               90: dict(h_yaw=-16.0, reach=0.56, gy=-0.40, raise_=1.0), 135: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=1.0),
               180: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=0.25),
-              225: dict(h_yaw=0.0, reach=0.70, gy=0.30, raise_=0.0, thrust=0.4, late=0.6),
+              225: dict(h_yaw=0.0, reach=1.0, gy=-0.05, sink=0.13, raise_=0.0, thrust=0.4, late=0.6),
               270: dict(h_yaw=16.0, reach=0.14, gy=-0.44, raise_=0.05, thrust=0.5, late=0.6, back=0.24, swing=0.6),
               315: dict(h_yaw=14.0, reach=0.66, gy=-0.24, raise_=0.40, thrust=0.7, late=0.6, back=0.24)}
 SKULL_YAW = {0: 0.0, 45: 30.0, 90: 36.0, 135: 28.0, 180: 0.0, 225: -28.0, 270: -36.0, 315: -30.0}
@@ -808,6 +810,8 @@ def pose(anim, f, view_deg):
         else:
             G = lerp(G, Ri @ g_end, t) + (0, 0, 0.10 * math.sin(math.pi * t) * (1 - t))
         A = unitv(lerp(A, Ri @ unitv((side * 0.93, 0.26, 0.045)), t ** 1.5) + (0, 0, 0.35 * math.sin(math.pi * t)))
+    sink = tw.get("sink", 0.0) * (1.0 - ease(C["fall"]))
+    G[2] -= sink
     lh = xform(B, C["lh"])
     for name, sho, tgt, hand in (("arm_r", SHO * (-1, 1, 1), G, "hand_r"), ("arm_l", SHO, lh, "hand_l")):
         s0 = xform(B, sho)
@@ -818,7 +822,7 @@ def pose(anim, f, view_deg):
         M[hand] = T(tgt) @ R4(Rm)
     # the staff's foot never sinks into the ground, nor below the cell's ground row
     foot = xform(ROOT, G - A * STAFF_BELOW)
-    need = max(-foot[2], ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV), 0.0)
+    need = max(-foot[2] - sink, ((foot @ UPV) * -S_PX - (BOT_ROW - 0.1 - AY)) / S_PX / math.cos(ELEV), 0.0)
     G = G + (0, 0, need)
     Rs = aim((0, 0, 1), (0, -1, 0), A, (0, -1, 0))
     M["shaft"] = T(G) @ R4(Rs)

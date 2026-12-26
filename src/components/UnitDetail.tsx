@@ -1,33 +1,22 @@
 import { useEffect, useRef, useState } from "react";
-import { DECKABLE_UNIT_IDS, getUnitDef, isMelee } from "@/data/units";
+import { getUnitDef } from "@/data/units";
 import { RARITIES } from "@/data/rarities";
-import { ABILITIES } from "@/data/abilities";
 import { renderPortrait } from "@/engine/Renderer";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { FIELD_WIDTH, MAX_DECK } from "@/utils/constants";
+import { MAX_DECK } from "@/utils/constants";
 import { UNLOCK_PRICES } from "@/meta/economy";
-import {
-  levelFromXp,
-  levelStatMultipliers,
-  xpForNext,
-  xpIntoLevel,
-} from "@/meta/leveling";
-import {
-  describeItemKey,
-  describeItemMods,
-  describeLuckyCoin,
-  ITEM_SLOTS,
-  parseItemKey,
-  resolveLoadoutMods,
-} from "@/data/items";
+import { describeItemKey, ITEM_SLOTS, parseItemKey } from "@/data/items";
 import { TENDENCIES } from "@/data/tendencies";
-import { availableCount } from "@/meta/inventory";
+import { holdersOf } from "@/meta/inventory";
+import { deckOffer, unitFacts, wearable, type StatId } from "@/meta/unitFacts";
 import { ItemIcon } from "@/components/ItemIcon";
 import { GameIcon } from "@/components/icons/GameIcon";
+import { KeepUnit } from "@/components/keep/KeepUnit";
 import { playSfx } from "@/audio/sfx";
-import type { ItemLoadouts, ItemSlot, UnitDef } from "@/types";
+import type { ItemLoadouts, ItemSlot } from "@/types";
 
-interface Props {
+export interface UnitDetailProps {
   defId: string;
   deck: string[];
   onToggle: (id: string) => void;
@@ -61,29 +50,12 @@ interface Props {
 
 const ART_SIZE = 120;
 
-// Roster maxima, used to normalize the stat bars so a value reads relative to the
-// rest of the cast (computed once — the unit data is static).
-const DECK_DEFS = DECKABLE_UNIT_IDS.map(getUnitDef);
-const MAX_HP = Math.max(...DECK_DEFS.map((d) => d.hp));
-const MAX_DMG = Math.max(...DECK_DEFS.map((d) => d.damage));
-const MIN_ATK = Math.min(...DECK_DEFS.map((d) => d.attackSpeed));
-const MAX_MOVE = Math.max(...DECK_DEFS.map((d) => d.moveSpeed));
-
-type RangeTier = "Melee" | "Medium" | "Long";
-
-/** Range shows as three discrete buckets, driving BOTH the readout text and the
- *  bar fill. Keying the bar off the raw range value made Medium units nearly
- *  fill the track (their reach sits close to the roster max), so the fill is
- *  quantized by tier: Melee a quarter, Medium half, Long the full bar. */
-function rangeTier(def: UnitDef): RangeTier {
-  if (isMelee(def)) return "Melee";
-  return def.range <= FIELD_WIDTH * 0.31 ? "Medium" : "Long";
-}
-
-const RANGE_PCT: Record<RangeTier, number> = {
-  Melee: 25,
-  Medium: 50,
-  Long: 100,
+const STAT_FILL: Record<StatId, string> = {
+  hp: "#86efac",
+  dmg: "#fb923c",
+  atk: "#fcd34d",
+  move: "#7dd3fc",
+  range: "#5dcaa5",
 };
 
 /** The inspect-before-you-equip sheet. Tapping a picker row opens THIS rather
@@ -120,11 +92,7 @@ function EquipItemSheet({
   const owned = items[itemKey] ?? 0;
   // Other units wearing this exact key: fungible stacks, so "worn by Knight"
   // is the difference between a spare copy and stealing one off a teammate.
-  const holders = Object.keys(loadouts).filter((id) => {
-    if (id === defId) return false;
-    const l = loadouts[id];
-    return l.weapon === itemKey || l.armor === itemKey || l.trinket === itemKey;
-  });
+  const holders = holdersOf(loadouts, itemKey).filter((id) => id !== defId);
   return (
     <div className="equip-detail-overlay" onClick={onClose}>
       <div
@@ -206,13 +174,7 @@ function EquipPicker({
   onUnequip: () => void;
 }) {
   const current = loadouts[defId]?.[slot];
-  const options = Object.keys(items)
-    .filter((key) => {
-      const p = parseItemKey(key);
-      if (!p || p.line.slot !== slot) return false;
-      return key === current || availableCount(items, loadouts, key) > 0;
-    })
-    .sort();
+  const options = wearable(items, loadouts, defId, slot);
   return (
     <div className="equip-picker">
       {options.length === 0 && !current && (
@@ -291,7 +253,12 @@ function StatBar({
   );
 }
 
-export function UnitDetail({
+/** A unit's Info panel, in whichever look the game wears. */
+export function UnitDetail(props: UnitDetailProps) {
+  return usePixelArt() ? <KeepUnit {...props} /> : <DrawnUnitDetail {...props} />;
+}
+
+function DrawnUnitDetail({
   defId,
   deck,
   onToggle,
@@ -307,7 +274,7 @@ export function UnitDetail({
   loadouts,
   onEquip,
   onUnequip,
-}: Props) {
+}: UnitDetailProps) {
   const def = getUnitDef(defId);
   const price = unlockPrice ?? UNLOCK_PRICES[def.rarity];
   const rarity = RARITIES[def.rarity];
@@ -318,39 +285,8 @@ export function UnitDetail({
   const equipEnabled =
     !readonly && !locked && items != null && loadouts != null && !!onEquip && !!onUnequip;
   const loadout = equipEnabled ? loadouts[defId] : undefined;
-  const itemMods = resolveLoadoutMods(loadout);
-  // Level readouts (only when the caller supplies XP — hub-owned units).
-  const level = totalXp !== undefined ? levelFromXp(totalXp) : 1;
-  const mult = levelStatMultipliers(level);
-  // Same nested rounding as the engine bake (level first, then items), so the
-  // panel numbers equal the battlefield exactly.
-  const shownHp = Math.round(
-    Math.round(def.hp * mult.hp) * (itemMods?.hpMult ?? 1)
-  );
-  const shownDmg = Math.round(
-    Math.round(def.damage * mult.dmg) * (itemMods?.dmgMult ?? 1)
-  );
-  const shownAtk = def.attackSpeed * (itemMods?.atkDelayMult ?? 1);
-  const shownMove = Math.round(def.moveSpeed * (itemMods?.moveSpeedMult ?? 1));
-  // The combined "what my gear does" summary under the slots (Lucky Coin is
-  // meta-only, described from its own ladder).
-  const luckyTrinket =
-    loadout?.trinket && parseItemKey(loadout.trinket)?.lineId === "lucky_coin"
-      ? parseItemKey(loadout.trinket)!
-      : null;
-  const equipSummary = [
-    ...(itemMods ? describeItemMods(itemMods) : []),
-    ...(luckyTrinket
-      ? describeLuckyCoin(luckyTrinket.quality, luckyTrinket.star)
-      : []),
-  ];
-  const xpNeed = totalXp !== undefined ? xpForNext(totalXp) : null;
-  // Skip the "lifesteal" filler slot (the never-casts convention for summons
-  // and Depths monsters) unless the unit actually lifesteals (the Orc pairs
-  // `def.lifesteal` with a real ability, so it's unaffected).
-  const abilityIds = [def.ability, ...(def.abilities ?? [])].filter(
-    (id) => !(id === "lifesteal" && def.lifesteal == null)
-  );
+  const { level, xp, gear: equipSummary, stats, skills } = unitFacts(defId, totalXp, loadout);
+  const xpNeed = xp?.need ?? null;
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const spriteEpoch = useSpriteEpoch();
@@ -403,24 +339,10 @@ export function UnitDetail({
     return () => document.body.classList.remove("modal-open");
   }, []);
 
-  const inDeck = deck.includes(defId);
-  const isLegendary = def.rarity === "legendary";
-  const hasLegendary = deck.some((id) => getUnitDef(id).rarity === "legendary");
-  const deckFull = deck.length >= MAX_DECK;
-
-  let addLabel = "Add to deck";
-  let addDisabled = false;
-  let addClass = "btn btn-add";
-  if (inDeck) {
-    addLabel = "✓ In deck";
-    addClass = "btn btn-add in-deck";
-  } else if (deckFull) {
-    addLabel = "Deck full";
-    addDisabled = true;
-  } else if (isLegendary && hasLegendary) {
-    addLabel = "1 Legendary max";
-    addDisabled = true;
-  }
+  const offer = deckOffer(deck, defId);
+  const addLabel = { in: "✓ In deck", full: "Deck full", legendary: "1 Legendary max", add: "Add to deck" }[offer];
+  const addDisabled = offer === "full" || offer === "legendary";
+  const addClass = offer === "in" ? "btn btn-add in-deck" : "btn btn-add";
 
   return (
     <div className="detail-overlay" onClick={onClose}>
@@ -583,14 +505,14 @@ export function UnitDetail({
             {TENDENCIES[def.tendency ?? "brawler"].blurb}
           </div>
 
-          {totalXp !== undefined && (
+          {xp && (
             <div className="detail-xp">
               <div className="detail-xp-bar">
                 <div
                   className="detail-xp-fill"
                   style={{
                     width: `${
-                      (xpNeed === null ? 1 : xpIntoLevel(totalXp) / xpNeed) * 100
+                      (xpNeed === null ? 1 : xp.into / xpNeed) * 100
                     }%`,
                   }}
                 />
@@ -598,92 +520,47 @@ export function UnitDetail({
               <span className="detail-xp-text">
                 {xpNeed === null
                   ? "Max level"
-                  : `${xpIntoLevel(totalXp)} / ${xpNeed} XP to Lv ${level + 1}`}
+                  : `${xp.into} / ${xpNeed} XP to Lv ${level + 1}`}
               </span>
             </div>
           )}
 
           <div className="detail-stats">
-            <StatBar
-              label="Health"
-              pct={(def.hp / MAX_HP) * 100}
-              value={`${shownHp}`}
-              bonus={shownHp > def.hp ? `+${shownHp - def.hp}` : undefined}
-              fill="#86efac"
-            />
-            <StatBar
-              label="Damage"
-              pct={(def.damage / MAX_DMG) * 100}
-              value={`${shownDmg}`}
-              bonus={shownDmg > def.damage ? `+${shownDmg - def.damage}` : undefined}
-              fill="#fb923c"
-            />
-            <StatBar
-              label="Atk speed"
-              pct={(MIN_ATK / def.attackSpeed) * 100}
-              value={`${shownAtk.toFixed(1)}s`}
-              bonus={
-                shownAtk < def.attackSpeed
-                  ? `+${Math.round((def.attackSpeed / shownAtk - 1) * 100)}%`
-                  : undefined
-              }
-              fill="#fcd34d"
-            />
-            <StatBar
-              label="Move"
-              pct={(def.moveSpeed / MAX_MOVE) * 100}
-              value={`${shownMove}`}
-              bonus={shownMove > def.moveSpeed ? `+${shownMove - def.moveSpeed}` : undefined}
-              fill="#7dd3fc"
-            />
-            <StatBar
-              label="Range"
-              pct={RANGE_PCT[rangeTier(def)]}
-              value={rangeTier(def)}
-              fill="#5dcaa5"
-            />
+            {stats.map((s) => (
+              <StatBar
+                key={s.id}
+                label={s.label}
+                pct={s.part * 100}
+                value={s.value}
+                bonus={s.bonus}
+                fill={STAT_FILL[s.id]}
+              />
+            ))}
           </div>
 
-          {abilityIds.map((id) => {
-            const ab = ABILITIES[id];
-            // Active = it does something on a timer: a cooldown OR a cast bar
-            // (the Seraph's once-per-battle Resurrection has no cooldown, only
-            // a 1s cast — still an active).
-            const kind = ab.cooldown > 0 || ab.castTimeSec ? "Active" : "Passive";
-            return (
-              <div className="detail-section" key={id}>
-                <div className="detail-skill-head">
-                  <span className="detail-skill-name">{ab.name}</span>
-                  <span className={`detail-tag ${kind === "Active" ? "active" : "passive"}`}>
-                    {kind}
-                  </span>
-                  {(ab.castTimeSec || ab.cooldown > 0) && (
-                    <span className="detail-skill-meta">
-                      {ab.castTimeSec ? (
-                        <span className="detail-cd" title="Cast time">
-                          ⏲ Cast {ab.castTimeSec}s
-                        </span>
-                      ) : null}
-                      {ab.cooldown > 0 ? (
-                        <span className="detail-cd" title="Cooldown">
-                          ⟳ {ab.cooldown}s
-                        </span>
-                      ) : null}
-                    </span>
-                  )}
-                </div>
-                <div className="detail-skill-text">{ab.description}</div>
-              </div>
-            );
-          })}
-
-          {def.traits?.map((trait) => (
-            <div className="detail-section" key={trait.name}>
+          {skills.map((s) => (
+            <div className="detail-section" key={s.name}>
               <div className="detail-skill-head">
-                <span className="detail-skill-name">{trait.name}</span>
-                <span className="detail-tag passive">Passive</span>
+                <span className="detail-skill-name">{s.name}</span>
+                <span className={`detail-tag ${s.kind === "Active" ? "active" : "passive"}`}>
+                  {s.kind}
+                </span>
+                {(s.cast || s.cooldown) && (
+                  <span className="detail-skill-meta">
+                    {s.cast ? (
+                      <span className="detail-cd" title="Cast time">
+                        ⏲ Cast {s.cast}s
+                      </span>
+                    ) : null}
+                    {s.cooldown ? (
+                      <span className="detail-cd" title="Cooldown">
+                        ⟳ {s.cooldown}s
+                      </span>
+                    ) : null}
+                  </span>
+                )}
               </div>
-              <div className="detail-skill-text">{trait.description}</div>
+              <div className="detail-skill-text">{s.text}</div>
             </div>
           ))}
         </div>

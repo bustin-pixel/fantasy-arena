@@ -25,6 +25,7 @@ const ICONS = {
   // Currency
   gold: currency.gold,
   shard: currency.shard,
+  starmetal: currency.starmetal,
 
   // Navigation & controls
   shop: ui.shop,
@@ -59,11 +60,6 @@ const ICONS = {
   // Conquest banners
   bannerCathedral: biome.bannerCathedral,
   bannerRoguesDen: biome.bannerRoguesDen,
-
-  // Path omens
-  omenSafe: biome.omenSafe,
-  omenOminous: ui.bossSkull,
-  omenTreasure: ui.treasure,
 
   // Compendium book spines. Several share a drawing with their dungeon — the
   // book IS about that place — but keep their own name so a spine can be

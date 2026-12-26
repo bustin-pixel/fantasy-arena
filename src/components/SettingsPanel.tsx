@@ -1,64 +1,25 @@
-import { useEffect, useRef, useState } from "react";
-import { getSettings, updateSettings, type GameSettings } from "@/state/settings";
-import { resetSave, writeSave } from "@/state/persistence";
-import { decodeBackup, encodeBackup } from "@/state/backup";
-import { BUILD_LABEL } from "@/utils/buildInfo";
-import { useGameState } from "@/state/GameStateContext";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { REPLAYABLE_GUIDES } from "@/meta/guides";
 import { GameIcon } from "@/components/icons/GameIcon";
+import { KeepSettings } from "@/components/keep/KeepSettings";
+import { BACKUP_NOTE, GUIDES_NOTE, RESET_SURE, RESTORE_SURE, useSettings, VERSION } from "@/components/settings/useSettings";
 import { playSfx } from "@/audio/sfx";
 
 /** The settings modal — same ironwork frame as the unit detail panel. Opened
  *  from the gear button beside the gold pill (shell only). */
-export function SettingsPanel({ onClose }: { onClose: () => void }) {
-  const [s, setS] = useState<GameSettings>(getSettings());
-  const close = () => { playSfx("uiClose"); onClose(); };
-  // Two-step reset guard; arms for 3 seconds, then relaxes.
-  const [resetArmed, setResetArmed] = useState(false);
-  const disarmTimer = useRef<number>(0);
-  useEffect(() => () => clearTimeout(disarmTimer.current), []);
+export function SettingsPanel(props: SettingsProps) {
+  return usePixelArt() ? <KeepSettings {...props} /> : <DrawnSettings {...props} />;
+}
 
-  const set = (patch: Partial<GameSettings>) => setS(updateSettings(patch));
-  const { save, replayGuide } = useGameState();
-
-  // ---- save backup ---------------------------------------------------------
-  const backupCode = encodeBackup(save);
-  // "manual": the clipboard was refused, so the code is shown to copy by hand.
-  const [copied, setCopied] = useState<"no" | "yes" | "manual">("no");
-  const [restoring, setRestoring] = useState(false);
-  const [restoreText, setRestoreText] = useState("");
-  const [restoreError, setRestoreError] = useState("");
-  const [restoreArmed, setRestoreArmed] = useState(false);
-  const copyBackup = () => {
-    playSfx("uiSelect");
-    const done = () => setCopied("yes");
-    const byHand = () => setCopied("manual");
-    try {
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(backupCode).then(done, byHand);
-      else byHand();
-    } catch {
-      byHand();
-    }
-  };
-  const restoreBackup = () => {
-    const result = decodeBackup(restoreText);
-    if (!result.ok) {
-      playSfx("uiTap");
-      setRestoreError(result.error);
-      setRestoreArmed(false);
-      return;
-    }
-    // Two taps, like the reset below: it replaces everything.
-    if (!restoreArmed) {
-      playSfx("uiTap");
-      setRestoreArmed(true);
-      return;
-    }
-    // Written and reloaded in one go, so the running game cannot write its
-    // own save back over the restored one.
-    writeSave(result.save);
-    window.location.reload();
-  };
+export interface SettingsProps {
+  onClose: () => void;
+}
+function DrawnSettings({ onClose }: SettingsProps) {
+  const {
+    s, set, close, save, replayGuide,
+    backupCode, copied, copyBackup, restoring, toggleRestoring, restoreText, typeRestore, restoreError, restoreArmed, restoreBackup,
+    resetArmed, reset,
+  } = useSettings(onClose);
 
   return (
     <div className="detail-overlay" onClick={close}>
@@ -201,8 +162,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
               as one line of text; restoring replaces the save and reloads. */}
           <div className="settings-section">Save backup</div>
           <p className="settings-note">
-            Your progress is stored only in this browser. Keep a backup code
-            somewhere safe to move it to another device or get it back.
+            {BACKUP_NOTE}
           </p>
           <div className="settings-backup-row">
             <button type="button" className="settings-guide-btn" onClick={copyBackup}>
@@ -211,7 +171,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               className="settings-guide-btn"
-              onClick={() => { playSfx("uiSelect"); setRestoring((r) => !r); setRestoreError(""); setRestoreArmed(false); }}
+              onClick={toggleRestoring}
             >
               {restoring ? "Cancel" : "Restore from code"}
             </button>
@@ -232,7 +192,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 value={restoreText}
                 placeholder="Paste a backup code"
                 aria-label="Backup code to restore"
-                onChange={(e) => { setRestoreText(e.target.value); setRestoreError(""); setRestoreArmed(false); }}
+                onChange={(e) => typeRestore(e.target.value)}
               />
               {restoreError && <p className="settings-error">{restoreError}</p>}
               <button
@@ -240,7 +200,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
                 className={`settings-reset${restoreArmed ? " armed" : ""}`}
                 onClick={restoreBackup}
               >
-                {restoreArmed ? "Tap again to confirm — replaces this save" : "Restore this backup"}
+                {restoreArmed ? RESTORE_SURE : "Restore this backup"}
               </button>
             </div>
           )}
@@ -251,7 +211,7 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <details className="settings-guides">
             <summary>Replay a guide</summary>
             <p className="settings-guides-note">
-              A guide plays the next time you open its place.
+              {GUIDES_NOTE}
             </p>
             {REPLAYABLE_GUIDES.map((g) => {
               const seen = save.guides.seen.includes(g.id);
@@ -281,23 +241,13 @@ export function SettingsPanel({ onClose }: { onClose: () => void }) {
           <div className="settings-section danger">Danger</div>
           <button
             className={`settings-reset${resetArmed ? " armed" : ""}`}
-            onClick={() => {
-              if (!resetArmed) {
-                playSfx("uiTap");
-                setResetArmed(true);
-                clearTimeout(disarmTimer.current);
-                disarmTimer.current = window.setTimeout(() => setResetArmed(false), 3000);
-                return;
-              }
-              resetSave();
-              window.location.reload();
-            }}
+            onClick={reset}
           >
-            {resetArmed ? "Tap again to confirm — wipes everything" : "Reset all progress"}
+            {resetArmed ? RESET_SURE : "Reset all progress"}
           </button>
 
           <div className="settings-version">
-            Fantasy Arena v0.1.0{BUILD_LABEL ? ` · ${BUILD_LABEL}` : ""}
+            {VERSION}
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { HubScreen } from "@/screens/HubScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { CompendiumScreen } from "@/screens/CompendiumScreen";
@@ -13,6 +13,11 @@ import type { BattleMode } from "@/hooks/useBattleEngine";
 import type { TierId } from "@/data/tiers";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import { useFit } from "@/components/pixel/page";
+import { fitShell } from "@/components/keep/fit";
+import { holdClock } from "@/components/keep/clock";
+import { KeepScale, TabBar } from "@/components/keep/parts";
 
 interface Props {
   /** Launch a non-dungeon battle (Arena / Endless) from a Home mode card.
@@ -53,6 +58,11 @@ export function AppShell({
   onAtlasConsumed,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
+  // The pixel look (the Black Keep) sizes its three pages and the tab bar with
+  // one pixel, measured here.
+  const pixelArt = usePixelArt();
+  const shellRef = useRef<HTMLDivElement>(null);
+  const keep = useFit(shellRef, fitShell);
   const hallRef = useRef<HTMLDivElement>(null);
   // The Gatehouse's front layer (floor props over the vignette) pans with it.
   const hallFrontRef = useRef<HTMLDivElement>(null);
@@ -121,9 +131,11 @@ export function AppShell({
   const SCENE_REST_MS = 140;
   const holdScene = () => {
     bgRef.current?.classList.add("still");
+    holdClock(true);
     if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
     sceneTimer.current = window.setTimeout(() => {
       sceneTimer.current = null;
+      holdClock(false);
       const track = trackRef.current;
       if (!track) return;
       const onHome = Math.abs(track.scrollLeft - track.clientWidth) < 2;
@@ -133,6 +145,7 @@ export function AppShell({
   useEffect(
     () => () => {
       if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
+      holdClock(false);
     },
     []
   );
@@ -263,23 +276,34 @@ export function AppShell({
     }
   };
 
+  const openSettings = () => {
+    playSfx("uiOpen");
+    setSettingsOpen(true);
+  };
+  const onTab = (i: number) => {
+    playSfx("uiTap");
+    goTo(i);
+  };
+
   return (
-    <div className="app-shell">
+    <KeepScale.Provider value={keep.k}>
+    <div className="app-shell" ref={shellRef} style={{ "--u": `${keep.k}px` } as CSSProperties}>
       {/* Wallet + settings gear. Shown on the HOME page only (per the design) —
           faded out (not unmounted) elsewhere so a mid-swipe doesn't pop
-          elements in and out. (Items live behind the Forge FAB on Home.) */}
-      <div ref={clusterRef} className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
+          elements in and out. (Items live behind the Forge FAB on Home.)
+          The pixel pages draw their own. */}
+      {!pixelArt && <div ref={clusterRef} className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
         <ShardPill />
         <GoldPill />
         <button
           type="button"
           className="settings-btn"
           aria-label="Settings"
-          onClick={() => { playSfx("uiOpen"); setSettingsOpen(true); }}
+          onClick={openSettings}
         >
           <GameIcon name="settings" />
         </button>
-      </div>
+      </div>}
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
       {questsOpen && (
         <QuestBoardSheet onClose={() => { playSfx("uiClose"); setQuestsOpen(false); }} />
@@ -293,13 +317,15 @@ export function AppShell({
           onClose={closeAtlas}
         />
       )}
-      <div className="shell-bg" ref={bgRef} aria-hidden="true">
+      <div className={`shell-bg${pixelArt ? " plain" : ""}`} ref={bgRef} aria-hidden="true">
         {/* One continuous hall (3 pages wide) panned 1:1 with the pager. Brick
             spans it all; the Gatehouse (floor, gate, props) lives in the middle
-            (Home) third. HomeScreen lays its tap targets over this art. */}
+            (Home) third. HomeScreen lays its tap targets over this art.
+            The pixel pages paint their own rooms; only the equip screen still
+            shows the brick. */}
         <div className="hall" ref={hallRef}>
           <DungeonWall />
-          <div className="hall-third" style={{ left: "0%" }}>
+          {!pixelArt && <><div className="hall-third" style={{ left: "0%" }}>
             <DungeonVines />
           </div>
           <div className="hall-third" style={{ left: "33.3333%" }}>
@@ -308,14 +334,14 @@ export function AppShell({
           </div>
           <div className="hall-third" style={{ left: "66.6667%" }}>
             <DungeonVines />
-          </div>
+          </div></>}
         </div>
         {/* The Gatehouse's floor props, above the shell vignette (as mocked). */}
-        <div className="hall hall-front" ref={hallFrontRef}>
+        {!pixelArt && <div className="hall hall-front" ref={hallFrontRef}>
           <div className="hall-third" style={{ left: "33.3333%" }}>
             <GatehouseFront />
           </div>
-        </div>
+        </div>}
       </div>
       <div
         className="pager"
@@ -337,25 +363,27 @@ export function AppShell({
             onOpenShop={onOpenShop}
             onOpenQuests={() => { playSfx("uiOpen"); setQuestsOpen(true); }}
             onOpenAtlas={() => setAtlasOpen(true)}
+            onOpenSettings={openSettings}
           />
         </section>
         <section className="pager-page" aria-label="Compendium">
           <CompendiumScreen />
         </section>
       </div>
-      <nav className="pager-nav" aria-label="Pages" ref={navRef}>
+      {pixelArt ? <TabBar ref={navRef} tabs={PAGES} cols={keep.cols} view={keep.view} active={page} onGo={onTab} /> : <nav className="pager-nav" aria-label="Pages" ref={navRef}>
         {PAGES.map((label, i) => (
           <button
             key={label}
             type="button"
             className={`pager-tab${page === i ? " active" : ""}`}
             aria-current={page === i}
-            onClick={() => { playSfx("uiTap"); goTo(i); }}
+            onClick={() => onTab(i)}
           >
             {label}
           </button>
         ))}
-      </nav>
+      </nav>}
     </div>
+    </KeepScale.Provider>
   );
 }

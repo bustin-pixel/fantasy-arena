@@ -36,8 +36,12 @@ body,
 body {
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color: var(--parchment);
-  background: radial-gradient(circle at 50% 0%, #243a1d, #14100a 70%);
+  /* No background: whatever is not drawn yet shows index.html's night. */
   overscroll-behavior: none;
+}
+/* Beside the field of a battle in a wide window (Pixel sprites off). */
+html.old-look body {
+  background: radial-gradient(circle at 50% 0%, #243a1d, #14100a 70%);
 }
 
 /* Hide scrollbars app-wide — content still scrolls, there's just no visible
@@ -1021,6 +1025,174 @@ body.modal-open .pager-nav {
   display: block;
   touch-action: none;
   border-radius: 6px;
+}
+/* The pixel arenas are drawn wide enough to fill any window (engine/ArenaStage),
+   so with them the battle takes the whole screen. What is pressed or read stays
+   in a column round the fight; the old backdrops keep the narrow frame above. */
+.screen.battle.wide {
+  max-width: none;
+  background: #0b090d;
+}
+/* All the height the bars leave: a treasure room has no tray under it. */
+.battle.wide .field-wrap {
+  width: 100%;
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+}
+.battle.wide .field-canvas {
+  border-radius: 0;
+}
+.battle.wide .hud {
+  left: 50%;
+  right: auto;
+  width: min(100%, 560px);
+  transform: translateX(-50%);
+}
+.battle.wide .tray-wrap {
+  max-width: none;
+}
+.battle.wide .card-tray {
+  border-left: none;
+  border-right: none;
+}
+/* The battle in the Black Keep's look: an iron bar, the field, the reserves,
+   edge to edge. Its pieces (components/battle) are placed in art pixels. */
+.screen.battle.war {
+  gap: 0;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+}
+.war.war .px-box,
+.war.war .px-tap {
+  all: unset;
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+}
+.war.war .px-tap {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.war.war .px-tap:disabled {
+  cursor: default;
+}
+.war.war .px-tap:focus-visible {
+  outline: 2px solid #ffd978;
+  outline-offset: 1px;
+}
+.war .px-tap:active:not(:disabled) > .px-canvas {
+  transform: translateY(var(--u));
+  filter: brightness(1.12);
+}
+@media (hover: hover) {
+  .war .px-tap:hover:not(:disabled) > .px-canvas {
+    filter: brightness(1.16);
+  }
+}
+.war.war .px-label {
+  pointer-events: none;
+}
+/* Small controls take taps a little outside their edges. */
+.war .war-small::before,
+.war .war-press::before {
+  content: "";
+  position: absolute;
+  inset: calc(-3 * var(--u));
+}
+.war .war-press::before {
+  inset: calc(-2 * var(--u)) calc(-1 * var(--u));
+}
+.war-bar,
+.war-tray {
+  position: relative;
+  flex: none;
+  width: 100%;
+  overflow: hidden;
+}
+.war-bar {
+  z-index: 1;
+}
+/* The panels at the arena's sides (a computer's window): over the field's own
+   layer, under whatever covers the battle. */
+.war.war .war-side {
+  z-index: 9;
+}
+.war-hud {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.war.war .war-hud .px-tap,
+.war.war .war-tip {
+  pointer-events: auto;
+}
+.war-over {
+  z-index: 20;
+}
+.war-news {
+  z-index: 8;
+}
+.war.war .war-tip {
+  animation: px-panel-in 0.12s steps(3);
+}
+.war-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  background: rgba(8, 8, 12, 0.66);
+  animation: keep-appear 0.2s steps(4);
+}
+.war.war .war-panel {
+  animation: px-panel-in 0.2s steps(5);
+}
+.war.war .war-chest {
+  position: absolute;
+  left: calc(30 * var(--u));
+  top: calc(-10 * var(--u));
+  pointer-events: none;
+}
+.war.war .war-loot {
+  cursor: pointer;
+}
+.war.war .keep-loot {
+  animation: keep-loot-up 0.36s steps(6);
+}
+/* The scrolling lists' fades and thumb, as in the menus (keep-scroll). */
+.war.war .keep-fade-above,
+.war.war .keep-fade-below {
+  visibility: hidden;
+  pointer-events: none;
+}
+.war.war .war-count {
+  animation: war-land 0.22s steps(4);
+}
+@keyframes war-land {
+  from {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.war-banner {
+  animation: war-unroll 0.24s steps(5);
+}
+@keyframes war-unroll {
+  from {
+    clip-path: inset(0 50%);
+  }
+  to {
+    clip-path: inset(0 0);
+  }
+}
+.war.war .war-blink {
+  animation: war-blink 0.85s steps(1) infinite;
+}
+@keyframes war-blink {
+  50% {
+    filter: brightness(0.72);
+  }
 }
 /* Exit/mute buttons living inside the HUD counter bar — flex items, so they
    can never overlap the Enemy/You pills on any width. */
@@ -2468,6 +2640,19 @@ html.gfx-low .shell-bg::before {
 .reward-shards .shard-gem {
   font-size: 0.75rem;
 }
+/* Starmetal off a boss: about one kill in a hundred, so it says what it is. */
+.reward-starmetal {
+  color: #ffe9b8;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.reward-starmetal small {
+  flex-basis: 100%;
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.8;
+}
 
 /* ============================================================================
    Shop — Grubbins' Pawn-Den (full-screen App view)
@@ -2816,6 +3001,146 @@ html.gfx-low .shell-bg::before {
   letter-spacing: 0.06em;
   padding: 2px 24px;
   text-transform: uppercase;
+}
+
+/* ---- Pixel screens: The Counter (components/shop) and The Smithy
+   (components/forge) ----------------------------------------------------------
+   The page is one grid of art pixels, --u screen pixels each. Every piece is
+   placed in those units from the component; this only strips the hand-drawn
+   screens' styling off the shared class names (the guides anchor to them) and
+   adds the few things a canvas can't do. */
+.px-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.px-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.px-screen.px-screen {
+  display: block;
+  overflow-x: hidden;
+  background: #08080c;
+}
+.px-page {
+  position: relative;
+  min-height: 100%;
+  overflow: hidden;
+}
+.px-screen .px-box,
+.px-screen .px-tap {
+  all: unset;
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+}
+.px-screen .px-tap {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Small controls take taps a little outside their edges. */
+.px-screen .shop-back::before,
+.px-screen .shop-reroll::before,
+.px-screen .smith-back::before {
+  content: "";
+  position: absolute;
+  inset: calc(-4 * var(--u));
+}
+.px-screen .px-tap:active:not(:disabled) .px-canvas {
+  transform: translateY(var(--u));
+  filter: brightness(1.12);
+}
+.px-screen .px-tap:disabled {
+  cursor: default;
+}
+.px-screen .px-tap:focus-visible {
+  outline: 2px solid #ffd978;
+  outline-offset: 1px;
+}
+.shop-counter .shop-card.just-bought {
+  animation: shop-pop 0.45s ease-out;
+  z-index: 1;
+}
+.px-screen .px-label,
+.px-screen .px-bark {
+  pointer-events: none;
+}
+.px-screen .px-bark {
+  animation: px-bark-in 0.16s steps(3);
+}
+@keyframes px-bark-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(3 * var(--u)));
+  }
+}
+.px-screen .px-overlay {
+  padding: 0;
+  overflow-y: auto;
+  background: rgba(8, 8, 12, 0.72);
+}
+.px-panel {
+  position: relative;
+  flex: none;
+  margin: auto;
+  animation: px-panel-in 0.16s steps(4);
+}
+@keyframes px-panel-in {
+  from {
+    transform: translateY(calc(8 * var(--u)));
+  }
+}
+/* The Smithy. His forge and the two services stay put while the racks scroll under them; a window too
+   short for that lets it scroll away with them. (clip, not hidden: hidden would
+   be a scroller of its own and nothing would stick.) Grubbins and his shelf's
+   heading do the same over his goods. */
+.shop-page,
+.smith-page {
+  overflow: clip;
+}
+.shop-under,
+.smith-under {
+  position: relative;
+}
+.shop-stage,
+.smith-stage {
+  position: relative;
+  z-index: 3;
+  overflow: hidden;
+}
+.shop-stage.pinned,
+.smith-stage.pinned {
+  position: sticky;
+  top: 0;
+}
+/* Work in hand flies over everything but the purses and a panel. */
+.smith-fx {
+  position: fixed;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+/* The panels share class names with the hand-drawn Forge's; none of its box. */
+.smith-screen .px-panel.px-panel {
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.px-screen .smith-cell.just-forged {
+  animation: shop-pop 0.45s ease-out;
+  z-index: 1;
 }
 
 /* ---- Equipment (UnitDetail) ------------------------------------------------
@@ -4434,6 +4759,32 @@ html.gfx-low .shell-bg::before {
   padding: 8px 14px;
   font-size: 0.85rem;
 }
+.smith-odds {
+  margin: 8px 0 0;
+  font-size: 0.76rem;
+  color: #fdba74;
+  line-height: 1.4;
+}
+.smith-odds.sure {
+  color: #86efac;
+}
+.smith-star-row {
+  display: flex;
+  gap: 8px;
+}
+.smith-star-row .btn {
+  flex: 1;
+}
+.smith-star-row .btn[aria-pressed="true"] {
+  border-color: #ffd978;
+  color: #ffd978;
+}
+.smith-verdict {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: #fdba74;
+}
 .smith-warning {
   font-size: 0.76rem;
   color: #fcd34d;
@@ -5679,10 +6030,11 @@ html.gfx-low .shell-bg::before {
 }
 .exit-choice-banner {
   position: absolute;
-  top: 10px;
+  /* Below the campfire: the top of the room belongs to the way north. */
+  bottom: 9%;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 90px);
+  max-width: calc(100% - 24px);
   padding: 7px 14px;
   border: 1px solid #57432c;
   border-radius: 10px;
@@ -5694,108 +6046,62 @@ html.gfx-low .shell-bg::before {
   text-align: center;
   white-space: nowrap;
 }
-/* Big gold chevron arrows at the field's edges — tap one and the band walks
-   off-screen that way. The chevron is two borders of a rotated square. */
-.exit-arrow {
+/* A wooden sign at each way: tap one and the band walks out through it. Put in
+   place by the arena; .loose ones stand at the field's edges. */
+.path-sign {
   position: absolute;
-  width: 58px;
-  height: 58px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   padding: 0;
   border: none;
-  border-radius: 50%;
-  background: rgba(12, 9, 6, 0.35);
+  background: none;
   cursor: pointer;
   pointer-events: auto;
-  filter: drop-shadow(0 0 8px rgba(245, 179, 1, 0.45));
-  animation: fade 0.35s ease;
+  touch-action: manipulation;
 }
-.exit-arrow.up {
-  top: 40px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-.exit-arrow.left {
-  top: 44%;
-  left: 10px;
-}
-.exit-arrow.right {
-  top: 44%;
-  right: 10px;
-}
-.exit-arrow-chevron {
+.path-sign img {
   display: block;
-  width: 22px;
-  height: 22px;
-  border-top: 6px solid var(--gold);
-  border-right: 6px solid var(--gold);
-  border-radius: 2px;
+  width: 100%;
+  image-rendering: pixelated;
 }
-.exit-arrow.up .exit-arrow-chevron {
-  transform: rotate(-45deg) translate(3px, 3px);
-  animation: exit-nudge-up 1.1s ease-in-out infinite;
-}
-.exit-arrow.left .exit-arrow-chevron {
-  transform: rotate(-135deg);
-  animation: exit-nudge-left 1.1s ease-in-out infinite;
-}
-.exit-arrow.right .exit-arrow-chevron {
-  transform: rotate(45deg);
-  animation: exit-nudge-right 1.1s ease-in-out infinite;
-}
-@keyframes exit-nudge-up {
-  0%, 100% { translate: 0 2px; }
-  50% { translate: 0 -3px; }
-}
-@keyframes exit-nudge-left {
-  0%, 100% { translate: 2px 0; }
-  50% { translate: -3px 0; }
-}
-@keyframes exit-nudge-right {
-  0%, 100% { translate: -2px 0; }
-  50% { translate: 3px 0; }
-}
-.exit-arrow:hover,
-.exit-arrow:focus-visible {
-  background: rgba(12, 9, 6, 0.55);
-  filter: drop-shadow(0 0 14px rgba(245, 179, 1, 0.75));
-}
-/* Omen glyph just below each arrow + a per-omen tint on the chevron/glow. */
-.exit-arrow-omen {
+.path-sign .lit {
   position: absolute;
-  bottom: -19px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 1.05rem;
-  line-height: 1;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
-  pointer-events: none;
+  inset: 0;
+  opacity: 0;
 }
-.exit-arrow.omen-ominous {
-  filter: drop-shadow(0 0 8px rgba(229, 74, 74, 0.55));
+.path-sign:hover .lit,
+.path-sign:focus-visible .lit,
+.path-sign.chosen .lit {
+  opacity: 1;
 }
-.exit-arrow.omen-ominous .exit-arrow-chevron {
-  border-color: #ff8a7a;
+.path-sign:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
 }
-.exit-arrow.omen-ominous:hover,
-.exit-arrow.omen-ominous:focus-visible {
-  filter: drop-shadow(0 0 14px rgba(229, 74, 74, 0.85));
+.path-sign.up { animation: sign-nudge-up 0.96s step-end infinite; }
+.path-sign.left { animation: sign-nudge-left 0.96s step-end infinite; }
+.path-sign.right { animation: sign-nudge-right 0.96s step-end infinite; }
+.path-sign.chosen { animation: none; }
+/* Percentages of the sign's own size: 1.6% is one of its pixels. */
+@keyframes sign-nudge-up {
+  0%, 66% { translate: 0 0; }
+  17%, 50% { translate: 0 -1.6%; }
+  33% { translate: 0 -3.2%; }
 }
-.exit-arrow.omen-treasure {
-  filter: drop-shadow(0 0 8px rgba(120, 220, 150, 0.5));
+@keyframes sign-nudge-left {
+  0%, 66% { translate: 0 0; }
+  17%, 50% { translate: -1.6% 0; }
+  33% { translate: -3.2% 0; }
 }
-.exit-arrow.omen-treasure .exit-arrow-chevron {
-  border-color: #8fe3a6;
+@keyframes sign-nudge-right {
+  0%, 66% { translate: 0 0; }
+  17%, 50% { translate: 1.6% 0; }
+  33% { translate: 3.2% 0; }
 }
-.exit-arrow.omen-treasure:hover,
-.exit-arrow.omen-treasure:focus-visible {
-  filter: drop-shadow(0 0 14px rgba(120, 220, 150, 0.8));
-}
-/* (There is deliberately no .omen-rare: the fusion-quest rare hides behind
-   another arrow's omen and must never be identifiable — see assignOmens. Its
-   old violet glow would have been exactly the tell we removed.) */
+.path-sign.loose { width: 74px; }
+.path-sign.loose.up { top: 30px; left: calc(50% - 37px); }
+.path-sign.loose.left { top: 44%; left: 8px; }
+.path-sign.loose.right { top: 44%; right: 8px; }
+/* (No sign is ever different for the fusion-quest rare: it hides behind another
+   path's omen and must never be identifiable — see assignOmens.) */
 
 /* ==========================================================================
    The Commander — Home banner + talent-tree sheet (CommanderSheet).
@@ -7589,6 +7895,25 @@ body.guide-on .pager {
 body.guide-on .perf-offer {
   display: none;
 }
+/* The same in the pixel look: a layer the size of the window that only the
+   plate itself takes taps in. */
+.px-screen.px-screen.keep-page.keep-offer {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  width: auto;
+  height: auto;
+  transform: none;
+  overflow: hidden;
+  background: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: none;
+}
+.keep-page.keep-page.keep-offer .px-tap {
+  pointer-events: auto;
+}
 .perf-offer-text {
   margin: 0 0 10px;
 }
@@ -7634,11 +7959,18 @@ body.guide-on .perf-offer {
   flex: 0 0 auto;
   width: 42px;
   height: 42px;
+  box-sizing: border-box;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: radial-gradient(circle at 35% 30%, #3b2c1f, #120c07 75%);
+  background: #1c1620 url("/sprites/keep/guides.png") -8px -4px no-repeat;
+  image-rendering: pixelated;
   border: 2px solid var(--gold-soft);
+}
+/* Each of them is a row of that picture (components/guide/cardPlan.ts). */
+.guide-medal.grubbins {
+  background-position: -8px -75px;
+}
+.guide-medal.smith {
+  background-position: -15px -149px;
 }
 .guide-text {
   min-width: 0;
@@ -7704,13 +8036,15 @@ body.guide-on .perf-offer {
   align-items: center;
 }
 .guide-omen-glyph {
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
+  flex: 0 0 28px;
+  width: 28px;
+  height: 32px;
   display: grid;
   place-items: center;
-  color: var(--gold);
-  font-size: 18px;
+}
+.guide-omen-glyph img {
+  height: 32px;
+  image-rendering: pixelated;
 }
 /* The dungeon's rings and arrows are placed (and shown) every frame by
    DelveGuide; until then they are not drawn at all. */
@@ -7751,6 +8085,92 @@ body.guide-on .perf-offer {
     transform: translateY(0);
   }
 }
+/* ---- The same in the pixel look (components/guide/KeepCard.tsx): everything
+   in the menus' own art pixels, --u screen pixels each. ---- */
+.guide-keep {
+  position: fixed;
+  left: 0;
+  top: 0;
+  pointer-events: auto;
+  user-select: none;
+  animation: guide-keep-in 0.2s steps(5) both;
+}
+.guide-keep.passive {
+  pointer-events: none;
+}
+@keyframes guide-keep-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(10 * var(--u)));
+  }
+}
+.guide-keep .px-box,
+.guide-keep .px-tap,
+.guide-sign {
+  all: unset;
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+}
+.guide-keep .px-tap {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A little easier to hit than it looks. */
+.guide-keep .guide-go::before {
+  content: "";
+  position: absolute;
+  inset: calc(-4 * var(--u));
+}
+.guide-keep .guide-go:active .px-canvas {
+  transform: translateY(var(--u));
+  filter: brightness(1.12);
+}
+.guide-keep .guide-go:focus-visible {
+  outline: 2px solid #ffd978;
+  outline-offset: 1px;
+}
+.guide-sign {
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.guide-layer.keep .guide-veil {
+  background: rgba(8, 8, 12, 0.6);
+}
+.guide-layer.keep .guide-hole {
+  border-radius: 0;
+  box-shadow: 0 0 0 9000px rgba(8, 8, 12, 0.6);
+}
+/* A gold line between two dark ones; it brightens in steps, like the flames. */
+.guide-layer.keep .guide-ring {
+  box-sizing: border-box;
+  border: var(--u) solid #e6c868;
+  border-radius: 0;
+  box-shadow:
+    0 0 0 var(--u) #08080c,
+    inset 0 0 0 var(--u) rgba(8, 8, 12, 0.75);
+  animation: guide-keep-ring 1.2s steps(1) infinite;
+}
+@keyframes guide-keep-ring {
+  0%,
+  100% {
+    border-color: #b8913a;
+  }
+  25%,
+  75% {
+    border-color: #e6c868;
+  }
+  50% {
+    border-color: #ffd978;
+  }
+}
+.guide-layer.keep .guide-arrow {
+  filter: none;
+  animation-timing-function: steps(5);
+}
+.guide-layer.keep .guide-arrow.up .px-canvas {
+  transform: rotate(180deg);
+}
 /* Grubbins' gift at the stall: the listed price struck through, then FREE. */
 .shop-price-was {
   opacity: 0.6;
@@ -7789,4 +8209,557 @@ body.guide-on .perf-offer {
 .settings-guides-all {
   margin-top: 8px;
   width: 100%;
+}
+
+/* ---- The Black Keep (components/keep): Home, Collection and Compendium in the
+   pixel look --------------------------------------------------------------- */
+.shell-bg.plain::before {
+  animation: none;
+}
+.px-screen.px-screen.keep-page {
+  position: relative;
+  max-width: none;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  overflow: hidden auto;
+}
+body.modal-open .px-screen.px-screen.keep-page {
+  overflow: hidden;
+}
+/* The guides find these pieces by the names the hand-drawn screens gave them;
+   none of those screens' styling comes along. (Doubled to outweigh it.) */
+.keep-page.keep-page .px-box,
+.keep-page.keep-page .px-tap {
+  all: unset;
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+}
+.keep-page.keep-page .px-tap {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.keep-page.keep-page .px-tap:focus-visible {
+  outline: 2px solid #ffd978;
+  outline-offset: 1px;
+}
+.keep-page.keep-page .px-label {
+  pointer-events: none;
+}
+.px-screen.px-screen.keep-home {
+  overflow: hidden;
+  overflow: clip;
+}
+.keep-ground {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.keep-page.keep-page .keep-mist,
+.keep-page.keep-page .keep-tag,
+.keep-page.keep-page .keep-pip {
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .keep-page .px-tap:hover:not([aria-disabled="true"]):not(:disabled) > .px-box > .px-canvas,
+  .keep-page .px-tap:hover:not([aria-disabled="true"]):not(:disabled) > .px-canvas {
+    filter: brightness(1.18);
+  }
+}
+.keep-name {
+  position: absolute;
+  left: calc(25 * var(--u));
+  right: calc(3 * var(--u));
+  top: calc(3 * var(--u));
+  height: calc(10 * var(--u));
+  overflow: hidden;
+  font: 700 calc(7.5 * var(--u)) / calc(10 * var(--u)) var(--font-body, system-ui), sans-serif;
+  color: #ece6da;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* Small controls take taps a little outside their edges. */
+.keep-page .settings-btn::before,
+.keep-page .keep-small::before,
+.keep-page .keep-chip::before,
+.keep-page .keep-act::before,
+.keep-page .profile-crest::before {
+  content: "";
+  position: absolute;
+  inset: calc(-3 * var(--u));
+}
+.keep-page .profile-crest::before {
+  inset: calc(-1 * var(--u)) calc(-3 * var(--u)) calc(-4 * var(--u)) calc(-2 * var(--u));
+}
+.keep-page .keep-small::before {
+  inset: calc(-4 * var(--u)) calc(-1 * var(--u)) calc(-1 * var(--u));
+}
+.keep-page .keep-chip::before {
+  inset: calc(-1 * var(--u)) calc(-1.5 * var(--u)) calc(-1 * var(--u));
+}
+.keep-page .keep-act::before {
+  inset: calc(-3 * var(--u)) calc(-1 * var(--u));
+}
+/* Collection. The pedestals stay put while the cards scroll under them; a
+   window too short for that lets them scroll away together. The wall behind
+   the cards never moves. */
+.keep-wall {
+  position: sticky;
+  top: 0;
+  height: 0;
+}
+.keep-stage {
+  position: relative;
+  z-index: 3;
+}
+.keep-stage.pinned {
+  position: sticky;
+  top: 0;
+}
+.keep-under {
+  position: relative;
+  z-index: 1;
+}
+.keep-page.keep-page .armoury-stand {
+  cursor: grab;
+  /* Claim the whole gesture for hold-and-drag (pan-y would let mobile browsers
+     cancel the drag as a scroll). */
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.keep-stage.dragging,
+.keep-page.keep-page .keep-stage.dragging .px-tap {
+  cursor: grabbing;
+}
+.keep-page.keep-page .gear-pip {
+  all: unset;
+  position: absolute;
+}
+.keep-page.keep-page .armoury-bar {
+  z-index: 5;
+}
+.keep-page.keep-page .armoury-bar-anchor,
+.keep-page.keep-page .armoury-bar-row {
+  all: unset;
+  display: contents;
+}
+.keep-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  transform: translate3d(-400px, -400px, 0);
+}
+.keep-page.keep-page .armoury-card.big {
+  z-index: 2;
+}
+.keep-page.keep-page .armoury-urow.just,
+.keep-page.keep-page .armoury-card.just {
+  animation: keep-just 0.9s steps(6) 2;
+}
+@keyframes keep-just {
+  from {
+    box-shadow: 0 0 0 0 rgba(127, 210, 138, 0.9);
+  }
+  to {
+    box-shadow: 0 0 0 calc(7 * var(--u)) rgba(127, 210, 138, 0);
+  }
+}
+/* Compendium. */
+.keep-page.keep-page .athenaeum::after,
+.keep-page.keep-page .shelf-book::before,
+.keep-page.keep-page .shelf-book::after {
+  content: none;
+}
+.keep-page.keep-page .keep-edge {
+  visibility: hidden;
+}
+.keep-page.keep-page .shelf-book:active .keep-edge,
+.keep-page.keep-page .shelf-book:focus-visible .keep-edge {
+  visibility: visible;
+}
+@media (hover: hover) {
+  .keep-page.keep-page .shelf-book:hover .keep-edge {
+    visibility: visible;
+  }
+}
+.keep-page.keep-page .keep-chained {
+  position: absolute;
+  inset: 0;
+}
+.keep-page.keep-page .shelf-book.rattling .keep-chained {
+  animation: keep-rattle 0.38s steps(1);
+}
+@keyframes keep-rattle {
+  0%, 40% {
+    transform: translateX(var(--u));
+  }
+  20%, 60% {
+    transform: translateX(calc(-1 * var(--u)));
+  }
+  80%, 100% {
+    transform: none;
+  }
+}
+/* Notices: a lane of their own at the foot of the page. */
+.keep-lane {
+  position: sticky;
+  bottom: 0;
+  height: 0;
+  z-index: 6;
+  pointer-events: none;
+}
+.keep-home .keep-lane {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+/* Upwards, or its one pixel would make the page scroll. */
+.keep-lane .px-sr {
+  bottom: 0;
+}
+/* The panels over a page: a unit's Info and the Bag. */
+.px-screen.px-screen.keep-page.keep-over {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  height: auto;
+  overflow: hidden;
+  background: rgba(8, 8, 12, 0.7);
+  animation: none;
+}
+.keep-over-page {
+  position: absolute;
+  inset: 0;
+  outline: none;
+}
+/* A piece's page opens over the open book. */
+.px-screen.px-screen.keep-page.keep-item {
+  z-index: 61;
+}
+.keep-page.keep-page .keep-back {
+  z-index: -1;
+}
+.keep-page.keep-page .detail-modal {
+  isolation: isolate;
+  animation: px-panel-in 0.16s steps(4);
+}
+.keep-page.keep-page .detail-close {
+  z-index: 2;
+}
+.keep-drawn {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.keep-scroll {
+  position: absolute;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.keep-scroll::-webkit-scrollbar {
+  display: none;
+}
+.keep-scroll-in {
+  position: relative;
+}
+.keep-page.keep-page .keep-fade-above,
+.keep-page.keep-page .keep-fade-below {
+  visibility: hidden;
+}
+.keep-scroll-box[data-above] > .keep-fade-above.keep-fade-above.keep-fade-above,
+.keep-scroll-box[data-below] > .keep-fade-below.keep-fade-below.keep-fade-below {
+  visibility: visible;
+}
+.keep-thumb {
+  position: absolute;
+  top: 0;
+  left: var(--u);
+  width: var(--u);
+  background: #56617a;
+}
+.keep-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  background: rgba(8, 8, 12, 0.62);
+}
+.keep-sheet-in {
+  position: relative;
+}
+.keep-page.keep-page .armoury-sheet {
+  animation: keep-rise 0.2s steps(6);
+}
+@keyframes keep-rise {
+  from {
+    transform: translateY(calc(48 * var(--u)));
+  }
+}
+.keep-page.keep-page .armoury-urow:disabled {
+  cursor: default;
+}
+/* An open book. All of it is one canvas; these are the places on it. */
+.px-screen.px-screen.keep-page.keep-book {
+  background: rgba(6, 5, 6, 0.8);
+  animation: keep-dim 0.35s ease-out;
+  touch-action: none;
+}
+.px-screen.px-screen.keep-page.keep-book.closing {
+  background: rgba(6, 5, 6, 0);
+  transition: background-color 0.4s ease-in 0.2s;
+  pointer-events: none;
+}
+@keyframes keep-dim {
+  from {
+    background-color: rgba(6, 5, 6, 0);
+  }
+}
+.keep-book .book-tome .book-close,
+.keep-book .book-tome .book-nav {
+  animation: keep-appear 0.3s steps(4);
+}
+@keyframes keep-appear {
+  from {
+    opacity: 0;
+  }
+}
+.keep-book.closing .book-close.book-close.book-close.book-close,
+.keep-book.closing .book-nav.book-nav.book-nav.book-nav {
+  visibility: hidden;
+}
+.keep-page.keep-page.turning .book-page,
+.keep-page.keep-page.opening .book-page {
+  pointer-events: none;
+}
+.keep-page.keep-page .book-arrow::before,
+.keep-page.keep-page .book-close::before {
+  content: "";
+  position: absolute;
+  inset: calc(-3 * var(--u));
+}
+.keep-page.keep-page .book-page .px-tap:active:not(:disabled) {
+  background: rgba(255, 217, 120, 0.22);
+}
+@media (hover: hover) {
+  .keep-page.keep-page .book-page .px-tap:hover:not(:disabled) {
+    background: rgba(255, 217, 120, 0.12);
+  }
+}
+/* The Dungeon Atlas: the whole window is map. */
+.px-screen.px-screen.keep-page.keep-atlas {
+  background: transparent;
+}
+.keep-all {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #08080c;
+  animation: keep-appear 0.24s steps(5);
+}
+.keep-atlas.phase-closing .keep-all {
+  opacity: 0;
+  transition: opacity 0.2s steps(5);
+}
+.keep-map {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.keep-map::-webkit-scrollbar {
+  display: none;
+}
+.keep-map-in {
+  position: relative;
+  overflow: hidden;
+}
+.keep-atlas.phase-level-out .keep-map-in,
+.keep-page.keep-page.phase-level-out .keep-land {
+  animation: keep-dive 0.24s steps(6) forwards;
+}
+.keep-atlas.phase-level-in .keep-map-in,
+.keep-page.keep-page.phase-level-in .keep-land {
+  animation: keep-surface 0.24s steps(6);
+}
+@keyframes keep-dive {
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+@keyframes keep-surface {
+  from {
+    transform: scale(0.88);
+    opacity: 0;
+  }
+}
+.keep-mini-lane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.keep-mini {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(72 * var(--u));
+  height: calc(72 * var(--u));
+  image-rendering: pixelated;
+}
+.keep-page.keep-page .keep-map-head {
+  z-index: 5;
+}
+.keep-page.keep-page .keep-map-notice {
+  z-index: 7;
+}
+.keep-page.keep-page .keep-hurry {
+  inset: 0;
+  z-index: 4;
+}
+.keep-page.keep-page .keep-dossier {
+  z-index: 6;
+  animation: keep-rise 0.2s steps(6);
+}
+.keep-page.keep-page .keep-shake > .px-box {
+  animation: keep-rattle 0.38s steps(1);
+}
+.keep-page.keep-page .keep-lift {
+  animation: keep-appear 0.9s steps(9);
+}
+/* The Bulletin Board: sheets on planks, and the moment a reward is claimed. */
+.keep-page .quest-card::before {
+  content: none;
+}
+.keep-page.keep-page .keep-claim {
+  z-index: 3;
+  background: rgba(8, 6, 3, 0.8);
+  animation: keep-appear 0.2s steps(4);
+}
+.keep-page.keep-page .keep-chest {
+  display: flex;
+  justify-content: center;
+}
+.keep-page.keep-page .keep-loot {
+  animation: keep-loot-up 0.36s steps(6);
+}
+@keyframes keep-loot-up {
+  from {
+    transform: translateY(calc(14 * var(--u)));
+    opacity: 0;
+  }
+}
+/* A line to type in: the real field lies over ours and shows only the letters
+   ours don't have. (16px or more, or a phone zooms in on it.) */
+.keep-page.keep-page .keep-field > input {
+  all: unset;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: 0 calc(6 * var(--u));
+  font: 700 max(16px, calc(7.5 * var(--u))) / 1 var(--font-body, system-ui), sans-serif;
+  color: transparent;
+  caret-color: transparent;
+  cursor: text;
+}
+.keep-page.keep-page .keep-field > input::placeholder,
+.keep-page.keep-page .keep-field > input:not(.plain)::selection {
+  color: transparent;
+  background: transparent;
+}
+.keep-page.keep-page .keep-field > input.plain {
+  color: #ece6da;
+  caret-color: #ffd978;
+}
+.keep-page.keep-page .keep-caret {
+  background: #ffd978;
+  animation: keep-caret 1.1s steps(1) infinite;
+}
+@keyframes keep-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.keep-plain {
+  position: absolute;
+  overflow: hidden;
+  font: 700 calc(7.5 * var(--u)) / calc(10 * var(--u)) var(--font-body, system-ui), sans-serif;
+  color: #ffd978;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A slider's real rail lies over the painted one, its thumb as wide as ours. */
+.keep-page.keep-page .keep-slide > input {
+  all: unset;
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  touch-action: pan-y;
+  opacity: 0;
+}
+.keep-page.keep-page .keep-slide > input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: calc(13 * var(--u));
+  height: calc(21 * var(--u));
+}
+.keep-page.keep-page .keep-slide > input::-moz-range-thumb {
+  width: calc(13 * var(--u));
+  height: calc(21 * var(--u));
+  border: 0;
+}
+.keep-page.keep-page .keep-slide > input:disabled {
+  cursor: default;
+}
+.keep-page .keep-slide:focus-within {
+  outline: 2px solid transparent;
+}
+.keep-page .keep-slide:has(:focus-visible) {
+  outline-color: #ffd978;
+}
+.keep-page.keep-page .keep-code > textarea {
+  all: unset;
+  position: absolute;
+  inset: calc(3 * var(--u)) calc(5 * var(--u));
+  box-sizing: border-box;
+  overflow: hidden auto;
+  font: 16px / 1.3 ui-monospace, Consolas, monospace;
+  color: #c9bfa6;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+/* The tab bar. */
+.px-screen.px-screen.keep-nav {
+  position: relative;
+  flex: none;
+  box-sizing: content-box;
+  height: calc(30 * var(--u));
+  padding: 0 0 env(safe-area-inset-bottom);
+  overflow: hidden;
+  border: 0;
+  background: #1c1c25;
+  box-shadow: none;
+}
+.keep-nav .pager-tab {
+  z-index: 1;
+}
+.keep-nav .pager-tab .keep-tab-on,
+.keep-nav .pager-tab.active .keep-tab-off {
+  display: none;
+}
+.keep-nav .pager-tab.active .keep-tab-on {
+  display: block;
 }

@@ -108,7 +108,7 @@ export interface UnitKit {
   /** Full-negate veto, run at the very top of dealDamage (before shield /
    *  mitigation). Return true to make the hit whiff entirely — no HP change, no
    *  flash, no floating number; the kit spawns its own text. Only called for
-   *  positive incoming damage (the Outlaw's 50% dodge + Killing Spree immunity).
+   *  positive incoming damage (the rogue family's 50% dodge; the Outlaw's Killing Spree immunity).
    *  May draw ctx.rng (deterministic). Distinct from modifyIncomingDamage, which
    *  scales a hit that still lands. */
   onWouldTakeDamage?(unit: Unit, amount: number, source: Unit, ctx: KitCtx): boolean;

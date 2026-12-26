@@ -1,0 +1,207 @@
+// What the battle's own furniture promises at every window: the bar, the
+// reserves and the panels fit, the arena keeps the height on a computer, and
+// every word on them can be written in the pixel typeface.
+
+import { describe, expect, it, vi } from "vitest";
+import { CHEST_CELL } from "@/assets/chestPixels";
+import { itemLadder } from "@/components/compendium/itemLadder";
+import { exists, pages, size } from "@/components/keep/__tests__/helpers";
+import { lootPlan } from "@/components/keep/KeepLoot";
+import { canWrite, textWidth, wrapText, type Face } from "@/components/pixel/font";
+import { BOONS, boonStackSummary } from "@/data/boons";
+import { ENDLESS_FINAL_WAVE } from "@/data/endless";
+import { ITEM_LINES } from "@/data/items";
+import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
+import { CHEST_LABEL } from "@/components/RewardPanel";
+import type { ChestContent } from "@/meta/rewards";
+import { SPELLS } from "@/meta/commander";
+import { resultWords } from "@/meta/resultWords";
+import { DEFAULT_SAVE } from "@/state/persistence";
+import { spellWidth } from "../controls";
+import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, TRAY, WAR_W } from "../fit";
+import { boonChip, boonChipWidth, rowsOf } from "../Flow";
+import { CHAIN, PLATE_ROWS, RESERVES_HEAD, SCORE_H } from "../WarSides";
+
+vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
+
+const windows = pages.map(({ name, w, h, dpr }) => ({ name, w, h, dpr, k: fitWar(w, h, dpr), slim: slimTray(w, h) }));
+/** The four that ask for the most room: no hand can be wider. */
+const widest = (wide: (id: string) => number) => [...DECKABLE_UNIT_IDS].sort((a, b) => wide(b) - wide(a)).slice(0, 4);
+
+describe("the battle's window", () => {
+  it("always shows a phone's width, in whole pixels where there is room", () => {
+    for (const { name, w, h, dpr, k } of windows) {
+      expect(w / k, name).toBeGreaterThanOrEqual(WAR_W - 0.01);
+      if (w <= 440 && h > w) continue;
+      // Whole, unless that would make the pieces round the fight too small.
+      const whole = Math.abs(k * dpr - Math.round(k * dpr)) < 1e-6;
+      expect(whole || Math.floor(k * dpr) / dpr < 1.6, name).toBe(true);
+    }
+  });
+
+  it("leaves the arena four fifths of the height, and nearly all of it on a computer", () => {
+    for (const { name, w, h, k, slim } of windows) {
+      const arena = 1 - ((BAR + (slim ? SLIM_TRAY : TRAY)) * k) / h;
+      expect(arena, name).toBeGreaterThan(w >= 1000 && h >= 700 ? 0.86 : 0.8);
+    }
+  });
+
+  it("makes the fight on a phone nearly as big as its width allows", () => {
+    // Taller than 2:3 with the bars off, the width decides; browser bars and all.
+    for (const [w, h] of [[393, 682], [390, 664], [390, 844], [430, 739], [360, 640], [412, 780]]) {
+      const field = h - (BAR + TRAY) * fitWar(w, h, 3);
+      expect(Math.min(w / 480, field / 720) / (w / 480), `${w}x${h}`).toBeGreaterThan(0.94);
+    }
+  });
+});
+
+describe("the panels at the arena's sides", () => {
+  const computers = windows.map((win) => ({ ...win, at: sidesOf(win.w, win.h, win.k, true) }));
+
+  it("never come up under a finger, whatever the size", () => {
+    for (const { name, w, h, k } of windows) expect(sidesOf(w, h, k, false), name).toBeNull();
+  });
+
+  it("take over on every full-screen computer window, and only where they fit", () => {
+    for (const { name, w, h, k, at } of computers) {
+      if (w >= 1280 && w / h >= 1.6) expect(at, name).not.toBeNull();
+      if (!at) continue;
+      const cols = Math.floor(w / k + 0.01);
+      const field = ((h / 720) * 480) / k;
+      expect(at.left, name).toBeGreaterThanOrEqual(3);
+      expect(at.right + SIDE_W, name).toBeLessThanOrEqual(cols - 3);
+      // Clear of the field, and of the walls beside it.
+      expect(at.left + SIDE_W, name).toBeLessThan((cols - field) / 2 - 8);
+      expect(at.right, name).toBeGreaterThan((cols + field) / 2 + 8);
+      // The score, the Endless engines and the spell under each other on the
+      // left; four reserves and the speeds on the right.
+      const rows = Math.floor(h / k + 0.01);
+      expect(CHAIN + SCORE_H + 7 + 32, name).toBeLessThan(rows - 28);
+      expect(CHAIN + RESERVES_HEAD + 4 * PLATE_ROWS + 6, name).toBeLessThan(rows - 28);
+    }
+  });
+
+  it("hold everybody's name and every spell", () => {
+    for (const id of DECKABLE_UNIT_IDS) {
+      const { w, face } = sideHand([id]);
+      expect(slimWidth(id, face), id).toBeLessThanOrEqual(w);
+    }
+    for (const id of Object.keys(SPELLS) as (keyof typeof SPELLS)[]) expect(spellWidth(id), id).toBeLessThanOrEqual(SIDE_W + 12);
+  });
+});
+
+describe("the reserves", () => {
+  it("are big enough for a finger", () => {
+    // The whole height of the tray takes the tap; on the smallest phone too.
+    for (const { name, w, h, k, slim } of windows) {
+      if (slim || w <= 320) continue;
+      const wide = DECKABLE_UNIT_IDS.map((id) => (face: Face) => reserveWidth(id, face)).sort((a, b) => b("narrow") - a("narrow"));
+      const { times } = reservesFit(wide.slice(0, 4), Math.floor(w / k + 0.01));
+      expect(TRAY * k * times, `${name} ${h}`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it("fit side by side, even the four widest", () => {
+    for (const { name, w, k, slim } of windows) {
+      const wide = (id: string) => (face: Face) => (slim ? slimWidth : reserveWidth)(id, face);
+      for (const by of ["body", "narrow"] as const) {
+        const hand = widest((id) => wide(id)(by)).map(wide);
+        const { face, times } = reservesFit(hand, Math.floor(w / k + 0.01));
+        const widths = hand.map((f) => f(face));
+        const view = Math.floor(w / (k * times) + 0.01);
+        const at = reserveSpots(widths, view);
+        expect(at[0], name).toBeGreaterThanOrEqual(0);
+        expect(at[3] + widths[3], name).toBeLessThanOrEqual(view);
+        expect(times, name).toBeGreaterThan(0.75);
+      }
+    }
+  });
+});
+
+describe("the results", () => {
+  const ends = [
+    ...["victory", "defeat", "draw"].flatMap((phase) => [true, false].map((isBoss) => ({ mode: "depths", phase, isBoss, waves: 0, best: 0, retired: false }))),
+    ...[0, 1, 7, ENDLESS_FINAL_WAVE, ENDLESS_FINAL_WAVE + 9].flatMap((waves) => [true, false].map((retired) => ({ mode: "endless", phase: "defeat", isBoss: false, waves, best: 12, retired }))),
+  ].map(resultWords);
+
+  it("say how it ended, in letters we have and a ribbon that holds them", () => {
+    for (const { title, say } of ends) {
+      expect(canWrite(title.toUpperCase()), title).toBe(true);
+      expect(canWrite(say.join("")), title).toBe(true);
+      expect(textWidth(title.toUpperCase(), "bold"), title).toBeLessThanOrEqual(182 - 20 - 6);
+    }
+    expect(ends.map((e) => e.title)).toEqual(expect.arrayContaining(["Victory", "Defeat", "Draw", "Dungeon Cleared!", "Run Over", "Run Complete", "Endless Conquered"]));
+  });
+
+  it("count waves right", () => {
+    const say = (waves: number, best: number, retired = false) => resultWords({ mode: "endless", phase: "defeat", isBoss: false, waves, best, retired }).say.join("");
+    expect(say(1, 4)).toBe("Your warband cleared 1 wave and fell on wave 2. Best: 4");
+    expect(say(5, 4, true)).toBe("You banked your winnings after 5 waves. Best: 5");
+    expect(say(ENDLESS_FINAL_WAVE + 3, 0)).toContain(`pressed on to ${ENDLESS_FINAL_WAVE + 3}`);
+  });
+
+  it("have a picture of every chest", () => {
+    for (const tier of Object.keys(CHEST_LABEL)) {
+      const file = `chests/${tier}.png`;
+      expect(exists(file), file).toBe(true);
+      expect(size(file)).toEqual([29 * CHEST_CELL, CHEST_CELL]);
+    }
+  });
+
+  it("lay a chest's contents out inside the room they are given", () => {
+    const all: ChestContent[] = [
+      { kind: "gold", amount: 1234 }, { kind: "item", lineId: "golem_core", quality: "legendary" }, { kind: "item", lineId: "hexblade", quality: "rare" },
+      { kind: "duplicate", unitId: "arcane_mage", gold: 300 }, { kind: "unit", unitId: "electric_mage" }, { kind: "shards", amount: 12 },
+    ];
+    // A third of the smallest phone, up to the whole of a panel.
+    for (const w of [56, 84, 120, 150, 160, 172]) {
+      const plan = lootPlan(all, 0, 0, w);
+      for (const i of plan.items) {
+        expect(i.x, `${w}`).toBeGreaterThanOrEqual(0);
+        expect(i.x + 52, `${w}`).toBeLessThanOrEqual(w);
+      }
+      for (const { s } of plan.said) expect(textWidth(s), `${w} ${s}`).toBeLessThanOrEqual(w);
+    }
+  });
+});
+
+describe("the boons", () => {
+  const ids = Object.keys(BOONS) as (keyof typeof BOONS)[];
+  it("can all be read", () => {
+    for (const id of ids) {
+      const { name, description } = BOONS[id];
+      expect(canWrite(name) && canWrite(description), id).toBe(true);
+      for (const l of wrapText(description, 118 - 14)) expect(textWidth(l), id).toBeLessThanOrEqual(118 - 14);
+      for (const s of boonStackSummary(id, 2, 9)) expect(canWrite(s), `${id}: ${s}`).toBe(true);
+    }
+  });
+
+  it("stand in rows that keep to the panel and off each other", () => {
+    const wide = ids.map((id) => boonChipWidth(boonChip({ id, name: BOONS[id].name, rarity: BOONS[id].rarity, count: 3, maxRank: 5 }, true)));
+    for (const max of [160, 166, 356]) {
+      const at = rowsOf(wide, max, 3);
+      at.forEach(({ x, row }, i) => {
+        expect(x).toBeGreaterThanOrEqual(0);
+        expect(x + wide[i]).toBeLessThanOrEqual(max);
+        const next = at[i + 1];
+        if (next?.row === row) expect(next.x).toBeGreaterThanOrEqual(x + wide[i] + 3);
+      });
+    }
+  });
+});
+
+describe("a piece's page", () => {
+  it("climbs from where it starts to its peak in words we can write", () => {
+    for (const id of Object.keys(ITEM_LINES)) {
+      const { ladder } = itemLadder(id, DEFAULT_SAVE);
+      expect(ladder.map((s) => `${s.quality}${s.star}`), id).toEqual(["rare1", "rare3", "epic3", "legendary3"]);
+      for (const s of ladder) for (const l of s.lines) expect(canWrite(l), `${id}: ${l}`).toBe(true);
+      expect(canWrite(ITEM_LINES[id].desc), id).toBe(true);
+    }
+    expect(itemLadder("golem_core", { items: { "golem_core:rare:1": 2, "golem_core:epic:3": 1, "hexblade:rare:1": 9 } }).owned).toBe(3);
+  });
+});
+
+it("every name on the strip can be written", () => {
+  for (const id of DECKABLE_UNIT_IDS) expect(canWrite(getUnitDef(id).name), id).toBe(true);
+});

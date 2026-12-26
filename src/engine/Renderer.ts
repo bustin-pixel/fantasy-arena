@@ -15,9 +15,14 @@ import {
   fieldTransform,
 } from "@/utils/constants";
 import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
-import { dir8Index, hasPixelArt } from "@/assets/imageSprites";
+import { bigSpriteHeight, dir8Index, hasPixelArt } from "@/assets/imageSprites";
+import type { GateDir } from "@/assets/arenaArt";
+import type { ArenaStage, Passing } from "@/engine/ArenaStage";
+import type { EntranceFx } from "@/engine/EntranceFx";
+import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
+import { isPolymorphed } from "@/engine/StatusEffectSystem";
 import {
-  corpseMotion,
+  fallPhase,
   motionParticles,
   observeMotion,
   shakeOffset,
@@ -31,16 +36,31 @@ import {
   drawUnitFront,
   observeSpells,
   projectileArc,
+  spellArea,
   unitSpell,
+  wearsSpell,
 } from "@/engine/SpellFx";
 import {
   drawSummonBack,
   drawSummonGround,
   drawSummonOverlay,
+  isArriving,
   observeSummons,
+  summonArea,
   unitSummon,
   type SummonTint,
 } from "@/engine/SummonFx";
+import { around, inSpritePixels, PixelLayer, pixelPass, spritePixel, type Area } from "@/engine/PixelPass";
+import {
+  pixelAils,
+  pixelBar,
+  pixelFlame,
+  pixelLogs,
+  pixelNumber,
+  pixelTrap,
+  pixelVent,
+} from "@/engine/PixelMarks";
+import { CHEST_CELL, CHEST_FOOT, CHEST_X, chestPicture } from "@/assets/chestPixels";
 import { drawStatusIcon, hasStatusIcon } from "@/assets/statusIcons";
 import { getUnitDef } from "@/data/units";
 import {
@@ -49,13 +69,9 @@ import {
   type ArenaThemeId,
 } from "@/assets/arenaThemes";
 import { drawChest, VIEW_W, type Sparkle } from "@/assets/chestArt";
-import {
-  drawCorpse,
-  CORPSE_KIND_BY_ID,
-  CORPSE_SIZE_BY_ID,
-} from "@/assets/corpseArt";
 import type { ChestTier } from "@/meta/economy";
 import { getSettings } from "@/state/settings";
+import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -66,15 +82,46 @@ type Ctx = CanvasRenderingContext2D;
 const SPRITE_HEAD = 27;
 const SPRITE_FEET = 26;
 
+/** Screen pixels to one sprite pixel while everything is drawn in pixels, else 0
+ *  (Settings → Pixel sprites off). Set once a frame. */
+let inPixels = 0;
+/** Sprite pixels to one unit of the field. */
+let pixelRatio = 1;
+/** The top of the screen, in field units. */
+let screenTop = 0;
+/** Rows a big sprite rises at the height of a step. */
+const WALK_BOB = 4;
+/** Draws one small soft piece, in pixels when the rest is. */
+function piece(ctx: Ctx, area: Area, draw: (c: Ctx) => void): void {
+  if (inPixels) pixelPass(ctx, inPixels, area, draw);
+  else draw(ctx);
+}
+
 /** A unit's battlefield sprite enlargement (bosses only). 1 for normal units. */
 function bossScaleOf(u: Unit): number {
   return getUnitDef(u.defId).battleScale ?? 1;
+}
+/** Whose pixel art a unit is drawn from: a polymorphed one is a sheep. */
+function artOf(u: Unit): string {
+  return isSheep(u.uid) ? "sheep" : u.defId;
 }
 /** Screen-y of the top of a unit's drawn sprite. For an enlarged boss the sprite
  *  grows up from its feet, so the head sits higher than the collision radius. */
 function spriteTopY(u: Unit): number {
   const bs = bossScaleOf(u);
-  return u.pos.y - SPRITE_FEET * (bs - 1) - SPRITE_HEAD * bs;
+  const top = u.pos.y - SPRITE_FEET * (bs - 1) - SPRITE_HEAD * bs;
+  // A boss painted at its own size is a whole number of screen pixels to each
+  // of its own, so how tall it stands on the field depends on the screen.
+  const tall = inPixels ? bigSpriteHeight(artOf(u), looking.get(u.uid)) : 0;
+  if (!tall) return top;
+  const head = u.pos.y + SPRITE_FEET - (tall + WALK_BOB) / pixelRatio;
+  // Close under the top of the screen the bar stays on it.
+  return Math.min(top, Math.max(head, screenTop + 14));
+}
+
+/** Does its bar have to go by the picture rather than by its radius? */
+function standsTall(u: Unit): boolean {
+  return bossScaleOf(u) > 1 || (inPixels > 0 && bigSpriteHeight(artOf(u)) > 0);
 }
 
 // Static theme backdrops, pre-rendered once per theme to offscreen canvases.
@@ -120,6 +167,25 @@ function drawZones(
   ctx.restore();
 }
 
+/** In a pixel arena the floor is left as it was drawn: only the ground a unit
+ *  may be placed on is marked, and only while there is one to place. */
+function drawPlacing(ctx: Ctx, scale: number, offsetX: number, offsetY: number): void {
+  const k = Math.max(1, Math.round(scale));
+  const top = Math.round(offsetY + PLAYER_ZONE.top * scale);
+  const h = Math.round((PLAYER_ZONE.bottom - PLAYER_ZONE.top) * scale);
+  ctx.save();
+  ctx.fillStyle = "rgba(226,190,120,0.07)";
+  // The field's own width, or the canvas's where that is narrower.
+  const x0 = Math.max(0, Math.round(offsetX));
+  const w = Math.min(ctx.canvas.width, Math.round(FIELD_WIDTH * scale));
+  ctx.fillRect(x0, top, w, h);
+  ctx.fillStyle = "rgba(226,190,120,0.42)";
+  for (const y of [top, top + h - k]) {
+    for (let x = 3 * k; x < w; x += 12 * k) ctx.fillRect(x0 + x, y, Math.min(6 * k, w - x), k);
+  }
+  ctx.restore();
+}
+
 function drawHealthBar(ctx: Ctx, u: Unit): void {
   const bs = bossScaleOf(u);
   const h = 4;
@@ -127,7 +193,11 @@ function drawHealthBar(ctx: Ctx, u: Unit): void {
   // keep the exact original bar (radius-relative), byte-for-byte unchanged.
   const w = bs > 1 ? 34 * bs : 34;
   const x = u.pos.x - w / 2;
-  const y = bs > 1 ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+  const y = standsTall(u) ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+  if (inPixels) {
+    pixelBar(ctx, inPixels, pixelRatio, u, u.pos.x, y, w);
+    return;
+  }
   const pct = Math.max(0, u.hp / u.maxHp);
   ctx.fillStyle = "rgba(0,0,0,0.6)";
   ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
@@ -205,9 +275,15 @@ const STATUS_ICON_GAP = 14;
 
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
   if (u.effects.length === 0) return;
-  const bs = bossScaleOf(u);
-  const iconY = bs > 1 ? spriteTopY(u) - 22 : u.pos.y - u.radius - 20;
+  const tall = standsTall(u);
+  const iconY = tall ? spriteTopY(u) - 22 : u.pos.y - u.radius - 20;
   const shown = u.effects.filter((e) => hasStatusIcon(e.type));
+  if (inPixels) {
+    // A bar's own line of room over the bar.
+    const bar = tall ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+    pixelAils(ctx, inPixels, shown.map((e) => e.type), u.pos.x, bar - 3 / pixelRatio);
+    return;
+  }
   // Centre the row on the unit rather than growing rightward off its shoulder.
   const startX = u.pos.x - ((shown.length - 1) * STATUS_ICON_GAP) / 2;
   shown.forEach((e, i) => {
@@ -243,12 +319,20 @@ const DIR_N = 4;
  * zone is down-field (PLAYER_ZONE is the high-y band) so its units look N, and
  * the enemy's look S. Defaulting everything to S made freshly placed units
  * stand with their backs to the fight.
+ *
+ * The dead keep looking the way they fell, wherever their killer walks to; and
+ * a sheep, which has no target, the way it looked before it was one.
  */
 function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
+  const kept = u.state === "dead" || isPolymorphed(u) || isSheep(u.uid) ? looking.get(u.uid) : undefined;
+  if (kept !== undefined) return kept;
   const t = u.targetUid ? posByUid.get(u.targetUid) : undefined;
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
 }
+
+/** The way each unit on the field was last drawn (index into `DIRS`). */
+const looking = new Map<string, number>();
 
 /**
  * Per-unit swing length, in ticks, learned by watching `attackCooldown`.
@@ -287,6 +371,9 @@ function pruneSwingTicks(live: Set<string>): void {
   for (const uid of lastPos.keys()) {
     if (!live.has(uid)) lastPos.delete(uid);
   }
+  for (const uid of looking.keys()) {
+    if (!live.has(uid)) looking.delete(uid);
+  }
 }
 
 /**
@@ -323,13 +410,13 @@ function isDisplacing(u: Unit): boolean {
 /**
  * How far through its current pixel animation a unit is, 0..1.
  *
- * Death is driven by `deathFade` so the clip finishes exactly as the unit
- * disappears; the last frame IS the corpse pose. An attack runs off the
+ * Death runs on real time (MotionFx), so the blow that ends a fight is seen
+ * through to the ground; the last frame IS the corpse pose. An attack runs off the
  * measured swing interval, so a hasted or Tempo-stacked unit's animation speeds
  * up exactly in step with how often it actually hits.
  */
-function animPhaseOf(u: Unit): number {
-  if (u.state === "dead") return Math.min(1, u.deathFade);
+function animPhaseOf(u: Unit, now: number): number {
+  if (u.state === "dead") return fallPhase(u, now);
   if (u.animState === "attacking" || u.animState === "casting") {
     const max = swingPeriodTicks(u);
     if (max <= 0) return 0;
@@ -355,7 +442,7 @@ function animPhaseOf(u: Unit): number {
  * Legendary aura for the Necromancer: violet soul-wisps curling up around
  * the sprite (round-2 user request — "he's supposed to be legendary").
  *
- * Presentation-only and defId-keyed, the corpseArt precedent: the sim never
+ * Presentation-only and defId-keyed: the sim never
  * reads any of this, timing runs on the wall clock, and per-uid phase keeps
  * two necromancers from pulsing in lockstep. Drawn in two passes from
  * drawUnit — most wisps behind the body, one faint one in front — so the
@@ -405,7 +492,7 @@ function auraDot(ctx: Ctx, x: number, y: number, r: number, color: string): void
 }
 
 /**
- * Legendary auras. Presentation-only and defId-keyed, the corpseArt precedent:
+ * Legendary auras. Presentation-only and defId-keyed:
  * the sim never reads any of this, timing runs on the wall clock, and per-uid
  * phase keeps two copies of a unit from pulsing in lockstep. Drawn in two
  * passes from drawUnit — most of the effect behind the body, one faint element
@@ -732,19 +819,21 @@ function drawTinted(
   ctx.restore();
 }
 
-function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
-  const polymorphed = u.effects.some((e) => e.type === "polymorph");
-  const pixel = !polymorphed && getSettings().pixelArt && hasPixelArt(u.defId);
+/** `pass`: this one is inside a way of the arena (engine/ArenaStage) — how dark
+ *  it is there, how faded; no health bar or status icons in there. */
+function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing | null): void {
+  const pixel = getSettings().pixelArt && hasPixelArt(artOf(u));
   // Called every frame even mid-freeze: it keeps learning the swing period.
-  const phase = animPhaseOf(u);
+  const phase = animPhaseOf(u, now);
   const mo = unitMotion(u, dir8, phase, pixel, now);
-  // A fallen body that has finished fading draws NOTHING — its corpse decal
-  // (ground pass) owns the spot. Without this, sprites that set globalAlpha
-  // internally (slime jelly, zombie rot, wisp glows) stomp the fade and linger.
+  // A fallen body that has finished fading draws NOTHING. Without this, sprites
+  // that set globalAlpha internally (slime jelly, zombie rot, wisp glows) stomp
+  // the fade and linger.
   if (mo.hidden) return;
   // A summon's entrance (engine/SummonFx): its rift, crate or sprout stands in
   // the unit's depth slot behind the body, and the body may not be out yet.
-  drawSummonBack(ctx, u, now);
+  if (!inPixels) drawSummonBack(ctx, u, now);
+  else if (isArriving(u.uid)) piece(ctx, around(null, u.pos.x, u.pos.y, 80, 100, 90), (c) => drawSummonBack(c, u, now, true));
   const sf = unitSummon(u, now, pixel);
   if (sf.hidden) return;
   ctx.save();
@@ -755,7 +844,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
     // Ghostly while vanished — faintly visible to the player, untargetable to foes.
     ctx.globalAlpha = 0.3;
   }
-  ctx.globalAlpha *= sf.alpha;
+  ctx.globalAlpha *= sf.alpha * (pass?.alpha ?? 1);
   // Knockback slides the whole body, shadow and aura included — and so does
   // an entrance's run-in, fling or slide.
   ctx.translate(mo.dx + sf.dx, mo.dy + sf.dy);
@@ -783,8 +872,15 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
   const bs = bossScaleOf(u);
   ctx.save();
   ctx.translate(0, -lift);
-  drawAura(ctx, u, false); // wisps behind the body
-  drawUnitBack(ctx, u, now); // stun stars on the far side of the head
+  const worn = wearsSpell(u, now);
+  const near = around(null, u.pos.x, u.pos.y, 40 * bs, 66 * bs, 38);
+  // Wisps behind the body, then stun stars on the far side of the head.
+  if (!inPixels || worn || AURA_BY_ID[u.defId]) {
+    piece(ctx, near, (c) => {
+      drawAura(c, u, false);
+      drawUnitBack(c, u, now);
+    });
+  }
   ctx.restore();
 
   // A hit-stop holds the procedural pose by holding its clock.
@@ -794,6 +890,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
     dir8: mo.dir8,
     animPhase: mo.animPhase,
     displacing: isDisplacing(u),
+    sheep: isSheep(u.uid),
     motion:
       sp.lift || sf.lift || sf.sx !== 1 || sf.sy !== 1
         ? {
@@ -808,6 +905,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
   // always read).
   const tints: SummonTint[] = [...sf.tints, ...sp.tints];
   if (mo.white > 0) tints.push({ color: "#ffffff", a: mo.white });
+  if (pass && pass.dark > 0) tints.push({ color: "#0b090d", a: pass.dark });
   if (tints.length > 0 && !stealthed) {
     drawTinted(
       ctx,
@@ -825,15 +923,22 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number): void {
 
   ctx.save();
   ctx.translate(0, -lift);
-  drawAura(ctx, u, true); // one faint wisp drifting in front
-  // The shield bubble (it replaced the flat ring) and the near stun stars.
-  drawUnitFront(ctx, u, now);
+  // One faint wisp drifting in front, the shield bubble (it replaced the flat
+  // ring) and the near stun stars.
+  if (!inPixels || worn || AURA_BY_ID[u.defId]) {
+    piece(ctx, near, (c) => {
+      drawAura(c, u, true);
+      drawUnitFront(c, u, now);
+    });
+  }
   ctx.restore();
+  const smoke = puffArea(u);
+  if (smoke) piece(ctx, smoke, (c) => drawPuff(c, u));
 
   ctx.restore();
 
   // Mid-entrance (still in the ground, still flying in) the bar waits.
-  if (u.state !== "dead" && sf.bars) {
+  if (u.state !== "dead" && sf.bars && !pass) {
     drawHealthBar(ctx, u);
     drawStatusIcons(ctx, u);
   }
@@ -857,6 +962,10 @@ function drawCampfireGround(
   t: number,
   doused: boolean
 ): void {
+  if (inPixels) {
+    pixelLogs(ctx, inPixels, x, y, t, doused);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
 
@@ -930,6 +1039,10 @@ function drawCampfireFlame(
   t: number,
   doused: boolean
 ): void {
+  if (inPixels) {
+    pixelFlame(ctx, inPixels, x, y, t, doused);
+    return;
+  }
   ctx.save();
   ctx.translate(x, y);
 
@@ -1030,6 +1143,12 @@ function drawFloorChestGround(ctx: Ctx, c: FloorChest, t: number): void {
  *  contact (local 60,96) lands on the world anchor (c.x, c.y). Ground clutter
  *  like the campfire's logs — drawn before the units, never y-sorted. */
 function drawFloorChestBody(ctx: Ctx, c: FloorChest): void {
+  if (inPixels) {
+    const pic = chestPicture(`${c.x}:${c.y}`, c.tier, c.opening ? c.t : 0, c.clock);
+    // Its strip is still on its way: nothing yet, rather than the old chest.
+    if (pic) inSpritePixels(ctx, inPixels, c.x, c.y, (g) => g.drawImage(pic, -CHEST_X, -CHEST_FOOT, CHEST_CELL, CHEST_CELL));
+    return;
+  }
   const s = CHEST_DRAW_W / VIEW_W;
   ctx.save();
   ctx.translate(c.x, c.y);
@@ -1142,11 +1261,20 @@ function drawVfx(ctx: Ctx, v: BattleSnapshot["vfx"][number]): void {
   ctx.restore();
 }
 
+const joined = (a: Area | null, b: Area | null): Area | null =>
+  a && b
+    ? { x0: Math.min(a.x0, b.x0), y0: Math.min(a.y0, b.y0), x1: Math.max(a.x1, b.x1), y1: Math.max(a.y1, b.y1) }
+    : a ?? b;
+
 /** Settings → Screen shake off. */
 const NO_SHAKE = { x: 0, y: 0 };
 
 function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number]): void {
   const t = 1 - ft.life / ft.maxLife;
+  if (inPixels) {
+    pixelNumber(ctx, inPixels, ft.value, ft.kind, ft.pos.x, ft.pos.y, t);
+    return;
+  }
   ctx.save();
   ctx.globalAlpha = 1 - t;
   ctx.font = "bold 14px 'Trebuchet MS', sans-serif";
@@ -1164,6 +1292,11 @@ function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number])
 
 /** Paint a full frame. */
 function drawTrap(ctx: Ctx, t: BattleSnapshot["traps"][number]): void {
+  if (inPixels) {
+    if (t.rider?.effectType === "burn") pixelVent(ctx, inPixels, t.x, t.y, performance.now() / 1000);
+    else pixelTrap(ctx, inPixels, t.x, t.y);
+    return;
+  }
   ctx.save();
   ctx.translate(t.x, t.y);
   // steel jaw ring
@@ -1198,7 +1331,29 @@ export interface RenderExtras {
   /** World-space reward chest(s) on the arena floor, y-sorted with the units.
    *  One during the continue-deeper reward beat; three in a treasure room. */
   chests?: FloorChest[] | null;
+  /** Pixel-sprite facings (index into `DIRS`) by uid, for units a walk
+   *  cinematic is directing. They win over `facingOf`, which looks at the
+   *  unit's battle target — a corpse, or nothing, once the fight is over. */
+  facings?: ReadonlyMap<string, number> | null;
+  /** The pixel arena this battle is fought in. Until its picture is in, the
+   *  field stays dark; if it will not load (or pixel sprites are off) the old
+   *  backdrop is drawn instead. */
+  stage?: ArenaStage | null;
+  /** Draws the monsters still on their way in. Needs `stage`. */
+  entrances?: EntranceFx | null;
+  /** How far the clock is into the next tick, 0..1 (0 while it is held). */
+  tickFrac?: number;
+  /** The way the band is leaving by. */
+  leaving?: GateDir | null;
+  /** Who is fading away, and how much of them still shows (0..1), by uid. */
+  fading?: ReadonlyMap<string, number> | null;
+  /** The player has a unit to place: show where it can go. */
+  placing?: boolean;
 }
+
+/** What lies on the ground, and what flies over everyone, in the pixel look. */
+const groundLayer = new PixelLayer();
+const overLayer = new PixelLayer();
 
 export function renderBattle(
   ctx: Ctx,
@@ -1211,23 +1366,53 @@ export function renderBattle(
   const bufH = ctx.canvas.height;
   const { scale, offsetX, offsetY } = fieldTransform(bufW, bufH);
   const now = performance.now() / 1000;
+  inPixels = getSettings().pixelArt ? spritePixel(scale) : 0;
+  pixelRatio = inPixels ? scale / inPixels : 1;
+  screenTop = -offsetY / scale;
 
   // Battle motion (engine/MotionFx): read this snapshot's hits, kills, turns
   // and arrivals before anything draws. Then the spell effects (engine/SpellFx):
   // heals landing, casts charging and going off, impacts, shields, stuns. Then
   // the summon entrances (engine/SummonFx): skeletons rising, imps through rifts.
-  observeMotion(snap, now);
+  const stage = getSettings().pixelArt ? extras?.stage ?? null : null;
+  const arena = stage && stage.prepare(bufW, bufH) ? stage : null;
+  const waiting = !!stage && !arena && !stage.failed;
+  observeMotion(snap, now, !!arena);
   observeSpells(snap, now);
-  observeSummons(snap, now);
+  observeSheep(snap, now);
+  observeSummons(snap, now, !!arena);
+
+  // Whoever is still coming in: worked out first, because an entrance opens
+  // ways and can shake the room.
+  const coming =
+    arena && extras?.entrances
+      ? extras.entrances.layers(snap.arrivals ?? [], now, extras.tickFrac ?? 0, Math.max(1, Math.round(scale)), (c, u, d, pass) =>
+          drawUnit(c, u, d, now, pass)
+        )
+      : null;
+  if (arena && extras?.leaving) arena.open(extras.leaving, now);
 
   // Screen shake on kills and crits shifts the whole frame. The background is
   // painted once unshifted first, so the strip the shake uncovers at the edge
   // shows arena rather than the last frame.
-  const shake = getSettings().screenShake ? shakeOffset(now) : NO_SHAKE;
-  const shaking = shake.x !== 0 || shake.y !== 0;
-  if (shaking) {
-    ctx.drawImage(getBackground(theme), 0, 0, FIELD_WIDTH, FIELD_HEIGHT, 0, 0, bufW, bufH);
+  const shake = getSettings().screenShake ? { ...shakeOffset(now) } : { ...NO_SHAKE };
+  if (arena && coming && getSettings().screenShake && !prefersReducedMotion()) {
+    shake.x += (coming.shake.x * arena.pixel) / scale;
+    shake.y += (coming.shake.y * arena.pixel) / scale;
   }
+  // A boss too tall for a short window: the view tilts up to him.
+  const tilt = arena && coming ? coming.tilt : 0;
+  shake.y += tilt / scale;
+  const shaking = shake.x !== 0 || shake.y !== 0;
+  const still = getSettings().graphics !== "high" || prefersReducedMotion();
+  const backdrop = () => {
+    if (arena) arena.drawRoom(ctx, now, still);
+    else if (waiting) {
+      ctx.fillStyle = "#0b090d";
+      ctx.fillRect(0, 0, bufW, bufH);
+    } else ctx.drawImage(getBackground(theme), 0, 0, FIELD_WIDTH, FIELD_HEIGHT, 0, 0, bufW, bufH);
+  };
+  if (shaking) backdrop();
   ctx.save();
   if (shaking) ctx.translate(shake.x * scale, shake.y * scale);
 
@@ -1235,8 +1420,10 @@ export function renderBattle(
   // so the arena reaches the screen edges with no black letterbox bars. The
   // buffer is sized to the display box's aspect (BattleScreen), and the
   // background art is abstract, so stretching it to fill is imperceptible. ---
-  ctx.drawImage(getBackground(theme), 0, 0, FIELD_WIDTH, FIELD_HEIGHT, 0, 0, bufW, bufH);
-  drawZones(ctx, theme, bufW, scale, offsetY);
+  backdrop();
+  if (arena && tilt > 0) arena.drawLoft(ctx, tilt);
+  if (!stage || stage.failed) drawZones(ctx, theme, bufW, scale, offsetY);
+  else if (arena && extras?.placing) drawPlacing(ctx, scale, offsetX, offsetY);
 
   // Ambient theme animation (candle/torch flames, embers, fireflies, glyphs).
   // These belong to the BACKDROP — each animated flame sits on a static base
@@ -1246,7 +1433,7 @@ export function renderBattle(
   // otherwise the flame drifts off its candle when the arena widens. Kept in
   // the original order (over the zone tints, under the units) so the blend is
   // byte-identical to before once the buffer is 480×720.
-  if (getSettings().graphics === "high") {
+  if (getSettings().graphics === "high" && (!stage || stage.failed)) {
     ctx.save();
     ctx.scale(bufW / FIELD_WIDTH, bufH / FIELD_HEIGHT);
     theme.accents?.(ctx, performance.now() / 1000);
@@ -1260,38 +1447,11 @@ export function renderBattle(
   ctx.translate(offsetX, offsetY);
   ctx.scale(scale, scale);
 
+  // The holes, puddles and rubble the monsters' entrances leave on the floor.
+  if (coming) for (const draw of coming.ground) draw(ctx);
+
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
-
-  // Corpse decals: every dead unit leaves thematic remains where it fell
-  // (bone pile, slime pool, ash…). Drawn with the ground clutter, UNDER the
-  // living, and crossfaded IN as the fallen body fades out (MotionFx keeps the
-  // body down a moment first). Dead units persist in the snapshot all match,
-  // so this is pure presentation — no sim state, no determinism impact. Kind
-  // lookup + art in assets/corpseArt.
-  for (const u of snap.units) {
-    if (u.state !== "dead") continue;
-    const cm = corpseMotion(u, now);
-    if (cm.alpha <= 0) continue;
-    const def = getUnitDef(u.defId);
-    ctx.save();
-    // Anchor near the sprite's foot line so the remains sit where it stood
-    // (or where the killing blow knocked it).
-    ctx.translate(u.pos.x + cm.dx, u.pos.y + 18 + cm.dy);
-    ctx.globalAlpha = cm.alpha;
-    drawCorpse(ctx, CORPSE_KIND_BY_ID[u.defId] ?? "generic", {
-      color: def.color,
-      accent: def.accent,
-      size:
-        Math.max(14, u.radius * 1.1) *
-        (def.battleScale ?? 1) *
-        (CORPSE_SIZE_BY_ID[u.defId] ?? 1),
-      seed: u.uid,
-      t: now,
-      fade: u.deathFade,
-    });
-    ctx.restore();
-  }
 
   // The outro campfire's glow + logs are ground clutter — draw them with the
   // decals, UNDER every unit, so a hero walking across the fire steps over the
@@ -1306,7 +1466,8 @@ export function renderBattle(
   // step over it instead of vanishing behind it.
   const chests = extras?.chests;
   if (chests) {
-    for (const c of chests) drawFloorChestGround(ctx, c, now);
+    // (The pixel chest carries its own light.)
+    if (!inPixels) for (const c of chests) drawFloorChestGround(ctx, c, now);
     // Still y-sorted among THEMSELVES, so a treasure room's hoard keeps its
     // depth if the spread ever tightens enough for them to overlap.
     for (const c of [...chests].sort((a, b) => a.y - b.y)) {
@@ -1320,20 +1481,74 @@ export function renderBattle(
   // One lookup table per frame so each unit can find what it is facing without
   // rescanning the roster (and without the sim having to store a direction).
   const posByUid = new Map(snap.units.map((u) => [u.uid, u.pos]));
-  pruneSwingTicks(new Set(posByUid.keys()));
+  const onField = new Set(posByUid.keys());
+  pruneSwingTicks(onField);
 
   // Landing and toppling dust lies on the ground, under every body.
   const particles = motionParticles(now);
-  for (const d of particles.dusts) drawDust(ctx, d.x, d.y, d.p);
-  // So do rune circles, scorch marks, frost, cracks and the shadows of shots.
-  drawSpellGround(ctx, snap, now);
-  // And the summon entrances' marks: graves, rift glow, skids, puddles, petals.
-  drawSummonGround(ctx, now);
+  const drawGround = (c: Ctx) => {
+    for (const d of particles.dusts) drawDust(c, d.x, d.y, d.p);
+    // So do rune circles, scorch marks, frost, cracks and the shadows of shots.
+    drawSpellGround(c, snap, now);
+    // And the summon entrances' marks: graves, rift glow, skids, puddles, petals.
+    drawSummonGround(c, now, inPixels > 0);
+  };
+  const busy = inPixels ? joined(spellArea(snap), summonArea()) : null;
+  if (inPixels) {
+    let area = busy;
+    for (const d of particles.dusts) area = around(area, d.x, d.y, 50, 10, 44);
+    groundLayer.draw(ctx, inPixels, area, now, drawGround);
+  } else drawGround(ctx);
 
-  const drawList: { y: number; draw: () => void }[] = snap.units.map((u) => ({
-    y: u.pos.y,
-    draw: () => drawUnit(ctx, u, facingOf(u, posByUid), now),
-  }));
+  const drawList: { y: number; draw: () => void }[] = [];
+  // Whoever is inside the far way, or among trees — coming in, or the band on its
+  // way out — is drawn before what stands in front of that way. The doors at the
+  // sides stand in the room, so they are sorted in like anybody else.
+  const inWay: { y: number; way: GateDir; draw: () => void }[] = [];
+  const apart = (way: GateDir) => way === "n" || !!arena?.grown(way);
+  const leaving = extras?.leaving ?? null;
+  for (const u of snap.units) {
+    const going = arena && leaving && u.team === "player" && u.state !== "dead";
+    const pass = going ? arena.passing(leaving, u.pos) : null;
+    // No health bars from the moment they set off, nor on whoever fades away.
+    const fade = extras?.fading?.get(u.uid);
+    const how = pass ?? (going || fade !== undefined ? { dir: leaving ?? "n", dark: 0, alpha: fade ?? 1 } : null);
+    const look = extras?.facings?.get(u.uid) ?? facingOf(u, posByUid);
+    looking.set(u.uid, look);
+    const draw = () => drawUnit(ctx, u, look, now, how);
+    if (pass) arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
+    if (pass && apart(pass.dir)) inWay.push({ y: u.pos.y, way: pass.dir, draw });
+    else drawList.push({ y: u.pos.y, draw });
+  }
+  for (const b of coming?.bodies ?? []) {
+    const draw = () => b.draw(ctx);
+    if (b.way && apart(b.way)) inWay.push({ y: b.y, way: b.way, draw });
+    else drawList.push({ y: b.y, draw });
+  }
+  // The picture's own pieces are measured in screen pixels.
+  const between = (draw: () => void) => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
+    draw();
+    ctx.restore();
+  };
+  for (const door of arena?.doors() ?? []) {
+    drawList.push({ y: door.y, draw: () => between(() => door.draw(ctx)) });
+  }
+  if (arena && inWay.length > 0) {
+    inWay.sort((a, b) => a.y - b.y);
+    for (const way of ["n", "w", "e"] as const) {
+      const here = inWay.filter((q) => q.way === way);
+      if (here.length === 0) continue;
+      const trees = arena.grown(way);
+      here.forEach((q, i) => {
+        q.draw();
+        // Each walks between the trees: those nearer than he is cover him.
+        if (trees) between(() => arena.drawTrees(ctx, way, q.y, here[i + 1]?.y ?? Infinity));
+      });
+      if (!trees) between(() => arena.drawCover(ctx, way));
+    }
+  }
   if (camp) {
     drawList.push({
       y: camp.y,
@@ -1342,26 +1557,46 @@ export function renderBattle(
   }
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
-
-  // Hit sparks burst in front of the bodies.
-  for (const s of particles.sparks) drawSpark(ctx, s.x, s.y, s.p);
-  // Heal light, casting energy, impact embers and shards, slam dust.
-  drawSpellOverlay(ctx, now);
-  // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
-  drawSummonOverlay(ctx, now);
-
-  // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
-  // for its sound).
-  for (const v of snap.vfx) if (!v.look) drawVfx(ctx, v);
-  for (const p of snap.projectiles) {
-    if (!drawSpellProjectile(ctx, p, now)) drawProjectile(ctx, p);
+  if (arena) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
+    arena.drawLeaves(ctx, now);
+    ctx.restore();
   }
+
+  const drawOver = (c: Ctx) => {
+    // Hit sparks burst in front of the bodies.
+    for (const s of particles.sparks) drawSpark(c, s.x, s.y, s.p);
+    // Heal light, casting energy, impact embers and shards, slam dust.
+    drawSpellOverlay(c, now);
+    // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
+    drawSummonOverlay(c, now, inPixels > 0);
+
+    // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
+    // for its sound).
+    for (const v of snap.vfx) if (!v.look) drawVfx(c, v);
+    for (const p of snap.projectiles) {
+      if (!drawSpellProjectile(c, p, now)) drawProjectile(c, p);
+    }
+  };
+  if (inPixels) {
+    let area = busy;
+    for (const s of particles.sparks) area = around(area, s.x, s.y, 22, 22, 22);
+    for (const v of snap.vfx) {
+      if (v.look) continue;
+      area = around(area, v.pos.x, v.pos.y, 40, 40, 40);
+      if (v.to) area = around(area, v.to.x, v.to.y, 20, 20, 20);
+    }
+    overLayer.draw(ctx, inPixels, area, now, drawOver);
+  } else drawOver(ctx);
   if (getSettings().damageNumbers) {
     for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
   }
 
   ctx.restore(); // world layer
   ctx.restore(); // screen shake
+  // A new room comes up out of the dark, and the one behind sinks back into it.
+  if (arena) arena.drawFade(ctx, now);
 }
 
 /** A hit spark: a white core and eight rays flying outward, `p` 0..1. */

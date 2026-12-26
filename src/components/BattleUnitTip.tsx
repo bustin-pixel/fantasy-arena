@@ -3,7 +3,7 @@ import { RARITIES } from "@/data/rarities";
 import { FIELD_HEIGHT, fieldTransform } from "@/utils/constants";
 import { clamp } from "@/utils/math";
 
-const EFFECT_LABELS: Record<string, string> = {
+export const EFFECT_LABELS: Record<string, string> = {
   burn: "Burning",
   slow: "Slowed",
   stun: "Stunned",

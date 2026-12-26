@@ -793,12 +793,13 @@ for _n in ("r", "l"):
     part(f"foot_{_n}", _boot, "boot", group=f"foot_{_n}")
 
 # ---- the daggers (origin = the grip, +Z up the blade, the cutting edge towards -Y, the flats towards -X and +X)
-BL0 = 0.040                                   # where the blade starts above the fist's centre
+BL_UP = 0.040                                 # where the blade starts above the fist's centre (a dagger's own: `up`)
 TIP = {}
 
 
 def dagger_parts(side, d):
     L, w, cv = d["len"], d["w"], d["curve"]
+    BL0 = d.get("up", BL_UP)                  # a dagger may stand further out of the fist, so that its guard shows clear of the hand
     ts = [0.0, 0.25, 0.5, 0.72, 0.88]
     yc = lambda t: cv * t ** 2
     hw = lambda t: w * (1.0 - 0.86 * t ** 3.2)
@@ -812,7 +813,8 @@ def dagger_parts(side, d):
     part(f"grip_{side}", tube([(-d["grip"], 0.015, 0.016), (BL0 - 0.008, 0.015, 0.016)], seg=8, sub=1), "wrap", group=g, m=g)
     part(f"pommel_{side}", superellipsoid(d["pommel"] * 2, d["pommel"] * 2, d["pommel"] * 2, U=8, V=6, c=(0.0, 0.0, -d["grip"] - 0.010)),
          "metal", group=g, m=g)
-    part(f"guard_{side}", superellipsoid(0.038, d["guard"], 0.034, 0.6, 0.6, U=10, V=6, c=(0.0, 0.004, BL0 - 0.004)), "metal", group=g, m=g)
+    part(f"guard_{side}", superellipsoid(0.038, d["guard"], d.get("guard_h", 0.034), 0.6, 0.6, U=10, V=6, c=(0.0, 0.004, BL0 - 0.004)),
+         d.get("guard_reg", "metal"), group=g, m=g)
     part(f"bedge_{side}", plate(poly, 0.016, ctr), "edge", group=g, smooth=False, m=g)
     part(f"blade_{side}", plate(spine, 0.030, (yc(0.4) + 0.3 * w, BL0 + L * 0.4)), "blade", group=g, smooth=False, m=g)
     TIP[side] = np.array([0.0, yc(1.0), BL0 + L - 0.008])
@@ -942,19 +944,21 @@ def edge_for(A, cam, toward):
 # Per view: (grip, blade direction, show). `show` = how far the wrist turns the flat to the camera (0 = the
 # natural hold, the edge forward and down; 1 = square on). A dagger turns freely in the fist, so the flat is
 # shown where he could show it; where the blade points along the line of sight it stays thin, truly.
+# Each blade stands at a good angle to its forearm ON THE PICTURE (40 degrees and more; 30 walking): one that runs straight
+# on from the arm looks as if it grew out of the fist. scratch/grip/want.sh works them out.
 def _c(G, A, show=0.7):
     return (np.array(G, dtype=float), unitv(A), show)
 
 
 CARRY = {
-    0:   dict(R=_c((-0.140, -0.176, 0.468), (-0.16, -0.26, -0.95)), L=_c((0.150, -0.162, 0.452), (0.20, -0.20, -0.96))),
-    45:  dict(R=_c((-0.148, -0.172, 0.466), (-0.20, -0.26, -0.94)), L=_c((0.142, -0.176, 0.458), (0.24, -0.30, -0.92))),
-    90:  dict(R=_c((-0.150, -0.150, 0.462), (-0.05, -0.45, -0.89), 0.5), L=_c((0.130, -0.185, 0.480), (0.05, -0.55, -0.83), 0.5), c_open=38.0),
-    135: dict(R=_c((-0.290, -0.110, 0.440), (-0.30, -0.20, -0.93)), L=_c((0.280, -0.150, 0.450), (0.34, -0.30, -0.89)), c_open=26.0),
-    180: dict(R=_c((-0.292, -0.090, 0.436), (-0.30, -0.10, -0.95)), L=_c((0.292, -0.090, 0.436), (0.30, -0.10, -0.95)), c_open=26.0),
-    225: dict(R=_c((-0.280, -0.150, 0.450), (-0.34, -0.30, -0.89)), L=_c((0.290, -0.110, 0.440), (0.30, -0.20, -0.93)), c_open=26.0),
-    270: dict(R=_c((-0.130, -0.185, 0.480), (-0.05, -0.55, -0.83), 0.5), L=_c((0.150, -0.150, 0.462), (0.05, -0.45, -0.89), 0.5), c_open=38.0),
-    315: dict(R=_c((-0.142, -0.176, 0.458), (-0.24, -0.30, -0.92)), L=_c((0.148, -0.172, 0.466), (0.20, -0.26, -0.94))),
+    0:   dict(R=_c((-0.150, -0.165, 0.466), (-0.57, -0.61, -0.55)), L=_c((0.156, -0.155, 0.454), (0.57, -0.61, -0.55))),
+    45:  dict(R=_c((-0.148, -0.172, 0.466), (-0.55, -0.38, -0.74)), L=_c((0.150, -0.176, 0.456), (0.48, -0.86, -0.16))),
+    90:  dict(R=_c((-0.150, -0.150, 0.462), (-0.66, -0.17, -0.74), 0.5), L=_c((0.130, -0.185, 0.480), (0.02, -0.97, 0.23), 0.5), c_open=38.0),
+    135: dict(R=_c((-0.290, -0.110, 0.440), (-0.66, -0.75, 0.01)), L=_c((0.250, -0.130, 0.450), (-0.51, 0.03, -0.86)), c_open=26.0),
+    180: dict(R=_c((-0.292, -0.090, 0.436), (-0.99, -0.05, -0.11)), L=_c((0.292, -0.090, 0.436), (0.99, -0.05, -0.11)), c_open=26.0),
+    225: dict(R=_c((-0.250, -0.130, 0.450), (0.51, 0.03, -0.86)), L=_c((0.290, -0.110, 0.440), (0.66, -0.75, 0.01)), c_open=26.0),
+    270: dict(R=_c((-0.130, -0.185, 0.480), (-0.02, -0.97, 0.23), 0.5), L=_c((0.150, -0.150, 0.462), (0.66, -0.17, -0.74), 0.5), c_open=38.0),
+    315: dict(R=_c((-0.150, -0.176, 0.456), (-0.48, -0.86, -0.16)), L=_c((0.148, -0.172, 0.466), (0.55, -0.38, -0.74))),
 }
 for _deg, _cv in V["carry"].items():
     CARRY[_deg] = dict(CARRY[_deg], **{k_: (_c(*v_) if k_ in ("R", "L") else v_) for k_, v_ in _cv.items()})

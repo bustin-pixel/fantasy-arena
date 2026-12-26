@@ -1,0 +1,5 @@
+// node same.cjs <picture> : what the four flame phases change, as boxes. Anything bigger than a flame is a mistake (no flickering walls).
+const K = require("../chests/sheet.cjs"), D = require("path").join(__dirname, "out/"), n = process.argv[2], p = [0, 1, 2, 3].map(i => K.decode(D + n + (i ? "_" + i : "") + ".png")), { w, h } = p[0], ch = new Uint8Array(w * h);
+for (let i = 0; i < w * h; i++) for (let q = 1; q < 4; q++) for (let c = 0; c < 3; c++) if (p[q].data[i * 4 + c] !== p[0].data[i * 4 + c]) ch[i] = 1;
+const boxes = []; for (let s = 0; s < w * h; s++) if (ch[s] === 1) { const st = [s]; ch[s] = 2; let [a, b, c, d, N] = [w, h, 0, 0, 0]; while (st.length) { const i = st.pop(), x = i % w, y = i / w | 0; N++; a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x); d = Math.max(d, y); for (let dy = -2; dy < 3; dy++) for (let dx = -2; dx < 3; dx++) { const X = x + dx, Y = y + dy, j = Y * w + X; if (X >= 0 && Y >= 0 && X < w && Y < h && ch[j] === 1) { ch[j] = 2; st.push(j); } } } boxes.push(`${c - a + 1}x${d - b + 1}@${a},${b}`); }
+console.log(n, boxes.length, "spots:", boxes.join("  "));

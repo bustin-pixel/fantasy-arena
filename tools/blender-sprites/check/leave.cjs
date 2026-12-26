@@ -1,0 +1,7 @@
+// the band leaving by a side way in several rooms at once, one row a room: ROOMS="depths:depths;bonefields:bonefields4" (dungeon:room) LEAVE=e W H TIMES OUT SC, crop X="300,230,190,210" in field units
+const {execFileSync}=require("child_process");module.exports=async a=>{const E=process.env,rooms=(E.ROOMS||"depths:depths").split(";").map(r=>r.split(":")),ent=require("./ent.cjs"),L=E.LEAVE||"e",rows=[];
+const T=(E.TIMES||"900,1200,1500,1800,2100,2400,2700");Object.assign(E,{LEAVE:L,W:E.W||"786",H:E.H||"1180",DT:"300",DUR:String(Math.max(...T.split(",").map(Number))),K:E.X||(L==="w"?"-10,230,190,210":"300,230,190,210"),TIMES:T,COLS:String(T.split(",").length),SHEET:"1"});
+for(const [dun,room] of rooms){E.DUN=dun;E.ROOM=room;E.OUT="lv_"+room+"_"+L;const r=await ent(a);rows.push([E.OUT,r.w*T.split(",").length,r.h])}
+// all rows on one sheet
+const fs=require("fs"),path=require("path"),im=rows.map(([n])=>"data:image/png;base64,"+fs.readFileSync(path.join(__dirname,"shots",n+".png")).toString("base64")),s=+(E.SMALL||1);
+await a.size(Math.round(rows[0][1]*s),Math.round(rows.reduce((q,r)=>q+r[2]*s,0)),1,false);await a.js(`document.body.innerHTML='';document.body.style.cssText='margin:0;background:#000;overflow:hidden';for(const [s,w,h] of ${JSON.stringify(im.map((x,i)=>[x,rows[i][1]*s,rows[i][2]*s]))}){const m=new Image();m.src=s;m.style.cssText='display:block;width:'+w+'px;height:'+h+'px';document.body.append(m)}`);await a.sleep(400);await a.shot(E.SHEETNAME||"leave");return rows.map(r=>r[0]).join(" ")};

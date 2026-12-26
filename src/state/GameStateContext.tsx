@@ -25,12 +25,15 @@ import {
 import { isAvatarUnlocked } from "@/meta/avatars";
 import { earnedTitleIds } from "@/meta/bestiaryRewards";
 import { UNLOCK_PRICES } from "@/meta/economy";
-import { canEquip, combineFold, giveItem } from "@/meta/inventory";
+import { canEquip, giveItem } from "@/meta/inventory";
 import {
   commissionFold,
   commissionManyFold,
+  buyStarmetalFold,
   forgeAllFold,
+  forgeFold,
   salvageFold,
+  type ForgeOutcome,
 } from "@/meta/blacksmith";
 import {
   applyShopPurchase,
@@ -102,6 +105,7 @@ export interface DevCheats {
   unlockAllUnits: () => void;
   addGold: (amount: number) => void;
   addShards: (amount: number) => void;
+  addStarmetal: (amount: number) => void;
   /** Mark every dungeon fully cleared (unlocks themed dungeons + Endless). */
   unlockAllDungeons: () => void;
   /** Mark every unit/monster defeated in the Compendium (full bestiary pages). */
@@ -143,10 +147,12 @@ interface GameStateValue {
   /** The Armoury bag: give `key` to an owned unit — a free copy, or MOVE it
    *  off its wearer when every copy is worn (meta/inventory.giveItem). */
   giveItemTo: (defId: string, key: ItemKey) => void;
-  /** Merge two copies of `key` into the next star/quality, paying the
-   *  gold/shard fee. No-op when blocked (copies/fee/cap) — the Forge disables
-   *  the button with the reason, this is belt-and-braces. */
-  combineItems: (key: ItemKey) => void;
+  /** Forge two copies of `key` into the next star/quality, paying the
+   *  gold/shard fee; `outcome` was rolled by the caller (rollForge), and
+   *  `starmetal` spends a lump to be sure of it. No-op when blocked
+   *  (copies/fee/cap) — the Forge disables the button with the reason, this is
+   *  belt-and-braces. */
+  forgeItems: (key: ItemKey, outcome: ForgeOutcome, starmetal?: boolean) => void;
   /** Melt one FREE (unequipped) copy of `key` into gold. No-op when blocked
    *  (invalid/none/equipped) — meta/blacksmith.salvageFold. */
   salvageItem: (key: ItemKey) => void;
@@ -158,7 +164,9 @@ interface GameStateValue {
   commissionItems: (lineId: string, qty: number) => void;
   /** Chain every GOLD-only merge to fixpoint (shards never auto-spent). The
    *  Forge previews via planForgeAll first — meta/blacksmith.forgeAllFold. */
-  forgeAll: () => void;
+  forgeAll: (outcomes: readonly ForgeOutcome[]) => void;
+  /** Buy one lump of Starmetal for STARMETAL_PRICE shards. No-op when short. */
+  buyStarmetal: () => void;
   /** Roll the shop's day forward (clears the Home FAB's "new stock" dot).
    *  Callers pass dayIndexLocal() — the impure edge stays outside the fold. */
   visitShop: (todayIdx: number) => void;
@@ -333,9 +341,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       return { ...s, loadouts };
     });
 
-  const combineItems = (key: ItemKey) =>
+  const forgeItems = (key: ItemKey, outcome: ForgeOutcome, starmetal = false) =>
     setSave((s) => {
-      const folded = combineFold(s, key);
+      const folded = forgeFold(s, key, outcome, starmetal);
       if (folded === (s as typeof folded)) return s;
       return {
         ...s,
@@ -343,6 +351,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         loadouts: folded.loadouts,
         gold: folded.gold,
         soulShards: folded.soulShards,
+        starmetal: folded.starmetal ?? s.starmetal,
         // The guides' free first forge is spent by this merge.
         guides:
           s.guides.forgeGift === key
@@ -350,15 +359,16 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
             : s.guides,
       };
     });
+  const buyStarmetal = () => setSave((s) => buyStarmetalFold(s));
 
   // ---- blacksmith — folds live in meta/blacksmith (pure, StrictMode-safe,
-  // no RNG anywhere); these wrappers only bind them to setSave. -------------
+  // luck is rolled by the screen and passed in); these wrappers only bind them.
   const salvageItem = (key: ItemKey) => setSave((s) => salvageFold(s, key));
   const commissionItem = (lineId: string) =>
     setSave((s) => commissionFold(s, lineId));
   const commissionItems = (lineId: string, qty: number) =>
     setSave((s) => commissionManyFold(s, lineId, qty));
-  const forgeAll = () => setSave((s) => forgeAllFold(s));
+  const forgeAll = (outcomes: readonly ForgeOutcome[]) => setSave((s) => forgeAllFold(s, outcomes));
 
   // ---- shop — the folds live in meta/shop (pure, StrictMode-safe); these
   // wrappers only bind them to setSave. ------------------------------------
@@ -483,6 +493,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           setSave((s) => ({ ...s, gold: Math.max(0, s.gold + amount) })),
         addShards: (amount) =>
           setSave((s) => ({ ...s, soulShards: Math.max(0, s.soulShards + amount) })),
+        addStarmetal: (amount) =>
+          setSave((s) => ({ ...s, starmetal: Math.max(0, s.starmetal + amount) })),
         unlockAllDungeons: () =>
           setSave((s) => {
             const dungeons = { ...s.dungeons };
@@ -538,7 +550,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         equipItem,
         unequipItem,
         giveItemTo,
-        combineItems,
+        forgeItems,
+        buyStarmetal,
         salvageItem,
         commissionItem,
         commissionItems,

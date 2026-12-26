@@ -100,6 +100,9 @@ interface LoadedUnit {
   ax: number;
   ay: number;
   authoredScale: number;
+  /** Rows from the ground to the top of the head in each view, for boss-size
+   *  art; empty for everybody of ordinary size. */
+  tall: Partial<Record<Dir8, number>>;
   still: Partial<Record<Dir8, HTMLImageElement>>;
   idle: Partial<Record<Dir8, Strip>>;
   walk: Partial<Record<Dir8, Strip>>;
@@ -119,6 +122,10 @@ let manifest: Record<string, UnitManifest> | null = null;
 let manifestState: "idle" | "loading" | "done" | "failed" = "idle";
 const loaded = new Map<string, LoadedUnit | null>();
 const started = new Set<string>();
+/** Asked for before the manifest was here; begun the moment it is. */
+const early = new Set<string>();
+/** Asked for in a way only the whole set could answer, and not here yet. */
+const missed = new Set<string>();
 
 /**
  * Map a direction vector to one of the 8 facings.
@@ -171,8 +178,8 @@ export function nearestFacingWithArt(
   return best;
 }
 
-/** Kick off manifest + asset loading. Safe to call every frame. */
-function ensureLoaded(defId: string): LoadedUnit | null {
+/** True once the manifest is here; asking for it starts it loading. */
+function haveManifest(): boolean {
   if (manifestState === "idle") {
     manifestState = "loading";
     // ⚠ `no-cache` REVALIDATES (it does not skip the cache). The sprite
@@ -184,6 +191,14 @@ function ensureLoaded(defId: string): LoadedUnit | null {
       .then((m) => {
         manifest = m;
         manifestState = "done";
+        // ⚠ Whoever asked before now was turned away, and a canvas that is
+        // painted once does not ask twice: the Collection used to stand empty
+        // until it was opened.
+        stancesWanted.forEach(askStance);
+        stancesWanted.clear();
+        early.forEach(ensureLoaded);
+        early.clear();
+        goOn();
       })
       .catch(() => {
         // No manifest = no pixel art anywhere. The whole roster stays
@@ -191,7 +206,15 @@ function ensureLoaded(defId: string): LoadedUnit | null {
         manifestState = "failed";
       });
   }
-  if (manifestState !== "done" || !manifest) return null;
+  return manifestState === "done" && !!manifest;
+}
+
+/** Kick off manifest + asset loading. Safe to call every frame. */
+function ensureLoaded(defId: string): LoadedUnit | null {
+  if (!haveManifest() || !manifest) {
+    early.add(defId);
+    return null;
+  }
 
   const cached = loaded.get(defId);
   if (cached !== undefined) return cached;
@@ -206,6 +229,140 @@ function ensureLoaded(defId: string): LoadedUnit | null {
   return null;
 }
 
+// ---------------------------------------------------------------------------
+// How a unit stands in the menus: facing us, breathing. That is ONE picture of
+// its fifty, so it is fetched by itself and first, and a page full of units is
+// ready at once. The other pictures follow by themselves, a few units at a
+// time, so that a battle finds them here.
+// ---------------------------------------------------------------------------
+const stances = new Map<string, LoadedUnit>();
+const stancesAsked = new Set<string>();
+const stancesWanted = new Set<string>();
+/** The very pictures, for loadUnit to use again. */
+const stancePictures = new Map<string, Promise<HTMLImageElement>>();
+let stancesDue = 0;
+/** Whose other pictures are still to come, in order. */
+let queue: string[] = [];
+let busy = 0;
+const AT_ONCE = 2;
+/** Goes up when everything is forgotten: what was on its way then is not counted. */
+let era = 0;
+
+function goOn(): void {
+  // After every stance, or they would have to share the line.
+  while (manifest && stancesDue === 0 && busy < AT_ONCE && queue.length > 0) {
+    const id = queue.shift()!;
+    if (loaded.has(id) || started.has(id) || !manifest[id]) continue;
+    started.add(id);
+    busy++;
+    const mine = era;
+    void loadUnit(id, manifest[id]).then(() => {
+      if (mine !== era) return;
+      busy--;
+      goOn();
+    });
+  }
+}
+
+const geometry = (m: UnitManifest): LoadedUnit => ({
+  cell: m.cell ?? CELL,
+  ax: m.anchor?.[0] ?? ANCHOR_X,
+  ay: m.anchor?.[1] ?? ANCHOR_Y,
+  authoredScale: m.authoredScale ?? 1,
+  tall: {},
+  still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
+  attack_alts: (m.attack_alts ?? []).map(() => ({})),
+  corpse: {},
+});
+
+function askStance(defId: string): void {
+  if (stancesAsked.has(defId)) return;
+  if (!haveManifest() || !manifest) {
+    stancesWanted.add(defId);
+    return;
+  }
+  stancesAsked.add(defId);
+  const m = manifest[defId];
+  if (!m || loaded.has(defId)) return;
+  const di = nearestFacingWithArt(m.idle ?? {}, 0);
+  const ds = nearestFacingWithArt(m.still, 0);
+  const strip = di ? m.idle![di] : undefined;
+  const file = strip?.file ?? (ds ? m.still[ds] : undefined);
+  if (!file) return;
+  const src = ROOT + file + (m.version ? `?v=${m.version}` : "");
+  const picture = loadImage(src);
+  stancePictures.set(src, picture);
+  stancesDue++;
+  const mine = era;
+  picture
+    .then(
+      (img) => {
+        if (mine !== era) return;
+        const out = geometry(m);
+        if (di && strip) out.idle[di] = { img, frames: strip.frames };
+        else if (ds) out.still[ds] = img;
+        stances.set(defId, out);
+      },
+      // It is tried again with the rest of the unit.
+      () => stancePictures.delete(src)
+    )
+    .finally(() => {
+      if (mine !== era) return;
+      stancesDue--;
+      notifyLoad();
+      goOn();
+    });
+}
+
+/** Have these stand ready before any page shows them. */
+export function preloadStances(ids: readonly string[]): void {
+  ids.forEach(askStance);
+}
+
+/** These are off to battle next: the rest of their pictures come first. */
+export function fetchFirst(ids: readonly string[]): void {
+  queue = [...ids, ...queue.filter((id) => !ids.includes(id))];
+  goOn();
+}
+
+/** `defId` as it stands in the menus, `phase` through its breath. Null until
+ *  that one picture is here. */
+export function getStance(defId: string, phase: number): PixelFrame | null {
+  const all = loaded.get(defId);
+  if (all) return getPixelFrame(defId, 0, "idle", phase);
+  askStance(defId);
+  if (all === undefined && !started.has(defId) && !queue.includes(defId)) {
+    queue.push(defId);
+    goOn();
+  }
+  const unit = stances.get(defId);
+  return unit ? standing(unit, 0, phase) : null;
+}
+
+/** How many of them are on their way (boot/drawn waits for them). */
+export const stancesComing = (): number => (manifestState === "failed" ? 0 : stancesDue + stancesWanted.size);
+
+/** True once `getStance` has something to show. */
+export const hasStance = (defId: string): boolean => !!loaded.get(defId) || stances.has(defId);
+
+/** The health bar's usual place clears anybody up to this tall (the Orc is 62). */
+const NORMAL_TALL = 64;
+/** Not that tall, but on a big screen, where the art is drawn larger, the usual bar
+ *  would cross their head, or what is over it: a halo, the tips of a crown. */
+const REACHES_UP = new Set(["eclipse_herald", "ancient_automaton", "shadow_wraith", "penitent", "den_bruiser", "silencer"]);
+
+/** The first row of a picture with anything on it. */
+function firstRow(img: HTMLImageElement): number {
+  const cv = document.createElement("canvas");
+  cv.width = img.naturalWidth;
+  cv.height = img.naturalHeight;
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  c.drawImage(img, 0, 0);
+  const px = c.getImageData(0, 0, cv.width, cv.height).data;
+  for (let i = 3; i < px.length; i += 4) if (px[i] > 60) return Math.floor(i / 4 / cv.width);
+  return cv.height;
+}
+
 async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
   try {
     // ⚠ Cache key. The PNG filenames never change between exports, so without
@@ -214,16 +371,10 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
     // that combination read the old 512x64 strips at 80px offsets: garbage
     // frames, some of them completely blank. Hit during verification, and it
     // would have shipped silently.
+    // (build/artList.ts writes the same stamp: the first loading must fetch these
+    // very addresses.)
     const v = m.version ? `?v=${m.version}` : "";
-    const out: LoadedUnit = {
-      cell: m.cell ?? CELL,
-      ax: m.anchor?.[0] ?? ANCHOR_X,
-      ay: m.anchor?.[1] ?? ANCHOR_Y,
-      authoredScale: m.authoredScale ?? 1,
-      still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
-      attack_alts: (m.attack_alts ?? []).map(() => ({})),
-      corpse: {},
-    };
+    const out = geometry(m);
     const jobs: Promise<void>[] = [];
     for (const [d, file] of Object.entries(m.still)) {
       jobs.push(
@@ -246,7 +397,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
       for (const [d, e] of Object.entries(m[kind] ?? {})) {
         const entry = e as StripEntry;
         jobs.push(
-          loadImage(ROOT + entry.file + v).then((img) => {
+          (stancePictures.get(ROOT + entry.file + v) ?? loadImage(ROOT + entry.file + v)).then((img) => {
             out[kind][d as Dir8] = {
               img,
               frames: entry.frames,
@@ -271,16 +422,18 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
       }
     });
     await Promise.all(jobs);
+    const high = Object.entries(out.still).map(([d, img]) => [d, out.ay - firstRow(img)] as const);
+    if (out.authoredScale > 1 || REACHES_UP.has(defId) || high.some(([, rows]) => rows > NORMAL_TALL)) out.tall = Object.fromEntries(high);
     // At least one still, so every state has a last-resort frame. It used to
     // require all 8, but facing lookups now snap to the nearest facing that
     // has art (diagonal-4 units ship only se/ne/sw/nw), so a partial set can
     // no longer flip a unit back to the procedural style as it turns.
     loaded.set(defId, Object.keys(out.still).length > 0 ? out : null);
-    notifyLoad();
   } catch {
     loaded.set(defId, null);
-    notifyLoad();
   }
+  // The menus have its stance already, and look no different for the rest.
+  if (missed.delete(defId) || !stances.has(defId)) notifyLoad();
 }
 
 // ---------------------------------------------------------------------------
@@ -299,8 +452,21 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
 // ---------------------------------------------------------------------------
 const loadListeners = new Set<() => void>();
 
+/** While stances are still coming they are told of together: every ring
+ *  repaints every card. */
+const RING_MS = 150;
+let bell: ReturnType<typeof setTimeout> | null = null;
 function notifyLoad(): void {
-  for (const cb of loadListeners) cb();
+  if (stancesDue > 0) {
+    bell ??= setTimeout(ring, RING_MS);
+    return;
+  }
+  ring();
+}
+function ring(): void {
+  if (bell !== null) clearTimeout(bell);
+  bell = null;
+  for (const cb of [...loadListeners]) cb();
 }
 
 /** Subscribe to "a unit's pixel art finished loading". Returns an unsubscribe. */
@@ -371,15 +537,16 @@ export function getPixelFrame(
   swings = 0
 ): PixelFrame | null {
   const unit = ensureLoaded(defId);
-  if (!unit) return null;
+  if (!unit) {
+    // Standing and facing us is the one thing its stance can show.
+    const stance = state === "idle" && dir === 0 ? stances.get(defId) : undefined;
+    if (stance) return standing(stance, dir, phase);
+    missed.add(defId);
+    return null;
+  }
   // Spread onto every frame this function returns, so the blit never has to
   // guess the geometry or read a module constant that may not match the asset.
-  const geom = {
-    cell: unit.cell,
-    ax: unit.ax,
-    ay: unit.ay,
-    authoredScale: unit.authoredScale,
-  };
+  const geom = geomOf(unit);
 
   if (state === "dead") {
     // Death runs ONCE and holds on its last frame, which is the corpse pose —
@@ -459,7 +626,20 @@ export function getPixelFrame(
     }
   }
 
-  if (state === "idle") {
+  return standing(unit, dir, state === "idle" ? phase : null);
+}
+
+const geomOf = (unit: LoadedUnit) => ({
+  cell: unit.cell,
+  ax: unit.ax,
+  ay: unit.ay,
+  authoredScale: unit.authoredScale,
+});
+
+/** Its idle clip `phase` through, or (null, or no clip) its still. */
+function standing(unit: LoadedUnit, dir: number, phase: number | null): PixelFrame | null {
+  const geom = geomOf(unit);
+  if (phase !== null) {
     const di = nearestFacingWithArt(unit.idle, dir);
     const strip = di ? unit.idle[di] : undefined;
     if (strip) {
@@ -479,6 +659,14 @@ export function getPixelFrame(
   return still ? { img: still, sx: 0, ...geom } : null;
 }
 
+/** How many sprite pixels a boss painted at its own size, or a beast taller
+ *  than any ordinary unit, stands above the ground in that view (index into
+ *  `DIRS`); 0 for everybody else, and until its art is in. */
+export function bigSpriteHeight(defId: string, dir = 0): number {
+  const tall = loaded.get(defId)?.tall;
+  return tall?.[DIRS[dir]] ?? tall?.s ?? 0;
+}
+
 /** True once a unit's art is resident — lets callers skip procedural setup. */
 export function hasPixelArt(defId: string): boolean {
   return !!loaded.get(defId);
@@ -488,6 +676,10 @@ export function hasPixelArt(defId: string): boolean {
 export function resetPixelSprites(): void {
   loaded.clear();
   started.clear();
+  for (const s of [early, missed, stances, stancesAsked, stancesWanted, stancePictures]) s.clear();
+  queue = [];
+  busy = stancesDue = 0;
+  era++;
   manifest = null;
   manifestState = "idle";
 }

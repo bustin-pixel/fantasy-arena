@@ -41,8 +41,8 @@ export interface GameSettings {
    *  flag makes them reachable on demand so the pre-pixel art can always be
    *  seen and compared. Turning it off costs nothing: `drawUnitSprite` simply
    *  skips the pixel lookup and falls through to the same switch that any
-   *  unconverted unit already uses. The shop's Grubbins follows the same flag
-   *  (`ShopScreen` picks between GrubbinsPixelScene and GrubbinsScene). */
+   *  unconverted unit already uses. The shop follows the same flag
+   *  (`ShopScreen` picks between CounterShop and its hand-drawn screen). */
   pixelArt: boolean;
 }
 
@@ -130,6 +130,7 @@ function applyRootClasses(s: GameSettings): void {
   const root = document.documentElement.classList;
   root.toggle("gfx-low", s.graphics === "low");
   root.toggle("reduce-motion", s.reduceMotion);
+  root.toggle("old-look", !s.pixelArt);
 }
 
 /** True while the player has picked Low graphics. */

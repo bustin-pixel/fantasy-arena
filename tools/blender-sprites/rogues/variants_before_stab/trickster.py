@@ -79,13 +79,14 @@ _UP_S = ((-0.240, -0.150, 0.630), (-0.40, -0.10, 0.91), 0.7)
 _UP_SE = ((-0.290, -0.035, 0.655), (-0.60, 0.14, 0.79), 0.7)       # the near hand: out beside the shoulder, before the cloak
 _UP_SW = ((-0.200, -0.150, 0.630), (-0.30, -0.25, 0.92), 0.7)      # the far hand: forward, clear of the cloak
 _UP_SIDE = ((-0.190, -0.240, 0.640), (-0.10, -0.30, 0.95), 0.6)      # held out before him: clear of the face
-_LO_E = ((0.130, -0.105, 0.420), (0.05, -0.30, -0.95), 0.5)        # side on, the low blade is kept clear of the raised one
+_LO_E = ((0.130, -0.160, 0.420), (-0.62, 0.00, -0.78), 0.5)        # side on, the low blade is kept clear of the raised one
 _UP_BACK = ((-0.300, -0.050, 0.630), (-0.42, -0.06, 0.90), 0.7)
+_UP_N = ((-0.300, -0.050, 0.630), (0.14, -0.50, 0.86), 0.7)      # straight from behind: upright, so that it does not run on from the forearm
 _UP_NW = ((-0.300, -0.050, 0.612), (-0.56, -0.06, 0.83), 0.7)      # the far hand, from behind: tipped out, the point below the hood's
 # ... and from behind the LOW left blade is turned out, to show beside the wide cloak
 _LO_NE = ((0.280, -0.150, 0.450), (0.70, -0.25, -0.67), 0.7)
-_LO_N = ((0.292, -0.090, 0.436), (0.72, -0.10, -0.69), 0.7)
-_LO_NW = ((0.290, -0.110, 0.440), (0.66, -0.15, -0.74), 0.7)
+_LO_N = ((0.292, -0.090, 0.436), (0.99, -0.05, -0.11), 0.7)
+_LO_NW = ((0.290, -0.110, 0.440), (0.66, -0.75, 0.01), 0.7)
 
 VARIANT = dict(
     unit="trickster",
@@ -118,10 +119,10 @@ VARIANT = dict(
     mantle=dict(drop=0.105, back=0.035, rag=0.060, teeth=7, trim=0.0),
     belt=dict(buckle=0.022, pouch=False),
     dagger=dict(len=0.250, w=0.029, curve=0.024, guard=0.084),
-    dagger_l=dict(len=0.165),
+    dagger_l=dict(len=0.165, guard=0.100, up=0.054, guard_h=0.028),
     carry={0: dict(R=_UP_S), 45: dict(R=_UP_SE), 315: dict(R=_UP_SW),
            90: dict(R=_UP_SIDE, L=_LO_E), 270: dict(R=_UP_SIDE),
-           135: dict(R=_UP_BACK, L=_LO_NE), 180: dict(R=_UP_BACK, L=_LO_N), 225: dict(R=_UP_NW, L=_LO_NW)},
+           135: dict(R=_UP_BACK, L=_LO_NE), 180: dict(R=_UP_N, L=_LO_N), 225: dict(R=_UP_NW, L=_LO_NW)},
     regions=[("gem", "gem", 1.7, -0.30, 0.30, False)],
     extra_parts=parts_trickster,
     decals=decals_trickster,
