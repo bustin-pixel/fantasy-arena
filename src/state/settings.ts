@@ -130,6 +130,7 @@ function applyRootClasses(s: GameSettings): void {
   const root = document.documentElement.classList;
   root.toggle("gfx-low", s.graphics === "low");
   root.toggle("reduce-motion", s.reduceMotion);
+  root.toggle("old-look", !s.pixelArt);
 }
 
 /** True while the player has picked Low graphics. */

@@ -42,20 +42,61 @@ const SIDE_MIN_SPEED = 60;
 /** Anything drawn larger than this does not fit through a gate. */
 const GATE_MAX_SCALE = 1.25;
 
-/** Climbing out of the floor: how long it takes, and the stretch it uses. */
-const GRAVE: Record<string, { sec: number; y: [number, number] }> = {
+/** Coming up out of the floor: how long it takes, and the stretch it uses. */
+const GRAVE: Record<string, { kind?: EntranceKind; sec: number; y: [number, number] }> = {
   zombie_shambler: { sec: 1.8, y: [80, 125] },
   skeleton: { sec: 1.6, y: [130, 200] },
+  skeleton_archer: { sec: 1.65, y: [134, 190] },
+  // Quick: it bursts out and leaps clear.
+  ghoul: { sec: 1.35, y: [146, 215] },
+  // Not dug out: old bones rise round a spot, and he is standing in them.
+  bonecaller: { kind: "bones", sec: 2.1, y: [123, 150] },
+  // Plants grow where they stand. The pod swells slowly and is no quicker at
+  // walking; the Dryad is up in a flash, after a wait nobody sees.
+  spore_pod: { kind: "sprout", sec: 3, y: [92, 126] },
+  dryad: { kind: "grow", sec: 1.7, y: [128, 196] },
+  // Nor do these dig: sparks snap together, a ring of fire tears open, and a
+  // shadow slides in from the side and stands up.
+  arcane_wisp: { kind: "sparks", sec: 1.75, y: [118, 166] },
+  imp: { kind: "portal", sec: 2.15, y: [128, 182] },
+  cultist: { kind: "shade", sec: 2.3, y: [106, 140] },
 };
+/** Out of the trees at the nearer side, and over in one bound. */
+const LEAP = { sec: 1.3, in: 92, y: [150, 262] as [number, number] };
+/** Lopes in through the far way, rears up and roars: seen for all of it. */
+const ROAR = { sec: 2.8, y: 184 };
+/** A charge carries further into the room than a walk. */
+const CHARGE_IN = 108;
+const CHARGE_SIDE_SEC = 1.5;
+/** Rolls in as a ball, and needs a moment to get its legs out. */
+const ROLL_SEC = 2;
 /** Clear floor wanted round a hole, so nobody is dug up from under. */
 const GRAVE_CLEAR = 56;
 
 /** Entrances that begin with the boss banner rather than after it. */
-const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; at: (roll: number) => Vec2 }> = {
+const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; shown?: number; at: (roll: number) => Vec2 }> = {
   // Puddles seep up, run together and stand up.
   slime: { kind: "puddle", sec: 3.7, at: (roll) => ({ x: Math.max(140, Math.min(340, roll)), y: 110 }) },
   // Too fat for the gate: he strains, sticks, and takes the archway with him.
-  bloater: { kind: "squeeze", sec: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: 82 }) },
+  // He lands far enough in for his head to be on a full 1080p screen.
+  bloater: { kind: "squeeze", sec: 5.2, shown: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: 114 }) },
+  // Comes up in pieces, and puts itself together. Far enough down for its head
+  // to be on the screen in a wide window, so the banner has a moment alone.
+  abomination: { kind: "gather", sec: 5.6, shown: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: 126 }) },
+  // A circle burns itself into the ground and he rises through it.
+  lich: { kind: "rite", sec: 4.2, at: (roll) => ({ x: Math.max(120, Math.min(360, roll)), y: 132 }) },
+  // Red eyes in the dark of the far way; he stalks out and calls the pack.
+  dire_alpha: { kind: "howl", sec: 4.7, at: () => ({ x: FIELD_WIDTH / 2, y: 128 }) },
+  // The mound in the middle of the den was asleep.
+  apex_beast: { kind: "wake", sec: 4.4, at: (roll) => ({ x: Math.max(150, Math.min(330, roll)), y: 150 }) },
+  // Light runs together under the floor; a heart comes up, wood grows round it.
+  wildheart: { kind: "heart", sec: 4.8, at: (roll) => ({ x: Math.max(130, Math.min(350, roll)), y: 130 }) },
+  // Roots creep in from every side of the room and weave themselves into it.
+  elder_treant: { kind: "weave", sec: 6.1, shown: 5.6, at: () => ({ x: FIELD_WIDTH / 2, y: 132 }) },
+  // The wrong spot, the wrong spot again, and there: room for a copy either side.
+  archmage: { kind: "images", sec: 4.3, at: (roll) => ({ x: Math.max(178, Math.min(302, roll)), y: 132 }) },
+  // Drops from the ceiling, and lights up in its own dust.
+  rune_golem: { kind: "crash", sec: 5.6, shown: 5.1, at: () => ({ x: FIELD_WIDTH / 2, y: 140 }) },
 };
 
 /** True for the ones whose entrance IS the announcement (see above). */
@@ -69,19 +110,20 @@ interface Plan {
   /** Ticks until it joins the fight, and how many of those are shown. */
   ticks: number;
   shown: number;
+  from?: Arrival["from"];
 }
 
-function planGrave(state: SimState, defId: string, roll: number, speed: number): Plan {
-  const g = GRAVE[defId];
+/** The clearest of three spots down `y`, at `x`: never on somebody's head. */
+function clearSpot(state: SimState, x: number, roll: number, y: [number, number]): Vec2 {
   const others: Vec2[] = [
     ...state.units.filter((u) => u.state !== "dead").map((u) => u.pos),
     ...state.arrivals.map((a) => a.unit.pos),
   ];
-  let best: Vec2 | null = null;
+  let best: Vec2 = { x, y: y[0] };
   let bestGap = -1;
   for (let i = 0; i < 3; i++) {
     const f = (roll * 0.618034 + i / 3) % 1;
-    const p = { x: roll, y: Math.round(g.y[0] + f * (g.y[1] - g.y[0])) };
+    const p = { x, y: Math.round(y[0] + f * (y[1] - y[0])) };
     let gap = Infinity;
     for (const o of others) gap = Math.min(gap, Math.hypot(o.x - p.x, o.y - p.y));
     if (gap > bestGap) {
@@ -90,9 +132,15 @@ function planGrave(state: SimState, defId: string, roll: number, speed: number):
     }
     if (gap >= GRAVE_CLEAR) break;
   }
-  const pos = best!;
+  return best;
+}
+
+function planGrave(state: SimState, defId: string, roll: number, speed: number): Plan {
+  const g = GRAVE[defId];
+  const pos = clearSpot(state, roll, roll, g.y);
   const shown = secToTicks(g.sec);
-  return { kind: "grave", pos, shown, ticks: Math.max(shown, secToTicks((pos.y - SPAWN_Y) / speed)) };
+  const from = g.kind === "shade" ? (roll < FIELD_WIDTH / 2 ? "w" : "e") : undefined;
+  return { kind: g.kind ?? "grave", from, pos, shown, ticks: Math.max(shown, secToTicks((pos.y - SPAWN_Y) / speed)) };
 }
 
 /** How `defId` comes in, or null when it still drops in (bosses too big for a
@@ -102,28 +150,42 @@ function planFor(state: SimState, defId: string, roll: number): Plan | null {
   const t = TELEGRAPHED[defId];
   if (t) {
     const ticks = secToTicks(t.sec);
-    return { kind: t.kind, pos: t.at(roll), ticks, shown: ticks };
+    return { kind: t.kind, pos: t.at(roll), ticks, shown: secToTicks(t.shown ?? t.sec) };
   }
   const speed = Math.max(20, def.moveSpeed);
   if (defId in GRAVE) return planGrave(state, defId, roll, speed);
   if ((def.battleScale ?? 1) > GATE_MAX_SCALE) return null;
 
+  const wait = (y: number, shown: number) => ({ shown, ticks: Math.max(shown, secToTicks((y - SPAWN_Y) / speed)) });
+  if (defId === "dire_wolf") {
+    const w = roll < FIELD_WIDTH / 2;
+    const pos = clearSpot(state, w ? LEAP.in : FIELD_WIDTH - LEAP.in, roll, LEAP.y);
+    return { kind: "leap", from: w ? "w" : "e", pos, ...wait(pos.y, secToTicks(LEAP.sec)) };
+  }
+
   const west = roll < SIDE_ROLL;
+  const charges = defId === "razorback";
+  const rolls = defId === "thornbeast";
   if (speed >= SIDE_MIN_SPEED && (west || roll > FIELD_WIDTH - SIDE_ROLL)) {
-    const shown = secToTicks(SIDE_SHOW_SEC);
+    const far = charges || rolls ? CHARGE_IN : SIDE_IN;
     return {
-      kind: west ? "west" : "east",
-      pos: { x: west ? SIDE_IN : FIELD_WIDTH - SIDE_IN, y: SIDE_Y },
-      shown,
-      ticks: Math.max(shown, secToTicks((SIDE_Y - SPAWN_Y) / speed)),
+      kind: charges ? "charge" : rolls ? "roll" : west ? "west" : "east",
+      from: west ? "w" : "e",
+      pos: { x: west ? far : FIELD_WIDTH - far, y: SIDE_Y },
+      ...wait(SIDE_Y, secToTicks(rolls ? ROLL_SEC : charges ? CHARGE_SIDE_SEC : SIDE_SHOW_SEC)),
     };
   }
+  if (defId === "grizzly") {
+    const pos = { x: Math.max(140, Math.min(340, roll)), y: ROAR.y };
+    return { kind: "roar", from: "n", pos, ...wait(pos.y, secToTicks(ROAR.sec)) };
+  }
   // The far gate, then fanning out toward the side it was rolled for.
-  const y = Math.max(70, Math.min(170, SPAWN_Y + speed * GATE_SEC));
+  const sec = rolls ? ROLL_SEC : GATE_SEC;
+  const y = Math.max(70, Math.min(170, SPAWN_Y + speed * sec));
   const fan = Math.min(100, (y - 34) * 0.9);
   const x = FIELD_WIDTH / 2 + Math.max(-fan, Math.min(fan, roll - FIELD_WIDTH / 2));
-  const ticks = secToTicks(GATE_SEC);
-  return { kind: "north", pos: { x, y }, ticks, shown: ticks };
+  const ticks = secToTicks(sec);
+  return { kind: charges ? "charge" : rolls ? "roll" : "north", from: "n", pos: { x, y }, ticks, shown: ticks };
 }
 
 /** Send a freshly made monster in. `unit` is fully scaled and levelled; only
@@ -137,7 +199,7 @@ export function sendIn(state: SimState, unit: Unit, roll: number): void {
   }
   unit.pos = { x: p.pos.x, y: p.pos.y };
   unit.entered = true;
-  state.arrivals.push({ unit, kind: p.kind, age: 0, ticks: p.ticks, shown: p.shown });
+  state.arrivals.push({ unit, kind: p.kind, age: 0, ticks: p.ticks, shown: p.shown, from: p.from });
 }
 
 /** One tick for everybody still on the way in; those who have arrived join the

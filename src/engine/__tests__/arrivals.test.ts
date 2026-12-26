@@ -3,11 +3,12 @@
 // walking from the old spawn line would have put them there.
 import { describe, expect, it } from "vitest";
 import { MatchController } from "@/engine/MatchController";
-import { SPAWN_Y, sendIn, stepArrivals } from "@/engine/Arrivals";
+import { SPAWN_Y, entersOnTelegraph, sendIn, stepArrivals } from "@/engine/Arrivals";
 import { createSimState } from "@/engine/CombatSystem";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import { DUNGEONS, DUNGEON_IDS } from "@/data/dungeons";
+import { BOSS_TELEGRAPH_SEC } from "@/data/depths";
 import { DEPTHS_ENEMY_ACTIVE, FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { digest } from "./helpers";
 
@@ -35,10 +36,67 @@ describe("arrivals — how each one comes in", () => {
     expect(send("giant_rat", 410).arrivals[0].kind).toBe("east");
   });
 
+  it("the Bonefields come up through the ground, each in its own way", () => {
+    expect(send("skeleton_archer", 200).arrivals[0].kind).toBe("grave");
+    expect(send("ghoul", 200).arrivals[0].kind).toBe("grave");
+    expect(send("bonecaller", 200).arrivals[0].kind).toBe("bones");
+    expect(send("abomination", 200).arrivals[0].kind).toBe("gather");
+    expect(send("lich", 200).arrivals[0].kind).toBe("rite");
+  });
+
+  it("the Wilds' beasts leap, roar, charge, howl and wake", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("dire_wolf", 90)).toEqual(["leap", "w"]);
+    expect(from("dire_wolf", 300)).toEqual(["leap", "e"]);
+    expect(from("grizzly", 240)).toEqual(["roar", "n"]);
+    expect(from("razorback", 240)).toEqual(["charge", "n"]);
+    expect(from("razorback", 70)).toEqual(["charge", "w"]);
+    expect(from("razorback", 410)).toEqual(["charge", "e"]);
+    expect(from("dire_alpha", 240)[0]).toBe("howl");
+    expect(from("apex_beast", 240)[0]).toBe("wake");
+  });
+
+  it("the Overgrowth rolls, sprouts, shoots up, beats and weaves itself together", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("thornbeast", 240)).toEqual(["roll", "n"]);
+    expect(from("thornbeast", 70)).toEqual(["roll", "w"]);
+    expect(from("thornbeast", 410)).toEqual(["roll", "e"]);
+    expect(from("spore_pod", 240)[0]).toBe("sprout");
+    expect(from("dryad", 240)[0]).toBe("grow");
+    expect(from("wildheart", 240)[0]).toBe("heart");
+    expect(from("elder_treant", 240)[0]).toBe("weave");
+  });
+
+  it("the Sealed Vault sparks, burns, slides, misses and crashes in", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("arcane_wisp", 240)[0]).toBe("sparks");
+    expect(from("imp", 70)[0]).toBe("portal");
+    expect(from("cultist", 90)).toEqual(["shade", "w"]);
+    expect(from("cultist", 300)).toEqual(["shade", "e"]);
+    expect(from("archmage", 240)[0]).toBe("images");
+    expect(from("rune_golem", 240)[0]).toBe("crash");
+  });
+
+  it("a pack does not land on one spot", () => {
+    const s = createSimState(1, 100);
+    for (const roll of [100, 104, 108]) sendIn(s, createUnit("dire_wolf", "enemy", { x: roll, y: SPAWN_Y }), roll);
+    const [a, b, c] = s.arrivals.map((x) => x.unit.pos.y);
+    expect(Math.min(Math.abs(a - b), Math.abs(b - c), Math.abs(a - c))).toBeGreaterThan(20);
+  });
+
   it("the Slime and the Bloater have their own; a boss too big for the gate drops in", () => {
     expect(send("slime", 200).arrivals[0].kind).toBe("puddle");
     expect(send("bloater", 200).arrivals[0].kind).toBe("squeeze");
-    const s = send("abomination", 200);
+    const s = send("forge_golem", 200);
     expect(s.arrivals).toHaveLength(0);
     expect(s.units).toHaveLength(1);
   });
@@ -59,6 +117,16 @@ describe("arrivals — how each one comes in", () => {
         expect(x).toBeLessThanOrEqual(FIELD_WIDTH - 32);
         expect(y).toBeLessThan(FIELD_HEIGHT / 2);
       }
+    }
+  });
+
+  it("a boss that enters on its banner joins no sooner than banner and walk together", () => {
+    for (const id of ["slime", "bloater", "abomination", "lich", "dire_alpha", "apex_beast", "wildheart", "elder_treant", "archmage", "rune_golem"]) {
+      expect(entersOnTelegraph(id)).toBe(true);
+      const [a] = send(id, 240).arrivals;
+      const walk = (a.unit.pos.y - SPAWN_Y) / getUnitDef(id).moveSpeed;
+      expect(a.ticks).toBeGreaterThanOrEqual(secToTicks(BOSS_TELEGRAPH_SEC + walk) - 1);
+      expect(a.shown).toBeLessThanOrEqual(a.ticks);
     }
   });
 

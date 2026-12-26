@@ -1,16 +1,14 @@
 // ============================================================================
 // PixelMarks — what the battle shows over and under its units, drawn by hand in
 // sprite pixels: health bars with their level, the marks of what ails a unit,
-// the numbers that fly off a hit, the Hunter's trap, the band's campfire, and
-// what the fallen leave. The hand-drawn versions stay in Renderer for when
-// pixel sprites are off.
+// the numbers that fly off a hit, the Hunter's trap and the band's campfire. The
+// hand-drawn versions stay in Renderer for when pixel sprites are off.
 // ============================================================================
 
 import type { StatusEffectType, Unit } from "@/types";
-import { drawCorpse, type CorpseArgs, type CorpseKind } from "@/assets/corpseArt";
 import { glyph, textWidth } from "@/components/pixel/font";
 import { dither, dot, ellipse, icon, noise, rect, type Ink } from "@/components/pixel/kit";
-import { harden, inSpritePixels } from "./PixelPass";
+import { inSpritePixels } from "./PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -269,42 +267,4 @@ export function pixelFlame(ctx: Ctx, k: number, x: number, y: number, t: number,
       dot(g, Math.round((s - 0.5) * 14 + Math.sin(t * 5 + i) * 1.5), -8 - Math.round(p * 24), p < 0.5 ? "F" : p < 0.8 ? "E" : "f");
     }
   });
-}
-
-// --- what the fallen leave --------------------------------------------------
-
-/** Remains that go on glowing or drifting are drawn again this often. */
-const STIR = 6;
-const STIRRING = new Set<CorpseKind>(["bones_wisp", "ash", "rune_rubble", "spore_burst", "scrap", "dissipate", "stain"]);
-interface Remains {
-  g: Ctx;
-  ratio: number;
-  beat: number;
-}
-const remains = new Map<string, Remains>();
-export function pixelRemains(ctx: Ctx, k: number, ratio: number, kind: CorpseKind, args: CorpseArgs, x: number, y: number): void {
-  const w = Math.ceil(args.size * ratio * 5);
-  const h = Math.ceil(args.size * ratio * 4);
-  const now = STIRRING.has(kind) ? Math.floor(args.t * STIR) : 0;
-  let r = remains.get(args.seed);
-  if (!r || r.ratio !== ratio || r.beat !== now) {
-    const g = r?.g ?? document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-    if (!g) return;
-    if (g.canvas.width !== w) g.canvas.width = w;
-    if (g.canvas.height !== h) g.canvas.height = h;
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    g.clearRect(0, 0, w, h);
-    g.setTransform(ratio, 0, 0, ratio, w >> 1, Math.round(h * 0.6));
-    drawCorpse(g, kind, { ...args, t: now / STIR });
-    g.setTransform(1, 0, 0, 1, 0, 0);
-    harden(g, w, h);
-    r = { g, ratio, beat: now };
-    remains.set(args.seed, r);
-  }
-  const pic = r.g.canvas;
-  inSpritePixels(ctx, k, x, y, (g) => g.drawImage(pic, -(w >> 1), -Math.round(h * 0.6)));
-}
-/** Forget the remains of anyone no longer on the field. */
-export function pruneRemains(live: ReadonlySet<string>): void {
-  for (const uid of remains.keys()) if (!live.has(uid)) remains.delete(uid);
 }

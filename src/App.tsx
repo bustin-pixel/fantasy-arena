@@ -14,6 +14,7 @@ import { getDungeon } from "@/data/dungeons";
 import { isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
 import type { TierId } from "@/data/tiers";
 import { generateSeed } from "@/utils/rng";
+import { dungeonFirst } from "@/boot/dungeonArt";
 
 function Shell() {
   const [view, setView] = useState<"shell" | "battle" | "shop" | "blacksmith">(
@@ -61,6 +62,7 @@ function Shell() {
   // Start a fresh dungeon run at floor 1, at the picked difficulty tier (the
   // atlas "Enter Dungeon" button). The tier is frozen into the run.
   const enterDungeon = (dungeonId: string, tier: TierId) => {
+    dungeonFirst(dungeonId);
     setActiveDeck(save.deck.slice(0, 4));
     setBattleMode("depths");
     setRun(makeRun(dungeonId, getDungeon(dungeonId), generateSeed(), tier));

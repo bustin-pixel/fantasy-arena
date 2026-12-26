@@ -32,6 +32,8 @@
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
+import { inPixels } from "@/engine/EntrancePixels";
+import { fireLight, fireRing, fireSparks, RED_FIRE } from "@/engine/FireRing";
 import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
@@ -495,13 +497,14 @@ export function unitSummon(u: Unit, now: number, pixel: boolean): UnitSummonFram
 
 /** The rift, the falling crate, the sprout, the spirit's glow — drawn in the
  *  unit's depth slot, before its body. */
-export function drawSummonBack(ctx: Ctx, u: Unit, now: number): void {
+export function drawSummonBack(ctx: Ctx, u: Unit, now: number, pixel = false): void {
   const a = arrivals.get(u.uid);
   if (!a) return;
   const s = now - a.at;
   if (s < 0 || s >= LIFE_SEC) return;
   ctx.save();
-  backOf(ctx, a, u, s);
+  if (pixel && a.kind === "rift") onFeet(ctx, a, (c) => fireRing(c, s * 1000, riftOpen(s), RED_FIRE));
+  else backOf(ctx, a, u, s);
   ctx.restore();
 }
 
@@ -534,14 +537,14 @@ function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
 // --- draw: ground ------------------------------------------------------------------
 
 /** Marks on the floor, under every unit. */
-export function drawSummonGround(ctx: Ctx, now: number): void {
+export function drawSummonGround(ctx: Ctx, now: number, pixel = false): void {
   if (arrivals.size === 0) return;
   ctx.save();
-  groundPass(ctx, now);
+  groundPass(ctx, now, pixel);
   ctx.restore();
 }
 
-function groundPass(ctx: Ctx, now: number): void {
+function groundPass(ctx: Ctx, now: number, pixel: boolean): void {
   const glowed = new Set<string>();
   for (const a of arrivals.values()) {
     const s = now - a.at;
@@ -553,7 +556,8 @@ function groundPass(ctx: Ctx, now: number): void {
         graveGround(ctx, gx, gy, s, a.seed);
         break;
       case "rift": {
-        groundGlow(ctx, gx, gy, 20, 6.5, EMBER, (0.5 * riftW(s)) / RIFT_W);
+        if (pixel) onFeet(ctx, a, (c) => fireLight(c, riftOpen(s), RED_FIRE));
+        else groundGlow(ctx, gx, gy, 20, 6.5, EMBER, (0.5 * riftW(s)) / RIFT_W);
         const scorch = clamp01(s / 0.15) * (1 - clamp01((s - 0.7) / 0.8));
         if (scorch > 0) {
           ctx.fillStyle = rgba(SCORCH, 0.45 * scorch);
@@ -609,14 +613,14 @@ function groundPass(ctx: Ctx, now: number): void {
 // --- draw: overlay -----------------------------------------------------------------
 
 /** Particles and light in front of the units. */
-export function drawSummonOverlay(ctx: Ctx, now: number): void {
+export function drawSummonOverlay(ctx: Ctx, now: number, pixel = false): void {
   if (arrivals.size === 0) return;
   ctx.save();
-  overlayPass(ctx, now);
+  overlayPass(ctx, now, pixel);
   ctx.restore();
 }
 
-function overlayPass(ctx: Ctx, now: number): void {
+function overlayPass(ctx: Ctx, now: number, pixel: boolean): void {
   const howled = new Set<string>();
   for (const a of arrivals.values()) {
     const s = now - a.at;
@@ -640,7 +644,8 @@ function overlayPass(ctx: Ctx, now: number): void {
         break;
       }
       case "rift":
-        riftOverlay(ctx, a, s);
+        if (pixel) onFeet(ctx, a, (c) => fireSparks(c, s * 1000, RED_FIRE, a.seed, 40, 460, 470));
+        else riftOverlay(ctx, a, s);
         break;
       case "spirit":
         spiritOverlay(ctx, a, s);
@@ -881,6 +886,11 @@ function graveGround(ctx: Ctx, gx: number, gy: number, s: number, seed: number):
 }
 
 // rift ---------------------------------------------------------------------------
+
+/** With pixel sprites on, the rift is the ring of pixel fire the Sealed Vault's
+ *  imps use too (engine/FireRing), at the same moments as the drawn one. */
+const riftOpen = (s: number): number => (s < 0 ? 0 : s < 0.14 ? s / 0.14 : s < 0.4 ? 1 : 1 - (s - 0.4) / 0.14);
+const onFeet = (ctx: Ctx, a: Arrival, draw: (c: Ctx) => void) => inPixels(ctx, { x: a.x, y: a.y + FEET }, 1, draw);
 
 function riftW(s: number): number {
   if (s < 0) return 0;

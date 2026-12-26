@@ -14,11 +14,13 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { playSfx } from "@/audio/sfx";
 import { WarNews } from "@/components/battle/WarHud";
+import { button, type ButtonKind } from "@/components/pixel/kit";
+import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { getSettings } from "@/state/settings";
 import type { OutroDir } from "@/hooks/OutroCinematic";
 import type { SignSpots } from "@/hooks/useBattleEngine";
 import { pathSignSrc, type GateDir } from "@/assets/arenaArt";
-import { OMEN_META, type OmenArrow, type OmenDir } from "@/data/encounters";
+import { OMEN_META, type Omen, type OmenArrow, type OmenDir } from "@/data/encounters";
 
 interface Props {
   /** What each arrow shows + leads to (a rare quarry's omen is a disguise). */
@@ -36,6 +38,14 @@ const HEADING: Record<OutroDir, string> = {
 };
 const DIRS = ["up", "left", "right"] as const;
 const SIDE: Record<OutroDir, GateDir> = { up: "n", left: "w", right: "e" };
+/** What stands in for a sign whose picture can't be had: without one there would
+ *  be no way on to see. */
+export const PLAIN: Record<Omen, { say: string; kind: ButtonKind }> = {
+  safe: { say: "SAFE", kind: "iron" },
+  ominous: { say: "OMINOUS", kind: "ember" },
+  treasure: { say: "TREASURE", kind: "gold" },
+};
+export const PLAIN_SIZE = { w: 64, h: 20 };
 /** How long the chosen sign stands lit before the way opens. */
 const LIT_MS = 260;
 
@@ -43,6 +53,7 @@ const REST = "The band rests… choose a path onward";
 
 export function ExitChoiceOverlay({ omens, spots, onChoose }: Props) {
   const [chosen, setChosen] = useState<OutroDir | null>(null);
+  const [lost, setLost] = useState<readonly OutroDir[]>([]);
   const choose = (dir: OutroDir) => {
     if (chosen) return;
     playSfx("uiConfirm");
@@ -82,8 +93,17 @@ export function ExitChoiceOverlay({ omens, spots, onChoose }: Props) {
             title={meta.label}
             onClick={() => choose(dir)}
           >
-            <img src={pathSignSrc(omen, SIDE[dir])} alt="" draggable={false} />
-            <img className="lit" src={pathSignSrc(omen, SIDE[dir], true)} alt="" draggable={false} />
+            {lost.includes(dir) ? (
+              <PixelCanvas
+                {...PLAIN_SIZE} deps={[omen]}
+                draw={(g) => button(g, 0, 0, PLAIN_SIZE.w, PLAIN_SIZE.h - 1, PLAIN[omen].say, PLAIN[omen].kind)}
+              />
+            ) : (
+              <>
+                <img src={pathSignSrc(omen, SIDE[dir])} alt="" draggable={false} onError={() => setLost((l) => [...l, dir])} />
+                <img className="lit" src={pathSignSrc(omen, SIDE[dir], true)} alt="" draggable={false} />
+              </>
+            )}
           </button>
         );
       })}

@@ -15,12 +15,12 @@ import {
   fieldTransform,
 } from "@/utils/constants";
 import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
-import { dir8Index, hasPixelArt } from "@/assets/imageSprites";
+import { bigSpriteHeight, dir8Index, hasPixelArt } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
 import {
-  corpseMotion,
+  fallPhase,
   motionParticles,
   observeMotion,
   shakeOffset,
@@ -55,9 +55,7 @@ import {
   pixelFlame,
   pixelLogs,
   pixelNumber,
-  pixelRemains,
   pixelTrap,
-  pruneRemains,
 } from "@/engine/PixelMarks";
 import { CHEST_CELL, CHEST_FOOT, CHEST_X, chestPicture } from "@/assets/chestPixels";
 import { drawStatusIcon, hasStatusIcon } from "@/assets/statusIcons";
@@ -68,11 +66,6 @@ import {
   type ArenaThemeId,
 } from "@/assets/arenaThemes";
 import { drawChest, VIEW_W, type Sparkle } from "@/assets/chestArt";
-import {
-  drawCorpse,
-  CORPSE_KIND_BY_ID,
-  CORPSE_SIZE_BY_ID,
-} from "@/assets/corpseArt";
 import type { ChestTier } from "@/meta/economy";
 import { getSettings } from "@/state/settings";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -91,6 +84,10 @@ const SPRITE_FEET = 26;
 let inPixels = 0;
 /** Sprite pixels to one unit of the field. */
 let pixelRatio = 1;
+/** The top of the screen, in field units. */
+let screenTop = 0;
+/** Rows a big sprite rises at the height of a step. */
+const WALK_BOB = 4;
 /** Draws one small soft piece, in pixels when the rest is. */
 function piece(ctx: Ctx, area: Area, draw: (c: Ctx) => void): void {
   if (inPixels) pixelPass(ctx, inPixels, area, draw);
@@ -105,7 +102,19 @@ function bossScaleOf(u: Unit): number {
  *  grows up from its feet, so the head sits higher than the collision radius. */
 function spriteTopY(u: Unit): number {
   const bs = bossScaleOf(u);
-  return u.pos.y - SPRITE_FEET * (bs - 1) - SPRITE_HEAD * bs;
+  const top = u.pos.y - SPRITE_FEET * (bs - 1) - SPRITE_HEAD * bs;
+  // A boss painted at its own size is a whole number of screen pixels to each
+  // of its own, so how tall it stands on the field depends on the screen.
+  const tall = inPixels ? bigSpriteHeight(u.defId, looking.get(u.uid)) : 0;
+  if (!tall) return top;
+  const head = u.pos.y + SPRITE_FEET - (tall + WALK_BOB) / pixelRatio;
+  // Close under the top of the screen the bar stays on it.
+  return Math.min(top, Math.max(head, screenTop + 14));
+}
+
+/** Does its bar have to go by the picture rather than by its radius? */
+function standsTall(u: Unit): boolean {
+  return bossScaleOf(u) > 1 || (inPixels > 0 && bigSpriteHeight(u.defId) > 0);
 }
 
 // Static theme backdrops, pre-rendered once per theme to offscreen canvases.
@@ -177,7 +186,7 @@ function drawHealthBar(ctx: Ctx, u: Unit): void {
   // keep the exact original bar (radius-relative), byte-for-byte unchanged.
   const w = bs > 1 ? 34 * bs : 34;
   const x = u.pos.x - w / 2;
-  const y = bs > 1 ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+  const y = standsTall(u) ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
   if (inPixels) {
     pixelBar(ctx, inPixels, pixelRatio, u, u.pos.x, y, w);
     return;
@@ -259,12 +268,12 @@ const STATUS_ICON_GAP = 14;
 
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
   if (u.effects.length === 0) return;
-  const bs = bossScaleOf(u);
-  const iconY = bs > 1 ? spriteTopY(u) - 22 : u.pos.y - u.radius - 20;
+  const tall = standsTall(u);
+  const iconY = tall ? spriteTopY(u) - 22 : u.pos.y - u.radius - 20;
   const shown = u.effects.filter((e) => hasStatusIcon(e.type));
   if (inPixels) {
     // A bar's own line of room over the bar.
-    const bar = bs > 1 ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+    const bar = tall ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
     pixelAils(ctx, inPixels, shown.map((e) => e.type), u.pos.x, bar - 3 / pixelRatio);
     return;
   }
@@ -303,12 +312,19 @@ const DIR_N = 4;
  * zone is down-field (PLAYER_ZONE is the high-y band) so its units look N, and
  * the enemy's look S. Defaulting everything to S made freshly placed units
  * stand with their backs to the fight.
+ *
+ * The dead keep looking the way they fell, wherever their killer walks to.
  */
 function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
+  const fell = u.state === "dead" ? looking.get(u.uid) : undefined;
+  if (fell !== undefined) return fell;
   const t = u.targetUid ? posByUid.get(u.targetUid) : undefined;
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
 }
+
+/** The way each unit on the field was last drawn (index into `DIRS`). */
+const looking = new Map<string, number>();
 
 /**
  * Per-unit swing length, in ticks, learned by watching `attackCooldown`.
@@ -347,6 +363,9 @@ function pruneSwingTicks(live: Set<string>): void {
   for (const uid of lastPos.keys()) {
     if (!live.has(uid)) lastPos.delete(uid);
   }
+  for (const uid of looking.keys()) {
+    if (!live.has(uid)) looking.delete(uid);
+  }
 }
 
 /**
@@ -383,13 +402,13 @@ function isDisplacing(u: Unit): boolean {
 /**
  * How far through its current pixel animation a unit is, 0..1.
  *
- * Death is driven by `deathFade` so the clip finishes exactly as the unit
- * disappears; the last frame IS the corpse pose. An attack runs off the
+ * Death runs on real time (MotionFx), so the blow that ends a fight is seen
+ * through to the ground; the last frame IS the corpse pose. An attack runs off the
  * measured swing interval, so a hasted or Tempo-stacked unit's animation speeds
  * up exactly in step with how often it actually hits.
  */
-function animPhaseOf(u: Unit): number {
-  if (u.state === "dead") return Math.min(1, u.deathFade);
+function animPhaseOf(u: Unit, now: number): number {
+  if (u.state === "dead") return fallPhase(u, now);
   if (u.animState === "attacking" || u.animState === "casting") {
     const max = swingPeriodTicks(u);
     if (max <= 0) return 0;
@@ -415,7 +434,7 @@ function animPhaseOf(u: Unit): number {
  * Legendary aura for the Necromancer: violet soul-wisps curling up around
  * the sprite (round-2 user request — "he's supposed to be legendary").
  *
- * Presentation-only and defId-keyed, the corpseArt precedent: the sim never
+ * Presentation-only and defId-keyed: the sim never
  * reads any of this, timing runs on the wall clock, and per-uid phase keeps
  * two necromancers from pulsing in lockstep. Drawn in two passes from
  * drawUnit — most wisps behind the body, one faint one in front — so the
@@ -465,7 +484,7 @@ function auraDot(ctx: Ctx, x: number, y: number, r: number, color: string): void
 }
 
 /**
- * Legendary auras. Presentation-only and defId-keyed, the corpseArt precedent:
+ * Legendary auras. Presentation-only and defId-keyed:
  * the sim never reads any of this, timing runs on the wall clock, and per-uid
  * phase keeps two copies of a unit from pulsing in lockstep. Drawn in two
  * passes from drawUnit — most of the effect behind the body, one faint element
@@ -798,16 +817,16 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   const polymorphed = u.effects.some((e) => e.type === "polymorph");
   const pixel = !polymorphed && getSettings().pixelArt && hasPixelArt(u.defId);
   // Called every frame even mid-freeze: it keeps learning the swing period.
-  const phase = animPhaseOf(u);
+  const phase = animPhaseOf(u, now);
   const mo = unitMotion(u, dir8, phase, pixel, now);
-  // A fallen body that has finished fading draws NOTHING — its corpse decal
-  // (ground pass) owns the spot. Without this, sprites that set globalAlpha
-  // internally (slime jelly, zombie rot, wisp glows) stomp the fade and linger.
+  // A fallen body that has finished fading draws NOTHING. Without this, sprites
+  // that set globalAlpha internally (slime jelly, zombie rot, wisp glows) stomp
+  // the fade and linger.
   if (mo.hidden) return;
   // A summon's entrance (engine/SummonFx): its rift, crate or sprout stands in
   // the unit's depth slot behind the body, and the body may not be out yet.
   if (!inPixels) drawSummonBack(ctx, u, now);
-  else if (isArriving(u.uid)) piece(ctx, around(null, u.pos.x, u.pos.y, 60, 90, 44), (c) => drawSummonBack(c, u, now));
+  else if (isArriving(u.uid)) piece(ctx, around(null, u.pos.x, u.pos.y, 80, 100, 90), (c) => drawSummonBack(c, u, now, true));
   const sf = unitSummon(u, now, pixel);
   if (sf.hidden) return;
   ctx.save();
@@ -1315,6 +1334,8 @@ export interface RenderExtras {
   tickFrac?: number;
   /** The way the band is leaving by. */
   leaving?: GateDir | null;
+  /** Who is fading away, and how much of them still shows (0..1), by uid. */
+  fading?: ReadonlyMap<string, number> | null;
   /** The player has a unit to place: show where it can go. */
   placing?: boolean;
 }
@@ -1336,6 +1357,7 @@ export function renderBattle(
   const now = performance.now() / 1000;
   inPixels = getSettings().pixelArt ? spritePixel(scale) : 0;
   pixelRatio = inPixels ? scale / inPixels : 1;
+  screenTop = -offsetY / scale;
 
   // Battle motion (engine/MotionFx): read this snapshot's hits, kills, turns
   // and arrivals before anything draws. Then the spell effects (engine/SpellFx):
@@ -1415,39 +1437,6 @@ export function renderBattle(
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
 
-  // Corpse decals: every dead unit leaves thematic remains where it fell
-  // (bone pile, slime pool, ash…). Drawn with the ground clutter, UNDER the
-  // living, and crossfaded IN as the fallen body fades out (MotionFx keeps the
-  // body down a moment first). Dead units persist in the snapshot all match,
-  // so this is pure presentation — no sim state, no determinism impact. Kind
-  // lookup + art in assets/corpseArt.
-  for (const u of snap.units) {
-    if (u.state !== "dead") continue;
-    const cm = corpseMotion(u, now);
-    if (cm.alpha <= 0) continue;
-    const def = getUnitDef(u.defId);
-    ctx.save();
-    // Anchor near the sprite's foot line so the remains sit where it stood
-    // (or where the killing blow knocked it).
-    ctx.translate(u.pos.x + cm.dx, u.pos.y + 18 + cm.dy);
-    ctx.globalAlpha = cm.alpha;
-    const kind = CORPSE_KIND_BY_ID[u.defId] ?? "generic";
-    const args = {
-      color: def.color,
-      accent: def.accent,
-      size:
-        Math.max(14, u.radius * 1.1) *
-        (def.battleScale ?? 1) *
-        (CORPSE_SIZE_BY_ID[u.defId] ?? 1),
-      seed: u.uid,
-      t: now,
-      fade: u.deathFade,
-    };
-    if (inPixels) pixelRemains(ctx, inPixels, pixelRatio, kind, args, 0, 0);
-    else drawCorpse(ctx, kind, args);
-    ctx.restore();
-  }
-
   // The outro campfire's glow + logs are ground clutter — draw them with the
   // decals, UNDER every unit, so a hero walking across the fire steps over the
   // logs. Its flame/smoke (below) rise off the ground and instead join the
@@ -1478,7 +1467,6 @@ export function renderBattle(
   const posByUid = new Map(snap.units.map((u) => [u.uid, u.pos]));
   const onField = new Set(posByUid.keys());
   pruneSwingTicks(onField);
-  pruneRemains(onField);
 
   // Landing and toppling dust lies on the ground, under every body.
   const particles = motionParticles(now);
@@ -1487,7 +1475,7 @@ export function renderBattle(
     // So do rune circles, scorch marks, frost, cracks and the shadows of shots.
     drawSpellGround(c, snap, now);
     // And the summon entrances' marks: graves, rift glow, skids, puddles, petals.
-    drawSummonGround(c, now);
+    drawSummonGround(c, now, inPixels > 0);
   };
   const busy = inPixels ? joined(spellArea(snap), summonArea()) : null;
   if (inPixels) {
@@ -1504,10 +1492,16 @@ export function renderBattle(
   for (const u of snap.units) {
     const going = arena && leaving && u.team === "player" && u.state !== "dead";
     const pass = going ? arena.passing(leaving, u.pos) : null;
-    // No health bars from the moment they set off.
-    const how = pass ?? (going ? { dir: leaving, dark: 0, alpha: 1 } : null);
-    const draw = () => drawUnit(ctx, u, extras?.facings?.get(u.uid) ?? facingOf(u, posByUid), now, how);
-    if (pass) inWay.push({ y: u.pos.y, way: pass.dir, draw });
+    // No health bars from the moment they set off, nor on whoever fades away.
+    const fade = extras?.fading?.get(u.uid);
+    const how = pass ?? (going || fade !== undefined ? { dir: leaving ?? "n", dark: 0, alpha: fade ?? 1 } : null);
+    const look = extras?.facings?.get(u.uid) ?? facingOf(u, posByUid);
+    looking.set(u.uid, look);
+    const draw = () => drawUnit(ctx, u, look, now, how);
+    if (pass) {
+      inWay.push({ y: u.pos.y, way: pass.dir, draw });
+      arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
+    }
     else drawList.push({ y: u.pos.y, draw });
   }
   for (const b of coming?.bodies ?? []) {
@@ -1520,11 +1514,19 @@ export function renderBattle(
     for (const way of ["n", "w", "e"] as const) {
       const here = inWay.filter((q) => q.way === way);
       if (here.length === 0) continue;
-      for (const q of here) q.draw();
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
-      arena.drawCover(ctx, way);
-      ctx.restore();
+      const between = (draw: () => void) => {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
+        draw();
+        ctx.restore();
+      };
+      const trees = arena.grown(way);
+      here.forEach((q, i) => {
+        q.draw();
+        // Each walks between the trees: those nearer than he is cover him.
+        if (trees) between(() => arena.drawTrees(ctx, way, q.y, here[i + 1]?.y ?? Infinity));
+      });
+      if (!trees) between(() => arena.drawCover(ctx, way));
     }
   }
   if (camp) {
@@ -1535,6 +1537,12 @@ export function renderBattle(
   }
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
+  if (arena) {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
+    arena.drawLeaves(ctx, now);
+    ctx.restore();
+  }
 
   const drawOver = (c: Ctx) => {
     // Hit sparks burst in front of the bodies.
@@ -1542,7 +1550,7 @@ export function renderBattle(
     // Heal light, casting energy, impact embers and shards, slam dust.
     drawSpellOverlay(c, now);
     // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
-    drawSummonOverlay(c, now);
+    drawSummonOverlay(c, now, inPixels > 0);
 
     // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
     // for its sound).

@@ -479,17 +479,32 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   `docs/pixel-*` files, which describe the older sprites.
 
 **Next: monsters and bosses, one dungeon at a time, each shown for review first.**
-- **The Bonefields:** Ghoul, Abomination, Bonecaller, Skeleton Archer and Lich are
-  drawn as previews and wait for the user's yes. They are not in the game, and their
-  scripts are only on the main PC.
-- **Then:** The Wilds, The Overgrowth, The Sealed Vault, The Deep Forge, The
-  Eclipse Spire, The Fallen Cathedral, The Rogue's Den, each with its boss and
-  rare spawn. Until then they show older pixel art (Lich, Rune Golem, imp) or the
-  hand-drawn art beside the new sprites.
+- **The Bonefields (built 2026-12-25, not merged yet):** Skeleton Archer, Ghoul,
+  Bonecaller, the Abomination and the Lich are in the local game for the user to check.
+  Their scripts are only on the main PC.
+- **The Wilds (built 2026-12-25, not merged yet):** Dire Wolf (the Druid's wolf recoloured,
+  as the user asked), Grizzly, Razorback, the Dire Alpha and the rare Apex Beast, in the
+  local game for the user to check.
+- **The Overgrowth (built 2026-12-26, not merged yet):** Thornbeast, Spore Pod, Dryad, the
+  rare Wildheart and the Elder Treant, in the local game for the user to check.
+- **The Sealed Vault (built 2026-12-26, not merged yet):** Arcane Wisp, a blue Imp, the Vault
+  Cultist and the Rune Golem, in the local game for the user to check. The rare Archmage kept
+  the look he already had and got his own way in. The Warlock's imps now come out of the same
+  new ring of fire, in red.
+- **The `/dungeon` command** runs this whole process for the next one, and first asks how
+  each creature should enter, from a menu. It lives in `.claude/skills/dungeon/` on the
+  main PC only.
+- **Then:** The Deep Forge, The Eclipse Spire, The Fallen Cathedral, The Rogue's Den, each
+  with its boss and rare spawn. Until then they show older pixel art or the hand-drawn art
+  beside the new sprites.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
-  battle, including where the health bar sits over the Bloater.
+  battle. The big bosses' health bar crossed their eyes and they were half size on a
+  1080p screen; both fixed 2026-12-25, not merged yet. Same day, also not merged: a
+  boss killed last froze on his feet until the chest came; he now falls first. Bosses
+  can no longer be pushed by a crowd or rocked back by hits,
+  and fear no longer works on them.
 - Known and left alone: the hood opening wobbles slightly between frames on the
   Warlock and the five mages, and the Druid's left boot toe is drawn vine-green.
 - Balance: ranged units advance while firing, for the player and for 15 of the
@@ -524,17 +539,29 @@ only on the main PC.
   computer windows the reserves tray is a slim strip, about 6% of the height, not 21%, and
   in full screen the bar and the tray go altogether: clock, counts, buttons and reserves
   hang at the arena's sides. Phones and tablets keep theirs.
-- **Still in the old look:** monsters and bosses of every dungeon but the Depths, one
-  dungeon at a time (the Bonefields five are drawn, waiting for a yes).
+- **Still in the old look:** monsters and bosses of every dungeon but the Depths, the
+  Bonefields, the Wilds, the Overgrowth and the Sealed Vault, one dungeon at a time.
 - **Arenas and dungeon rooms (built 2026-12-25, not merged yet)**: 18 arenas and 27 more
   dungeon rooms, a lair for every boss, ways out that open for the band, new path signs,
   and battles that fill any window (NOTES §11b).
 - **Monster entrances (built 2026-12-25, not merged yet)**: in the Depths, zombies and
   skeletons climb out of the ground, rats slip under the gate, the rare slime forms from
-  a puddle and the Bloater breaks out of the gate. Elsewhere monsters walk in through the
-  gates. **Ideas for the other dungeons, none drawn:** skeletons and ghouls dig out of
-  graves (Bonefields), wolves leap from the trees (Hunting Grounds), plants sprout
-  (Overgrowth), imps step out of a ring of fire (Sealed Vault), spiders drop and armour
+  a puddle and the Bloater breaks out of the gate. In the Bonefields, archers and ghouls
+  dig out, the Bonecaller appears inside a ring of circling bones, the Lich rises through a
+  burning rune circle and the Abomination comes up in pieces and puts itself together.
+  In the Wilds, wolves leap out of the trees, the Grizzly rears and roars, the Razorback
+  charges in and skids, the Dire Alpha stalks out of the den and howls, and the Apex Beast
+  wakes under its moss. In the Overgrowth (2026-12-26, each picked by the user), the
+  Thornbeast rolls in as a ball of brambles, the Spore Pod sprouts and swells, the Dryad
+  shoots up out of the ground, golden light runs together under the floor and a heart rises
+  that grows into the Wildheart, and roots creep in from every side and weave themselves into
+  the Elder Treant. In the Sealed Vault (2026-12-26, picked by the user), sparks spin together
+  into the Wisp, Imps climb out of a ring of blue fire, an empty shadow slides in and the
+  Cultist stands up out of it, the Rune Golem crashes down from the ceiling, and the Archmage
+  blinks to two wrong spots, leaving a pale copy at each, before the right one. Where a way is trees or bushes nothing slides aside any more: they
+  rustle, and monsters (and the band, leaving) push through between them. Elsewhere monsters walk in through the gates. **The user's rule:**
+  only what belongs underground (undead, skeletons, roots and shoots) comes up through the floor. **Ideas for
+  the other dungeons, none drawn:** spiders drop and armour
   assembles (Deep Forge), wraiths rise from shadows (Eclipse Spire), gargoyles drop off
   the walls (Fallen Cathedral), bandits jump from rooftops (Rogue's Den).
 - A PC version proper is saved for later.
@@ -660,6 +687,18 @@ reviewers' throwaway specs for the findings that were left unfixed.
 **Workflow lesson:** every pushed PR gets a Netlify preview at
 `deploy-preview-<PR number>--fantasy-arena-game.netlify.app`. Hand the user
 that link on push so changes can be tried on the phone BEFORE a merge.
+
+---
+
+## Loading screen (built 2026-12-25, local only; since 2026-12-26 on every visit and refresh)
+
+The keep's gate under the game's name; the portcullis rises as the menus' and the
+units' pictures come in, and the dungeons' follow while the player is in the hub
+(NOTES, "Loading screen"). The user asked for four concepts,
+then for just this: first boot only, all the files, the title and the keep. The
+other three (a torchlit stair, a sword being cast, the Archivist drawing) were
+drawn once and not built; the scenes are in `tools/blender-sprites/loading/scenes.py`.
+Not tried on a real phone or on Netlify yet.
 
 ---
 

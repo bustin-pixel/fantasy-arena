@@ -29,6 +29,9 @@ export function size(file: string): [w: number, h: number] {
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
 
+/** What of a picture under public/ is painted. */
+export const painted = (file: string) => decode(readFileSync(`public/${file}`));
+
 /** How far a unit's idle pictures, facing us, reach from its feet. */
 export function reach(id: string): { up: number; left: number; right: number } {
   const manifest = JSON.parse(readFileSync(`${PUBLIC}pixel/manifest.json`, "utf8"));

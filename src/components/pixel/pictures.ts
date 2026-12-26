@@ -8,13 +8,19 @@ export interface Pictures<N extends string> {
   loaded: Record<N, HTMLImageElement> | null;
   load: () => Promise<Record<N, HTMLImageElement>>;
 }
+let coming = 0;
+/** How many sets are on their way (boot/drawn waits for them). */
+export const picturesComing = (): number => coming;
+
 export function pictures<N extends string>(dir: string, names: readonly N[]): Pictures<N> {
   type Set = Record<N, HTMLImageElement>;
   let pending: Promise<Set> | null = null;
   const set: Pictures<N> = {
     loaded: null,
     load: () => {
-      pending ??= Promise.all(
+      if (pending) return pending;
+      coming++;
+      pending = Promise.all(
         names.map(
           (name) =>
             new Promise<[string, HTMLImageElement]>((resolve, reject) => {
@@ -30,7 +36,7 @@ export function pictures<N extends string>(dir: string, names: readonly N[]): Pi
           pending = null; // a dropped connection may do better on the next visit
           throw e;
         }
-      );
+      ).finally(() => coming--);
       return pending;
     },
   };

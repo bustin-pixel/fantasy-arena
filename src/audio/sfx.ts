@@ -18,6 +18,8 @@
 
 import type { BattleSnapshot, Unit } from "@/types";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { LANDS } from "@/engine/EntranceVault";
+import { TICK_MS } from "@/utils/constants";
 import {
   getAudioContext,
   getNoiseBuffer,
@@ -558,8 +560,12 @@ export class SfxObserver {
     // --- monsters setting off on their way in (engine/Arrivals) ------------
     for (const a of snap.arrivals ?? []) {
       if (a.age < a.ticks - a.shown || this.entrances.has(a.unit.uid)) continue;
+      // One that falls from the ceiling is heard when it lands.
+      const falls = a.kind === "crash";
+      if (falls && (a.age - (a.ticks - a.shown)) * TICK_MS < LANDS) continue;
       this.entrances.add(a.unit.uid);
-      if (!first) play(a.kind === "grave" ? "summon" : "deploy", rateFor(a.unit.defId));
+      const called = ["grave", "bones", "rite", "gather", "wake", "sprout", "grow", "heart", "weave", "sparks", "portal", "shade", "images"].includes(a.kind);
+      if (!first) play(falls ? "slam" : called ? "summon" : "deploy", rateFor(a.unit.defId));
     }
 
     // --- projectile launches ----------------------------------------------

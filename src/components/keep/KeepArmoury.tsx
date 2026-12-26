@@ -6,12 +6,13 @@
 // row.
 // ============================================================================
 
-import { useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { ITEM_SLOTS, parseItemKey } from "@/data/items";
 import { RARITIES, RARITY_ORDER } from "@/data/rarities";
 import { MAX_DECK } from "@/utils/constants";
+import { fetchFirst } from "@/assets/imageSprites";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import type { BarSpec } from "@/components/armoury/ActionBar";
 import { usePedestalDrag } from "@/components/armoury/usePedestalDrag";
@@ -96,7 +97,7 @@ export function KeepArmoury(p: Props) {
       <div className="keep-under" style={{ height: `calc(${at.under} * var(--u))` }}>
         {p.cards.map((c, i) => (
           <Card
-            key={c.id} {...c} {...at.at(i)} lag={i * 3} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} onTap={p.onTapCard}
+            key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} onTap={p.onTapCard}
             bar={p.selected === c.id && p.bar ? <Bar {...p.bar} cx={CARD.w >> 1} y={CARD.h + 9} lo={2 - at.at(i).x} hi={view - 2 - at.at(i).x} /> : undefined}
           />
         ))}
@@ -213,6 +214,8 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid:
   const art = useRoom("hall", cols);
   const epoch = useSpriteEpoch();
   const { life, weather } = useMotion();
+  const who = deck.join();
+  useEffect(() => fetchFirst(who ? who.split(",") : []), [who]);
   useClock(
     ref, life ? FPS : 0,
     (t) => {
@@ -235,7 +238,7 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid:
         if (i !== away) drawUnit(g, id, x, FEET - (i === lifted ? 3 : 0), t, { lag: i * 3, lit: lit[i], grey: grey[i] });
       }
     },
-    [art, cols, mid, deck.join(), lit.join(), grey.join(), lifted, away, epoch, weather]
+    [art, cols, mid, who, lit.join(), grey.join(), lifted, away, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
 }
@@ -398,18 +401,16 @@ const FULL: CSSProperties = boxStyle({ x: 0, y: 0, ...CARD });
 interface CardProps extends CardView {
   x: number;
   y: number;
-  lag: number;
   selected: boolean;
   placing: boolean;
   flash: boolean;
   onTap: (id: string) => void;
   bar?: ReactNode;
 }
-function Card({ id, owned, level, loadout, price, affordable, x, y, lag, selected, placing, flash, onTap, bar }: CardProps) {
+function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, onTap, bar }: CardProps) {
   const def = getUnitDef(id);
   const ref = useRef<HTMLCanvasElement>(null);
   const epoch = useSpriteEpoch();
-  const { life } = useMotion();
   const [cw, ch] = [CARD.w + PAD.x * 2, CARD.h + PAD.top + PAD.foot];
   const worn = ITEM_SLOTS.map((s) => loadout?.[s] ?? "").join();
   // Chosen, it grows by three pixels a side and four up.
@@ -453,18 +454,19 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, lag, selecte
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, owned, level, worn, price, affordable, selected, placing]);
 
+  // Painted once: only the warband on its pedestals breathes.
   useClock(
-    ref, owned && life ? FPS : 0,
+    ref, 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
       g.clearRect(0, 0, cw, ch);
       g.drawImage(under, 0, 0);
       const x = cx + sidestep(box.w, reachOf(id) ?? [0, 0]);
-      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot, t, { lag, grey: !owned }));
+      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot, t, { grey: !owned }));
       g.drawImage(above, 0, 0);
     },
-    [under, above, epoch, lag]
+    [under, above, epoch]
   );
 
   return (
@@ -473,7 +475,7 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, lag, selecte
       // For the Legendaries guide, which starts when one of these is tapped.
       data-rarity={def.rarity} style={boxStyle({ x, y, ...CARD })}
     >
-      <button type="button" className="px-tap keep-card" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} onClick={() => onTap(id)}>
+      <button type="button" className="px-tap" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} onClick={() => onTap(id)}>
         <Box className="px-label" x={-PAD.x} y={-PAD.top} w={cw} h={ch}><canvas ref={ref} width={cw} height={ch} className="px-canvas" aria-hidden /></Box>
       </button>
       {!owned && price === null && <span className="lock-only" hidden />}

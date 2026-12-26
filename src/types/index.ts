@@ -178,6 +178,9 @@ export interface UnitDef {
    *  simulation — collision `radius` and the digest are untouched. It does not
    *  apply to the fixed-size hub portrait, so unit cards stay uniform. Absent = 1. */
   battleScale?: number;
+  /** Stands its ground: a crowd never shoves it (whoever bumps into it gives way)
+   *  and a hit does not rock it back. The dungeon bosses. */
+  immovable?: boolean;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
   traits?: { name: string; description: string }[];
 }
@@ -667,7 +670,31 @@ export interface BattleSnapshot {
 }
 
 /** How a dungeon monster comes into the arena (engine/Arrivals). */
-export type EntranceKind = "north" | "west" | "east" | "grave" | "puddle" | "squeeze";
+export type EntranceKind =
+  | "north"
+  | "west"
+  | "east"
+  | "grave"
+  | "puddle"
+  | "squeeze"
+  | "gather"
+  | "bones"
+  | "rite"
+  | "leap"
+  | "roar"
+  | "charge"
+  | "howl"
+  | "wake"
+  | "roll"
+  | "sprout"
+  | "grow"
+  | "heart"
+  | "weave"
+  | "sparks"
+  | "portal"
+  | "shade"
+  | "images"
+  | "crash";
 
 /** A monster on its way in: made, but not in the fight until `age` reaches
  *  `ticks`. Its `unit.pos` is where it will stand when it joins. */
@@ -678,6 +705,8 @@ export interface Arrival {
   ticks: number;
   /** The last this-many ticks are the visible entrance; before that, nothing. */
   shown: number;
+  /** The side it comes from, where the kind alone does not say. */
+  from?: "n" | "w" | "e";
 }
 
 /** Recorded inputs sufficient to replay a match deterministically. */

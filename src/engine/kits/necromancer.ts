@@ -24,6 +24,7 @@ import {
   isSilenced,
   isStealthed,
   isStunned,
+  isWarded,
 } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
@@ -36,6 +37,7 @@ function hasFearTarget(unit: Unit, enemies: Unit[]): boolean {
     (e) =>
       e.state !== "dead" &&
       !isStealthed(e) &&
+      !isWarded(e, "fear") && // a boss would only shrug it off
       dist(unit.pos, e.pos) <= NECRO_FEAR_REACH
   );
 }

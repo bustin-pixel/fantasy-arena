@@ -101,18 +101,19 @@ export interface DungeonFacts {
 }
 export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, tier: TierId, warbandLv: number): DungeonFacts {
   const done = (t: TierId) => isTierCleared(save, dungeon.id, t);
-  const known = (id: string) => save.bestiary[id]?.encountered === true;
+  const conquered = isDungeonCleared(save, dungeon.id);
+  const known = (id: string, kind: FoeFact["kind"]) => save.bestiary[id]?.encountered === true || (kind === "boss" && conquered);
   const cleared = done(tier);
   // One band of monsters serves all of a dungeon's floors; read it off the first.
   const band = tierForFloorIn(dungeon, 1);
-  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id), level: monsterLevelFor(dungeon, kind, tier), kind });
+  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier), kind });
   const chest = CHEST_LABEL[effectiveBossChestTier(dungeon.id, tier)];
   const gifts = Object.values(milestoneUnlocksFor(dungeon.id)).filter((id) => !save.unlockedUnits.includes(id));
   const pay = TIER_REWARDS[tier];
   const shards = isCapstoneDungeon(dungeon.id) ? pay.shardsBossFirstClearCapstone : pay.shardsBossFirstClear;
   const level = tierMonsterLevel(dungeon.monsterLevel, tier);
   return {
-    conquered: isDungeonCleared(save, dungeon.id),
+    conquered,
     tiers: TIER_IDS.map((id) => {
       const [open, below] = [isTierUnlocked(id, done), prevTier(id)];
       return { id, label: TIER_LABEL[id], open, done: done(id), why: open || !below ? undefined : `Clear ${TIER_LABEL[below]} first` };

@@ -5,6 +5,15 @@
 //   grave                 breaks the floor open and climbs out of it
 //   puddle                the Slime: puddles seep up, run together, stand up
 //   squeeze               the Bloater: too fat for the gate, takes it with him
+//   gather                the Abomination: comes up in pieces and puts itself on
+//   bones                 the Bonecaller: old bones rise and circle, he is in them
+//   rite                  the Lich: a circle burns itself into the ground, he rises
+//   leap roar charge      the Wilds' beasts (engine/EntranceWilds): out of the
+//   howl wake             trees, rearing, skidding, howling, and one asleep
+//   roll sprout grow      the Overgrowth (engine/EntranceGrove): a ball of
+//   heart weave           thorns, plants that shoot up, a heart, a mat of roots
+//   sparks portal shade   the Sealed Vault (engine/EntranceVault): sparks, blue
+//   images crash          fire, an empty shadow, wrong Archmages, a fallen giant
 //
 // Presentation only: it reads `Arrival.age` and draws. It needs a pixel arena
 // (engine/ArenaStage); without one the monsters simply drop in when they join,
@@ -19,153 +28,55 @@ import type { Arrival, Unit, Vec2 } from "@/types";
 import { dir8Index, getPixelFrame } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
-
-type Ctx = CanvasRenderingContext2D;
-type Rgb = readonly [number, number, number];
+import { GATHER, GATHER_FEET, GATHER_CELL, gatherAt, boneRite, darkRite } from "@/engine/EntranceBones";
+import { LOPE, LURK, PACK, PROWL, PROWLED, cell, eyes as eyePair, furrow, gallop, howl, leap, packSince, roar, wake } from "@/engine/EntranceWilds";
+import { grow, heart, rootNet, sprout, tumble, unroll, weave, type RootNet } from "@/engine/EntranceGrove";
+import { crash, craterArt, craterAt, images, portal, shade, sparks } from "@/engine/EntranceVault";
+import { canvas, clamp01, css, dust, ease, grit, hash, inPixels, lit, picture, seedOf, shadow, slab, TAU, type Ctx, type Rgb } from "@/engine/EntrancePixels";
 
 const FEET = 26;
 const TICK = 50;
-const TAU = Math.PI * 2;
-const ROOT = `${import.meta.env.BASE_URL}arenas/fx/`;
-
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
-const ease = (v: number) => {
-  const t = clamp01(v);
-  return t * t * (3 - 2 * t);
-};
-const hash = (n: number) => {
-  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return x - Math.floor(x);
-};
-const seedOf = (uid: string) => {
-  let h = 7;
-  for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) % 9973;
-  return h;
-};
-const css = (c: Rgb) => `rgb(${c[0]},${c[1]},${c[2]})`;
-const lit = (c: Rgb, f: number): Rgb => [
-  Math.min(255, c[0] * f) | 0,
-  Math.min(255, c[1] * f) | 0,
-  Math.min(255, c[2] * f) | 0,
-];
-
+/** How high the far way is, in art pixels: whoever is taller has to duck. */
+const LINTEL = 62;
 // Earth under the floor.
+/** Where the way is trees, they stir this long before anybody comes out. */
+const RUSTLE = 460;
 const EARTH: Rgb = [90, 68, 50];
 const EARTH_DK: Rgb = [58, 42, 30];
 const EARTH_LT: Rgb = [107, 86, 64];
 const PIT: Rgb = [12, 9, 11];
 
-const images = new Map<string, HTMLImageElement>();
-/** A picture from arenas/fx, or null while it loads. */
-function picture(name: string): HTMLImageElement | null {
-  let img = images.get(name);
-  if (!img) {
-    img = new Image();
-    img.src = `${ROOT}${name}.png`;
-    images.set(name, img);
-  }
-  return img.complete && img.naturalWidth > 0 ? img : null;
-}
 /** Fetch the pictures a dungeon's entrances need before they are needed. */
 export function preloadEntrances(): void {
-  for (const n of ["zombie_shambler_climb", "skeleton_climb", "bloater_squeeze", "bloater_squeeze_y"]) picture(n);
-}
-
-function canvas(w: number, h: number): { cv: HTMLCanvasElement; c: Ctx } {
-  const cv = document.createElement("canvas");
-  cv.width = w;
-  cv.height = h;
-  return { cv, c: cv.getContext("2d")! };
-}
-
-/** Work in whole pixels of size `k` round field point `p`. */
-function inPixels(ctx: Ctx, p: Vec2, k: number, draw: (c: Ctx) => void): void {
-  const m = ctx.getTransform();
-  ctx.save();
-  ctx.setTransform(k, 0, 0, k, Math.round(m.a * p.x + m.e), Math.round(m.d * p.y + m.f));
-  ctx.imageSmoothingEnabled = false;
-  draw(ctx);
-  ctx.restore();
-}
-
-// -- bits and dust ----------------------------------------------------------
-
-interface Grit {
-  at: number;
-  x?: number;
-  y?: number;
-  n: number;
-  colors: Rgb[];
-  vx?: number;
-  vy?: number;
-  g?: number;
-  seed?: number;
-  spread?: number;
-  /** How long a piece lies where it fell. */
-  lie?: number;
-}
-/** Pieces thrown up at `at` that fall back to the ground and lie there a while. */
-function grit(c: Ctx, t: number, o: Grit): void {
-  const s = (t - o.at) / 1000;
-  if (s < 0) return;
-  const { x = 0, y = 0, vx = 60, vy = 110, g = 360, seed = 1, spread = 10, lie = 0 } = o;
-  for (let i = 0; i < o.n; i++) {
-    const a = hash(seed + i * 3.1);
-    const b = hash(seed + i * 7.7);
-    const v = hash(seed + i * 1.9);
-    const up = vy * (0.45 + 0.55 * b);
-    const land = (2 * up) / g;
-    const q = Math.min(s, land);
-    if ((s - land) * 1000 > lie + 270 * b) continue;
-    const size = i % 3 ? 2 : 1;
-    c.fillStyle = css(o.colors[i % o.colors.length]);
-    c.fillRect(
-      Math.round(x + (a - 0.5) * spread * 2 + (a - 0.5) * 2 * vx * q),
-      Math.round(y + (v - 0.5) * 6 - (up * q - (g * q * q) / 2)),
-      size,
-      size
-    );
-  }
-}
-
-interface Dust {
-  at: number;
-  x?: number;
-  y?: number;
-  n?: number;
-  r?: number;
-  color: Rgb;
-  life?: number;
-  seed?: number;
-  up?: number;
-}
-function dust(c: Ctx, t: number, o: Dust): void {
-  const { x = 0, y = 0, n = 6, r = 16, life = 520, seed = 3, up = 8 } = o;
-  const s = (t - o.at) / life;
-  if (s < 0 || s > 1) return;
-  c.save();
-  c.globalAlpha = s < 0.35 ? 0.72 : 0.72 * (1 - (s - 0.35) / 0.75);
-  for (let i = 0; i < n; i++) {
-    const a = (TAU * (i + hash(seed + i))) / n;
-    const d = r * (0.35 + 0.65 * ease(Math.min(1, s * 1.5)));
-    const rad = (3 + 3 * hash(seed + i * 5)) * (1 - s * 0.75);
-    const cx = Math.round(x + Math.cos(a) * d);
-    const cy = Math.round(y + Math.sin(a) * d * 0.45 - s * up);
-    for (let v = -Math.floor(rad); v <= rad; v++) {
-      const half = Math.floor(Math.sqrt(Math.max(0, rad * rad - v * v * 1.6)));
-      c.fillStyle = css(lit(o.color, v < 0 ? 1.1 : 0.85));
-      c.fillRect(cx - half, cy + v, half * 2 + 1, 1);
-    }
-  }
-  c.restore();
-}
-
-function shadow(c: Ctx, x: number, y: number, rx: number, ry: number): void {
-  c.fillStyle = "rgba(0,0,0,0.42)";
-  for (let v = -Math.floor(ry); v <= ry; v++) {
-    const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (v / ry) ** 2)));
-    c.fillRect(Math.round(x) - half, Math.round(y) + v, half * 2 + 1, 1);
-  }
+  for (const n of [
+    "zombie_shambler_climb",
+    "skeleton_climb",
+    "skeleton_archer_climb",
+    "ghoul_climb",
+    "bloater_squeeze",
+    "bloater_squeeze_y",
+    "abomination_gather",
+    "dire_wolf_e_leap",
+    "dire_wolf_w_leap",
+    "grizzly_s_rear",
+    "razorback_s_charge",
+    "razorback_e_charge",
+    "razorback_w_charge",
+    "dire_alpha_s_howl",
+    "apex_beast_s_wake",
+    "thornbeast_s_roll",
+    "thornbeast_e_roll",
+    "thornbeast_w_roll",
+    "spore_pod_s_sprout",
+    "dryad_s_grow",
+    "wildheart_s_heart",
+    "elder_treant_s_weave",
+    "arcane_wisp_s_gather",
+    "imp_s_portal",
+    "cultist_s_rise",
+    "rune_golem_s_crash",
+  ])
+    picture(n);
 }
 
 // -- broken floor -----------------------------------------------------------
@@ -173,16 +84,19 @@ function shadow(c: Ctx, x: number, y: number, rx: number, ry: number): void {
 const HOLE_W = 76;
 const HOLE_H = 52;
 /** The floor broken open, `q` 0..1 of the way: the cracks, the pit and the
- *  slabs behind it, or (`front`) only the slabs that stand before the body. */
-function holeArt(tone: Rgb, q: number, seed: number, front: boolean): HTMLCanvasElement {
-  const { cv, c } = canvas(HOLE_W, HOLE_H);
-  c.translate(HOLE_W / 2, HOLE_H / 2);
+ *  slabs behind it, or (`front`) only the slabs that stand before the body.
+ *  `size` makes a wider hole of the same slabs, not one of bigger pixels. */
+function holeArt(tone: Rgb, q: number, seed: number, front: boolean, size = 1): HTMLCanvasElement {
+  const [W, H] = [2 * Math.ceil((HOLE_W / 2) * size), 2 * Math.ceil((HOLE_H / 2) * size)];
+  const { cv, c } = canvas(W, H);
+  c.translate(W / 2, H / 2);
+  const slabs = Math.round(13 * Math.max(0.7, size));
   const px = (x: number, y: number, w = 1) => c.fillRect(Math.floor(x), Math.floor(y), w, 1);
   const r = clamp01((q - 0.4) / 0.6);
   if (!front) {
     for (let i = 0; i < 7; i++) {
       const a = (TAU * (i + 0.5 * hash(seed + i))) / 7;
-      const len = (12 + 13 * hash(seed + i * 2.3)) * clamp01(q * 2);
+      const len = (12 + 13 * hash(seed + i * 2.3)) * clamp01(q * 2) * size;
       let x = 0;
       let y = 0;
       for (let k = 0; k < len; k++) {
@@ -198,8 +112,8 @@ function holeArt(tone: Rgb, q: number, seed: number, front: boolean): HTMLCanvas
       }
     }
     if (r > 0) {
-      const rx = 17 * r;
-      const ry = 8.5 * r;
+      const rx = 17 * r * size;
+      const ry = 8.5 * r * size;
       for (let y = Math.floor(-ry - 1); y <= ry + 1; y++) {
         for (let x = Math.floor(-rx - 2); x <= rx + 2; x++) {
           const w = 1 + 0.1 * Math.sin(Math.atan2(y * 2, x) * 5 + seed);
@@ -212,44 +126,28 @@ function holeArt(tone: Rgb, q: number, seed: number, front: boolean): HTMLCanvas
     }
   }
   if (r <= 0) return cv;
-  for (let i = 0; i < 13; i++) {
-    const a = (TAU * (i + 0.8 * hash(seed + i * 4.4))) / 13;
+  for (let i = 0; i < slabs; i++) {
+    const a = (TAU * (i + 0.8 * hash(seed + i * 4.4))) / slabs;
     if (Math.sin(a) > 0.12 !== front) continue;
     const far = 1 + 0.34 * hash(seed + i);
-    const x0 = Math.round(Math.cos(a) * 18 * r * far);
-    const y0 = Math.round(Math.sin(a) * 9.4 * r * far);
+    const x0 = Math.round(Math.cos(a) * 18 * r * far * size);
+    const y0 = Math.round(Math.sin(a) * 9.4 * r * far * size);
     const big = hash(seed + i * 6.1);
     const w = 2.2 + 3.6 * big;
     const h = 1.4 + 2.1 * big * hash(seed + i * 2.9) + 0.5;
     const n = 3 + Math.floor(hash(seed + i * 9.2) * 3);
     const turn = hash(seed + i * 5.5) * 6.28;
-    const pts = Array.from({ length: n }, (_, k) => {
-      const b = turn + (TAU * (k + 0.5 * hash(seed + i * 3 + k))) / n;
-      return [Math.cos(b) * w, Math.sin(b) * h];
-    });
-    const flat = (x: number, y: number) =>
-      pts.every(([ax, ay], k) => {
-        const [bx, by] = pts[(k + 1) % n];
-        return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= -0.4;
-      });
-    const thick = big > 0.45 ? 2 : 1;
-    const on = (u: number, v: number) => {
-      for (let k = 0; k <= thick; k++) if (flat(u, v - k)) return k === 0 ? 1 : 2;
-      return 0;
-    };
-    for (let v = -6; v <= 8; v++) {
-      for (let u = -8; u <= 8; u++) {
-        const k = on(u, v);
-        let shade = 0;
-        if (k) shade = k === 2 ? 0.6 : !on(u, v - 1) || !on(u - 1, v) ? 1.8 : 1.3;
-        else if (on(u - 1, v) || on(u + 1, v) || on(u, v - 1) || on(u, v + 1)) shade = 0.25;
-        if (!shade) continue;
-        c.fillStyle = css(lit(tone, shade));
-        px(x0 + u, y0 + v - thick);
-      }
-    }
+    slab(c, x0, y0, w, h, n, turn, big > 0.45 ? 2 : 1, tone, seed + i * 3);
   }
   return cv;
+}
+
+/** What the floor is made of, whatever light happens to lie on it. */
+function stone([r, g, b]: Rgb): Rgb {
+  const grey = 0.3 * r + 0.55 * g + 0.15 * b;
+  const spread = Math.max(r, g, b) - Math.min(r, g, b);
+  const keep = spread > 26 ? 26 / spread : 1;
+  return [r, g, b].map((v) => Math.round(grey + (v - grey) * keep)) as [number, number, number];
 }
 
 // -- the ones that climb out ------------------------------------------------
@@ -261,7 +159,13 @@ interface Climb {
   ground: number;
   frames: number[];
   out: number[];
+  /** How far in front of the hole it ends up (11 when not said: a step), how
+   *  high it is off the ground in each frame, and how long the ground stirs. */
+  far?: number;
+  up?: number[];
+  stir?: number;
 }
+const STEP_OUT = 11;
 const CLIMBS: Record<string, Climb> = {
   zombie_shambler: {
     strip: "zombie_shambler_climb",
@@ -275,9 +179,26 @@ const CLIMBS: Record<string, Climb> = {
     frames: [190, 150, 190, 130, 130, 130, 120, 110],
     out: [0, 0, 0, 0, 0, 2, 7, 11],
   },
+  // His bow comes first, and he leans on it to get out.
+  skeleton_archer: {
+    strip: "skeleton_archer_climb",
+    ground: 69,
+    frames: [200, 160, 200, 140, 140, 140, 130, 120],
+    out: [0, 0, 0, 0, 0, 2, 7, 11],
+  },
+  // Both claws, one heave, and it leaps clear and lands on all fours.
+  ghoul: {
+    strip: "ghoul_climb",
+    ground: 70,
+    frames: [170, 130, 150, 130, 100, 110, 130, 110],
+    out: [0, 0, 0, 0, 9, 21, 28, 28],
+    up: [0, 0, 0, 0, 12, 13, 0, 0],
+    far: 28,
+    stir: 300,
+  },
 };
 /** The ground stirs this long before the first hand comes through. */
-const STIR = 420;
+const STIR_MS = 420;
 /** An empty hole stays open a while, then the floor settles. */
 const HOLE_STAY = 9;
 const HOLE_FADE = 1.2;
@@ -286,6 +207,8 @@ const MAX_HOLES = 10;
 interface Hole {
   /** Middle of the hole, on the field. */
   p: Vec2;
+  size: number;
+  art: typeof holeArt;
   seed: number;
   tone: Rgb;
   key: number;
@@ -411,6 +334,11 @@ export class EntranceFx {
   /** The gate as the Bloater left it. */
   private scars: HTMLCanvasElement | null = null;
   private wall: Rgb | null = null;
+  /** The floor's colour where each one comes in (reading it is not cheap). */
+  private tones = new Map<string, Rgb>();
+  private now = 0;
+  /** The roots on the floor, while the Elder Treant comes together. */
+  private nets = new Map<string, RootNet>();
 
   constructor(private stage: ArenaStage) {}
 
@@ -419,6 +347,7 @@ export class EntranceFx {
   layers(arrivals: readonly Arrival[], now: number, frac: number, k: number, drawUnit: DrawStandIn): EntranceLayers {
     const out: EntranceLayers = { ground: [], bodies: [], shake: { x: 0, y: 0 } };
     const busy = new Set<string>();
+    this.now = now;
     for (const a of arrivals) {
       // Its own pictures load when first asked for: ask now, not when it joins.
       getPixelFrame(a.unit.defId, 0, "idle", 0);
@@ -435,6 +364,42 @@ export class EntranceFx {
           break;
         case "squeeze":
           this.squeeze(out, a, t, now);
+          break;
+        case "gather":
+          this.gather(out, a, t, now, k);
+          break;
+        case "bones":
+        case "rite": {
+          const feet = { x: a.unit.pos.x, y: a.unit.pos.y + FEET };
+          const { under, body, over } = (a.kind === "bones" ? boneRite : darkRite)(t, seedOf(a.unit.uid));
+          out.ground.push((ctx) => inPixels(ctx, feet, k, under));
+          out.bodies.push({
+            y: a.unit.pos.y,
+            way: null,
+            draw: (ctx) =>
+              inPixels(ctx, feet, k, (c) => {
+                body(c);
+                over(c);
+              }),
+          });
+          break;
+        }
+        case "leap":
+        case "roar":
+        case "charge":
+        case "howl":
+        case "wake":
+        case "roll":
+        case "sprout":
+        case "grow":
+        case "heart":
+        case "weave":
+        case "sparks":
+        case "portal":
+        case "shade":
+        case "images":
+        case "crash":
+          this.beast(out, a, t, total, now, k, drawUnit);
           break;
         default:
           this.walk(out, a, t, total, now, k, drawUnit);
@@ -463,7 +428,9 @@ export class EntranceFx {
     // Rats go under a portcullis that has barely moved.
     const steps = rat && this.stage.room === "depths" ? (dir === "n" ? 2 : 4) : 7;
     this.stage.open(dir, now, steps, 40, 1100);
-    const lead = steps * 40 * 0.8;
+    const trees = this.stage.grown(dir);
+    if (trees) this.stir(dir, t, now);
+    const lead = trees ? RUSTLE : steps * 40 * 0.8;
     const seed = seedOf(a.unit.uid);
     const lane = (seed % 2 ? 1 : -1) * (0.4 + 0.6 * hash(seed));
     const { mouth, beyond } = this.stage.way(dir, lane, true);
@@ -473,9 +440,12 @@ export class EntranceFx {
     const end = a.unit.pos;
     const l1 = Math.hypot(mouth.x - beyond.x, mouth.y - beyond.y);
     const l2 = Math.hypot(end.x - mouth.x, end.y - mouth.y);
-    const d = clamp01((t - lead) / (total - lead)) * (l1 + l2);
+    const gone = clamp01((t - lead) / (total - lead));
+    // Out of the trees with a rush, then on at a walk.
+    const d = (trees ? 1 - (1 - gone) ** 1.7 : gone) * (l1 + l2);
     const [p, q, u] = d < l1 ? [beyond, mouth, d / l1] : [mouth, end, l2 > 0 ? (d - l1) / l2 : 1];
     const pos = { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u };
+    this.stage.brush({ x: pos.x, y: pos.y + FEET }, now, 1);
     const speed = (l1 + l2) / ((total - lead) / 1000);
     const hurry = Math.max(1, Math.min(1.7, speed / Math.max(30, a.unit.moveSpeed)));
     const pass = this.stage.passing(dir, pos);
@@ -494,6 +464,250 @@ export class EntranceFx {
       way: pass ? dir : null,
       draw: (ctx) => drawUnit(ctx, body, heading, pass ? { ...pass, alpha: pass.alpha * fade } : { dir, dark: 0, alpha: fade }),
     });
+  }
+
+  /** The trees of a way stir, harder and harder, before somebody breaks out. */
+  private stir(dir: GateDir, t: number, now: number, until = RUSTLE): void {
+    if (t < until) this.stage.brush(this.stage.hedge(dir), now, 0.3 + 0.42 * clamp01(t / until));
+  }
+
+  // -- the Wilds ----------------------------------------------------------------
+
+  private toneOf(a: Arrival): Rgb {
+    let tone = this.tones.get(a.unit.uid);
+    if (!tone) this.tones.set(a.unit.uid, (tone = this.stage.toneAt({ x: a.unit.pos.x, y: a.unit.pos.y + FEET })));
+    return tone;
+  }
+
+  /** Where one is that comes through `dir` between `t0` and `t1`. */
+  private along(a: Arrival, dir: GateDir, u: number, lane: number): { pos: Vec2; heading: Vec2; pass: Passing | null } {
+    const { mouth, beyond } = this.stage.way(dir, lane, true);
+    const end = a.unit.pos;
+    const l1 = Math.hypot(mouth.x - beyond.x, mouth.y - beyond.y);
+    const l2 = Math.hypot(end.x - mouth.x, end.y - mouth.y);
+    const d = clamp01(u) * (l1 + l2);
+    const [p, q, v] = d < l1 ? [beyond, mouth, d / l1] : [mouth, end, l2 > 0 ? (d - l1) / l2 : 1];
+    const pos = { x: p.x + (q.x - p.x) * v, y: p.y + (q.y - p.y) * v };
+    return { pos, heading: { x: q.x - p.x, y: q.y - p.y }, pass: this.stage.passing(dir, pos) };
+  }
+
+  /** Walks in through `dir`, there at `t1`. `ducks`: it is taller than the way,
+   *  and straightens up as it comes out from under the lintel. */
+  private stroll(out: EntranceLayers, a: Arrival, t: number, t0: number, t1: number, dir: GateDir, step: number, drawUnit: DrawStandIn, ducks = false): void {
+    const { pos, heading, pass } = this.along(a, dir, (t - t0) / (t1 - t0), 0);
+    this.stage.brush({ x: pos.x, y: pos.y + FEET }, this.now, 1);
+    const fade = clamp01((t - t0) / 220);
+    const body: Unit = { ...a.unit, pos, facing: heading.x < 0 ? -1 : 1, state: "moving", animState: "moving", animTime: (t / 1000) * step };
+    const facing = dir8Index(heading.x, heading.y);
+    out.bodies.push({
+      y: pos.y,
+      way: pass ? dir : null,
+      draw: (ctx) => {
+        ctx.save();
+        if (ducks && !pass) {
+          const st = this.stage;
+          const art = st.pixel / st.scale;
+          const foot = pos.y + FEET;
+          const clear = (foot - st.farFoot().y) / art;
+          ctx.beginPath();
+          ctx.rect(pos.x - 300, foot - (LINTEL + Math.max(0, clear) * 2.4) * art, 600, 900);
+          ctx.clip();
+        }
+        drawUnit(ctx, body, facing, pass ? { ...pass, alpha: pass.alpha * fade } : { dir, dark: 0, alpha: fade });
+        ctx.restore();
+      },
+    });
+  }
+
+  private beast(out: EntranceLayers, a: Arrival, t: number, total: number, now: number, k: number, drawUnit: DrawStandIn): void {
+    const st = this.stage;
+    const at = a.unit.pos;
+    const feet = { x: at.x, y: at.y + FEET };
+    const px = k / st.scale;
+    const floor = this.toneOf(a);
+    // Feet on grass throw up earth, not green smoke.
+    const tone: Rgb = floor[1] > floor[0] ? [80, 66, 48] : floor;
+    const seed = seedOf(a.unit.uid);
+    const dir: GateDir = a.from ?? "n";
+    const stand = (r: { under: (c: Ctx) => void; body: (c: Ctx) => void; shake: Vec2 }) => {
+      out.ground.push((ctx) => inPixels(ctx, feet, k, r.under));
+      out.bodies.push({ y: at.y, way: null, draw: (ctx) => inPixels(ctx, feet, k, r.body) });
+      if (r.shake.x || r.shake.y) out.shake = r.shake;
+    };
+    switch (a.kind) {
+      case "leap": {
+        const from = st.edge(dir === "w" ? -1 : 1, feet.y - 10);
+        const trees = st.grown(dir);
+        const shot = leap(t, { x: (from.x - feet.x) / px, y: -10 / px }, floor, tone, seed, trees);
+        // Where there are trees they shake first, and it comes out from between
+        // them: the nearer ones stay in front of it until it is clear.
+        const clear = 1 - Math.abs(shot.x * px) / Math.max(1, Math.abs(from.x - feet.x));
+        if (trees && clear < 0.3) st.brush(from, now, t < LURK ? 0.3 + 0.42 * (t / LURK) : 1);
+        out.bodies.push({ y: at.y + shot.y * px, way: trees && t >= LURK && clear < 0.3 ? dir : null, draw: (ctx) => inPixels(ctx, feet, k, shot.draw) });
+        break;
+      }
+      case "roar":
+        if (t < LOPE) {
+          st.open("n", now, 7, 40, 1100);
+          const trees = st.grown("n");
+          if (trees) this.stir("n", t, now);
+          const t0 = trees ? RUSTLE : 200;
+          if (t > t0) this.stroll(out, a, t, t0, LOPE, "n", trees ? 1.6 : 1.35, drawUnit);
+        } else stand(roar(t, tone, seed));
+        break;
+      case "charge": {
+        st.open(dir, now, 7, 34, 1000);
+        const trees = st.grown(dir);
+        if (trees) this.stir(dir, t, now);
+        const { u, f } = gallop(t, total, trees ? RUSTLE : undefined);
+        if (u <= 0) break;
+        const { pos, pass } = this.along(a, dir, u, (seed % 2 ? 1 : -1) * 0.5 * hash(seed));
+        st.brush({ x: pos.x, y: pos.y + FEET }, now, 1);
+        const strip = `razorback_${dir === "n" ? "s" : dir === "w" ? "e" : "w"}_charge`;
+        const start = this.along(a, dir, 0.8, 0).pos;
+        const back = { x: (start.x - at.x) / px, y: (start.y - at.y) / px };
+        out.bodies.push({
+          y: pos.y,
+          way: pass ? dir : null,
+          draw: (ctx) => {
+            ctx.save();
+            if (pass) ctx.globalAlpha *= pass.alpha;
+            inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => {
+              shadow(c, 0, -1, dir === "n" ? 13 : 20, 5);
+              cell(c, strip, f, pass?.dark ?? 0);
+              for (let i = 1; i < 4; i++)
+                dust(c, t, { at: Math.floor(t / 130 - i) * 130 + 40, x: (back.x > 0 ? 1 : back.x < 0 ? -1 : 0) * (dir === "n" ? 0 : 9 + i * 7), y: dir === "n" ? -7 * i : -1, n: 4, r: 9, color: lit(tone, 1.7), seed: seed + i, life: 460 });
+            });
+            ctx.restore();
+          },
+        });
+        out.bodies.push({ y: at.y + 1, way: null, draw: (ctx) => inPixels(ctx, feet, k, (c) => furrow(c, t, total, back, tone, seed)) });
+        break;
+      }
+      case "howl": {
+        if (t < PROWLED) {
+          st.open("n", now, 7, 60, 1600);
+          if (t > 380 && t < PROWL + 160) {
+            const foot = st.farFoot();
+            const p = { x: foot.x, y: foot.y - (22 * st.pixel) / st.scale };
+            out.bodies.push({ y: p.y - 80, way: "n", draw: (ctx) => inPixels(ctx, p, k, (c) => eyePair(c, t, 0, 0, 3, [239, 58, 48], 11, 2)) });
+          }
+          if (t > PROWL) this.stroll(out, a, t, PROWL, PROWLED, "n", 1, drawUnit, true);
+          break;
+        }
+        const h = howl(t, tone);
+        stand(h);
+        if (h.pack) {
+          const since = packSince(t);
+          PACK.forEach((e, i) => {
+            if (since < e.at) return;
+            const p = st.edge(e.side as -1 | 1, at.y + e.y);
+            out.ground.push((ctx) => inPixels(ctx, p, k, (c) => eyePair(c, since, 0, 0, i * 5, [246, 190, 74], 3)));
+          });
+        }
+        break;
+      }
+      case "wake":
+        stand(wake(t, tone, seed));
+        break;
+      case "roll": {
+        st.open(dir, now, 7, 34, 1000);
+        const trees = st.grown(dir);
+        if (trees) this.stir(dir, t, now);
+        const lane = (seed % 2 ? 1 : -1) * 0.5 * hash(seed);
+        const { mouth, beyond } = st.way(dir, lane, true);
+        const far = (Math.hypot(mouth.x - beyond.x, mouth.y - beyond.y) + Math.hypot(at.x - mouth.x, at.y - mouth.y)) / px;
+        const { u, f, hop, stop } = tumble(t, total, trees ? RUSTLE : 260, far);
+        if (u <= 0) break;
+        const { pos, heading, pass } = this.along(a, dir, u, lane);
+        st.brush({ x: pos.x, y: pos.y + FEET }, now, 1);
+        const strip = `thornbeast_${dir === "n" ? "s" : dir === "w" ? "e" : "w"}_roll`;
+        const back = Math.hypot(heading.x, heading.y) || 1;
+        out.bodies.push({
+          y: pos.y,
+          way: pass ? dir : null,
+          draw: (ctx) => {
+            ctx.save();
+            if (pass) ctx.globalAlpha *= pass.alpha;
+            inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => {
+              shadow(c, 0, -1, f < 8 ? 13 - hop / 2 : 15, 4.5);
+              // It throws up what it rolls over: behind it, never over it.
+              if (t < stop)
+                for (let i = 1; i < 4; i++)
+                  dust(c, t, { at: Math.floor(t / 120 - i) * 120 + 30, x: (-heading.x / back) * (6 + i * 7), y: (-heading.y / back) * (4 + i * 6), n: 4, r: 8, color: lit(tone, 1.6), seed: seed + i, life: 420 });
+              dust(c, t, { at: stop, n: 9, r: 24, color: lit(tone, 1.5), seed });
+              cell(c, strip, f, pass?.dark ?? 0, 0, -hop);
+              unroll(c, t, stop, tone, seed);
+            });
+            ctx.restore();
+          },
+        });
+        break;
+      }
+      case "sprout":
+        stand(sprout(t, floor, seed));
+        break;
+      case "grow":
+        stand(grow(t, floor, seed));
+        break;
+      case "heart":
+        stand(heart(t, floor, seed));
+        break;
+      case "weave": {
+        let net = this.nets.get(a.unit.uid);
+        if (!net) {
+          const foot = st.farFoot();
+          const from: Vec2[] = [
+            ...[6, 124, 262].map((y) => st.edge(-1, feet.y + y)).map((p) => ({ x: p.x + 34, y: p.y })),
+            ...[40, 176, 330].map((y) => st.edge(1, feet.y + y)).map((p) => ({ x: p.x - 34, y: p.y })),
+            // Between the feet of the pillars there.
+            ...[-147, -92, 96, 148].map((x) => ({ x: foot.x + x, y: foot.y + 9 })),
+            ...[-96, 88].map((x) => ({ x: at.x + x, y: feet.y + 470 })),
+          ];
+          net = rootNet(from.map((p) => ({ x: (p.x - feet.x) / px, y: (p.y - feet.y) / px })), seed);
+          this.nets.set(a.unit.uid, net);
+        }
+        stand(weave(t, net, tone, seed));
+        break;
+      }
+      case "sparks":
+        stand(sparks(t, seed));
+        break;
+      case "portal":
+        stand(portal(t, seed));
+        break;
+      case "shade": {
+        const from = st.edge(dir === "w" ? -1 : 1, feet.y - 18);
+        stand(shade(t, { x: (from.x - feet.x) / px, y: -18 / px }, seed));
+        break;
+      }
+      case "images":
+        for (const one of images(t, seed, (d, clip, phase) => getPixelFrame(a.unit.defId, d, clip, phase))) {
+          const p = { x: feet.x + one.x, y: feet.y + one.y };
+          out.ground.push((ctx) => inPixels(ctx, p, k, one.under));
+          out.bodies.push({ y: at.y + one.y, way: null, draw: (ctx) => inPixels(ctx, p, k, one.body) });
+        }
+        break;
+      case "crash": {
+        const h = this.holeFor(a.unit.uid, feet, 1, craterArt);
+        const q = craterAt(t);
+        if (q > 0) this.shape(h, q);
+        h.leftAt = now;
+        const fall = crash(t, h.tone, seed);
+        stand({
+          ...fall,
+          under: (c) => {
+            if (q > 0) this.blitHole(c, h, "back");
+            fall.under(c);
+          },
+          body: (c) => {
+            fall.body(c);
+            if (q > 0) this.blitHole(c, h, "front");
+          },
+        });
+        break;
+      }
+    }
   }
 
   /** Eyes in the dark, just before a rat comes out. */
@@ -518,15 +732,11 @@ export class EntranceFx {
 
   // -- out of the ground ------------------------------------------------------
 
-  private holeFor(a: Arrival, k: number, scale: number): Hole {
-    const have = this.holes.get(a.unit.uid);
+  private holeFor(id: string, p: Vec2, size = 1, art = holeArt): Hole {
+    const have = this.holes.get(id);
     if (have) return have;
-    const C = CLIMBS[a.unit.defId] ?? CLIMBS.skeleton;
-    // The last frame stands on the unit's own feet line; the hole is behind it.
-    const back = ((83 - C.ground) * k) / scale;
-    const p = { x: a.unit.pos.x, y: a.unit.pos.y + FEET - back };
-    const hole: Hole = { p, seed: seedOf(a.unit.uid) % 97, tone: this.stage.toneAt(p), key: -1, back: null, front: null, leftAt: null };
-    this.holes.set(a.unit.uid, hole);
+    const hole: Hole = { p, size, art, seed: seedOf(id) % 97, tone: stone(this.stage.toneAt(p)), key: -1, back: null, front: null, leftAt: null };
+    this.holes.set(id, hole);
     return hole;
   }
 
@@ -534,14 +744,17 @@ export class EntranceFx {
     const key = Math.round(q * 16);
     if (h.key === key) return;
     h.key = key;
-    h.back = holeArt(h.tone, key / 16, h.seed, false);
-    h.front = holeArt(h.tone, key / 16, h.seed, true);
+    h.back = h.art(h.tone, key / 16, h.seed, false, h.size);
+    h.front = h.art(h.tone, key / 16, h.seed, true, h.size);
   }
 
   private climb(out: EntranceLayers, a: Arrival, t: number, now: number, k: number): void {
     const C = CLIMBS[a.unit.defId] ?? CLIMBS.skeleton;
     const strip = picture(C.strip);
-    const h = this.holeFor(a, k, this.stage.scale);
+    const STIR = C.stir ?? STIR_MS;
+    // The last frame stands on the unit's own feet line; the hole is behind it.
+    const back_ = ((72 - C.ground + (C.far ?? STEP_OUT)) * k) / this.stage.scale;
+    const h = this.holeFor(a.unit.uid, { x: a.unit.pos.x, y: a.unit.pos.y + FEET - back_ });
     this.shape(h, t < STIR ? 0.4 * (t / STIR) : t < STIR + 110 ? 0.75 : 1);
     h.leftAt = now;
     const stir = t < STIR && Math.floor(t / 60) % 2 ? 1 : 0;
@@ -562,7 +775,8 @@ export class EntranceFx {
     let i = 0;
     while (i < C.frames.length - 1 && u >= C.frames[i]) u -= C.frames[i++];
     const shift = C.out[i];
-    const strain = i > 1 && i < 5 && Math.floor(t / 60) % 2 ? 1 : 0;
+    const up = C.up?.[i] ?? 0;
+    const strain = i > 1 && i < 5 && !up && Math.floor(t / 60) % 2 ? 1 : 0;
     out.bodies.push({
       y: shift > 3 ? a.unit.pos.y : p.y - FEET + 2,
       way: null,
@@ -571,9 +785,9 @@ export class EntranceFx {
           const slabs = () => c.drawImage(front, -HOLE_W / 2, -HOLE_H / 2);
           if (shift > 3) {
             slabs();
-            shadow(c, 0, shift + 3, 13, 4.5);
+            shadow(c, 0, shift + 3, up ? 10 : 13, up ? 3.5 : 4.5);
           }
-          if (strip) c.drawImage(strip, i * 80, 0, 80, 80, -40 + strain, -C.ground + shift, 80, 80);
+          if (strip) c.drawImage(strip, i * 80, 0, 80, 80, -40 + strain, -C.ground + shift - up, 80, 80);
           if (shift <= 3) slabs();
           grit(c, t, { at: STIR, n: 16, colors: [lit(tone, 1.7), lit(tone, 1.2), EARTH, EARTH_LT], vx: 58, vy: 130, seed: seed + 9, spread: 9, lie: 500 });
           grit(c, t, { at: STIR + C.frames[0] + C.frames[1], n: 9, colors: [EARTH, lit(tone, 1.4)], vx: 46, vy: 80, seed: seed + 31, spread: 16, lie: 300 });
@@ -582,11 +796,63 @@ export class EntranceFx {
     });
   }
 
+  private blitHole(c: Ctx, h: Hole, side: "back" | "front", x = 0, y = 0): void {
+    const art = h[side];
+    if (art) c.drawImage(art, x - art.width / 2, y - art.height / 2);
+  }
+
+  /** The Abomination: a hole for each piece, the pieces, the grit they bring. */
+  private gather(out: EntranceLayers, a: Arrival, t: number, now: number, k: number): void {
+    const feet = { x: a.unit.pos.x, y: a.unit.pos.y + FEET };
+    const px = k / this.stage.scale;
+    const { frame, holes, shake } = gatherAt(t);
+    const open = holes.map((o, i) => {
+      const h = this.holeFor(`${a.unit.uid}:${i}`, { x: feet.x + o.x * px, y: feet.y + o.y * px }, o.size);
+      if (o.q > 0) this.shape(h, o.q);
+      h.leftAt = now;
+      return { h, ...o };
+    });
+    const tone = open[0].h.tone;
+    out.shake = shake;
+    out.ground.push((ctx) =>
+      inPixels(ctx, feet, k, (c) => {
+        for (const o of open) if (o.q > 0) this.blitHole(c, o.h, "back", o.x + o.stir, o.y);
+        for (const o of open) if (o.q > 0 && (!o.inside || o.clear)) this.blitHole(c, o.h, "front", o.x, o.y);
+      })
+    );
+    const strip = picture("abomination_gather");
+    out.bodies.push({
+      y: a.unit.pos.y,
+      way: null,
+      draw: (ctx) =>
+        inPixels(ctx, feet, k, (c) => {
+          if (frame >= 6) shadow(c, 0, -3, 34, 10);
+          if (strip && frame >= 0)
+            c.drawImage(strip, frame * GATHER_CELL, 0, GATHER_CELL, GATHER_CELL, -GATHER_CELL / 2, -GATHER_FEET, GATHER_CELL, GATHER_CELL);
+          for (const o of open) {
+            if (o.q <= 0 || !o.inside) continue;
+            c.save();
+            if (o.clear) {
+              c.beginPath();
+              c.rect(o.clear[0], -HOLE_H, o.clear[1] - o.clear[0], 2 * HOLE_H);
+              c.clip();
+            }
+            this.blitHole(c, o.h, "front", o.x, o.y);
+            c.restore();
+          }
+          for (const g of GATHER.grit)
+            grit(c, t, { ...g, colors: [lit(tone, 1.7), lit(tone, 1.2), EARTH, EARTH_LT] });
+          for (const d of GATHER.dust) dust(c, t, { ...d, color: lit(tone, 1.45) });
+        }),
+    });
+  }
+
   /** Holes nobody is in any more stay a while, then the floor settles. */
   private oldHoles(out: EntranceLayers, busy: Set<string>, now: number, k: number): void {
     let over = this.holes.size - MAX_HOLES;
+    const inUse = (id: string) => busy.has(id) || busy.has(id.split(":")[0]);
     for (const [uid, h] of this.holes) {
-      if (busy.has(uid) || h.leftAt === null) continue;
+      if (inUse(uid) || h.leftAt === null) continue;
       if (over-- > 0) h.leftAt = Math.min(h.leftAt, now - HOLE_STAY);
       const fade = 1 - (now - h.leftAt - HOLE_STAY) / HOLE_FADE;
       if (fade <= 0) {
@@ -597,8 +863,8 @@ export class EntranceFx {
       out.ground.push((ctx) =>
         inPixels(ctx, h.p, k, (c) => {
           c.globalAlpha = Math.min(1, fade);
-          c.drawImage(h.back!, -HOLE_W / 2, -HOLE_H / 2);
-          c.drawImage(h.front!, -HOLE_W / 2, -HOLE_H / 2);
+          this.blitHole(c, h, "back");
+          this.blitHole(c, h, "front");
         })
       );
     }

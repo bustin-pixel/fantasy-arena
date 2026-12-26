@@ -7,6 +7,8 @@
 
 import { getUnitDef } from "@/data/units";
 import { textWidth, type Face } from "@/components/pixel/font";
+import type { ArenaSize } from "@/assets/arenaArt";
+import { pickSize } from "@/engine/ArenaStage";
 import { FIELD_HEIGHT, FIELD_WIDTH } from "@/utils/constants";
 
 /** The part every window shows: a phone's whole width. */
@@ -76,6 +78,14 @@ export const FACE = 18;
 /** Rows of a reserve's plate, and of the whole strip. */
 export const SLIM_H = FACE + 4;
 export const SLIM_TRAY = SLIM_H + 7;
+/** Which of an arena's pictures a battle in this window is fought in: what the
+ *  bar and the tray leave of it decides. The first loading (boot) fetches those. */
+export function arenaShape(width: number, height: number, dpr: number, mouse: boolean): ArenaSize {
+  const k = fitWar(width, height, dpr);
+  const bars = sidesOf(width, height, k, mouse) ? 0 : (BAR + (slimTray(width, height) ? SLIM_TRAY : TRAY)) * k;
+  const fine = Math.min(2, Math.max(1, Math.floor(dpr)));
+  return pickSize(Math.round(width * fine), Math.round((height - bars) * fine)).size;
+}
 export const slimWidth = (id: string, face: Face): number => FACE + 11 + Math.max(textWidth(getUnitDef(id).name, face), textWidth(NEXT, face));
 /** What the chosen one says under its name. */
 export const NEXT = "Next in";

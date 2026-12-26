@@ -6,7 +6,8 @@
 //     screen pixels one of its pixels covers, so the art stays crisp and the
 //     field's own 480×720 lies where it should on it;
 //   • what MOVES in the room: the fires (and nothing but the fires), and the
-//     three ways, which open and close a step at a time for whoever needs them;
+//     three ways, which open and close a step at a time for whoever needs them
+//     (or, where a way is trees, shake as somebody pushes through: Thicket);
 //   • the GEOMETRY of the ways, for everybody who walks through one (the band
 //     leaving, monsters coming in): the path, and how dark it is in there.
 //
@@ -19,8 +20,11 @@ import {
   type ArenaPicture,
   type ArenaSize,
   type ArenaTile,
+  type ArenaTree,
   type GateDir,
 } from "@/assets/arenaArt";
+import { lit, type Rgb } from "@/engine/EntrancePixels";
+import { Thicket } from "@/engine/Thicket";
 import { FIELD_WIDTH, fieldTransform } from "@/utils/constants";
 
 type Ctx = CanvasRenderingContext2D;
@@ -75,7 +79,9 @@ export interface Passing {
   alpha: number;
 }
 
-function pickSize(bufW: number, bufH: number): { size: ArenaSize; k: number } {
+/** The picture for a battle canvas of that many pixels, and how many of them one
+ *  art pixel covers. */
+export function pickSize(bufW: number, bufH: number): { size: ArenaSize; k: number } {
   const { scale } = fieldTransform(bufW, bufH);
   // Narrower than the field: the picture is as wide as the field needs, so the
   // side ways stay on the screen whatever the phone.
@@ -126,6 +132,7 @@ export class ArenaStage {
     w: { step: 0, target: 0, ms: 100, at: 0, until: 0 },
     e: { step: 0, target: 0, ms: 100, at: 0, until: 0 },
   };
+  private thicket: Thicket | null = null;
   /** The picture would not load: the old backdrop has to do. */
   failed = false;
   /** When the room was first shown, and when it began to go dark (seconds). */
@@ -151,6 +158,7 @@ export class ArenaStage {
         this.pic = got;
         this.picSize = size;
         this.fit = null;
+        this.thicket = got.meta.trees ? new Thicket(got.meta.trees, (t) => leafTones(got.img, t)) : null;
       }
     }
     if (!this.pic) return false;
@@ -304,9 +312,10 @@ export class ArenaStage {
     if (gates) {
       for (const d of DIRS) {
         const s = this.gates[d].step;
-        if (s > 0) this.tile(ctx, gates[d][s - 1]);
+        if (s > 0) this.tile(ctx, gates[d]?.[s - 1] ?? null);
       }
     }
+    this.thicket?.draw(now, !still, (t) => this.tile(ctx, t));
     if (!still) {
       for (let i = 0; i < flames.length; i++) {
         // Each at its own pace, so a row of torches never beats together.
@@ -334,8 +343,44 @@ export class ArenaStage {
     const { covers } = this.pic!.meta;
     if (!covers || s === 0) return;
     ctx.save();
-    this.tile(ctx, covers[dir][s - 1]);
+    this.tile(ctx, covers[dir]?.[s - 1] ?? null);
     ctx.restore();
+  }
+
+  // -- the ways that are trees --------------------------------------------------
+
+  /** Is this way trees to push through, rather than something that opens? */
+  grown(dir: GateDir): boolean {
+    return !!this.thicket?.guards(dir);
+  }
+
+  /** The trees that stand in front of somebody at `y` in this way, but behind
+   *  whoever is next, at `next`. Buffer space, drawn between the two. */
+  drawTrees(ctx: Ctx, dir: GateDir, y: number, next: number): void {
+    const row = (v: number) => (Number.isFinite(v) ? this.fromField(0, v + FEET).row : v);
+    ctx.save();
+    this.thicket?.front(dir, row(y), row(next), (t) => this.tile(ctx, t));
+    ctx.restore();
+  }
+
+  /** Somebody with their feet at `p` is among the trees there: they shake. */
+  brush(p: Vec2, now: number, force: number): void {
+    if (!this.thicket) return;
+    const { dx, row } = this.fromField(p.x, p.y);
+    this.thicket.brush(this.pic!.meta.w / 2 + dx, row, now, force);
+  }
+
+  /** The middle of a way's trees, on the field: where they stir first. */
+  hedge(dir: GateDir): Vec2 {
+    const { meta } = this.pic!;
+    if (dir === "n") return this.toField(meta.nx, meta.foot - 12);
+    return this.toField((dir === "w" ? -1 : 1) * (meta.cw + 10), meta.mid + 5);
+  }
+
+  /** Leaves in the air: buffer space, over everybody. */
+  drawLeaves(ctx: Ctx, now: number): void {
+    const { x, y, k } = this.fit!;
+    this.thicket?.drawLeaves(ctx, now, x, y, k);
   }
 
   /** The band has left: let the room go dark. */
@@ -363,6 +408,7 @@ export class ArenaStage {
   /** Ask for a way to be open to `step` now and for `holdMs` more; call it as
    *  long as it is needed. It moves one step every `ms`, and shuts by itself. */
   open(dir: GateDir, now: number, step = STEPS, ms = 100, holdMs = 1200): void {
+    if (this.grown(dir)) return;
     const g = this.gates[dir];
     if (now > g.until) g.target = 0;
     g.target = Math.max(g.target, step);
@@ -453,6 +499,14 @@ export class ArenaStage {
     return { mouth: pos(sd * (meta.cw - 44), row), beyond: pos(sd * out, row) };
   }
 
+  /** Where the room ends at one side, level with `y` on the field: just inside
+   *  whatever grows or stands there, and always on the screen. */
+  edge(side: -1 | 1, y: number): Vec2 {
+    const { bufW, k } = this.fit!;
+    const dx = side * Math.min(this.pic!.meta.cw + 16, bufW / k / 2 - 6);
+    return { x: this.toField(dx, 0).x, y };
+  }
+
   /** How to draw somebody at `pos` who is using `dir`; null while they are in
    *  the room like anybody else. */
   passing(dir: GateDir, pos: Vec2): Passing | null {
@@ -462,6 +516,8 @@ export class ArenaStage {
       const deep = (meta.foot - meta.y0 * SE - row) / meta.rise;
       if (deep <= 0) return null;
       const d = deep / 96;
+      // Between trunks that stay where they are: into their shade first.
+      if (this.grown("n")) return { dir, dark: Math.min(0.8, d * 1.7), alpha: 1 - clamp01((d - 0.42) / 0.22) };
       if (meta.sky === "trees") return { dir, dark: clamp01(d * 0.95), alpha: 1 - clamp01((d - 0.26) / 0.34) };
       if (meta.sky === "open") return { dir, dark: clamp01(d * 0.4), alpha: 1 - clamp01((d - 0.3) / 0.55) };
       return { dir, dark: clamp01(d * 1.15), alpha: 1 };
@@ -511,7 +567,7 @@ export class ArenaStage {
    *  of whatever stands BEHIND the wall's face (the Bloater, half out). */
   farCover(ctx: Ctx, dx: number, dy: number): void {
     const { meta, img } = this.pic!;
-    const t = meta.covers?.n[STEPS - 1];
+    const t = meta.covers?.n?.[STEPS - 1];
     if (!t) return;
     ctx.drawImage(img, t[4], t[5], t[2], t[3], t[0] - meta.w / 2 - meta.nx + dx, t[1] - meta.foot + dy, t[2], t[3]);
   }
@@ -525,6 +581,22 @@ function enlarge(img: HTMLImageElement, sy: number, h: number, n: number): HTMLC
   c.imageSmoothingEnabled = false;
   c.drawImage(img, 0, sy, img.width, h, 0, 0, cv.width, cv.height);
   return cv;
+}
+
+/** The colours of a tree's leaves, light to dark. */
+function leafTones(img: HTMLImageElement, tree: ArenaTree): Rgb[] {
+  const [, , w, h, sx, sy] = tree.body[0]!;
+  const cv = document.createElement("canvas");
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext("2d", { willReadFrequently: true })!;
+  c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
+  const d = c.getImageData(0, 0, w, h).data;
+  const seen: Rgb[] = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) seen.push([d[i], d[i + 1], d[i + 2]]);
+  seen.sort((a, b) => b[0] + b[1] + b[2] - a[0] - a[1] - a[2]);
+  // A shade lighter than on the tree, or nobody sees them fall in front of it.
+  return [0.01, 0.06, 0.25].map((q) => lit(seen[Math.floor(seen.length * q)] ?? [70, 100, 70], 1.35));
 }
 
 function clamp01(v: number): number {

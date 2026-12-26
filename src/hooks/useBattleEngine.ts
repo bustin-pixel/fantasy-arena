@@ -25,7 +25,7 @@ import type {
 } from "@/types";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
-import { OutroCinematic, type OutroDir } from "@/hooks/OutroCinematic";
+import { dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
 import type { ChestTier } from "@/meta/economy";
 import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
@@ -426,6 +426,8 @@ export function useBattleEngine(
     if (!ctrl) return;
     let uiThrottle = 0;
     let lastPaint = -Infinity;
+    /** Real ms since this fight was decided. */
+    let overFor = 0;
 
     const loop = (now: number) => {
       const c = controllerRef.current;
@@ -444,6 +446,14 @@ export function useBattleEngine(
 
       // Presentational walk cinematics (real dt — not sim-paced): the post-
       // victory outro, and the floor-entry march-in. At most one is ever active.
+      const over = c.phase === "victory" || c.phase === "defeat" || c.phase === "draw";
+      overFor = over ? overFor + dt : 0;
+      if (over && !outroRef.current) settleField(c.state, dt, overFor);
+      // A room won in a dungeon: the summons go before the chest comes.
+      const fading =
+        mode === "depths" && c.phase === "victory" && !outroRef.current
+          ? dismissSummons(c.state, overFor)
+          : null;
       outroRef.current?.step(dt);
       introRef.current?.step(dt);
 
@@ -491,6 +501,7 @@ export function useBattleEngine(
                 ? 0
                 : Math.min(1, accRef.current / TICK_MS),
             leaving: leaving ? GATE_OF[leaving] : null,
+            fading,
             placing: c.canDeploy("player") && !!c.nextCard("player"),
             campfire: outroRef.current?.campfire() ?? null,
             chests: outroRef.current?.chests() ?? null,

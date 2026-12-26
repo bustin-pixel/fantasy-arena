@@ -17,7 +17,7 @@ import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
 import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
 import { aboutBlocks, footing, footPlan, skillBlocks } from "../KeepUnit";
 import { holderLines, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
-import { bagFit, BODY, COL, equipFit, infoFit, PLATE_H, TILE } from "../panelFit";
+import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
 import { pages, reach, size } from "./helpers";
 
@@ -28,6 +28,14 @@ vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
 const windows = pages.map(({ name, k, w, h, page }) => ({ name, page, over: fitPage(k, w, h) }));
 const EVERYONE = Object.keys(UNITS);
 const KEYS = Object.values(ITEM_LINES).flatMap((l) => ITEM_QUALITIES.flatMap((q) => [1, 2, 3].map((s) => makeItemKey(l.id, q, s)))).filter((k) => parseItemKey(k));
+/** Rows of its alcove. */
+const tall = (id: string): number => {
+  try {
+    return nicheFor(reach(id).up);
+  } catch {
+    return ALCOVE.h; // no pixel sprite yet
+  }
+};
 const MAXED = 1e9;
 /** The heaviest a unit can be decked out, a few ways. */
 const LOADOUTS: ItemLoadout[] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
@@ -49,7 +57,7 @@ describe("a unit's Info", () => {
       const [a, s] = [about(id).h, skillBlocks(unitFacts(id)).h];
       for (const { name, over } of windows) {
         const foot = footPlan({ defId: id, deck: [], onToggle: nobody, onClose: nobody, locked: true, lockHint: questForUnlock(id)?.hint });
-        const at = infoFit(over, a, s, foot.h);
+        const at = infoFit(over, a, s, foot.h, tall(id));
         const who = `${id} in ${name}`;
         expect(at.x, who).toBeGreaterThanOrEqual(1);
         expect(at.x + at.w, who).toBeLessThanOrEqual(over.view - 1);
@@ -100,7 +108,7 @@ describe("a unit's Info", () => {
       }
       seen++;
       expect(footing(r.up) - r.up, `${id}, top`).toBeGreaterThanOrEqual(0);
-      expect(footing(r.up), `${id}, feet`).toBeLessThanOrEqual(ALCOVE.h - 2);
+      expect(footing(r.up), `${id}, feet`).toBeLessThanOrEqual(nicheFor(r.up) - 2);
       const side = DECKABLE_UNIT_IDS.includes(id) ? 51 : 88;
       expect(r.left, `${id}, left`).toBeLessThanOrEqual(side);
       expect(r.right, `${id}, right`).toBeLessThanOrEqual(side);

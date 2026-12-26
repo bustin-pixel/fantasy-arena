@@ -9,6 +9,7 @@
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Vec2 } from "@/types";
 import { playSfx } from "@/audio/sfx";
+import { dungeonFirst } from "@/boot/dungeonArt";
 import type { DungeonAtlasProps } from "@/components/atlas/DungeonAtlas";
 import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
 import { markAllSeen } from "@/components/atlas/atlasSeen";
@@ -84,6 +85,11 @@ export function KeepAtlas({ onEnterDungeon, onClose }: DungeonAtlasProps) {
   const dungeon = landId === null ? null : getDungeon(landId);
   const warbandLv = warbandLevel(save);
   const hero = save.deck[0];
+
+  // Its pictures come before the other dungeons', if they aren't here yet.
+  useEffect(() => {
+    if (landId) dungeonFirst(landId);
+  }, [landId]);
 
   // --- coming and going ---
   useEffect(() => {

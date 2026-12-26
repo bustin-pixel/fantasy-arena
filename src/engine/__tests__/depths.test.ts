@@ -335,11 +335,12 @@ describe("WaveController — The Bonefields dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -405,11 +406,12 @@ describe("WaveController — The Wilds dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -472,11 +474,12 @@ describe("WaveController — The Sealed Vault dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -529,11 +532,12 @@ describe("WaveController — The Overgrowth dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -586,11 +590,12 @@ describe("WaveController — The Eclipse Spire dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -643,11 +648,12 @@ describe("WaveController — The Deep Forge dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
         // Clear the field so a boss floor's gated sub-waves / catalyst / boss
         // advance (they only release once the prior batch is dead).
-        s.units[s.units.length - 1].state = "dead";
+        u.state = "dead";
       }
       guard++;
     }
@@ -700,9 +706,10 @@ describe("WaveController — The Fallen Cathedral dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
-        s.units[s.units.length - 1].state = "dead";
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
+        u.state = "dead";
       }
       guard++;
     }
@@ -755,9 +762,10 @@ describe("WaveController — The Rogue's Den dungeon", () => {
     while (wc.remaining > 0 && guard < 8000) {
       const before = s.units.length;
       wc.step(s);
-      if (s.units.length > before) {
-        out.push(s.units[s.units.length - 1].defId);
-        s.units[s.units.length - 1].state = "dead";
+      // Two can join on the same tick.
+      for (const u of s.units.slice(before)) {
+        out.push(u.defId);
+        u.state = "dead";
       }
       guard++;
     }

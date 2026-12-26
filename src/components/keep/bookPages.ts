@@ -5,7 +5,7 @@
 // at their full size, so a page takes as many as fit.
 // ============================================================================
 
-import { hasPixelArt } from "@/assets/imageSprites";
+import { hasStance } from "@/assets/imageSprites";
 import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/components/compendium/books";
 import { piece, type Pieces } from "@/components/forge/art";
 import type { Face } from "@/components/pixel/font";
@@ -186,9 +186,9 @@ const SKY = 4;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
-const TALL: Record<string, number> = { ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72 };
+const TALL: Record<string, number> = { ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
 export const plateFor = (id: string): number => TALL[id] ?? PLATE;
-export const BROAD: Record<string, number> = { bloater: 112 };
+export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, apex_beast: 84, elder_treant: 124, rune_golem: 134 };
 
 const WASH = ["#6e5133", "#7e6040", "#957749"];
 const FILL: Record<Exclude<Tier, "defeated">, string> = { undiscovered: "#5c4229", encountered: "#20150f" };
@@ -236,7 +236,7 @@ export function oldPortrait(id: string, size: number): Picture {
   return out.c;
 }
 /** Only its shape, in one colour. */
-export function flat(src: Picture, colour: string): Picture {
+function flat(src: Picture, colour: string): Picture {
   const s = sheet(src.width, src.height);
   s.g.drawImage(src, 0, 0);
   s.g.globalCompositeOperation = "source-in";
@@ -275,7 +275,7 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
     const reach = reachOf(id);
     const at = reach ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
-    if (hasPixelArt(id)) {
+    if (hasStance(id)) {
       if (known) drawUnit(g, id, at, foot, 0);
       else shadowOf(g, id, at, foot, FILL[tier]);
     } else {

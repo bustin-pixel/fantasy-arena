@@ -16,7 +16,7 @@
 // ============================================================================
 
 import type { SpriteMotion } from "@/assets/sprites";
-import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -43,9 +43,13 @@ const SPARK_SEC = 0.16;
 const DUST_SEC = 0.5;
 const TOPPLE_SEC = 0.32;
 const TOPPLE_BOUNCE = 0.2;
-/** A fallen body stays down this long, then fades as its corpse decal fades in. */
+/** A fallen body stays down this long, then fades and leaves the floor clear. */
 const DEATH_LINGER = 2.1;
 const DEATH_FADE = 0.4;
+/** How long the pixel death clip takes; a boss is a lot to bring down. */
+const FALL_SEC = 0.6;
+const BIG_FALL_SEC = 1.5;
+const BIG_LINGER = 3.6;
 const DROP_SEC = 0.38;
 const DROP_PX = 64;
 const LAND_SEC = 0.2;
@@ -213,6 +217,8 @@ function registerHit(
 
   // Spark on the side that was struck, at chest height.
   sparks.push({ x: u.pos.x - t.kx * 10, y: u.pos.y - 4 - t.ky * 6, at: now });
+  // A boss takes it standing: no slide (and no hop, in unitMotion).
+  if (isFirm(u)) t.kx = t.ky = 0;
   if (kill) addShake(now, SHAKE_KILL);
 }
 
@@ -315,7 +321,7 @@ export interface UnitMotionFrame {
   white: number;
   /** Body opacity (a fallen body fading out). */
   alpha: number;
-  /** Fully faded — draw nothing; the corpse decal owns the spot. */
+  /** Fully faded — draw nothing. */
   hidden: boolean;
   dir8: number;
   animPhase: number;
@@ -374,7 +380,7 @@ export function unitMotion(
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !reduced) {
+    if (k < HOP_SEC && !reduced && !isFirm(u)) {
       lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }
@@ -385,8 +391,9 @@ export function unitMotion(
 
   if (dead) {
     const d = t.deadAt === null ? Infinity : now - t.deadAt;
-    if (d >= DEATH_LINGER + DEATH_FADE) out.hidden = true;
-    out.alpha = 1 - clamp01((d - DEATH_LINGER) / DEATH_FADE);
+    const linger = lingerOf(u);
+    if (d >= linger + DEATH_FADE) out.hidden = true;
+    out.alpha = 1 - clamp01((d - linger) / DEATH_FADE);
     const f = d - HOLD_KILL;
     if (!pixel) {
       // Topple backward, land, one small bounce.
@@ -394,9 +401,10 @@ export function unitMotion(
       if (f > TOPPLE_SEC && f < TOPPLE_SEC + TOPPLE_BOUNCE) {
         lift += 3 * Math.sin((Math.PI * (f - TOPPLE_SEC)) / TOPPLE_BOUNCE);
       }
-    } else if (f > 0.42 && f < 0.6) {
+    } else {
       // The pixel death clip does the falling; add the bounce as it lands.
-      lift += 2 * Math.sin((Math.PI * (f - 0.42)) / 0.18);
+      const land = (isBig(u) ? BIG_FALL_SEC : FALL_SEC) * 0.7;
+      if (f > land && f < land + 0.18) lift += 2 * Math.sin((Math.PI * (f - land)) / 0.18);
     }
   } else if (t.spawnKind !== SPAWN_NONE) {
     const s = now - t.spawnAt;
@@ -436,18 +444,17 @@ export function unitMotion(
   return out;
 }
 
-/** Corpse decal for a dead unit: fades in as the fallen body fades out, and
- *  sits where the killing blow pushed the body. */
-export function corpseMotion(u: Unit, now: number): { alpha: number; dx: number; dy: number } {
+const isBig = (u: Unit): boolean => (getUnitDef(u.defId).battleScale ?? 1) > 1;
+const isFirm = (u: Unit): boolean => getUnitDef(u.defId).immovable === true;
+const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
+
+/** How far through its fall a dead unit is, 0..1. On the wall clock and not the
+ *  sim's `deathFade`: the sim stops on the killing blow that ends a fight, and
+ *  whoever took it (the boss, always) would stand there dead on his feet. */
+export function fallPhase(u: Unit, now: number): number {
   const t = tracks.get(u.uid);
-  if (!t || t.deadAt === null) return { alpha: 1, dx: 0, dy: 0 };
-  const d = now - t.deadAt;
-  const push = t.kill ? KNOCK_KILL_PX : 0;
-  return {
-    alpha: clamp01((d - DEATH_LINGER) / DEATH_FADE),
-    dx: t.kx * push,
-    dy: t.ky * push,
-  };
+  if (!t || t.deadAt === null) return clamp01(u.deathFade);
+  return clamp01((now - t.deadAt - HOLD_KILL) / (isBig(u) ? BIG_FALL_SEC : FALL_SEC));
 }
 
 /** Screen-shake offset in world px (zero almost always). */

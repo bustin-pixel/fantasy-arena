@@ -47,7 +47,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
   let pillX = 0;
 
   return (
-    <div className="px-box atlas-info keep-card" role="dialog" aria-label={`${dungeon.name} details`} style={boxStyle({ x, y, w, h })}>
+    <div className="px-box atlas-info keep-dossier" role="dialog" aria-label={`${dungeon.name} details`} style={boxStyle({ x, y, w, h })}>
       <Box className="px-label" x={-1} y={-1} w={w + 2} h={h + 2}>
         <PixelCanvas
           w={w + 2} h={h + 2} deps={[h]}

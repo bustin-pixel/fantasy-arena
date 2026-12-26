@@ -12,6 +12,7 @@
  * with pixel sprites switched off, or when a picture will not load.
  */
 import type { ArenaThemeId } from "@/assets/arenaThemes";
+import { OMEN_META } from "@/data/encounters";
 
 /** `tall` is a phone held upright; `w1`..`w3` are wider windows, each made for a
  *  different number of picture pixels to a step on the field. */
@@ -21,6 +22,18 @@ export type GateDir = "n" | "w" | "e";
 
 /** A piece: where it lies in the room, its size, where it is in the PNG. */
 export type ArenaTile = [x: number, y: number, w: number, h: number, sx: number, sy: number];
+
+/** A tree by a way that is trees (engine/Thicket): a piece of its own. */
+export interface ArenaTree {
+  at: GateDir;
+  /** Its trunk's column, and the row it stands on. */
+  x: number;
+  row: number;
+  /** Standing still, then in three shaken poses. */
+  body: (ArenaTile | null)[];
+  /** What shows where it stood, for each of those three. */
+  fill: (ArenaTile | null)[];
+}
 
 export interface ArenaMeta {
   w: number;
@@ -40,8 +53,10 @@ export interface ArenaMeta {
   /** Per fire, its three other phases. */
   flames: (ArenaTile | null)[][];
   /** Absent in the arenas that have no ways (solo battles). */
-  gates?: Record<GateDir, (ArenaTile | null)[]>;
-  covers?: Record<GateDir, (ArenaTile | null)[]>;
+  gates?: Partial<Record<GateDir, (ArenaTile | null)[]>>;
+  covers?: Partial<Record<GateDir, (ArenaTile | null)[]>>;
+  /** Ways that never open, because they are trees: one pushes through. */
+  trees?: ArenaTree[];
 }
 
 export interface ArenaPicture {
@@ -98,11 +113,34 @@ export function dungeonRoom(
   return n === 1 ? room : `${room}${n}`;
 }
 
+/** Every room of a dungeon. */
+export function dungeonRooms(theme: ArenaThemeId): string[] {
+  const room = DUNGEON_ROOMS[theme];
+  return room ? [room, `${room}2`, `${room}3`, `${room}4`] : [];
+}
+
 const ROOT = `${import.meta.env.BASE_URL}arenas/`;
 
 /** The wooden sign for a path: what its omen is, which way it points. */
 export function pathSignSrc(omen: string, dir: GateDir, lit = false): string {
   return `${ROOT}signs/${omen}_${dir}${lit ? "_lit" : ""}.png`;
+}
+
+const signs = new Map<string, HTMLImageElement>();
+/** Fetches every sign and holds on to it. A run stops at them, so they must not
+ *  depend on the line still being up once the fight is won. One that failed is
+ *  asked for again. */
+export function preloadPathSigns(): void {
+  for (const omen of Object.keys(OMEN_META))
+    for (const dir of ["n", "w", "e"] as const)
+      for (const lit of [false, true]) {
+        const src = pathSignSrc(omen, dir, lit);
+        const have = signs.get(src);
+        if (have && !(have.complete && have.naturalWidth === 0)) continue;
+        const img = new Image();
+        img.src = src;
+        signs.set(src, img);
+      }
 }
 
 const pictures = new Map<string, ArenaPicture | "loading" | "failed">();

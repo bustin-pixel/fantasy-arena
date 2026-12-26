@@ -7,6 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
+import { getUnitDef } from "@/data/units";
 import type { Team, Unit } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -38,8 +39,11 @@ function meleeAttackerCount(
   return count;
 }
 
-/** Resolve overlap between all living units by pushing them apart. */
+/** Resolve overlap between all living units by pushing them apart. A boss
+ *  (`UnitDef.immovable`) stays put and the other one gives way all the way;
+ *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[]): void {
+  const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
   for (let i = 0; i < units.length; i++) {
     const a = units[i];
     if (a.state === "dead") continue;
@@ -52,20 +56,22 @@ function resolveCollisions(units: Unit[]): void {
       let d = Math.hypot(dx, dy);
       if (d === 0) {
         // Deterministic nudge based on uid ordering.
-        b.pos.x += 0.5;
+        if (firm[j] && !firm[i]) a.pos.x -= 0.5;
+        else b.pos.x += 0.5;
         d = 0.5;
       }
       // Ignore tiny overlaps (slop) so units settled in a crowd aren't shoved a
       // fraction of a pixel every tick — that micro-correction read as jitter.
       const penetration = minDist - d;
       if (penetration > COLLISION_SLOP) {
-        const overlap = penetration / 2;
+        const aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
+        const bShare = penetration - aShare;
         const nx = dx / d;
         const ny = dy / d;
-        a.pos.x -= nx * overlap;
-        a.pos.y -= ny * overlap;
-        b.pos.x += nx * overlap;
-        b.pos.y += ny * overlap;
+        a.pos.x -= nx * aShare;
+        a.pos.y -= ny * aShare;
+        b.pos.x += nx * bShare;
+        b.pos.y += ny * bShare;
       }
     }
   }

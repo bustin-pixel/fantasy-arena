@@ -36,8 +36,12 @@ body,
 body {
   font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   color: var(--parchment);
-  background: radial-gradient(circle at 50% 0%, #243a1d, #14100a 70%);
+  /* No background: whatever is not drawn yet shows index.html's night. */
   overscroll-behavior: none;
+}
+/* Beside the field of a battle in a wide window (Pixel sprites off). */
+html.old-look body {
+  background: radial-gradient(circle at 50% 0%, #243a1d, #14100a 70%);
 }
 
 /* Hide scrollbars app-wide — content still scrolls, there's just no visible
@@ -8619,7 +8623,7 @@ body.modal-open .px-screen.px-screen.keep-page {
   inset: 0;
   z-index: 4;
 }
-.keep-page.keep-page .keep-card {
+.keep-page.keep-page .keep-dossier {
   z-index: 6;
   animation: keep-rise 0.2s steps(6);
 }

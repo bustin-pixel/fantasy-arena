@@ -12,7 +12,8 @@
 // ============================================================================
 
 import { describe, expect, it } from "vitest";
-import { OutroCinematic } from "@/hooks/OutroCinematic";
+import { dismissSummons, OutroCinematic, settleField, warband } from "@/hooks/OutroCinematic";
+import { LAST_DOWN_MS } from "@/hooks/ceremony";
 import { battleState, place } from "@/engine/__tests__/helpers";
 
 const WALK_SPEED = 120; // field px/s — mirrors OutroCinematic's constant
@@ -162,5 +163,89 @@ describe("the band faces the way it walks", () => {
     outro.braceToRow(s.units.map((u, i) => ({ uid: u.uid, pos: { x: 100 + i * 80, y: 400 } })), () => {});
     outro.step(FRAME);
     expect(outro.facings().size).toBe(0);
+  });
+});
+
+describe("settleField — between the last blow and what comes next", () => {
+  it("the numbers run out, shots are gone, and the standing end their swing at ease", () => {
+    const s = scene();
+    const [knight, archer, warrior] = s.units;
+    knight.animState = "attacking";
+    knight.attackCooldown = 30;
+    archer.animState = "moving";
+    warrior.state = "dead";
+    s.floatingTexts.push({ id: "n", pos: { x: 0, y: 0 }, value: "-9", kind: "damage", life: 10, maxLife: 20 });
+    settleField(s, 100, 100);
+    expect(knight.animState).toBe("attacking");
+    expect(knight.attackCooldown).toBe(28);
+    expect(archer.animState).toBe("idle");
+    expect(s.floatingTexts).toHaveLength(1);
+    for (let t = 200; t <= 1000; t += 100) settleField(s, 100, t);
+    expect(knight.animState).toBe("idle");
+    expect(s.floatingTexts).toHaveLength(0);
+    expect(warrior.state).toBe("dead");
+  });
+});
+
+// A room won with a Necromancer, a Druid and an Engineer used to end in a crowd:
+// whoever they had summoned walked to the chest too, and the ones that had
+// fallen in the fight were picked back up with the band.
+describe("the summons of a room that is won", () => {
+  const field = () => {
+    const s = battleState(1);
+    const necro = place(s, "necromancer", "player", 240, 600);
+    const summon = (id: string, x: number, dead = false) => {
+      const u = place(s, id, "player", x, 500);
+      u.spawnedBy = necro.uid;
+      if (dead) u.state = "dead";
+      return u;
+    };
+    return { s, necro, knight: place(s, "knight", "player", 100, 600), summon };
+  };
+
+  it("fade and are off the field before the chest or the card shows", () => {
+    const { s, necro, knight, summon } = field();
+    const alive = summon("skeleton", 200);
+    summon("wolf", 260, true);
+    expect(dismissSummons(s, 0)?.get(alive.uid)).toBe(1);
+    const half = dismissSummons(s, 450);
+    expect(half?.get(alive.uid)).toBeCloseTo(0.5);
+    expect(half?.size).toBe(1); // the fallen fade by themselves
+    expect(half?.has(necro.uid) || half?.has(knight.uid)).toBe(false);
+    expect(dismissSummons(s, LAST_DOWN_MS)).toBeNull();
+    expect(s.units).not.toContain(alive);
+    expect(s.units).toEqual(expect.arrayContaining([necro, knight]));
+  });
+
+  it.each(["gatherAtChest", "gatherAtCamp"] as const)("%s: nobody but the band comes, and no fallen summon gets up", (how) => {
+    const { s, necro, knight, summon } = field();
+    const alive = summon("skeleton", 200);
+    const fallen = summon("wolf", 260, true);
+    knight.state = "dead";
+    const outro = new OutroCinematic(s);
+    if (how === "gatherAtChest") outro.gatherAtChest("wooden", () => {});
+    else outro.gatherAtCamp(() => {});
+    outro.step(FRAME);
+    expect(s.units).not.toContain(alive);
+    expect(fallen.state).toBe("dead");
+    expect([...outro.facings().keys()].sort()).toEqual([necro.uid, knight.uid].sort());
+    expect(knight.state).not.toBe("dead");
+  });
+
+  it("the Slime Knight that came back is one of the band; his old bodies and his blobs are not", () => {
+    const { s, necro, knight, summon } = field();
+    const first = place(s, "slime_knight", "player", 300, 600);
+    first.state = "dead";
+    const second = summon("slime_knight", 310, true);
+    const now = summon("slime_knight", 320);
+    const blob = summon("slime_squire", 330);
+    expect(warband(s.units)).toEqual([necro, knight, now]);
+    dismissSummons(s, LAST_DOWN_MS);
+    expect(s.units).toContain(now);
+    expect(s.units).not.toContain(blob);
+    // Fallen for good, or still in pieces: he gets up where he last fell.
+    now.state = "dead";
+    expect(warband(s.units)).toEqual([necro, knight, now]);
+    expect([first.state, second.state]).toEqual(["dead", "dead"]);
   });
 });

@@ -3,11 +3,8 @@
 // pixel to one of ours, breathing on the shared clock.
 // ============================================================================
 
-import { getPixelFrame } from "@/assets/imageSprites";
+import { getStance } from "@/assets/imageSprites";
 import type { Ctx } from "@/components/pixel/kit";
-
-/** Everyone in the menus faces us. */
-const SOUTH = 0;
 
 /** A sheet turned to stone: the padlocked, and those who can't take a place. */
 const stone = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
@@ -61,7 +58,7 @@ export interface Stance {
 }
 /** Stands `id` on (x, foot) as it is at `t`. False until its art is here. */
 export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number, { lag = 0, grey, lit }: Stance = {}): boolean {
-  const f = getPixelFrame(id, SOUTH, "idle", grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
+  const f = getStance(id, grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
   if (!f) return false;
   const src = grey ? greyed(f.img) : f.img;
   const [X, Y] = [Math.round(x) - f.ax, Math.round(foot) - f.ay];
@@ -75,7 +72,7 @@ export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number,
 
 /** Only the shape of it, in one colour: a creature not met yet. */
 export function shadowOf(g: Ctx, id: string, x: number, foot: number, colour: string): boolean {
-  const f = getPixelFrame(id, SOUTH, "idle", 0);
+  const f = getStance(id, 0);
   if (!f) return false;
   g.drawImage(shape(f.img, f.sx, f.cell, colour), Math.round(x) - f.ax, Math.round(foot) - f.ay);
   return true;
@@ -92,7 +89,7 @@ export const reachOf = (id: string): [left: number, right: number] | null => mea
 /** Rows from its feet to its highest point. */
 export const heightOf = (id: string): number => measure(id)?.up ?? 0;
 function measure(id: string): Reach | null {
-  const f = getPixelFrame(id, SOUTH, "idle", 0);
+  const f = getStance(id, 0);
   if (!f) return null;
   const done = reaches.get(f.img);
   if (done) return done;
@@ -119,12 +116,41 @@ function measure(id: string): Reach | null {
 /** Columns across at which a head starts, for `drawFace` below: the helmet, not
  *  the plume on it. */
 export const UNDER_PLUME = 9;
+/** The middle of the face on those who do not carry it on top (four legs, a
+ *  hump): rows above the feet, columns right of them. The dungeon card's "boss"
+ *  and "rare" tags hide the top four rows of a box, so eyes go under that. */
+const FACES: Record<string, { up: number; x?: number }> = {
+  grizzly: { up: 23 },
+  razorback: { up: 16 },
+  apex_beast: { up: 22 },
+  dire_alpha: { up: 41 },
+  abomination: { up: 82, x: 5 },
+  rune_golem: { up: 86 },
+  thornbeast: { up: 14 },
+  spore_pod: { up: 16 },
+  dryad: { up: 38 },
+  wildheart: { up: 49 },
+  elder_treant: { up: 47 },
+  arcane_wisp: { up: 24, x: 2 },
+};
+
 /** Its face, `size` square, for a small frame: the top of the sprite, centred
- *  on the head. The head starts at the first row `wide` pixels across; asking
+ *  on the head, or wherever `FACES` says. The head starts at the first row `wide` pixels across; asking
  *  for more of them starts it under a helmet's plume. */
 export function drawFace(g: Ctx, id: string, x: number, y: number, size: number, wide = 3): boolean {
-  const f = getPixelFrame(id, SOUTH, "idle", 0);
+  const f = getStance(id, 0);
   if (!f) return false;
+  const face = FACES[id];
+  if (face) {
+    const [left, top] = [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)];
+    g.save();
+    g.beginPath();
+    g.rect(x, y, size, size);
+    g.clip();
+    g.drawImage(f.img, f.sx + left, top, size, size, x, y, size, size);
+    g.restore();
+    return true;
+  }
   const c = document.createElement("canvas");
   c.width = c.height = f.cell;
   const h = c.getContext("2d", { willReadFrequently: true })!;

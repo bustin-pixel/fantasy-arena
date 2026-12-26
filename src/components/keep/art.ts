@@ -9,7 +9,8 @@ import { drawWide, pictures, usePictures, type Pictures } from "@/components/pix
 import { rect, type Ctx } from "@/components/pixel/kit";
 import { items } from "@/components/forge/art";
 import { W } from "./fit";
-import { TORCHES } from "./panelSheets";
+import { COURSE } from "./panelFit";
+import { ALCOVE, TORCHES } from "./panelSheets";
 import { ROOMS, SIDE, WING, type Patch, type RoomName } from "./sheets";
 
 const DIR = "/sprites/keep/";
@@ -97,11 +98,29 @@ export function usePanelsAhead(): void {
 }
 /** The niche behind a unit's Info, and its two torches. */
 export const useAlcove = () => usePictures(setOf("alcove", "alcove_fx"));
-export function paintAlcove(g: Ctx, art: Record<string, HTMLImageElement>, t: number): void {
+export function paintAlcove(g: Ctx, art: Record<string, HTMLImageElement>, t: number, more = 0): void {
+  g.save();
+  g.translate(0, more);
   g.drawImage(art.alcove, 0, 0);
   // They don't flicker as one.
   TORCHES.flames.forEach(([x, y, w, h, at], i) => {
     const n = flameAt(t + i * 0.43);
     if (n > 0) g.drawImage(art.alcove_fx, at, (n - 1) * TORCHES.step, w, h, x, y, w, h);
   });
+  g.restore();
+  if (more > 0) raise(g, art.alcove, more);
+}
+/** For a boss too tall for it, the niche gets `more` rows of wall over its arch:
+ *  courses of the stone between the posts, and taller doors and posts. */
+function raise(g: Ctx, pic: HTMLImageElement, more: number): void {
+  const [top, post, w] = [3, 52, ALCOVE.w];
+  for (const x of [0, w - post]) g.drawImage(pic, x, 12, post, more, x, top, post, more);
+  for (let y = 0; y < more; y += COURSE) {
+    g.save();
+    // Every other course the other way round, so that no stone sits on its twin.
+    if ((y / COURSE) % 2) g.transform(-1, 0, 0, 1, w, 0);
+    g.drawImage(pic, post, top, w - post * 2, COURSE, post, top + y, w - post * 2, COURSE);
+    g.restore();
+  }
+  g.drawImage(pic, 0, 0, w, top, 0, 0, w, top);
 }

@@ -14,7 +14,7 @@ import { TENDENCIES } from "@/data/tendencies";
 import { getUnitDef } from "@/data/units";
 import { renderPortrait } from "@/engine/Renderer";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { hasPixelArt } from "@/assets/imageSprites";
+import { hasStance } from "@/assets/imageSprites";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { holdersOf } from "@/meta/inventory";
 import { deckOffer, unitFacts, wearable, type UnitFacts } from "@/meta/unitFacts";
@@ -27,7 +27,7 @@ import { FPS, paintAlcove, useAlcove } from "./art";
 import { useClock, useMotion } from "./clock";
 import { Overlay, Scroll } from "./Overlay";
 import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
-import { BODY, COL, infoFit, PLATE_H } from "./panelFit";
+import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
 import { usePage } from "./parts";
 import { drawUnit, heightOf } from "./sprites";
@@ -49,7 +49,9 @@ export function KeepUnit(p: UnitDetailProps) {
   const foot = footPlan(p);
   const about = aboutBlocks({ defId, facts, gear, slot, pieces, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onEmpty: () => { playSfx("uiUnequip"); gear?.onUnequip(slot!); setSlot(null); } });
   const skills = skillBlocks(facts);
-  const at = infoFit(page, about.h, skills.h, foot.h);
+  useSpriteEpoch();
+  const niche = nicheFor(heightOf(defId));
+  const at = infoFit(page, about.h, skills.h, foot.h, niche);
   const { body } = at;
 
   return (
@@ -81,14 +83,14 @@ export function KeepUnit(p: UnitDetailProps) {
           />
         </Box>
 
-        <Stage id={defId} x={at.left} grey={!!p.locked} />
+        <Stage id={defId} x={at.left} grey={!!p.locked} niche={niche} />
         {gear && ITEM_SLOTS.map((s) => (
           <Slot
             key={s} slot={s} x={at.left} worn={loadout?.[s]} open={slot === s} pieces={pieces}
             onTap={() => { playSfx("uiTap"); setSlot(slot === s ? null : s); setReading(null); }}
           />
         ))}
-        <NamePlate x={at.left} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly ? null : p.deck.length} />
+        <NamePlate x={at.left} y={3 + niche} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly ? null : p.deck.length} />
         <Scroll x={at.left} y={body.y} w={COL} h={body.h} tall={about.h + (at.two ? 0 : skills.h)} from={slot}>
           {about.show(0)}
           {!at.two && skills.show(about.h)}
@@ -116,7 +118,7 @@ const FEET = { x: 90, y: 91 };
 export const footing = (up: number) => Math.max(FEET.y, up + 2);
 const DRAWN = 92;
 
-function Stage({ id, x, grey }: { id: string; x: number; grey: boolean }) {
+function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; niche: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useAlcove();
   const epoch = useSpriteEpoch();
@@ -128,10 +130,11 @@ function Stage({ id, x, grey }: { id: string; x: number; grey: boolean }) {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
       const [cx, foot] = [FEET.x, footing(heightOf(id))];
-      paintAlcove(g, art, weather ? t : 0);
-      clipped(g, cx - 32, 22, 65, 66, () => {
-        ellipse(g, cx, 62, 27, 30, q.glow, 4);
-        ellipse(g, cx, 64, 19, 23, q.glow, 2);
+      const more = niche - ALCOVE.h;
+      paintAlcove(g, art, weather ? t : 0, more);
+      clipped(g, cx - 32, 22 + more, 65, 66, () => {
+        ellipse(g, cx, 62 + more, 27, 30, q.glow, 4);
+        ellipse(g, cx, 64 + more, 19, 23, q.glow, 2);
       });
       ellipse(g, cx, foot, 13, 3, "K", 2);
       drawUnit(g, id, cx, foot, t, { grey });
@@ -141,12 +144,12 @@ function Stage({ id, x, grey }: { id: string; x: number; grey: boolean }) {
       rect(g, cx - 7, 95, 15, 1, "3");
       icon(g, ICONS.lock, cx - 3, 98);
     },
-    [art, id, grey, epoch, weather]
+    [art, id, grey, epoch, weather, niche]
   );
   return (
-    <Box className="px-label" x={x} y={3} w={ALCOVE.w} h={ALCOVE.h}>
-      <canvas ref={ref} width={ALCOVE.w} height={ALCOVE.h} className="px-canvas" aria-hidden />
-      {!hasPixelArt(id) && <Drawn id={id} />}
+    <Box className="px-label" x={x} y={3} w={ALCOVE.w} h={niche}>
+      <canvas ref={ref} width={ALCOVE.w} height={niche} className="px-canvas" aria-hidden />
+      {!hasStance(id) && <Drawn id={id} />}
     </Box>
   );
 }
@@ -199,12 +202,12 @@ function Slot({ slot, x, worn, open, pieces, onTap }: { slot: ItemSlot; x: numbe
 }
 
 /** Its name, its rarity, its level, and how full the warband is. */
-function NamePlate({ x, id, level, inDeck }: { x: number; id: string; level: number | null; inDeck: number | null }) {
+function NamePlate({ x, y, id, level, inDeck }: { x: number; y: number; id: string; level: number | null; inDeck: number | null }) {
   const def = getUnitDef(id);
   const q = RARITY_INK[def.rarity];
   const count = inDeck === null ? "" : `${inDeck}/${MAX_DECK} in deck`;
   return (
-    <Box className="detail-head px-label" x={x} y={3 + ALCOVE.h} w={COL} h={PLATE_H}>
+    <Box className="detail-head px-label" x={x} y={y} w={COL} h={PLATE_H}>
       <h2 className="px-sr">{`${def.name}, ${def.rarity}${level === null ? "" : `, level ${level}`}. ${count}`}</h2>
       <PixelCanvas
         w={COL} h={PLATE_H} deps={[id, level, count]}

@@ -186,7 +186,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   fear_aura: {
     id: "fear_aura",
     name: "Terrify",
-    description: "Channels a terrifying wail — nearby enemies flee in terror for 1s, unable to attack.",
+    description: "Channels a terrifying wail — nearby enemies flee in terror for 1s, unable to attack. Bosses fear nothing.",
     cooldown: 7,
     castTimeSec: 1.2,
   },

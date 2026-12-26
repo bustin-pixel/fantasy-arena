@@ -311,10 +311,12 @@ function blitPixelFrame(
   const anchorDY = m.d * footY + m.f;
   // Vertical axis magnitude: the horizontal one carries the facing flip's sign,
   // and the 8 facings are pre-rendered, so we never want that mirror here.
-  const raw = Math.hypot(m.b, m.d);
+  // The hair on top: a 1080p window is exactly 1.5, and a boss's enlargement
+  // divided back out of it came to 1.4999, which drew the boss at half size.
+  const raw = Math.hypot(m.b, m.d) + 1e-6;
   let k = Math.max(1, Math.round(raw));
   if (frame.authoredScale > 1) {
-    const unitK = Math.max(1, Math.round(raw / bossScale));
+    const unitK = Math.max(1, Math.round(raw / bossScale + 1e-6));
     k = bossScale > 1 ? unitK : unitK / frame.authoredScale;
   }
 

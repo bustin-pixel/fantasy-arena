@@ -2,6 +2,7 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { execSync } from "child_process";
+import { artList } from "./build/artList";
 
 // Shown at the bottom of Settings (utils/buildInfo.ts). Netlify provides the
 // commit as COMMIT_REF; a local build asks git; neither is required.
@@ -26,7 +27,7 @@ function buildInfo(): { commit: string; date: string } {
 }
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), artList(path.resolve(__dirname, "public"))],
   // Relative base so built asset URLs work whether the site is served from the
   // domain root or a subpath (avoids the common blank-page-after-deploy issue).
   base: "./",

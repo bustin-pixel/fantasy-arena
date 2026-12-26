@@ -4,11 +4,10 @@
 // of parchment, wax stamps, bars that fill, switches.
 // ============================================================================
 
-import { hasPixelArt } from "@/assets/imageSprites";
-import { button, clipped, dither, dot, icon, noise, plate, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
-import { flat, oldPortrait } from "./bookPages";
+import { hasStance } from "@/assets/imageSprites";
+import { button, dither, dot, icon, noise, plate, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
+import { oldPortrait } from "./bookPages";
 import { LINE } from "./panelArt";
-import { drawMini } from "./miniature";
 import { drawFace, UNDER_PLUME } from "./sprites";
 
 export const SHEET_MARK = {
@@ -124,8 +123,21 @@ function oldFace(g: Ctx, id: string, n: number): void {
   g.drawImage(pic, Math.round((n - left - right - 1) / 2), h < n ? n - 1 - foot : 1 - top);
 }
 
-/** A foe's box, `s` square: its face, or the whole shape of it in black until
- *  it has been met. Those the battle still draws by hand stand whole in it. */
+/** What light falls on a foe not met yet: its face, but deep in the dark. */
+const DARK = [[8, 9, 14], [17, 19, 28], [31, 34, 49], [51, 56, 78], [80, 88, 118]];
+function inShadow(g: Ctx, n: number): void {
+  const all = g.getImageData(0, 0, n, n);
+  const d = all.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] === 0) continue;
+    const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+    d.set(DARK[l < 30 ? 0 : l < 65 ? 1 : l < 110 ? 2 : l < 170 ? 3 : 4], i);
+  }
+  g.putImageData(all, 0, 0);
+}
+
+/** A foe's box, `s` square: its face, in shadow until it has been met. Those
+ *  the battle still draws by hand stand whole in it. */
 export function foeBox(g: Ctx, id: string, known: boolean, x: number, y: number, s: number, edge: Ink): void {
   const n = s - 4;
   rect(g, x, y, s, s, "k");
@@ -135,10 +147,10 @@ export function foeBox(g: Ctx, id: string, known: boolean, x: number, y: number,
   const c = document.createElement("canvas");
   c.width = c.height = n;
   const q = c.getContext("2d")!;
-  if (hasPixelArt(id) && known) drawFace(q, id, 0, 0, n, UNDER_PLUME);
-  else if (hasPixelArt(id)) drawMini(q, id, n >> 1, n - 2, 0, "idle", 0);
+  if (hasStance(id)) drawFace(q, id, 0, 0, n, UNDER_PLUME);
   else oldFace(q, id, n);
-  clipped(g, x + 2, y + 2, n, n, () => g.drawImage(known ? c : flat(c, "#0c0d13"), x + 2, y + 2));
+  if (!known) inShadow(q, n);
+  g.drawImage(c, x + 2, y + 2);
 }
 
 /** A button's worth of words in the panels' plain letters. */

@@ -4,7 +4,7 @@
 // These replaced emoji rendered with ctx.fillText. Same INKED WOODCUT style as
 // the DOM icon set (components/icons/), but this is a plain-TS canvas module:
 // src/engine is React-free by architectural rule, so the Renderer cannot import
-// a JSX component. Same mold as its siblings chestArt.ts / corpseArt.ts.
+// a JSX component. Same mold as its sibling chestArt.ts.
 //
 // The hard constraint is SIZE. These draw at ~13px in a row above a unit's
 // head, over a busy battlefield. That rules out interior detail entirely — a

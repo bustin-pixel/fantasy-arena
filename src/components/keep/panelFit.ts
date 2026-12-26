@@ -17,6 +17,10 @@ export const PLATE_H = 28;
 export const COL = ALCOVE.w;
 /** Columns its words may take, leaving room for the bar. */
 export const BODY = { x: 5, w: 168 };
+/** A course of the alcove's wall, and the rows it takes over a unit `up` rows
+ *  tall: only a boss too tall for it makes it any higher. */
+export const COURSE = 8;
+export const nicheFor = (up: number): number => ALCOVE.h + COURSE * Math.max(0, Math.ceil((up + 4 - ALCOVE.h) / COURSE));
 const EDGE = 3;
 /** The hinge between the two pages. */
 const HINGE = 5;
@@ -39,11 +43,12 @@ export interface InfoFit {
   body: { y: number; h: number };
   foot: number;
 }
-/** `about` and `skills` are the rows of its two halves, `foot` of its buttons. */
-export function infoFit({ view, rows }: View, about: number, skills: number, foot: number): InfoFit {
+/** `about` and `skills` are the rows of its two halves, `foot` of its buttons,
+ *  `niche` of its alcove. */
+export function infoFit({ view, rows }: View, about: number, skills: number, foot: number, niche: number = ALCOVE.h): InfoFit {
   const two = view >= COL * 2 + HINGE + EDGE * 2 + 8;
   const w = COL * (two ? 2 : 1) + (two ? HINGE : 0) + EDGE * 2;
-  const top = EDGE + ALCOVE.h + PLATE_H;
+  const top = EDGE + niche + PLATE_H;
   const need = two ? Math.max(LEAST, top + about + foot + EDGE, skills + EDGE * 2) : MOST;
   const h = Math.min(need, rows - 8, two ? 340 : MOST);
   const y = (rows - h) >> 1;

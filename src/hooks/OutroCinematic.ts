@@ -4,6 +4,9 @@
 // keeps painting snapshots, and snapshot() shares LIVE unit references — so
 // this little lerper runs the whole scene purely client-side:
 //
+// The warband is whoever the player fielded (`warband`): what they summoned
+// goes as soon as the room is won (`dismissSummons`).
+//
 //   1. gatherAtCamp — the warband (INCLUDING fallen heroes, picked back up:
 //      un-faded, set to 1 HP) walks into a ring around the campfire at the
 //      arena's center, and everyone heals up while the fire burns.
@@ -27,7 +30,7 @@
 // ============================================================================
 
 import type { Unit, Vec2 } from "@/types";
-import { FIELD_HEIGHT, FIELD_WIDTH } from "@/utils/constants";
+import { FIELD_HEIGHT, FIELD_WIDTH, TICK_MS } from "@/utils/constants";
 import type { ChestTier } from "@/meta/economy";
 import type { FloorChest } from "@/engine/Renderer";
 import { OPEN_AT, spawnSparkles, type Sparkle } from "@/assets/chestArt";
@@ -82,9 +85,65 @@ function setPose(u: Unit, state: "idle" | "moving", dtMs: number): void {
  *  pass the controller's state; only these fields are touched. */
 export interface OutroScene {
   units: Unit[];
-  floatingTexts: unknown[];
+  floatingTexts: { life: number }[];
   projectiles: unknown[];
-  vfx: unknown[];
+  vfx: { life: number }[];
+}
+
+/** A swing still under way when the fight ended is finished within this. */
+const LAST_SWING_MS = 450;
+
+/** The moments between the last blow and whatever comes next. The sim has
+ *  stopped, so without this the standing freeze mid-swing under numbers that
+ *  hang in the air. Once a frame; `sinceMs` counts from the end of the fight. */
+export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): void {
+  const ticks = dtMs / TICK_MS;
+  for (const list of [scene.floatingTexts, scene.vfx]) {
+    for (const x of list) x.life -= ticks;
+    for (let i = list.length - 1; i >= 0; i--) if (list[i].life <= 0) list.splice(i, 1);
+  }
+  scene.projectiles.length = 0;
+  for (const u of scene.units) {
+    if (u.state === "dead") continue;
+    if (u.animState === "attacking" && sinceMs < LAST_SWING_MS && u.attackCooldown > ticks) {
+      u.attackCooldown -= ticks;
+      u.animTime += dtMs / 1000;
+    } else {
+      setPose(u, "idle", dtMs);
+    }
+  }
+}
+
+/** Who the player fielded, each in the body they have now: the Slime Knight
+ *  comes back as a new unit, spawned like any summon, and leaves the old body
+ *  behind. */
+export function warband(units: readonly Unit[]): Unit[] {
+  const mine = units.filter((u) => u.team === "player");
+  const band = mine.filter((u) => !u.spawnedBy);
+  for (const u of mine) {
+    if (!u.spawnedBy) continue;
+    const i = band.findIndex((b) => b.defId === u.defId && b.state === "dead");
+    if (i >= 0) band[i] = u;
+  }
+  return band;
+}
+
+/** Their summons stand a moment longer than the last enemy, then fade: gone
+ *  before the result card or the chest shows (ceremony, LAST_DOWN_MS). */
+const SUMMONS_STAY_MS = 200;
+const SUMMONS_FADE_MS = 500;
+
+/** The room is won and its summons go. Once a frame, `sinceMs` from the end of
+ *  the fight: how much of each still shows (by uid), and off the field with them
+ *  once it is nothing. Null when there are none. */
+export function dismissSummons(scene: { units: Unit[] }, sinceMs: number): ReadonlyMap<string, number> | null {
+  const band = new Set(warband(scene.units));
+  const going = scene.units.filter((u) => u.team === "player" && u.state !== "dead" && !band.has(u));
+  if (going.length === 0) return null;
+  const alpha = 1 - Math.max(0, sinceMs - SUMMONS_STAY_MS) / SUMMONS_FADE_MS;
+  if (alpha > 0) return new Map(going.map((u) => [u.uid, Math.min(1, alpha)]));
+  for (const u of going) scene.units.splice(scene.units.indexOf(u), 1);
+  return null;
 }
 
 /** One reward chest on the floor (the reward beat fields one; a treasure room
@@ -155,6 +214,7 @@ export class OutroCinematic {
    *  chest passes false — there's no fire, the run is over, so the fallen stay
    *  down where they lie and only the survivors walk up to the chest. */
   gatherAtChest(tier: ChestTier, onSettled: () => void, reviveFallen = true): void {
+    this.bandOnly();
     this.sweepStaleVfx();
     if (reviveFallen) this.reviveFallen();
     this.chestList = [makeChestState({ ...CHEST_POINT }, tier)];
@@ -185,6 +245,13 @@ export class OutroCinematic {
     );
   }
 
+  /** From here on it is the warband's scene: no summon walks along, and none
+   *  that fell is picked back up. */
+  private bandOnly(): void {
+    dismissSummons(this.scene, Infinity);
+    this.units = warband(this.scene.units);
+  }
+
   /** Sweep the battlefield of stale damage floats, frozen projectiles and vfx
    *  (the sim tick that ages them is a post-victory no-op). */
   private sweepStaleVfx(): void {
@@ -209,6 +276,7 @@ export class OutroCinematic {
   /** Sweep stale vfx and pick the fallen back up — the chest gathers' default
    *  and the treasure-room hoard. */
   private reviveAndClear(): void {
+    this.bandOnly();
     this.sweepStaleVfx();
     this.reviveFallen();
   }
@@ -263,6 +331,7 @@ export class OutroCinematic {
    *  start the heal-up. `onDone` fires when the band has settled at the fire
    *  (healing keeps ticking afterwards, while the arrows are up). */
   gatherAtCamp(onDone: () => void): void {
+    this.bandOnly();
     // Sweep the battlefield: stale damage floats, frozen projectiles and vfx
     // would otherwise hang mid-air forever (the sim tick that ages them is a
     // post-victory no-op). Enemy corpses melt away in step() instead.

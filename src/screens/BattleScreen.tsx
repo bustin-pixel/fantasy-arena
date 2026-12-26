@@ -7,6 +7,7 @@ import { BattleUnitTip } from "@/components/BattleUnitTip";
 import { BoonPickOverlay, rarityColor } from "@/components/BoonPickOverlay";
 import { CardTray } from "@/components/CardTray";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
+import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
 import { FloorLootReveal } from "@/components/FloorLootReveal";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -407,6 +408,12 @@ export function BattleScreen({
     // what its omen showed (a rare quarry hides behind another arrow's omen).
     dispatchCeremony({ kind: "exitChosen", dir, encounter: omens[dir].kind });
   };
+
+  // The path signs are at hand before the fight is over (and asked for again
+  // once it is, should the line have dropped).
+  useEffect(() => {
+    if (mode === "depths") preloadPathSigns();
+  }, [mode, ui.phase]);
 
   // While the band rests, the next room is fetched so it is there at once.
   useEffect(() => {

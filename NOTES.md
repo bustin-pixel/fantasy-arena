@@ -1183,6 +1183,8 @@ Still in the old look: the monsters of the dungeons not redrawn yet, and the dev
   `bannerPlan`) wraps the words and says how tall the piece is; the drawing only
   follows it. `panels.test.ts` runs every unit, creature, piece and window size
   through them, so a long new name fails there, not on a phone.
+- A boss taller than the info panel's alcove (the Elder Treant) raises it: `nicheFor` adds
+  whole courses of wall over the arch (`paintAlcove`), and everybody else's panel stays as it was.
 - `Overlay` portals to `<body>` and sets its own `--u`, because the shell's does
   not reach there. In a layout effect, never return what `scrollTo` returns: new
   Chromes hand back a promise and React takes it for a clean-up and crashes.
@@ -1266,12 +1268,50 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   pixels where they can be. In a short window the room shrinks with the field, so its
   ways stay where the band walks, and scenery past the picture's ends is carried on
   mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
+- **Ways that are trees never open** (user's rule: a whole tree sliding aside looked wrong). Every
+  tree there is a piece of its own: still, and in three shaken poses (`trees` in the picture's JSON).
+  `engine/Thicket.ts` shakes the ones somebody touches (`ArenaStage.brush`), drops leaves, and draws
+  those nearer than a walker in front of him. The Wilds' rooms 1 and 2 (all three ways) and the
+  Overgrowth's 1 and 3 (the sides) are like that: `RUSTLE` in `arenas/bake.py` and `arenas/pack.cjs`;
+  `node trees.cjs <room> <size>` lays the poses over the room.
 - **Arrivals are simulation** (`engine/Arrivals.ts`: seeded, ordered by uid), so they are
   part of the replay. The pictures of them are not (`engine/EntranceFx.ts`). A monster
-  still arriving can neither be hit nor act. The Bloater enters during the boss banner.
-- **A new monster's entrance:** a row in `Arrivals.ts`, a drawing in `EntranceFx.ts`, then
-  compare win rates. Anything without one walks in through a gate; oversized bosses drop in.
-- **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. No sign may ever
+  still arriving can neither be hit nor act. The bosses and rares of the Depths, the
+  Bonefields, the Wilds, the Overgrowth and the Sealed Vault enter during the boss banner. The Bonefields' two
+  rites (Bonecaller, Lich) and the Abomination's timing are in `engine/EntranceBones.ts`, the
+  Wilds' beasts in `engine/EntranceWilds.ts`, the Overgrowth's plants in
+  `engine/EntranceGrove.ts`, the Vault's in `engine/EntranceVault.ts`, the shared pixel
+  helpers in `engine/EntrancePixels.ts`.
+- **The ring of fire** (`engine/FireRing.ts`) is one drawing in two colours: blue for the Vault's
+  Imp coming in, red for the Void Imps the Warlock summons (`SummonFx.ts`, only with pixel
+  sprites). A change to it shows in both.
+- **The Rune Golem's landing:** `LANDS` in `EntranceVault.ts` is the one moment the drop, the
+  crater, the dust, the shake and the sound all use. Its crater (`craterArt`) is a beaten-in
+  floor, not the pit that things climb out of (`holeArt`).
+- **The Elder Treant's roots** (`rootNet`) are drawn by code, not a strip: how far they have to
+  creep depends on the window. Their five colours (`ROOT`) are the ones of its own picture.
+  Painted 20 times a second onto a canvas of their own.
+- **Boss-size art on every screen:** sprite pixels are whole screen pixels, so how tall a
+  boss stands in field units depends on the window. The health bar is placed from the art's
+  measured height (`bigSpriteHeight`), and an entrance should land a boss at y 114 or
+  lower, or its head is off a 1080p screen. Film entrances at 1920×1080 too.
+- **Remaking a dungeon:** the whole process is the `/dungeon` command (a skill on the main
+  PC only: `.claude/` is git-ignored). Its tools are in `tools/blender-sprites/check/`
+  (README there): filming entrances, playing a dungeon, installing a finished creature.
+- **Only what belongs underground comes up through the floor** (undead, skeletons, roots and
+  shoots): the user's rule. Everybody else leaps, charges, drops or steps out of the dark.
+- **The user picks each monster's entrance** from a menu before it is drawn (`/dungeon`).
+- **A beast taller than 64 px** that is not a boss (the Apex Beast) also gets its health bar
+  from its measured height (`standsTall` in `Renderer.ts`, one height per view), and a taller plate in the open
+  book (`TALL`, `BROAD` in `keep/bookPages.ts`).
+- **Faces in small boxes** (dungeon card): `drawFace` starts at the top of the sprite; whoever carries the
+  head lower has a line in `FACES` (`keep/sprites.ts`). A foe not met yet shows the same face in shadow; the
+  boss of a cleared dungeon always counts as met.
+- **A new monster's entrance:** a row in `Arrivals.ts` and a drawing in `EntranceFx.ts`. It joins
+  no sooner than it would have walked there (`arrivals.test.ts` checks). Anything without one walks in through a gate; oversized bosses drop in.
+- **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. They are fetched when the
+  battle starts (`preloadPathSigns`), and a plain labelled board stands in for one that will not
+  load: with the server gone the player was once asked to choose a path with none to see. No sign may ever
   look different for the fusion-quest rare (see `assignOmens`).
 - **Redrawing:** `tools/blender-sprites/arenas/`: scenes in `arenas.py` and `rooms1-3.py`,
   `exits.py` for the ways, then `bake.sh` and `node pack.cjs`. Entrances are in
@@ -1456,6 +1496,12 @@ GameStateProvider" once. Reload the page; it is not a real error.
   drifts out of range they switch only when another enemy is in range, else they
   commit to chasing it (no flip-flop between two far targets). Fear is handled
   separately (feared units flee in MovementSystem, can't acquire targets).
+- **Bosses cannot be pushed** (`UnitDef.immovable`, the nine dungeon bosses).
+  Collisions are the only thing in the sim that shoves a unit; whoever overlaps a
+  boss gives way entirely. MotionFx also skips his hit slide and hop. A new boss
+  needs the flag (`__tests__/immovable.test.ts` checks every dungeon's). They are
+  also all `wardedAgainst` fear (same spec), and the Necromancer does not spend
+  Terrify when only a boss is in reach. Rare spawns can be pushed and scared.
 - **The renderer only reads state, never mutates it.** Presentation-only fields
   (hitFlash, animTime, deathFade) are advanced by AnimationSystem.
 - **Battle motion lives in `engine/MotionFx.ts`** (hit-stop, white hit flash,
@@ -1467,10 +1513,21 @@ GameStateProvider" once. Reload the page; it is not a real error.
   is read off the `state` change instead); a burn/poison tick is told apart
   by its effect's `tickCountdown` having just re-armed, and gets a soft flash
   with no knock.
-  A fallen body now lingers ~2.1s before fading, so the body fade and corpse
-  decal are timed by MotionFx, NOT `deathFade` (which still drives the pixel
-  death clip's phase). Vector-only effects (squash, topple) skip pixel art.
+  A fallen body lingers ~2.1s before fading (3.6s for a boss) and leaves the floor clear:
+  the hand-drawn remains that took its place are gone (the user's wish, 2026-12-26; kept in
+  `docs/_archive/corpseArt.ts`). The body fade AND the pixel death clip (`fallPhase`) are timed by MotionFx, NOT
+  `deathFade`: the sim stops on the blow that ends a fight, so anything timed by
+  sim ticks freezes for whoever took it, which on a boss floor is often the boss.
+  Vector-only effects (squash, topple) skip pixel art. After that blow
+  `settleField` (hooks/OutroCinematic) finishes the last swings and numbers, and
+  `BOSS_DOWN_MS` / `LAST_DOWN_MS` (hooks/ceremony) hold the chest or result card
+  back. Lengthen a boss's fall (`BIG_FALL_SEC`) and `BOSS_DOWN_MS` together.
   Spec: `__tests__/motionFx.test.ts`; variants: `docs/sprite-motion-mockups.md`.
+- **After a won dungeon room only the warband goes on** (the user's wish, 2026-12-26). Summons
+  still standing fade at once and leave `state.units` (`dismissSummons`), before the card or
+  the chest; fallen ones stay down. `warband()` (hooks/OutroCinematic) says who is who: no
+  `spawnedBy`, except that the reborn Slime Knight, who has one, takes his old body's place.
+  A new unit that comes back as a new body works by itself if it keeps its `defId`.
 - **Spell effects live in `engine/SpellFx.ts`** (heal light + ribbons, heal-over-time
   glow, cast rune circles / release flashes, arcing shots, Fireball / Frost Blast
   impacts, ground slams, shield bubbles, stun stars). Same rules as MotionFx:
@@ -1662,3 +1719,52 @@ backup never touches them). Two are mirrored as classes on `<html>` by
 - **Build line** at the bottom of Settings: `vite.config.ts` defines
   `__BUILD_INFO__` (Netlify's `COMMIT_REF`, else `git rev-parse`, and the
   build date); `utils/buildInfo.ts` formats it.
+
+## Loading screen (2026-12-25, `src/boot`)
+
+`index.html` runs `src/boot/boot.ts` (11 KB gzipped), not the game. **Every visit and
+every refresh comes in by the gate** (`gate.ts`; the user's wish, 2026-12-26). A browser
+that has the hub's pictures is through in about a second: the hub is mounted behind the
+bars, and they rise as its pictures come (`drawn.ts`, 8 s at most). ⚠ Mounted is not
+drawn: without that wait a refresh showed black, then signs on black, then the hub. A
+picture the hub needs has to load through `pictures()` or `getStance` to be waited for.
+A browser that has not got them waits at the gate while `loadArt.ts` fetches them: the menus, every playable unit and
+the solo arenas (`plan.ts`). The dungeons' rooms and monsters follow once the
+player is inside (`dungeonArt.ts`): the Depths first, and any dungeon opened on the
+map jumps the queue (`dungeonFirst`).
+
+- **What is in the gate** is Home itself (`keep/home.py`), drawn at half size by `hub()` in
+  `tools/blender-sprites/loading/scenes.py` and laid in by `pack.cjs`, which also prints
+  `HUB_FLAMES` and the height of `FIRE` for `gate.ts`. ⚠ Change Home's picture and this one
+  has to be drawn again. `check/gate_look.cjs` shows the screen at any size and progress.
+- **How the download happens only once:** `localStorage["fantasy-arena/art"]` (and `art-dungeons` for
+  the second part, which carries on next visit if cut short) holds the art version,
+  a hash of the pictures (`build/artList.ts`). A code-only deploy never brings the
+  download back; one that changes pictures does, and fetches only those.
+- **The pictures stay in the browser's own cache** under their usual addresses
+  (`Cache-Control` for `/sprites` and `/arenas` in `netlify.toml`). The loader asks
+  with `cache: "no-cache"`, which is what brings changed ones up to date. Nothing
+  else in the game had to change. ⚠ The list must hold the game's addresses **letter
+  for letter**: unit sheets carry `?v=<version>`, and without it every one of them
+  was downloaded twice. `check/boot_bg.cjs` (PART=order) counts files fetched twice.
+- **New art:** unit sheets (through the manifest) and arenas are listed by
+  themselves. A new FOLDER of pictures must be added to `FOLDERS` in
+  `build/artList.ts`, or it loads late as it used to.
+- One of the four arena shapes is fetched, chosen by `arenaShape` (battle/fit.ts)
+  from the battle's own layout rules; change the bar or tray there and it follows.
+- It never locks anyone out: four goes at a file, then the game does without; with
+  no connection at all it lets the player in and finishes on the next visit.
+- **Menus draw stances, battles draw units** (`assets/imageSprites.ts`). A unit has about 50
+  pictures; a menu needs one, facing us (`getStance`). `start()` asks for every playable
+  unit's, so the Collection is ready before it is opened; the other pictures follow two units
+  at a time, the warband's first (`fetchFirst`). ⚠ In a menu use `getStance`/`hasStance`, not
+  `getPixelFrame`/`hasPixelArt`: those fetch all 50 before anything shows.
+- **Only the warband on its pedestals breathes** in the Collection (the user's wish,
+  2026-12-26); the cards under it are painted once.
+- See the first visit again in dev: `/?gate`. `check/refresh_film.cjs` films a refresh picture
+  by picture (SIZE, CPU, MBPS); `check/first_visit.cjs` times both on a built copy. Checks: `tools/blender-sprites/check/boot_all.cjs`
+  (first, second, update, dropped), `arenasize.cjs`, `boot_film.cjs`, on `serve.cjs`
+  (a finished build served with netlify.toml's headers).
+- Measured: a tall phone is in the hub after about 17 s at 9 Mbps (15 MB), and has the
+  dungeons (10 MB more) about 22 s later; a 1080p computer at 50 Mbps after 7 s and
+  10 s more; second visit 0.1 s and 6 requests.

@@ -28,7 +28,7 @@ export function useWarFit(ref: RefObject<HTMLElement>): { k: number; slim: boole
 }
 /** A finger is not a mouse: this is what sets a tablet apart from a small
  *  laptop, whose windows are the same size. */
-const mouse = () => window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false;
+export const mouse = () => window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false;
 const warFit = (w: number, h: number, dpr: number) => {
   const k = fitWar(w, h, dpr);
   return { k, slim: slimTray(w, h), ...(sidesOf(w, h, k, mouse()) ?? { left: -1, right: -1 }) };
