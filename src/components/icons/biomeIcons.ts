@@ -98,11 +98,6 @@ export const bannerRoguesDen: IconDef = {
   ],
 };
 
-// --- Path omens -------------------------------------------------------------
-
-/** The safe road — greenery ahead. */
-export const omenSafe: IconDef = { hue: PAL.leaf, parts: leafParts() };
-
 // --- Compendium book spines -------------------------------------------------
 
 /** Depths bestiary — a rat. */

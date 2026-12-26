@@ -19,8 +19,8 @@ interface State {
  * render path). Those are pure, deterministic engine code and the least likely to
  * throw; this boundary is the safety net for the React UI around them.
  *
- * Styling is inline with hardcoded fallbacks behind the theme CSS vars, so the
- * fallback still renders legibly even if the failure is stylesheet-related.
+ * Styling is inline and in plain system type: a dark iron plate like the menus',
+ * but nothing of the pixel kit's, which may be the very thing that failed.
  */
 export class ErrorBoundary extends Component<Props, State> {
   state: State = { error: null };
@@ -44,46 +44,50 @@ export class ErrorBoundary extends Component<Props, State> {
         role="alert"
         style={{
           minHeight: "100vh",
+          boxSizing: "border-box",
           display: "flex",
-          flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          gap: "1rem",
-          padding: "2rem",
-          textAlign: "center",
-          background: "var(--forest-deep, #1d2f17)",
-          color: "var(--parchment, #ece3cf)",
+          padding: "1.5rem",
+          background: "#08080c",
         }}
       >
-        <h1
+        <div
           style={{
-            margin: 0,
-            fontFamily: 'var(--font-display, "Trebuchet MS"), serif',
-            color: "var(--gold, #f5b301)",
+            maxWidth: "24rem",
+            padding: "1.75rem 1.5rem",
+            textAlign: "center",
+            color: "#d9c9a3",
+            background: "#1c2333",
+            border: "2px solid #0b0b10",
+            // The menus' iron frame: a light line, a dark one, no soft edges.
+            boxShadow: "inset 2px 2px 0 #56617a, inset -2px -2px 0 #0f1420, 0 0 0 2px #3c465c, 0 0 0 4px #0b0b10",
           }}
         >
-          Something went wrong
-        </h1>
-        <p style={{ margin: 0, maxWidth: "30rem", color: "var(--stone, #9aa3ad)" }}>
-          The arena hit an unexpected snag. Your collection is saved — reloading
-          should get you back in.
-        </p>
-        <button
-          type="button"
-          onClick={() => window.location.reload()}
-          style={{
-            padding: "0.6rem 1.5rem",
-            fontSize: "1rem",
-            fontWeight: 600,
-            cursor: "pointer",
-            borderRadius: "8px",
-            color: "var(--ink, #1a140d)",
-            background: "var(--gold, #f5b301)",
-            border: "1px solid var(--gold, #f5b301)",
-          }}
-        >
-          Reload
-        </button>
+          <h1 style={{ margin: "0 0 0.75rem", font: "700 1.25rem/1.2 ui-monospace, Consolas, monospace", color: "#f0bf4c" }}>
+            Something went wrong
+          </h1>
+          <p style={{ margin: "0 0 1.25rem", font: "400 0.9rem/1.5 ui-monospace, Consolas, monospace" }}>
+            The arena hit an unexpected snag. Your collection is saved — reloading
+            should get you back in.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            style={{
+              padding: "0.6rem 1.6rem",
+              font: "700 1rem/1 ui-monospace, Consolas, monospace",
+              cursor: "pointer",
+              borderRadius: 0,
+              color: "#14100a",
+              background: "#d79a2b",
+              border: "2px solid #0b0b10",
+              boxShadow: "inset 2px 2px 0 #ffd978, inset -2px -2px 0 #8a5c18",
+            }}
+          >
+            Reload
+          </button>
+        </div>
       </div>
     );
   }

@@ -14,7 +14,7 @@ import {
 } from "@/data/boons";
 import { playSfx } from "@/audio/sfx";
 
-interface Props {
+export interface BoonPickProps {
   wave: number;
   offers: BoonOffer[];
   boonsPicked: BoonTally[];
@@ -68,7 +68,7 @@ export function BoonPickOverlay({
   onFinish,
   legendarySlotUsed,
   mythicSlotUsed,
-}: Props) {
+}: BoonPickProps) {
   // Tapping a tally chip opens its stack-math card; tapping it again closes.
   const [infoId, setInfoId] = useState<string | null>(null);
   // Two-tap retire: the first tap arms the confirm, the second banks the run.

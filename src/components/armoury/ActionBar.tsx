@@ -8,10 +8,13 @@ export interface BarButton {
   onClick: () => void;
 }
 
-interface Props {
+export interface BarSpec {
   buttons: BarButton[];
   /** A one-line question above the buttons (the Unlock confirm). */
   prompt?: string;
+}
+
+interface Props extends BarSpec {
   className?: string;
   style?: React.CSSProperties;
 }

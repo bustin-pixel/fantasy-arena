@@ -79,6 +79,9 @@ export function place(el: HTMLElement | null, box: Box): void {
 
 /** Room left under the card for the tab bar / the battle's card tray. */
 const FOOT = 50;
+/** The pixel tab bar grows with the window. */
+const footRoom = (): number =>
+  Math.max(FOOT, document.querySelector<HTMLElement>(".pager-nav")?.offsetHeight ?? 0);
 const GAP = 12;
 /** Clear space kept between the card and the control it explains. */
 const CLEAR = 44;
@@ -95,7 +98,9 @@ export function cardTop(
 ): number {
   const H = window.innerHeight;
   if (pos === "top") return 4;
-  const rest = H - FOOT - GAP - cardHeight;
+  const rest = H - footRoom() - GAP - cardHeight;
+  // Nearly the whole window is ringed: there is nowhere to hop to.
+  if (box && box.h > H * 0.8) return Math.max(4, rest);
   if (!box || box.t + box.h + CLEAR <= rest) return Math.max(4, rest);
   const above = box.t - cardHeight - CLEAR;
   if (above > HEAD) {
@@ -105,7 +110,8 @@ export function cardTop(
   return Math.max(4, Math.min(box.t + box.h + CLEAR, H - cardHeight - 6));
 }
 
-/** Position the card: centred, never wider than a phone, at `cardTop`. */
+/** Position the card: centred, at `cardTop`. The pixel card brings its own
+ *  width; the wood one is never wider than a phone. */
 export function placeCard(
   card: HTMLElement | null,
   box: Box | null,
@@ -113,8 +119,11 @@ export function placeCard(
 ): void {
   if (!card) return;
   const W = window.innerWidth;
-  const width = Math.min(W - 24, 440);
-  card.style.width = `${width}px`;
+  let width = card.offsetWidth;
+  if (!card.classList.contains("guide-keep")) {
+    width = Math.min(W - 24, 440);
+    card.style.width = `${width}px`;
+  }
   card.style.left = `${Math.round((W - width) / 2)}px`;
   card.style.top = `${Math.round(cardTop(card.offsetHeight || 70, box, pos))}px`;
 }

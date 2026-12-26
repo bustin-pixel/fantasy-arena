@@ -37,6 +37,7 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   weeklyQuests: { week: -1, quests: [], claimed: [], sweepClaimed: false },
   monthlySaga: { month: -1, stage: 0, progress: 0 },
   pendingPicks: [],
+  starmetal: 0,
   ...over,
 });
 
@@ -47,6 +48,14 @@ const noRewards = (over: Partial<BattleRewards> = {}): BattleRewards => ({
   shards: 0,
   firstClear: false,
   ...over,
+});
+
+describe("Starmetal off a boss", () => {
+  it("is added to what the player holds, and nothing else moves without one", () => {
+    const grant = (over: Partial<BattleRewards>) => applyBattleGrant(baseSave({ starmetal: 2 }), noRewards(over), ctx()).starmetal;
+    expect(grant({ starmetal: 1 })).toBe(3);
+    expect(grant({})).toBe(2);
+  });
 });
 
 /** A chest whose contents are hand-written rather than rolled — the seed is

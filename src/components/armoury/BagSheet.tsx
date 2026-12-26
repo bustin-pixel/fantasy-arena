@@ -1,46 +1,39 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ItemLoadouts, ItemSlot } from "@/types";
-import { ITEM_QUALITIES, ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
+import { ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
 import { RARITIES } from "@/data/rarities";
 import { getUnitDef } from "@/data/units";
+import { bagKeys } from "@/meta/armoury";
 import { availableCount, holdersOf } from "@/meta/inventory";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { ItemIcon } from "@/components/ItemIcon";
+import { KeepBag } from "@/components/keep/KeepBag";
 import { PortraitCanvas } from "./PortraitCanvas";
 
-const TAB_LABEL: Record<ItemSlot, string> = {
+export const TAB_LABEL: Record<ItemSlot, string> = {
   weapon: "Weapons",
   armor: "Armor",
   trinket: "Trinkets",
 };
 
-interface Props {
+export interface BagProps {
   items: Record<string, number>;
   loadouts: ItemLoadouts;
   onPick: (key: ItemKey) => void;
   onClose: () => void;
 }
 
-/** Owned stacks in one slot, best first: quality, then stars, then name. */
-export function bagKeys(items: Record<string, number>, slot: ItemSlot): ItemKey[] {
-  return Object.keys(items)
-    .filter((k) => (items[k] ?? 0) > 0 && parseItemKey(k)?.line.slot === slot)
-    .sort((a, b) => {
-      const pa = parseItemKey(a)!;
-      const pb = parseItemKey(b)!;
-      return (
-        ITEM_QUALITIES.indexOf(pb.quality) - ITEM_QUALITIES.indexOf(pa.quality) ||
-        pb.star - pa.star ||
-        pa.line.name.localeCompare(pb.line.name)
-      );
-    });
+/** The Bag, in whichever look the game wears. */
+export function BagSheet(props: BagProps) {
+  return usePixelArt() ? <KeepBag {...props} /> : <DrawnBagSheet {...props} />;
 }
 
 /** The Armoury bag: a tile per item stack with its count, how many are unworn
  *  and who wears the rest. Tapping an item closes the sheet into equip mode.
  *  Merging and salvaging stay at the Forge. The sheet stays mounted while
  *  open, so switching tabs never replays its slide-in. */
-export function BagSheet({ items, loadouts, onPick, onClose }: Props) {
+function DrawnBagSheet({ items, loadouts, onPick, onClose }: BagProps) {
   const [tab, setTab] = useState<ItemSlot>("weapon");
 
   // Freeze the pager behind the sheet, like the unit detail panel does.

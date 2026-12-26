@@ -210,6 +210,26 @@ export function trailPath(points: Vec2[]): TrailPath {
   return { d, segments };
 }
 
+/** The same bends as points a pixel or so apart, one list per segment: what
+ *  walks the trail (or paints steps along it) without an SVG to ask. */
+export function trailSamples(points: Vec2[]): Vec2[][] {
+  return points.slice(1).map((p2, i) => {
+    const p1 = points[i];
+    const [c1, c2] = crSegment(points[i - 1] ?? p1, p1, p2, points[i + 2] ?? p2);
+    const n = Math.max(2, Math.ceil(Math.hypot(p2.x - p1.x, p2.y - p1.y)));
+    return Array.from({ length: n + 1 }, (_, k) => {
+      const t = k / n;
+      const u = 1 - t;
+      const at = (a: number, b: number, c: number, d: number) =>
+        u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+      return {
+        x: at(p1.x, c1.x, c2.x, p2.x),
+        y: at(p1.y, c1.y, c2.y, p2.y),
+      };
+    });
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Node-state derivation — pure functions of the save's cleared-floor marks.
 // ---------------------------------------------------------------------------

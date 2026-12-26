@@ -24,8 +24,10 @@ import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { AdvancedBloomFilter } from "pixi-filters";
 import { drawItemIcon } from "./ItemIcon";
 import { RARITIES } from "@/data/rarities";
-import { parseItemKey } from "@/data/items";
+import { parseItemKey, type ItemQuality } from "@/data/items";
 import { playSfx } from "@/audio/sfx";
+import type { ForgeOutcome } from "@/meta/blacksmith";
+import type { InventorySlice } from "@/meta/inventory";
 
 // ---------------------------------------------------------------------------
 // Public contract
@@ -41,10 +43,23 @@ export interface SmithAct {
   fromKey?: string;
   /** craft/commission: the result key that rises glowing. */
   toKey?: string;
-  /** montage: total merges (visuals clamp to MONTAGE_MAX_STEPS). */
+  /** montage: total merges (visuals clamp to MONTAGE_MAX_STEPS). commission:
+   *  how many were made. */
   count?: number;
   /** craft: quality crossed — bigger, gold-tinted finish. */
   qualityUp?: boolean;
+  /** craft: how it came out. Absent = made. */
+  outcome?: ForgeOutcome;
+  /** craft: a lump of Starmetal went in with the copies. */
+  starmetal?: boolean;
+  /** The Smithy only. montage: the pieces to show at the anvil (what was made,
+   *  or the copies that failed), how each came out, and the whole run's count.
+   *  craft / commission: the racks as they stood, so they keep the outcome
+   *  quiet until he has finished. */
+  pieces?: string[];
+  outcomes?: ForgeOutcome[];
+  tally?: Record<ForgeOutcome, number>;
+  before?: Pick<InventorySlice, "items" | "loadouts">;
 }
 
 interface Props {
@@ -60,8 +75,20 @@ const VIEW_H = 280;
 export const SCENE_ASPECT = VIEW_W / VIEW_H;
 
 // Sequence beats (ms) — the screen syncs reveal SFX/stingers to these.
-export const CRAFT_REVEAL_MS = 1650;
-export const CRAFT_TOTAL_MS = 3100;
+/** A craft's blows, in seconds: more of them, further apart, for better work. */
+const CRAFT: Record<ItemQuality, { blows: number; step: number; show: number }> = {
+  rare: { blows: 3, step: 0.3, show: 1.45 },
+  epic: { blows: 5, step: 0.65, show: 2.2 },
+  legendary: { blows: 8, step: 0.9, show: 2.6 },
+};
+const craftWork = (toKey?: string) => CRAFT[(toKey ? parseItemKey(toKey)?.quality : undefined) ?? "rare"];
+const craftBlows = (toKey?: string): number[] => {
+  const { blows, step } = craftWork(toKey);
+  return Array.from({ length: blows }, (_, i) => 0.75 + step * i);
+};
+/** When a craft shows how it came out. */
+export const craftRevealMs = (toKey?: string): number => Math.round((craftBlows(toKey).pop()! + 0.3) * 1000);
+const craftTotalMs = (toKey?: string): number => craftRevealMs(toKey) + craftWork(toKey).show * 1000;
 export const SALVAGE_MS = 1300;
 export const SALVAGE_TOTAL_MS = 2000;
 export const COMMISSION_REVEAL_MS = 1250;
@@ -77,7 +104,7 @@ export function montageTotalMs(count: number): number {
 function actTotalMs(act: SmithAct): number {
   switch (act.kind) {
     case "craft":
-      return CRAFT_TOTAL_MS;
+      return craftTotalMs(act.toKey);
     case "salvage":
       return SALVAGE_TOTAL_MS;
     case "commission":
@@ -91,7 +118,7 @@ function actTotalMs(act: SmithAct): number {
 function strikeTimes(act: SmithAct): number[] {
   switch (act.kind) {
     case "craft":
-      return [0.75, 1.05, 1.35];
+      return craftBlows(act.toKey);
     case "commission":
       return [0.55, 0.85];
     case "salvage":
@@ -658,16 +685,19 @@ function buildScene(): {
 
     if (act.kind === "craft" || act.kind === "commission") {
       const revealAt =
-        (act.kind === "craft" ? CRAFT_REVEAL_MS : COMMISSION_REVEAL_MS) / 1000;
+        (act.kind === "craft" ? craftRevealMs(act.toKey) : COMMISSION_REVEAL_MS) / 1000;
       const total =
-        (act.kind === "craft" ? CRAFT_TOTAL_MS : COMMISSION_TOTAL_MS) / 1000;
+        (act.kind === "craft" ? craftTotalMs(act.toKey) : COMMISSION_TOTAL_MS) / 1000;
+      const lost = act.kind === "craft" && (act.outcome ?? "made") !== "made";
       // 1) payment slides in
       const slide = ease(el / (act.kind === "craft" ? 0.6 : 0.4));
       if (act.kind === "craft" && act.fromKey) {
         fuelA.position.set(-40 + slide * (ANVIL_X - 16 + 40), ANVIL_TOP - 34 + slide * 30);
         fuelB.position.set(440 - slide * (440 - (ANVIL_X + 16)), ANVIL_TOP - 34 + slide * 30);
-        const gone = el > revealAt - 0.12 ? 0 : 1;
+        // a failure leaves them lying there; a break only one of them
+        const gone = lost ? 1 - clamp01((el - (total - 0.4)) / 0.4) : el > revealAt - 0.12 ? 0 : 1;
         fuelA.alpha = fuelB.alpha = Math.min(1, slide * 1.4) * gone;
+        if (act.outcome === "broke") fuelB.alpha *= 1 - clamp01((el - revealAt) / 0.35);
         // squash on each hit
         const sq = 1 - hitFlash * 0.18;
         fuelA.scale.set(0.42, 0.42 * sq);
@@ -680,14 +710,14 @@ function buildScene(): {
       // 2) anvil flash on hits + the big finish
       const finish = clamp01((el - (revealAt - 0.15)) / 0.15);
       const finishFade = clamp01((el - revealAt) / 0.3);
-      flash.tint = act.qualityUp ? 0xffd870 : 0xffffff;
+      flash.tint = lost ? 0x8a8a92 : act.qualityUp ? 0xffd870 : 0xffffff;
       flash.alpha = Math.max(
         hitFlash * 0.5,
         finish * (act.qualityUp ? 1 : 0.75) * (1 - finishFade)
       );
       flash.scale.set(1.3 + finish * (act.qualityUp ? 1.3 : 0.7));
       // 3) the result rises
-      if (act.toKey && el >= revealAt) {
+      if (act.toKey && !lost && el >= revealAt) {
         const rise = ease((el - revealAt) / 0.5);
         const fade = clamp01((el - (total - 0.4)) / 0.4);
         result.position.set(ANVIL_X, ANVIL_TOP - 8 - rise * 40);

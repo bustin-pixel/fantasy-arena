@@ -7,29 +7,11 @@
 // ============================================================================
 
 import { getDungeon } from "@/data/dungeons";
-import {
-  describeItemMods,
-  describeLuckyCoin,
-  ITEM_LINES,
-  ITEM_QUALITIES,
-  makeItemKey,
-  resolveItemMods,
-  type ItemQuality,
-} from "@/data/items";
+import { ITEM_LINES, makeItemKey } from "@/data/items";
 import { RARITIES } from "@/data/rarities";
 import { ItemIcon } from "@/components/ItemIcon";
 import type { PlayerSave } from "@/state/persistence";
-
-const SLOT_LABEL: Record<string, string> = {
-  weapon: "Weapon",
-  armor: "Armor",
-  trinket: "Trinket",
-};
-
-function describe(lineId: string, quality: ItemQuality, star: number): string[] {
-  if (lineId === "lucky_coin") return describeLuckyCoin(quality, star);
-  return describeItemMods(resolveItemMods(makeItemKey(lineId, quality, star)));
-}
+import { itemLadder, SLOT_LABEL } from "./itemLadder";
 
 export function ItemDetailPane({
   lineId,
@@ -41,20 +23,7 @@ export function ItemDetailPane({
   onClose: () => void;
 }) {
   const line = ITEM_LINES[lineId];
-  const ownedCopies = Object.entries(save.items).reduce(
-    (n, [key, count]) => (key.startsWith(lineId + ":") ? n + count : n),
-    0
-  );
-
-  // The power ladder: where the line starts, then each quality at its 3★ peak.
-  const ladder: { label: string; color: string; lines: string[] }[] = [
-    { label: "Rare 1★", color: RARITIES.rare.color, lines: describe(lineId, "rare", 1) },
-    ...ITEM_QUALITIES.map((q) => ({
-      label: `${RARITIES[q].label} 3★`,
-      color: RARITIES[q].color,
-      lines: describe(lineId, q, 3),
-    })),
-  ];
+  const { ladder, owned } = itemLadder(lineId, save);
 
   // stopPropagation on the backdrop: this pane mounts inside the BookOverlay
   // root — clicking off it must fall back to the open book, never bubble up
@@ -92,9 +61,9 @@ export function ItemDetailPane({
         <p className="item-pane-desc">{line.desc}</p>
         <ul className="item-pane-ladder">
           {ladder.map((row) => (
-            <li key={row.label}>
-              <span className="item-pane-q" style={{ color: row.color }}>
-                {row.label}
+            <li key={`${row.name}${row.star}`}>
+              <span className="item-pane-q" style={{ color: RARITIES[row.quality].color }}>
+                {row.name} {row.star}★
               </span>
               <span className="item-pane-mods">{row.lines.join(" · ")}</span>
             </li>
@@ -107,7 +76,7 @@ export function ItemDetailPane({
           </p>
         )}
         <div className="item-pane-owned">
-          {ownedCopies > 0 ? `In your bag: ×${ownedCopies}` : "Not yet found"}
+          {owned > 0 ? `In your bag: ×${owned}` : "Not yet found"}
         </div>
       </div>
     </div>

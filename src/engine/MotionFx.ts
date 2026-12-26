@@ -218,8 +218,10 @@ function registerHit(
 
 /**
  * Advance the memo to this snapshot. Call once per frame, before drawing.
+ * `entrances`: monsters that made their own way in were SEEN doing so
+ * (engine/EntranceFx), so they do not drop in on top of that.
  */
-export function observeMotion(snap: BattleSnapshot, now: number): void {
+export function observeMotion(snap: BattleSnapshot, now: number, entrances = false): void {
   // A new match (the tick ran backwards) or a long gap (another screen, a
   // backgrounded tab) restarts the memo, so nothing replays on return.
   if (snap.tick < lastTick || now - lastWall > 1) reset();
@@ -246,7 +248,8 @@ export function observeMotion(snap: BattleSnapshot, now: number): void {
       tracks.set(u.uid, t);
       // Units with an entrance of their own (engine/SummonFx: skeletons rising,
       // imps through a rift, ...) arrive that way instead.
-      if (!baseline && u.state !== "dead" && !reduced && !entranceOf(u, snap.phase)) {
+      const seenIn = entrances && u.entered;
+      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.

@@ -3,6 +3,10 @@
 // pattern, not a sheet): animated shopkeeper set piece up top, the daily
 // shelf + premium stub below.
 //
+// Two looks, one shop. With pixel sprites on (the default) it is "The Counter"
+// (components/shop/CounterShop); with them off, the hand-drawn screen at the
+// foot of this file. Both get the same stock, prices and barks from here.
+//
 // The shelf is DERIVED every render from (todayIdx, rerolls) via meta/shop —
 // never stored — so what you see is exactly what the purchase fold re-derives.
 // All mutations go through the context's pure folds; this component only
@@ -12,8 +16,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameState } from "@/state/GameStateContext";
 import { GrubbinsScene, SCENE_ASPECT } from "@/components/GrubbinsScene";
-import { GrubbinsPixelScene } from "@/components/GrubbinsPixelScene";
-import { getSettings, subscribeSettings } from "@/state/settings";
+import { CounterShop } from "@/components/shop/CounterShop";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import { GoldPill, ShardPill } from "@/components/CurrencyPills";
 import { ItemIcon } from "@/components/ItemIcon";
 import { describeItemKey, ITEM_LINES, makeItemKey } from "@/data/items";
@@ -32,41 +36,11 @@ import {
 } from "@/meta/economy";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx, type SfxKey } from "@/audio/sfx";
+import { BARKS, type BarkKind } from "./shopBarks";
 
 interface Props {
   onExit: () => void;
 }
-
-/** Grubbins' canned lines, cycled per kind so repeat visits vary a little. */
-const BARKS = {
-  greet: [
-    "Grubbins acquires. Grubbins provides.",
-    "Fresh stock! Barely cursed.",
-    "Ahh… a customer with pockets.",
-  ],
-  purchase: [
-    "Pleasure doin' business.",
-    "Sold! No refunds. Ever.",
-    "A fine choice… for one of us.",
-  ],
-  broke: [
-    "Your purse says otherwise, friend.",
-    "Come back with more shine.",
-  ],
-  soldOut: ["Already sold ya that one."],
-  inspect: [
-    "Aha, an eye for quality!",
-    "That one? Barely haunted.",
-    "Genuine! Mostly.",
-    "Go on, have a squint. Lookin's free.",
-  ],
-  mint: [
-    "Mint's closed, friend. Come back when the smelter's lit.",
-    "Real coin? Heh. Grubbins wishes.",
-  ],
-  reroll: ["New junk— er, treasures!"],
-} as const;
-type BarkKind = keyof typeof BARKS;
 
 const BARK_MS = 2600;
 
@@ -98,15 +72,12 @@ export function ShopScreen({ onExit }: Props) {
   const [bark, setBark] = useState<{ text: string; nonce: number } | null>(null);
   const [reactNonce, setReactNonce] = useState(0);
 
-  // Which Grubbins. The SAME Settings → Visuals → "Pixel sprites" flag that
-  // swaps the unit roster swaps the shopkeeper, so the original hand-built
-  // PixiJS scene stays reachable instead of being replaced. Both components
-  // take the same props and share SCENE_ASPECT, so the sizing below is
-  // untouched either way. (This one screen can't use `useSpriteEpoch` — that
-  // counter also fires on sprite DECODE, which would remount the scene mid-
-  // animation; here only the flag itself matters.)
-  const [pixelArt, setPixelArt] = useState(() => getSettings().pixelArt);
-  useEffect(() => subscribeSettings((s) => setPixelArt(s.pixelArt)), []);
+  // Which shop. The SAME Settings → Visuals → "Pixel sprites" flag that swaps
+  // the unit roster swaps the whole screen, so the original hand-drawn one
+  // stays reachable instead of being replaced. (This one screen can't use
+  // `useSpriteEpoch` — that counter also fires on sprite DECODE, which would
+  // remount the scene mid-animation; here only the flag itself matters.)
+  const pixelArt = usePixelArt();
   const barkCounts = useRef<Partial<Record<BarkKind, number>>>({});
   const barkTimer = useRef<number | null>(null);
   const say = (kind: BarkKind) => {
@@ -230,21 +201,43 @@ export function ShopScreen({ onExit }: Props) {
     playSfx("coinSpend");
     say("reroll");
   };
+  const goHome = () => {
+    playSfx("uiClose");
+    onExit();
+  };
+
+  if (pixelArt) {
+    return (
+      <CounterShop
+        save={save}
+        stock={stock}
+        bought={shopView.bought}
+        firstFree={firstFree}
+        justBought={justBought}
+        inspect={inspect}
+        rerollBlocked={rerollBlocked}
+        rerollNote={rerollNote}
+        bark={bark}
+        reactNonce={reactNonce}
+        onHome={goHome}
+        onReroll={reroll}
+        onInspect={openInspect}
+        onCloseInspect={() => setInspect(null)}
+        onBuy={buy}
+        onPack={() => say("mint")}
+      />
+    );
+  }
 
   return (
     <div className="shop-screen">
       <div className="shop-scene-wrap" ref={wrapRef}>
-        {sceneW > 0 &&
-          (pixelArt ? (
-            <GrubbinsPixelScene width={sceneW} reactNonce={reactNonce} />
-          ) : (
-            <GrubbinsScene width={sceneW} reactNonce={reactNonce} />
-          ))}
+        {sceneW > 0 && <GrubbinsScene width={sceneW} reactNonce={reactNonce} />}
         <div className="shop-header">
           <button
             type="button"
             className="shop-back"
-            onClick={() => { playSfx("uiClose"); onExit(); }}
+            onClick={goHome}
             aria-label="Back to Home"
           >
             ← Home

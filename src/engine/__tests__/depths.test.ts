@@ -55,10 +55,11 @@ function drainQueue(seed: number, floor: number): string[] {
   while (wc.remaining > 0 && guard < 8000) {
     const before = s.units.length;
     wc.step(s);
-    if (s.units.length > before) {
-      out.push(s.units[s.units.length - 1].defId);
+    // Two may finish their entrances on the same tick.
+    for (const u of s.units.slice(before)) {
+      out.push(u.defId);
       // Clear the field so a boss floor's gated sub-waves advance.
-      s.units[s.units.length - 1].state = "dead";
+      u.state = "dead";
     }
     guard++;
   }
@@ -178,8 +179,7 @@ describe("WaveController — wave composition", () => {
       wc.step(s);
       // Clear everything BUT the boss so the gated sub-waves advance while the
       // Bloater survives on the field for the assertion below.
-      if (s.units.length > before) {
-        const u = s.units[s.units.length - 1];
+      for (const u of s.units.slice(before)) {
         if (u.defId !== "bloater") u.state = "dead";
       }
       guard++;
@@ -245,7 +245,7 @@ describe("Depths match — full-floor invariants", () => {
     expect(mc.state.clockTicks).toBe(secToTicks(DEPTHS_MATCH_TIME_SEC));
   });
 
-  it("monsters creep in from the top edge", () => {
+  it("monsters make an entrance before they join the fight", () => {
     const mc = new MatchController(3, ["knight", "archer"], [], {
       mode: "depths",
       floor: 1,
@@ -253,14 +253,23 @@ describe("Depths match — full-floor invariants", () => {
     mc.deploy("player", "knight", { x: 200, y: 620 });
     mc.deploy("player", "archer", { x: 280, y: 640 });
     let guard = 0;
-    while (mc.countActive("enemy") === 0 && guard < 400) {
+    while (mc.state.arrivals.length === 0 && guard < 400) {
       mc.tick();
       guard++;
     }
-    const first = mc.state.units.find((u) => u.team === "enemy");
+    // On its way: made, counted as still to come, but not on the field.
+    const first = mc.state.arrivals[0];
     expect(first).toBeDefined();
-    // Spawned at the top edge (before movement pulls it fully on-field).
-    expect(first!.pos.y).toBeLessThan(60);
+    expect(mc.countActive("enemy")).toBe(0);
+    expect(mc.state.enemyReserves).toBeGreaterThan(0);
+    while (mc.countActive("enemy") === 0 && guard < 800) {
+      mc.tick();
+      guard++;
+    }
+    const joined = mc.state.units.find((u) => u.team === "enemy")!;
+    expect(joined.entered).toBe(true);
+    // Everybody comes in above the band's half.
+    expect(joined.pos.y).toBeLessThan(360);
   });
 });
 

@@ -257,6 +257,11 @@ export const UNITS: Record<string, UnitDef> = {
         description:
           "The first lethal blow leaves it at 1 HP — stealthed and unable to die for 2.5s.",
       },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
+      },
     ],
   },
   rogue: {
@@ -279,6 +284,11 @@ export const UNITS: Record<string, UnitDef> = {
         description:
           "Deploys hidden — stealthed and untargetable — and stays unseen until its first strike reveals it.",
       },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
+      },
     ],
   },
   trickster: {
@@ -300,6 +310,11 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Cloak",
         description:
           "Deploys hidden and melts back into stealth ~1.5s after it stops acting — untargetable while it lurks, revealed only when it strikes.",
+      },
+      {
+        name: "Slippery",
+        description:
+          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
       },
     ],
   },

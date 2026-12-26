@@ -92,3 +92,75 @@ describe("the gather never teleports anyone", () => {
     expect(settled).toBe(true);
   });
 });
+
+// Pixel sprites have eight facings, and in a fight they look at their target. On
+// a victory walk that target is a corpse (or nothing), so the band used to spin
+// as it passed the body, or walk sideways locked facing up-field. The scene says
+// where everyone looks instead.
+describe("the band faces the way it walks", () => {
+  const [S, , E, , N, , W] = [0, 1, 2, 3, 4, 5, 6]; // index into DIRS
+
+  /** Every facing each hero shows from the first frame to the last. */
+  function facingsDuring(run: (o: OutroCinematic, done: () => void) => void) {
+    const s = scene();
+    // The stale target that caused it: a dead enemy in the middle of the field.
+    const foe = place(s, "skeleton", "enemy", 240, 300);
+    foe.state = "dead";
+    const players = s.units.filter((u) => u.team === "player");
+    for (const u of players) u.targetUid = foe.uid;
+    const outro = new OutroCinematic(s);
+    const seen = players.map(() => new Set<number | undefined>());
+    let done = false;
+    run(outro, () => (done = true));
+    for (let i = 0; i < 600 && !done; i++) {
+      players.forEach((u, j) => seen[j].add(outro.facings().get(u.uid)));
+      outro.step(FRAME);
+    }
+    expect(done).toBe(true);
+    return { outro, players, seen };
+  }
+
+  it.each([
+    ["up", N],
+    ["left", W],
+    ["right", E],
+  ] as const)("walking off %s holds one facing the whole way", (dir, facing) => {
+    const { outro, players, seen } = facingsDuring((o, done) => o.walkOff(dir, done));
+    for (const s of seen) expect([...s]).toEqual([facing]);
+    for (const u of players) expect(outro.facings().get(u.uid)).toBe(facing);
+  });
+
+  it("walking off after the campfire drops the look at the fire", () => {
+    const s = scene();
+    const outro = new OutroCinematic(s);
+    let settled = false;
+    outro.gatherAtCamp(() => (settled = true));
+    for (let i = 0; i < 600 && !settled; i++) outro.step(FRAME);
+    outro.walkOff("left", () => {});
+    outro.step(FRAME);
+    for (const u of s.units) expect(outro.facings().get(u.uid)).toBe(W);
+  });
+
+  it("settles looking at the chest", () => {
+    const { outro, players } = facingsDuring((o, done) => o.gatherAtChest("wooden", done));
+    for (const u of players) {
+      // They stand in an arc south of it, so it is up-field of every one of them.
+      const f = outro.facings().get(u.uid)!;
+      expect([N - 2, N - 1, N, N + 1, N + 2]).toContain(f);
+      expect(f).not.toBe(S);
+    }
+  });
+
+  it("marches in from the bottom edge facing up-field", () => {
+    const { seen } = facingsDuring((o, done) => o.walkIn(done));
+    for (const s of seen) expect([...s]).toEqual([N]);
+  });
+
+  it("leaves the boss brace alone: they back away watching the entrance", () => {
+    const s = scene();
+    const outro = new OutroCinematic(s);
+    outro.braceToRow(s.units.map((u, i) => ({ uid: u.uid, pos: { x: 100 + i * 80, y: 400 } })), () => {});
+    outro.step(FRAME);
+    expect(outro.facings().size).toBe(0);
+  });
+});

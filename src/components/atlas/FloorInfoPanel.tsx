@@ -11,37 +11,15 @@
 // ============================================================================
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  isCapstoneDungeon,
-  milestoneUnlocksFor,
-  monsterLevelFor,
-  tierForFloorIn,
-  type Dungeon,
-} from "@/data/dungeons";
-import {
-  isTierUnlocked,
-  prevTier,
-  TIER_IDS,
-  TIER_LABEL,
-  tierMonsterLevel,
-  type TierId,
-} from "@/data/tiers";
-import { questUnlockIds } from "@/data/depths";
+import type { Dungeon } from "@/data/dungeons";
+import type { TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
-import { TIER_REWARDS } from "@/meta/economy";
-import { LEVEL_CAP } from "@/meta/leveling";
-import { effectiveBossChestTier } from "@/meta/rewards";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { dungeonFacts } from "./atlasRules";
 import { renderPortrait } from "@/engine/Renderer";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
-import {
-  highestUnlockedTier,
-  isDungeonCleared,
-  isTierCleared,
-  type PlayerSave,
-} from "@/state/persistence";
+import { highestUnlockedTier, type PlayerSave } from "@/state/persistence";
 
 const ART = 64;
 
@@ -55,7 +33,7 @@ function EnemyPortrait({
   defId: string;
   known: boolean;
   level: number;
-  tag?: string;
+  tag: "fodder" | "rare" | "boss";
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const spriteEpoch = useSpriteEpoch();
@@ -73,7 +51,7 @@ function EnemyPortrait({
   }, [defId, known, spriteEpoch]);
   const name = known ? getUnitDef(defId).name : "???";
   return (
-    <div className={`atlas-enemy${tag ? ` ${tag}` : ""}`}>
+    <div className={`atlas-enemy${tag === "fodder" ? "" : ` ${tag}`}`}>
       <canvas ref={ref} width={ART} height={ART} />
       <span className="atlas-enemy-name">{name}</span>
       <span className="atlas-enemy-sub">
@@ -118,36 +96,7 @@ export function FloorInfoPanel({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dungeon.id]);
 
-  const tierDone = (t: TierId) => isTierCleared(save, dungeon.id, t);
-  const dungeonCleared = isDungeonCleared(save, dungeon.id);
-  const cleared = tierDone(tier);
-  // The fodder roster + boss are the same across a dungeon's floors (one
-  // monster band); read them off floor 1. The boss lair itself appears at a
-  // random depth during the run. (`band` — the difficulty tier is `tier`.)
-  const band = tierForFloorIn(dungeon, 1);
-  const quest = dungeon.quest;
-  const questDone =
-    quest != null &&
-    questUnlockIds(quest).every(
-      (id) => save.questUnlocks.includes(id) || save.unlockedUnits.includes(id)
-    );
-  const known = (id: string) => save.bestiary[id]?.encountered === true;
-
-  // Fodder cheapest-first — the wave's bread before its butter.
-  const fodderIds = Object.keys(band.monsters).sort(
-    (a, b) => band.monsters[a] - band.monsters[b]
-  );
-
-  const bossChest = CHEST_LABEL[effectiveBossChestTier(dungeon.id, tier)];
-  // Gifts the whole dungeon hands over on its first (Normal) clear.
-  const gifts = Object.values(milestoneUnlocksFor(dungeon.id)).filter(
-    (id) => !save.unlockedUnits.includes(id)
-  );
-  const fodderLv = tierMonsterLevel(dungeon.monsterLevel, tier);
-  const underleveled = warbandLv < fodderLv;
-  const firstClearShards = isCapstoneDungeon(dungeon.id)
-    ? TIER_REWARDS[tier].shardsBossFirstClearCapstone
-    : TIER_REWARDS[tier].shardsBossFirstClear;
+  const facts = dungeonFacts(save, dungeon, tier, warbandLv);
 
   return (
     <div className="atlas-info" role="dialog" aria-label={`${dungeon.name} details`}>
@@ -162,15 +111,12 @@ export function FloorInfoPanel({
         ✕
       </button>
       <h4 className="atlas-info-title">
-        {dungeonCleared ? "✓ " : ""}
+        {facts.conquered ? "✓ " : ""}
         {dungeon.name}
       </h4>
 
       <div className="atlas-tier-pills" role="group" aria-label="Difficulty">
-        {TIER_IDS.map((t) => {
-          const unlocked = isTierUnlocked(t, tierDone);
-          const done = tierDone(t);
-          const below = prevTier(t);
+        {facts.tiers.map(({ id: t, label, open: unlocked, done, why }) => {
           return (
             <button
               key={t}
@@ -185,11 +131,7 @@ export function FloorInfoPanel({
                 .filter(Boolean)
                 .join(" ")}
               aria-pressed={t === tier}
-              title={
-                unlocked || !below
-                  ? undefined
-                  : `Clear ${TIER_LABEL[below]} first`
-              }
+              title={why}
               onClick={() => {
                 if (!unlocked) {
                   playSfx("uiDeny");
@@ -201,15 +143,15 @@ export function FloorInfoPanel({
             >
               {done ? "✓ " : !unlocked ? <GameIcon name="locked" /> : ""}
               {!unlocked && !done ? " " : ""}
-              {TIER_LABEL[t]}
+              {label}
             </button>
           );
         })}
       </div>
 
       <p className="atlas-info-sub">
-        Recommended: Lv {Math.min(LEVEL_CAP, fodderLv + 1)}+
-        {underleveled && (
+        Recommended: Lv {facts.recommended}+
+        {facts.underleveled && (
           <span className="atlas-info-warn">
             {" "}
             · your warband is Lv {warbandLv} <GameIcon name="warning" />
@@ -218,55 +160,18 @@ export function FloorInfoPanel({
       </p>
 
       <div className="atlas-enemies">
-        {fodderIds.map((id) => (
-          <EnemyPortrait
-            key={id}
-            defId={id}
-            known={known(id)}
-            level={monsterLevelFor(dungeon, "fodder", tier)}
-          />
+        {facts.foes.map((f) => (
+          <EnemyPortrait key={f.id} defId={f.id} known={f.known} level={f.level} tag={f.kind} />
         ))}
-        {quest && (
-          <EnemyPortrait
-            defId={quest.spawnId}
-            known={known(quest.spawnId)}
-            level={monsterLevelFor(dungeon, "rare", tier)}
-            tag="rare"
-          />
-        )}
-        <EnemyPortrait
-          defId={band.boss}
-          known={known(band.boss)}
-          level={monsterLevelFor(dungeon, "boss", tier)}
-          tag="boss"
-        />
       </div>
 
       <div className="atlas-rewards">
-        {cleared ? (
-          <span>✓ Cleared · descend again to farm the boss ({bossChest})</span>
-        ) : (
-          <span>
-            Descend and slay the boss for a {bossChest}
-            {tier === "normal" ? " + recruits" : ""}
-          </span>
-        )}
-        {tier !== "normal" && (
-          <span className="atlas-tier-mult">
-            ×{TIER_REWARDS[tier].xpMult} XP · ×{TIER_REWARDS[tier].goldMult}{" "}
-            gold
-            {!cleared && ` · +${firstClearShards} ◆ on the first clear`}
-          </span>
-        )}
-        {tier === "normal" && gifts.length > 0 && (
-          <span className="atlas-gift">
-            {gifts.length === 1 ? "Recruit on clear: " : "Recruits on clear: "}
-            {gifts.map((id) => getUnitDef(id).name).join(", ")}
-          </span>
-        )}
+        <span>{facts.cleared ? "✓ " : ""}{facts.reward}</span>
+        {facts.bonus && <span className="atlas-tier-mult">{facts.bonus}</span>}
+        {facts.gift && <span className="atlas-gift">{facts.gift}</span>}
       </div>
 
-      {quest && !questDone && <p className="atlas-quest-hint">{quest.hint}</p>}
+      {facts.secret && <p className="atlas-quest-hint">{facts.secret}</p>}
 
       <button
         className="btn btn-gold atlas-enter"
@@ -275,11 +180,7 @@ export function FloorInfoPanel({
           onEnter(tier);
         }}
       >
-        {cleared
-          ? `Descend Again — ${TIER_LABEL[tier]}`
-          : tier === "normal"
-            ? "Enter Dungeon"
-            : `Enter Dungeon — ${TIER_LABEL[tier]}`}
+        {facts.enter}
       </button>
     </div>
   );

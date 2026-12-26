@@ -14,6 +14,7 @@
 // ============================================================================
 
 import type {
+  Arrival,
   BattleSnapshot,
   FloatingText,
   ItemEffect,
@@ -234,6 +235,9 @@ export interface SimState {
     from?: string;
     init?: (u: Unit) => void;
   }[];
+  /** Monsters still on their way in — not in the fight, not targetable. Filled
+   *  by the wave directors, stepped by engine/Arrivals. */
+  arrivals: Arrival[];
   /** Boss-floor telegraph banner (rare catalyst / boss incoming), or null. Set
    *  by the WaveController; surfaced to the HUD via the snapshot. */
   waveBanner: WaveBanner | null;
@@ -272,6 +276,7 @@ export function createSimState(seed: number, clockSec: number): SimState {
     pendingCommanderSpell: null,
     commanderSurgeTicks: 0,
     damageSpawns: [],
+    arrivals: [],
     waveBanner: null,
     teamMods: { player: identityTeamMods(), enemy: identityTeamMods() },
   };
@@ -403,7 +408,7 @@ function makeDamageDealer(
     const kit = getKit(target.defId);
 
     // [seam] kit full-negate veto: the target avoids the hit entirely and shows
-    // its own text (Outlaw's 50% Slippery dodge; Killing Spree damage immunity).
+    // its own text (the rogues' 50% Slippery dodge; Killing Spree damage immunity).
     // Runs before shield/mitigation so a dodged blow costs nothing — no HP change,
     // no hit flash, no "-0". Identity for every unit without the hook (the guard
     // is false), so no other unit's digest moves.
@@ -1989,5 +1994,6 @@ export function snapshot(state: SimState): BattleSnapshot {
     traps: state.traps,
     clockTicks: state.clockTicks,
     waveBanner: state.waveBanner,
+    arrivals: state.arrivals,
   };
 }

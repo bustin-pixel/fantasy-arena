@@ -39,5 +39,7 @@ export default defineConfig({
   // `host: true` binds to 0.0.0.0 so other devices on your LAN (e.g. your phone
   // on the same WiFi) can load the dev server at http://<your-PC-IP>:5173 — handy
   // for testing touch/mobile behavior without deploying. Dev-only; unused by build.
-  server: { port: 5173, open: true, host: true },
+  // The art tools write thousands of working files under tools/; nothing the game
+  // loads lives there, and watching them can bring the dev server to a crawl.
+  server: { port: 5173, open: true, host: true, watch: { ignored: ["**/tools/**"] } },
 });

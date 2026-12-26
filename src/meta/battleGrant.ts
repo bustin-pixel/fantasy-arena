@@ -58,6 +58,7 @@ export interface BattleGrantSlice extends ChestGrantSlice {
   endless: { bestWave: number };
   quests: QuestSaveState;
   itemPity: number;
+  starmetal: number;
 }
 
 /** What the fold needs to know about the match that just ended. */
@@ -220,6 +221,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     ...save,
     gold: folded.gold,
     soulShards: folded.soulShards,
+    starmetal: save.starmetal + (rewards.starmetal ?? 0),
     items: folded.items,
     unitXp,
     commanderXp,

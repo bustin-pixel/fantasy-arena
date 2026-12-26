@@ -122,6 +122,12 @@ export interface GuideStep {
   /** Selectors clicked (when present) before the step shows — closing a
    *  ceremony, turning a page. */
   pre?: string[];
+  /** Clicked over and over, `settle` apart, until `anchor` is on screen:
+   *  how many pages on a thing stands depends on the window. */
+  seek?: string;
+  /** What shows that the tap before this step has landed, when `anchor` only
+   *  comes up after this step's own `pre`. */
+  arrive?: string;
   /** Ms to wait after `pre` / the previous tap before the card shows. */
   settle?: number;
   /** Ms a tapped try-it step waits for the next step's control. */
@@ -180,10 +186,15 @@ export const PLACES: Record<string, string> = {
   commander: ".cmd-head",
 };
 
+/** Who is talking: the one who keeps the place. */
+export type Speaker = "archivist" | "grubbins" | "smith";
+
 export interface GuideDef {
   id: string;
   /** Name in the Settings replay list. */
   title: string;
+  /** Who gives it (default the Archivist, who keeps everything else). */
+  speaker?: Speaker;
   /** Key into PLACES. */
   place: string;
   /** Selector that means "the player is looking at this right now". */
@@ -235,7 +246,7 @@ export const GUIDES: readonly GuideDef[] = [
     // over (another place, so it may follow at once) and sends the player in.
     steps: () => [
       {
-        text: "Welcome, Champion. Your warband's ready and the Depths are waiting.",
+        text: "Welcome, Champion. I am the <b>Archivist</b>. I write down how it all ends. Your warband is ready, and the Depths are waiting.",
         anyTap: true,
       },
       {
@@ -245,7 +256,7 @@ export const GUIDES: readonly GuideDef[] = [
         wait: 5000,
       },
       {
-        text: "Tap <b>The Depths</b>.",
+        text: "Tap <b>The Depths</b>. Everyone's story starts there.",
         anchor: '.dungeon-atlas.phase-open .atlas-node[data-node-id="depths"]',
         tap: true,
         settle: 500,
@@ -274,11 +285,11 @@ export const GUIDES: readonly GuideDef[] = [
         fallback: ".detail-head",
       },
       {
-        text: "Health, damage, speed and reach. Bonuses from gear show beside each number.",
+        text: "Health, damage, speed and reach. What its gear adds is written beside each number.",
         anchor: ".detail-stats",
       },
       {
-        text: "<b>Active</b> abilities fire by themselves in battle. <b>Passives</b> are always on.",
+        text: "<b>Active</b> abilities fire by themselves in battle. <b>Passives</b> never sleep. Neither do I.",
         anchor: ".detail-section",
       },
       {
@@ -299,11 +310,11 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 350,
     steps: () => [
       {
-        text: "This is a <b>Legendary</b>: the rarest units, and only one can stand in a warband. They can't simply be bought: each has to be earned first.",
+        text: "A <b>Legendary</b>: the rarest of units. Only one may stand in a warband, and gold alone won't buy it. Each must be earned first.",
         anchor: TAPPED_LEGENDARY,
       },
       {
-        text: "Every Legendary has a rumor like this at the bottom of its panel. It hints at how to earn that unit. The rest is yours to discover.",
+        text: "Every Legendary has a rumor like this at the foot of its panel: a hint at how it is earned. I know the rest. I won't tell.",
         anchor: ".detail-lockhint",
         // Open the tapped unit's panel, where its rumor is.
         pre: [CARD_INFO_BUTTON],
@@ -314,20 +325,21 @@ export const GUIDES: readonly GuideDef[] = [
   {
     id: "anvil",
     title: "At the anvil",
+    speaker: "smith",
     place: "forge",
     root: ".smith-detail",
     when: (s) => seen(s, "forge"),
     steps: () => [
       {
-        text: "How many you own, how many are free, and who is wearing the rest.",
+        text: "What you've got: how many you own, how many are free, and who's wearing the rest.",
         anchor: ".smith-detail-counts",
       },
       {
-        text: "<b>Forge 2 → 1</b> shows the price. Worn copies can be used; the wearer keeps the upgrade.",
+        text: "<b>Forge</b> turns two into one. My price is on the button. Worn copies count; the wearer keeps the better piece.",
         anchor: ".smith-forge-btn",
       },
       {
-        text: "<b>Salvage</b> melts one spare into gold.",
+        text: "<b>Salvage</b>: one spare goes back in the fire, and you get gold for it.",
         anchor: ".smith-salvage-btn",
       },
     ],
@@ -340,11 +352,11 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Turn pages with the arrows, or swipe. A dungeon book opens on its lore and its <b>Denizens</b>.",
+        text: "Turn my pages with the arrows, or swipe. A dungeon's book opens on its lore and its <b>Denizens</b>.",
         anchor: ".book-nav",
       },
       {
-        text: "<b>???</b> is unmet. <b>Sighted</b> means you've faced it. Slay it and its page is recorded: tap it to read its stats and abilities.",
+        text: "<b>???</b> is unmet. <b>Sighted</b> means you've faced it. Slay it and I fill in its page: tap it then for its stats and abilities.",
         anchor: ".book-page .book-cards",
       },
       {
@@ -353,10 +365,10 @@ export const GUIDES: readonly GuideDef[] = [
         fallback: ".book-page .comp-card",
       },
       {
-        text: "The last pages hold the dungeon's <b>Rare Sighting</b> and its <b>Boss</b>. The rare one's page names the unit it unlocks.",
+        text: "Last come the <b>Rare Sighting</b> and the <b>Boss</b>. The rare one's page names the unit it unlocks.",
         anchor: ".book-page .book-bossbox",
         all: true,
-        pre: [NEXT_PAGES],
+        seek: NEXT_PAGES,
         settle: 1100,
       },
     ],
@@ -373,7 +385,7 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".book-page .book-cards",
       },
       {
-        text: "Defeat one there to record its page. Then tap it to read its full stats and abilities before you recruit it.",
+        text: "Defeat one there and I record its page. Tap it then to read its stats and abilities before you recruit it.",
         anchor: ".book-page .comp-card",
       },
     ],
@@ -391,13 +403,14 @@ export const GUIDES: readonly GuideDef[] = [
       },
       {
         text: "One rule beats every instinct: a <b>taunt</b> pulls enemies onto the taunter.",
-        anchor: ".book-page.left .book-page-note",
+        anchor: ".book-page .book-page-note",
       },
       {
-        text: "Each other page explains one instinct and who has it. Units you own and creatures you've slain are shown; the rest stay <b>???</b>.",
+        text: "Each page after is one instinct and who has it. I show those you own or have slain. The rest stay <b>???</b>.",
         anchor: ".book-page .book-cards",
+        fallback: ".book-page.left",
         all: true,
-        pre: [NEXT_PAGES],
+        seek: NEXT_PAGES,
         settle: 1100,
       },
     ],
@@ -410,12 +423,14 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Boons belong to <b>Endless</b>. After each wave you're offered three and keep one for the rest of the run.",
-        anchor: ".book-page.left .book-page-note",
+        text: "Boons belong to <b>Endless</b>. After each wave you're offered three. Keep one for the rest of the run.",
+        anchor: ".book-page .book-page-note",
       },
       {
         text: "They're listed by rarity. The small tags are the limits: how many ranks, once per run, or from which wave.",
         anchor: ".book-page .book-boon",
+        seek: NEXT_PAGES,
+        settle: 1100,
       },
     ],
   },
@@ -427,7 +442,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Every weapon, armor and trinket in the game. <b>Owned ✓</b> marks the ones you've found.",
+        text: "Every weapon, armor and trinket in the game. <b>Owned</b> marks the ones you have.",
         anchor: ".book-page .book-cards",
       },
       {
@@ -436,7 +451,7 @@ export const GUIDES: readonly GuideDef[] = [
         tap: true,
       },
       {
-        text: "How it grows as you merge it up at the Forge, from Rare ★ to Legendary ★★★. The last line is how many are in your Bag.",
+        text: "How it grows as the smith merges it, from a one-star Rare to a three-star Legendary. The last line is how many are in your Bag.",
         anchor: ".item-pane-ladder",
         settle: 350,
       },
@@ -452,11 +467,11 @@ export const GUIDES: readonly GuideDef[] = [
     // straight after Welcome's Depths tap.
     steps: (s) => [
       {
-        text: "This is a <b>dungeon</b>: a run of battles, one floor after another. Win a floor and you can go deeper. Its boss waits somewhere below.",
+        text: "A <b>dungeon</b> is a run of battles, one floor after another. Win a floor and you may go deeper. Its boss waits somewhere below.",
         anchor: ".atlas-info-title",
       },
       {
-        text: "<b>Normal</b> first. Beat the boss to open Hard, then Elite. The recommended level is a hint, not a lock.",
+        text: "<b>Normal</b> first. Beat the boss to open Hard, then Elite. The recommended level is advice, not a lock.",
         anchor: ".atlas-tier-pills, .atlas-info-sub",
         all: true,
       },
@@ -465,7 +480,7 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".atlas-enemies",
       },
       {
-        text: "What the boss is worth: its chest, and new recruits the first time. A line in italics is a rumor, a secret this dungeon keeps.",
+        text: "What the boss is worth: its chest, and new recruits the first time. The last line is a rumor: a secret this dungeon keeps.",
         anchor: ".atlas-rewards, .atlas-quest-hint",
         all: true,
       },
@@ -474,7 +489,7 @@ export const GUIDES: readonly GuideDef[] = [
       ...(s.guides.battles === 0
         ? [
             {
-              text: "<b>Enter Dungeon</b> when you're ready.",
+              text: "<b>Enter Dungeon</b> when you're ready. I'll sharpen a quill.",
               anchor: ".atlas-enter",
               tap: true,
             },
@@ -498,7 +513,7 @@ export const GUIDES: readonly GuideDef[] = [
         tap: true,
       },
       {
-        text: "<b>Info</b> shows what it can do. Tap <b>Info</b>.",
+        text: "<b>Info</b> is all I know about it. Tap <b>Info</b>.",
         anchor: INFO_BUTTON,
         tap: true,
         settle: 250,
@@ -548,6 +563,8 @@ export const GUIDES: readonly GuideDef[] = [
         text: "It's on. The three pips under a unit are its weapon, armor and trinket. Gear stays on a unit in every warband.",
         anchor: '.armoury-plaque:has(.gear-pip:not([title^="Empty"]))',
         fallback: ".armoury-plaque",
+        // The pedestals are not on screen while a piece is being handed out.
+        arrive: ".armoury-urow.worn",
         pre: [".armoury-hold-done"],
         settle: 450,
       },
@@ -579,13 +596,13 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".armoury-wbsel",
       },
       {
-        text: "Everyone you own is already up there. Tap <b>All</b> to see who else you can recruit.",
+        text: "<b>Owned</b> shows only your own units. Tap <b>All</b> to see who else you can recruit.",
         anchor: '[data-guide="chip-all"]',
         tap: true,
       },
       {
         // The end of the Collection's run: back to Home for the next battle.
-        text: "That's your Collection. Tap <b>Home</b> and head back down for your next battle.",
+        text: "That's your Collection. Tap <b>Home</b> and start your next battle. I have pages to fill.",
         anchor: HOME_TAB,
         tap: true,
         settle: 350,
@@ -617,7 +634,7 @@ export const GUIDES: readonly GuideDef[] = [
       if (!hasWelcomeQuest(s)) return board;
       return [
         {
-          text: "Grubbins pinned this one for you, and it's already done. Tap <b>Claim</b>.",
+          text: "<b>Grubbins</b> pinned this one for you, and it's already done. Tap <b>Claim</b>.",
           anchor: ".quest-card.complete .quest-btn.claim",
           tap: true,
         },
@@ -641,6 +658,7 @@ export const GUIDES: readonly GuideDef[] = [
   {
     id: "shop",
     title: "Grubbins' Pawn-Den",
+    speaker: "grubbins",
     place: "shop",
     root: ".shop-card",
     settle: 700,
@@ -649,11 +667,11 @@ export const GUIDES: readonly GuideDef[] = [
       const shelf = ".shop-grid:not(.shop-premium-grid)";
       const tour: GuideStep[] = [
         {
-          text: "<b>Today's Shelf</b>: four pieces, sold for gold. New stock at midnight.",
+          text: "<b>Today's Shelf</b>! Four pieces, sold for gold. Grubbins puts out fresh stock at midnight.",
           anchor: shelf,
         },
         {
-          text: "Don't like the shelf? <b>Reroll</b> swaps all four. Once a day, and only before you buy.",
+          text: "Don't like the shelf? <b>Reroll</b> swaps all four. Once a day, and only before ya buy.",
           anchor: ".shop-reroll",
         },
       ];
@@ -661,7 +679,7 @@ export const GUIDES: readonly GuideDef[] = [
         return [
           ...tour,
           {
-            text: "Tap a piece to read what it does before you buy. It goes straight to your Bag.",
+            text: "Tap a piece and have a squint before ya buy. Lookin's free. It goes straight to your Bag.",
             anchor: shelf,
           },
         ];
@@ -669,12 +687,12 @@ export const GUIDES: readonly GuideDef[] = [
       return [
         ...tour,
         {
-          text: "Your first piece is <b>free</b>. Pick any one.",
+          text: "Your first piece is <b>free</b>. Don't make Grubbins say it twice. Pick any one.",
           anchor: shelf,
           tap: true,
         },
         {
-          text: "Here's what it does. <b>Take it</b>: no gold leaves your purse, and it goes straight to your Bag.",
+          text: "Aha, an eye for quality! Here's what it does. <b>Take it</b>: not one coin, and it goes straight to your Bag.",
           anchor: ".shop-detail-buy",
           tap: true,
           settle: 300,
@@ -685,6 +703,7 @@ export const GUIDES: readonly GuideDef[] = [
   {
     id: "forge",
     title: "The Forge",
+    speaker: "smith",
     place: "forge",
     root: ".smith-screen",
     intro: "i-forge",
@@ -695,11 +714,11 @@ export const GUIDES: readonly GuideDef[] = [
     steps: (s) => {
       const services: GuideStep[] = [
         {
-          text: "<b>Forge All</b> does every merge you can afford with gold. It asks first.",
+          text: "<b>Forge All</b>: every merge your gold can pay for, one after the other. I ask before I start.",
           anchor: ".smith-actions > .smith-service:first-child",
         },
         {
-          text: "<b>Commission</b>: pick any basic piece and the smith makes it for 500 gold.",
+          text: "<b>Commission</b>: pick any basic piece and I'll make it. 500 gold.",
           anchor: ".smith-actions > .smith-service:last-child",
         },
       ];
@@ -707,7 +726,7 @@ export const GUIDES: readonly GuideDef[] = [
       if (!pair) {
         return [
           {
-            text: "Your gear, by kind. <b>Two of the same</b> piece and a fee make one better piece: ★ to ★★ to ★★★, then the next quality.",
+            text: "Your gear, by kind. <b>Two of the same</b> and a fee make one better: one star, two, three, then the next quality.",
             anchor: ".smith-section",
           },
           ...services,
@@ -715,19 +734,19 @@ export const GUIDES: readonly GuideDef[] = [
       }
       return [
         {
-          text: "Your gear, by kind. The smith has set aside <b>two of the same piece</b> for you. Tap it.",
+          text: "Your gear, by kind. I've set aside <b>two of the same piece</b> for you. Tap it.",
           anchor: `.smith-cell[data-key="${pair}"]`,
           tap: true,
         },
         {
-          text: "<b>Two of the same</b> piece and a fee make one better piece. This first one is on the house. Tap <b>Forge</b>.",
+          text: "<b>Two of the same</b> and a fee make one better. This first one's on the house. Tap <b>Forge</b>.",
           anchor: ".smith-forge-btn",
           tap: true,
           settle: 350,
           wait: 6000,
         },
         {
-          text: "★ became ★★. Forge again for ★★★, then the next quality. A piece a unit is wearing stays on them.",
+          text: "One star became two. After three comes the next quality. Worn gear stays worn. From now on it can <b>fail</b>: the odds are under the next piece's stats.",
           anchor: `.smith-cell[data-key="${starUp(pair)}"]`,
           fallback: ".smith-section",
           settle: 900,
@@ -745,20 +764,20 @@ export const GUIDES: readonly GuideDef[] = [
     intro: "i-comp",
     steps: () => [
       {
-        text: "This is the <b>Compendium</b>: a library that writes itself as you play.",
+        text: "My <b>Compendium</b>: a library that fills itself as you play. I only hold the quill.",
         anchor: ".athenaeum",
       },
       {
-        text: "One book for each <b>dungeon</b>. The plaque counts the creatures you've recorded. Chained books open when you clear the dungeon before.",
+        text: "One book for each <b>dungeon</b>, and how many of its creatures I've recorded. Chained books open when you clear the dungeon before.",
         anchor: ".athenaeum-row:first-child .athenaeum-books",
       },
       {
-        text: "The last four are <b>reference books</b>, always open: Heroes, Tendencies, Boons, and Arms & Relics.",
+        text: "I keep these four <b>close at hand</b>, always open to you: Heroes, Tendencies, Boons, and Arms & Relics.",
         anchor: ".athenaeum-row:last-child .shelf-book:nth-last-child(-n+4)",
         all: true,
       },
       {
-        text: "Face a creature to sight it; slay it to record it. New pages pay gold after the battle, and a finished dungeon book pays <b>250 gold and 2 shards</b>.",
+        text: "Face a creature to sight it; slay it to record it. New pages pay gold after the battle. A finished dungeon book pays <b>250 gold and 2 shards</b>.",
         anchor: ".athenaeum-hint",
       },
     ],
@@ -771,7 +790,7 @@ export const GUIDES: readonly GuideDef[] = [
     intro: "i-cmd",
     steps: () => [
       {
-        text: "Every battle earns Commander XP. Each level gives one talent point.",
+        text: "This one is about you. Every battle earns Commander XP, and each level gives one talent point.",
         anchor: ".cmd-head",
       },
       {
@@ -796,6 +815,12 @@ export const GUIDE_BY_ID: Record<string, GuideDef> = Object.fromEntries(
   GUIDES.map((g) => [g.id, g])
 );
 
+/** Who says a card, by its id: Grubbins at his counter, the smith at his
+ *  forge, the Archivist everywhere else (the introductions on Home and the
+ *  cards in a dungeon too). */
+export const speakerOf = (id: string): Speaker =>
+  GUIDE_BY_ID[id]?.speaker ?? "archivist";
+
 // ---------------------------------------------------------------------------
 // Introductions on Home
 // ---------------------------------------------------------------------------
@@ -818,7 +843,7 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-warband",
     anchor: ".pager-tab:nth-child(1)",
     guide: "warband",
-    text: () => "Good fight. Open <b>Collection</b> to meet your warband.",
+    text: () => "A good fight. I wrote it down. Open <b>Collection</b> to meet your warband.",
     ready: (s) => s.guides.battles >= 1,
   },
   {
@@ -845,7 +870,7 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-gear",
     anchor: ".pager-tab:nth-child(1)",
     guide: "gear",
-    text: () => "You've got gear now. Open <b>Collection</b> to put it on someone.",
+    text: () => "You have gear now. Open <b>Collection</b> and put it on someone.",
     ready: (s) => totalItems(s) > 0,
   },
   {
@@ -862,7 +887,7 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-comp",
     anchor: ".pager-tab:nth-child(3)",
     guide: "shelf",
-    text: () => "The <b>Compendium</b> has been writing down everything you fight.",
+    text: () => "I have been writing down everything you fight. Come and read it in the <b>Compendium</b>.",
     ready: (s) => s.guides.battles >= 6,
   },
   {
@@ -876,14 +901,14 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-arena",
     anchor: ".gatehouse-hit.arena",
     text: () =>
-      "Fancy a rival? The <b>Arena</b> pits you against another warband for gold and a chest.",
+      "Care for a rival? The <b>Arena</b> sets you against another warband for gold and a chest.",
     ready: (s) => s.guides.battles >= 7,
   },
   {
     id: "i-endless",
     anchor: ".gatehouse-hit.endless",
     text: () =>
-      "The seal is broken. The <b>Endless</b> pit goes down as far as you can last.",
+      "The seal is broken. The <b>Endless</b> pit goes down as far as you can last. I never found the bottom.",
     ready: (s) =>
       (s.dungeons["depths"]?.highestClearedFloor ?? 0) >= ENDLESS_GATE_FLOOR,
   },
@@ -905,15 +930,15 @@ export const DELVE = {
 
 export const DELVE_TEXT = {
   floor:
-    "Floor cleared. <b>Continue Deeper</b> for the next floor, or Return to Hub to stop. Your winnings are safe either way.",
+    "Floor cleared. <b>Continue Deeper</b> for the next one, or Return to Hub to stop. Your winnings are safe either way.",
   chest: "Your reward for the floor. <b>Tap the chest.</b>",
   pathsFirst:
-    "Your warband heals at the fire. Now pick a way down: each arrow's sign shows what's that way.",
-  pathsNew: "A new sign on the arrows:",
-  lair: "The boss is next. Beat it and the dungeon is cleared.",
+    "Your warband heals at the fire. Now pick a way down: each sign shows what's that way.",
+  pathsNew: "A sign you haven't met:",
+  lair: "The boss is next. Beat it and the dungeon is cleared. Lose, and I still have ink.",
 } as const;
 
-/** One line per sign. Never mentions the hidden rare quarry: the arrows are
+/** One line per sign. Never mentions the hidden rare quarry: the signs are
  *  built so it cannot be seen coming. */
 export const OMEN_TEXT: Record<OmenSign, string> = {
   safe: "<b>Safe road</b>: an ordinary floor.",
@@ -1053,6 +1078,9 @@ const advance = (run: GuideRun): GuideOutcome =>
  *  by itself, so a screen in an odd state can never trap the player in a
  *  guide that has no Skip. */
 const MAX_MISSES = 1;
+
+/** The most pages a step's `seek` turns to find what it talks about. */
+export const MAX_SEEK = 9;
 
 /** One event in, the next state out. Events that do not apply to the current
  *  state are no-ops (the same run comes back). There is no skip event. */

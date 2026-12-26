@@ -67,7 +67,8 @@ export function DevPanel() {
           </div>
           <div style={{ opacity: 0.8 }}>
             {save.gold}g · {save.soulShards}
-            <GameIcon name="shard" /> · {save.unlockedUnits.length} units
+            <GameIcon name="shard" /> · {save.starmetal}
+            <GameIcon name="starmetal" /> · {save.unlockedUnits.length} units
             · {Object.keys(save.items).length} items
           </div>
           <button style={btn} onClick={dev.unlockAllUnits}>
@@ -78,6 +79,9 @@ export function DevPanel() {
           </button>
           <button style={btn} onClick={() => dev.addShards(100)}>
             +100 shards
+          </button>
+          <button style={btn} onClick={() => dev.addStarmetal(1)}>
+            +1 <GameIcon name="starmetal" /> Starmetal
           </button>
           <button style={btn} onClick={dev.unlockAllDungeons}>
             Unlock all dungeons

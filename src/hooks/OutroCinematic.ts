@@ -31,6 +31,7 @@ import { FIELD_HEIGHT, FIELD_WIDTH } from "@/utils/constants";
 import type { ChestTier } from "@/meta/economy";
 import type { FloorChest } from "@/engine/Renderer";
 import { OPEN_AT, spawnSparkles, type Sparkle } from "@/assets/chestArt";
+import { dir8Index } from "@/assets/imageSprites";
 
 /** Presentational stroll speed (field px/s) — unhurried victors. */
 const WALK_SPEED = 120;
@@ -54,6 +55,18 @@ export const CAMP_POINT: Vec2 = { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT * 0.55 };
 export const CHEST_POINT: Vec2 = { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT * 0.44 };
 /** How far past the field edge a hero must walk to be "gone". */
 const OFFSCREEN = 80;
+/** Leaving through a way of the pixel arena: a little brisker than the stroll,
+ *  one after the other, setting off just before it is fully open. */
+const LEAVE_SPEED = 140;
+const LEAVE_APART_MS = 230;
+const LEAVE_AFTER_MS = 450;
+/** The room goes dark over the last of it. */
+const LEAVE_DARK_MS = 280;
+const LEAVE_FAILSAFE_MS = 9000;
+
+/** The path through a way for somebody in `lane` (−1 or 1): to its mouth, then
+ *  on until out of sight. From engine/ArenaStage. */
+export type WayPath = (lane: number) => { mouth: Vec2; beyond: Vec2 };
 
 /** Mimics AnimationSystem's pose bookkeeping for one presentational unit. */
 function setPose(u: Unit, state: "idle" | "moving", dtMs: number): void {
@@ -116,6 +129,10 @@ export class OutroCinematic {
   /** Where settled units turn to look (the chest, then the fire). Null during
    *  walk-off so they keep facing their exit. */
   private facePoint: Vec2 | null = CAMP_POINT;
+  /** Which of the 8 pixel-sprite facings each walker shows, by uid. The match is
+   *  over, so `targetUid` is stale (it names a corpse, or nothing) and the
+   *  Renderer's usual "look at your target" would spin or lock the band. */
+  private headings = new Map<string, number>();
 
   // -- On-floor reward chest(s): one for the reward beat, three in a treasure
   //    room. Empty until a gather-at-chest(s) call. --
@@ -267,6 +284,20 @@ export class OutroCinematic {
     this.begin(this.ringAround(CAMP_POINT, 38), onDone);
   }
 
+  /** Pixel-sprite facings for the units this scene is directing: the way they
+   *  walk, then the chest or fire once settled. The render loop passes it to
+   *  renderBattle; a unit not in here faces its target as usual. */
+  facings(): ReadonlyMap<string, number> {
+    return this.headings;
+  }
+
+  /** Turn a settled unit's pixel sprite to the current focus, if there is one
+   *  (a walk-off has none: they keep facing their exit). */
+  private faceFocus(u: Unit): void {
+    const fp = this.facePoint;
+    if (fp) this.headings.set(u.uid, dir8Index(fp.x - u.pos.x, fp.y - u.pos.y));
+  }
+
   /** The campfire's world position + state while the scene is playing (else
    *  null) — the render loop passes it to renderBattle, which y-sorts it with
    *  the units. `doused` swaps the flame for charred logs + a smoke wisp. */
@@ -279,16 +310,91 @@ export class OutroCinematic {
    *  Douses the campfire first — the band breaks camp (charred logs + smoke
    *  remain), which also stops heroes crossing the center from appearing to
    *  walk through the flame. */
-  walkOff(dir: OutroDir, onDone: () => void): void {
+  walkOff(dir: OutroDir, onDone: () => void, path?: WayPath): void {
     this.fire = "doused";
     this.healing = false;
     this.facePoint = null;
+    if (path) {
+      this.leaveBy(dir, path, onDone);
+      return;
+    }
     const slots = this.units.map((u): Vec2 => {
       if (dir === "up") return { x: u.pos.x, y: -OFFSCREEN };
       if (dir === "left") return { x: -OFFSCREEN, y: u.pos.y };
       return { x: FIELD_WIDTH + OFFSCREEN, y: u.pos.y };
     });
     this.begin(slots, onDone);
+  }
+
+  /** The band's way out, once it has set off; the arena opens it. */
+  private exit: { dir: OutroDir; clock: number; len: number; onDone: () => void } | null = null;
+  private legs = new Map<string, { at: number; to: number; from: Vec2; dest: Vec2; dir8: number }[]>();
+
+  /** Which way the band is leaving by (null: it is not, or there are no ways). */
+  leaving(): OutroDir | null {
+    return this.exit?.dir ?? null;
+  }
+
+  /** True for the last moment of the walk, while the room goes dark. */
+  goingDark(): boolean {
+    return !!this.exit && this.exit.clock > this.exit.len - LEAVE_DARK_MS;
+  }
+
+  /** File out through a way: nearest first, two abreast, a step apart. */
+  private leaveBy(dir: OutroDir, path: WayPath, onDone: () => void): void {
+    const near = (u: Unit) => (dir === "up" ? u.pos.y : dir === "left" ? u.pos.x : -u.pos.x);
+    const order = this.units
+      .filter((u) => u.state !== "dead")
+      .sort((a, b) => near(a) - near(b) || a.pos.x - b.pos.x);
+    this.legs.clear();
+    let len = 0;
+    order.forEach((u, i) => {
+      const { mouth, beyond } = path(i % 2 ? 1 : -1);
+      const pts = [{ ...u.pos }, mouth, beyond];
+      let at = LEAVE_AFTER_MS + i * LEAVE_APART_MS;
+      this.legs.set(
+        u.uid,
+        [0, 1].map((k) => {
+          const [from, dest] = [pts[k], pts[k + 1]];
+          const to = at + (Math.hypot(dest.x - from.x, dest.y - from.y) / LEAVE_SPEED) * 1000;
+          const leg = { at, to, from, dest, dir8: dir8Index(dest.x - from.x, dest.y - from.y) };
+          at = to;
+          return leg;
+        })
+      );
+      this.headings.set(u.uid, this.legs.get(u.uid)![0].dir8);
+      len = Math.max(len, at);
+    });
+    this.onDone = null;
+    this.exit = { dir, clock: 0, len: Math.min(LEAVE_FAILSAFE_MS, len), onDone };
+  }
+
+  private stepExit(dtMs: number): void {
+    const e = this.exit!;
+    e.clock += dtMs;
+    for (const u of this.units) {
+      const legs = this.legs.get(u.uid);
+      if (!legs) continue;
+      const leg = legs.find((l) => e.clock >= l.at && e.clock < l.to);
+      if (leg) {
+        const f = (e.clock - leg.at) / (leg.to - leg.at);
+        u.pos.x = leg.from.x + (leg.dest.x - leg.from.x) * f;
+        u.pos.y = leg.from.y + (leg.dest.y - leg.from.y) * f;
+        if (Math.abs(leg.dest.x - leg.from.x) > 2) u.facing = leg.dest.x < leg.from.x ? -1 : 1;
+        this.headings.set(u.uid, leg.dir8);
+        setPose(u, "moving", dtMs);
+      } else if (e.clock >= legs[1].to) {
+        u.pos.x = legs[1].dest.x;
+        u.pos.y = legs[1].dest.y;
+      } else setPose(u, "idle", dtMs);
+    }
+    // The way stays open and the room dark until the next floor takes over, so
+    // `exit` is kept; only the callback is spent.
+    if (e.clock >= e.len) {
+      const cb = e.onDone;
+      e.onDone = () => {};
+      cb();
+    }
   }
 
   /** Floor-entry march-in (the twin of walkOff): the warband files in from the
@@ -328,6 +434,9 @@ export class OutroCinematic {
     );
     const slots = movers.map((u) => byUid.get(u.uid)!);
     this.begin(slots, onDone, movers);
+    // They back away with their eyes on the entrance, not on their marks: leave
+    // the facing to the Renderer (no target = up-field, where the boss comes in).
+    this.headings.clear();
   }
 
   /** Advance the scene. Called once per rAF frame with real (unscaled) dt. */
@@ -358,6 +467,10 @@ export class OutroCinematic {
         }
       }
     }
+    if (this.exit) {
+      this.stepExit(dtMs);
+      return;
+    }
     if (!this.onDone) return;
     this.elapsed += dtMs;
     let allArrived = true;
@@ -374,6 +487,7 @@ export class OutroCinematic {
         if (fp && Math.abs(fp.x - u.pos.x) > 2) {
           u.facing = fp.x < u.pos.x ? -1 : 1;
         }
+        this.faceFocus(u);
         continue;
       }
       allArrived = false;
@@ -398,6 +512,7 @@ export class OutroCinematic {
       u.pos.x = t.x;
       u.pos.y = t.y;
       setPose(u, "idle", 0);
+      this.faceFocus(u);
     }
     cb();
   }
@@ -408,7 +523,18 @@ export class OutroCinematic {
     movers: Unit[] = this.units
   ): void {
     this.targets.clear();
-    movers.forEach((u, i) => this.targets.set(u.uid, slots[i]));
+    movers.forEach((u, i) => {
+      const t = slots[i];
+      this.targets.set(u.uid, t);
+      // The walk is a straight line, so one heading holds for all of it. Taken
+      // once here rather than per frame so a path on the edge between two
+      // facings can't flicker.
+      const dx = t.x - u.pos.x;
+      const dy = t.y - u.pos.y;
+      if (Math.hypot(dx, dy) > ARRIVE_DIST) {
+        this.headings.set(u.uid, dir8Index(dx, dy));
+      }
+    });
     this.elapsed = 0;
     this.onDone = onDone;
     // Nobody to walk: resolve immediately so the flow still advances.

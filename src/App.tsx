@@ -98,6 +98,7 @@ function Shell() {
             // The previous floor's deploy marks — fields this floor's warband
             // automatically (the march-in). Undefined on floor 1 (manual).
             formation={run.formation}
+            roomTurn={run.runSeed}
             onExit={leaveBattle}
             onContinueDeeper={(_dungeonId, encounter, formation) =>
               // Advance in place — bump the depth + carry the chosen omen and the

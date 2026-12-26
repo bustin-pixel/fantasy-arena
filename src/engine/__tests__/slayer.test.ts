@@ -71,15 +71,18 @@ describe("slayer bonus as a match input", () => {
   });
 
   it("a live table actually moves the sim (rats die faster)", () => {
+    // Several fights: in about one in three, 10% more on a rat never happens to
+    // save a blow, and the two runs are the same.
     const opts = { mode: "depths" as const, floor: 1 };
-    const bare = digest(runMatch(20260718, player, [], opts).state);
-    const boosted = digest(
-      runMatch(20260718, player, [], {
-        ...opts,
-        slayerBonuses: { giant_rat: 1.1 },
-      }).state
-    );
-    expect(boosted).not.toBe(bare);
+    const moved = [2, 3, 4, 5, 6, 7].filter((n) => {
+      const seed = 20260718 + n;
+      const bare = digest(runMatch(seed, player, [], opts).state);
+      const boosted = digest(
+        runMatch(seed, player, [], { ...opts, slayerBonuses: { giant_rat: 1.1 } }).state
+      );
+      return boosted !== bare;
+    });
+    expect(moved.length).toBeGreaterThan(0);
   });
 
   it("records the table in the replay", () => {

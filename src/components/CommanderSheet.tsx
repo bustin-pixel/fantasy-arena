@@ -7,54 +7,36 @@
 // live in meta/commander). Respec is a two-tap confirm that costs gold.
 // ============================================================================
 
-import { useEffect, useMemo, useState } from "react";
-import { useGameState } from "@/state/GameStateContext";
+import { useEffect } from "react";
+import { usePixelArt } from "@/hooks/usePixelArt";
 import {
   BRANCH_IDS,
   BRANCHES,
   canBuyTalent,
-  commanderLevelFromXp,
-  commanderXpForNext,
-  commanderXpIntoLevel,
   COMMANDER_LEVEL_CAP,
-  pointsSpent,
   pointsSpentInBranch,
   RESPEC_GOLD,
   SPELL_UNLOCK_POINTS,
   SPELLS,
-  spellsUnlocked,
-  TALENTS,
-  TALENTS_BY_ID,
-  talentPointsForLevel,
   TIER_GATES,
 } from "@/meta/commander";
-import { playSfx } from "@/audio/sfx";
+import { pointsWords, talentsOf, useWarTable } from "@/components/commander/useWarTable";
+import { KeepCommander } from "@/components/keep/KeepCommander";
 
-interface Props {
+export interface CommanderProps {
   onClose: () => void;
 }
 
-export function CommanderSheet({ onClose }: Props) {
-  const { save, spendTalentPoint, respecTalents, setEquippedSpell } =
-    useGameState();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [confirmRespec, setConfirmRespec] = useState(false);
+/** The pixel War Table, or (with Pixel sprites off) the hand-drawn sheet. */
+export function CommanderSheet(props: CommanderProps) {
+  return usePixelArt() ? <KeepCommander {...props} /> : <DrawnCommander {...props} />;
+}
 
-  const level = commanderLevelFromXp(save.commanderXp);
-  const totalPoints = talentPointsForLevel(level);
-  const spent = pointsSpent(save.talents);
-  const free = totalPoints - spent;
-  const xpInto = commanderXpIntoLevel(save.commanderXp);
-  const xpNeed = commanderXpForNext(save.commanderXp);
-  const unlockedSpells = useMemo(
-    () => spellsUnlocked(save.talents),
-    [save.talents]
-  );
-
-  const close = () => {
-    playSfx("uiClose");
-    onClose();
-  };
+function DrawnCommander({ onClose }: CommanderProps) {
+  const {
+    talents, equippedSpell, level, totalPoints, free, xpInto, xpNeed, unlockedSpells, selected, offer, confirmRespec, canRespec,
+    close, select, buySelected, respec, pickSpell,
+  } = useWarTable(onClose);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -68,33 +50,6 @@ export function CommanderSheet({ onClose }: Props) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const selected = selectedId ? TALENTS_BY_ID[selectedId] : null;
-  const selectedRanks = selected ? (save.talents[selected.id] ?? 0) : 0;
-  const selectedBuyable = selected
-    ? canBuyTalent(save.talents, selected.id, totalPoints)
-    : false;
-  const selectedGate = selected ? TIER_GATES[selected.tier] : 0;
-  const selectedInBranch = selected
-    ? pointsSpentInBranch(save.talents, selected.branch)
-    : 0;
-
-  const buySelected = () => {
-    if (!selected || !selectedBuyable) return;
-    playSfx("uiConfirm");
-    spendTalentPoint(selected.id);
-  };
-
-  const doRespec = () => {
-    if (!confirmRespec) {
-      setConfirmRespec(true);
-      return;
-    }
-    playSfx("coinSpend");
-    respecTalents();
-    setConfirmRespec(false);
-    setSelectedId(null);
-  };
 
   return (
     <div className="detail-overlay" onClick={close}>
@@ -129,21 +84,15 @@ export function CommanderSheet({ onClose }: Props) {
           </span>
         </div>
         <div className={`cmd-points${free > 0 ? " has-free" : ""}`}>
-          {free > 0
-            ? `${free} talent point${free === 1 ? "" : "s"} to spend`
-            : totalPoints === 0
-              ? "Win battles to earn talent points"
-              : "All points spent"}
+          {pointsWords(free, totalPoints)}
         </div>
 
         {/* The three branches. */}
         <div className="cmd-branches">
           {BRANCH_IDS.map((branchId) => {
             const branch = BRANCHES[branchId];
-            const inBranch = pointsSpentInBranch(save.talents, branchId);
-            const nodes = TALENTS.filter((t) => t.branch === branchId).sort(
-              (a, b) => a.tier - b.tier || a.id.localeCompare(b.id)
-            );
+            const inBranch = pointsSpentInBranch(talents, branchId);
+            const nodes = talentsOf(branchId);
             return (
               <div
                 key={branchId}
@@ -153,9 +102,9 @@ export function CommanderSheet({ onClose }: Props) {
                 <div className="cmd-branch-name">{branch.label}</div>
                 <div className="cmd-branch-pts">{inBranch} pts</div>
                 {nodes.map((t) => {
-                  const ranks = save.talents[t.id] ?? 0;
+                  const ranks = talents[t.id] ?? 0;
                   const gateMet = inBranch >= TIER_GATES[t.tier];
-                  const buyable = canBuyTalent(save.talents, t.id, totalPoints);
+                  const buyable = canBuyTalent(talents, t.id, totalPoints);
                   return (
                     <button
                       key={t.id}
@@ -166,15 +115,11 @@ export function CommanderSheet({ onClose }: Props) {
                         ranks >= t.maxRanks ? "maxed" : "",
                         !gateMet ? "gated" : "",
                         buyable ? "buyable" : "",
-                        selectedId === t.id ? "selected" : "",
+                        selected?.id === t.id ? "selected" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
-                      onClick={() => {
-                        playSfx("uiSelect");
-                        setSelectedId(t.id);
-                        setConfirmRespec(false);
-                      }}
+                      onClick={() => select(t.id)}
                       aria-label={`${t.name}, rank ${ranks} of ${t.maxRanks}`}
                     >
                       <span className="cmd-node-name">{t.name}</span>
@@ -194,7 +139,7 @@ export function CommanderSheet({ onClose }: Props) {
         </div>
 
         {/* Selected-node detail + buy (the mobile "tooltip"). */}
-        {selected && (
+        {selected && offer && (
           <div className="cmd-detail">
             <div className="cmd-detail-name">
               {selected.keystone && (
@@ -202,27 +147,20 @@ export function CommanderSheet({ onClose }: Props) {
               )}
               {selected.name}{" "}
               <span className="cmd-detail-ranks">
-                {selectedRanks}/{selected.maxRanks}
+                {offer.ranks}/{selected.maxRanks}
               </span>
             </div>
             <div className="cmd-detail-desc">{selected.description}</div>
-            {!selectedBuyable && selectedInBranch < selectedGate ? (
-              <div className="cmd-detail-gate">
-                Requires {selectedGate} points in{" "}
-                {BRANCHES[selected.branch].label}
-              </div>
+            {offer.gate ? (
+              <div className="cmd-detail-gate">{offer.gate}</div>
             ) : (
               <button
                 type="button"
                 className="btn btn-gold cmd-buy"
-                disabled={!selectedBuyable}
+                disabled={!offer.buyable}
                 onClick={buySelected}
               >
-                {selectedRanks >= selected.maxRanks
-                  ? "Maxed"
-                  : free <= 0
-                    ? "No points"
-                    : "Learn (1 pt)"}
+                {offer.label}
               </button>
             )}
           </div>
@@ -242,12 +180,9 @@ export function CommanderSheet({ onClose }: Props) {
                 key={id}
                 type="button"
                 role="option"
-                aria-selected={save.equippedSpell === id}
-                className={`title-cell${save.equippedSpell === id ? " selected" : ""}`}
-                onClick={() => {
-                  playSfx("uiSelect");
-                  setEquippedSpell(save.equippedSpell === id ? null : id);
-                }}
+                aria-selected={equippedSpell === id}
+                className={`title-cell${equippedSpell === id ? " selected" : ""}`}
+                onClick={() => pickSpell(id)}
                 title={SPELLS[id].description}
               >
                 {SPELLS[id].name}
@@ -260,8 +195,8 @@ export function CommanderSheet({ onClose }: Props) {
           <button
             type="button"
             className="btn cmd-respec"
-            disabled={spent === 0 || save.gold < RESPEC_GOLD}
-            onClick={doRespec}
+            disabled={!canRespec}
+            onClick={respec}
           >
             {confirmRespec
               ? "Confirm respec?"

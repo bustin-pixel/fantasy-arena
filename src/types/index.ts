@@ -209,6 +209,9 @@ export interface ActiveStatusEffect {
 export interface Unit {
   /** Stable runtime id (deterministic, assigned at deploy). */
   uid: string;
+  /** Made its own way in (engine/Arrivals): presentation must not play a second
+   *  arrival when it joins the fight. */
+  entered?: boolean;
   defId: string;
   team: Team;
   state: UnitState;
@@ -658,6 +661,23 @@ export interface BattleSnapshot {
   clockTicks: number;
   /** Boss-floor telegraph banner, or null. */
   waveBanner: WaveBanner | null;
+  /** Monsters still making their entrance (presentation reads `age`). Absent on
+   *  snapshots that come from elsewhere (PVP). */
+  arrivals?: Arrival[];
+}
+
+/** How a dungeon monster comes into the arena (engine/Arrivals). */
+export type EntranceKind = "north" | "west" | "east" | "grave" | "puddle" | "squeeze";
+
+/** A monster on its way in: made, but not in the fight until `age` reaches
+ *  `ticks`. Its `unit.pos` is where it will stand when it joins. */
+export interface Arrival {
+  unit: Unit;
+  kind: EntranceKind;
+  age: number;
+  ticks: number;
+  /** The last this-many ticks are the visible entrance; before that, nothing. */
+  shown: number;
 }
 
 /** Recorded inputs sufficient to replay a match deterministically. */

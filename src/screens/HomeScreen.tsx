@@ -9,6 +9,8 @@ import { playSfx } from "@/audio/sfx";
 import { useHomeStatus } from "@/screens/useHomeStatus";
 import { HIT, useShellFrame, type HotKey } from "@/components/gatehouse/layout";
 import { setGatehouseHot } from "@/components/gatehouse/hot";
+import { KeepHome } from "@/components/keep/KeepHome";
+import { usePixelArt } from "@/hooks/usePixelArt";
 
 interface Props {
   onBattle: (mode: BattleMode, floor?: number, dungeonId?: string) => void;
@@ -20,9 +22,13 @@ interface Props {
   onOpenQuests: () => void;
   /** Open the Dungeon Atlas (rendered by AppShell as an overlay). */
   onOpenAtlas: () => void;
+  /** Open Settings. The pixel Home draws its own cog; the hand-drawn one's
+   *  belongs to AppShell. */
+  onOpenSettings: () => void;
 }
 
 const NEED_WARBAND = "Build a warband first: swipe to Collection";
+const NO_WARBAND_HINT = "← Swipe to Collection to build your warband";
 const TOAST_MS = 2200;
 
 interface Spot {
@@ -46,7 +52,9 @@ export function HomeScreen({
   onOpenShop,
   onOpenQuests,
   onOpenAtlas,
+  onOpenSettings,
 }: Props) {
+  const pixelArt = usePixelArt();
   const { save } = useGameState();
   const st = useHomeStatus();
   const [editingProfile, setEditingProfile] = useState(false);
@@ -146,6 +154,50 @@ export function HomeScreen({
   const enter = (k: HotKey) => () => setGatehouseHot(k);
   const leave = () => setGatehouseHot(null);
 
+  const openProfile = () => {
+    playSfx("uiOpen");
+    setEditingProfile(true);
+  };
+  const openCommander = () => {
+    playSfx("uiOpen");
+    setShowCommander(true);
+  };
+  const sheets = (
+    <>
+      {editingProfile && <ProfileSheet onClose={() => setEditingProfile(false)} />}
+      {showCommander && <CommanderSheet onClose={() => setShowCommander(false)} />}
+    </>
+  );
+
+  if (pixelArt) {
+    const alerts: Partial<Record<HotKey, string>> = {
+      quests: st.questAlert ? "!" : undefined,
+      shop: st.newStock ? "!" : undefined,
+      forge: st.forgeable > 0 ? String(st.forgeable) : undefined,
+    };
+    const title = titleLabel(save.title);
+    return (
+      <>
+        <KeepHome
+          places={spots.map((s) => ({ key: s.key, label: s.label, blocked: !!s.blocked, alert: alerts[s.key], go: () => tap(s) }))}
+          name={save.username}
+          avatarId={save.avatarId}
+          wins={save.wins}
+          plateLabel={`${save.username}${title ? `, ${title}` : ""}: ${save.wins} wins, ${save.losses} losses. Edit profile`}
+          commander={{ level: st.commanderLevel, freePoints: st.freePoints }}
+          gold={save.gold}
+          shards={save.soulShards}
+          endless={{ open: st.endlessUnlocked, best: st.bestWave }}
+          notice={toast ?? (st.ready ? "" : NO_WARBAND_HINT)}
+          onProfile={openProfile}
+          onCommander={openCommander}
+          onSettings={onOpenSettings}
+        />
+        {sheets}
+      </>
+    );
+  }
+
   return (
     <div className="screen gatehouse" ref={rootRef}>
       <h1 className="title gatehouse-title">Fantasy Arena</h1>
@@ -157,22 +209,16 @@ export function HomeScreen({
         wins={save.wins}
         losses={save.losses}
         title={titleLabel(save.title)}
-        onEdit={() => {
-          playSfx("uiOpen");
-          setEditingProfile(true);
-        }}
+        onEdit={openProfile}
         commander={{
           level: st.commanderLevel,
           freePoints: st.freePoints,
-          onOpen: () => {
-            playSfx("uiOpen");
-            setShowCommander(true);
-          },
+          onOpen: openCommander,
         }}
       />
 
       {!st.ready && (
-        <p className="gatehouse-hint">← Swipe to Collection to build your warband</p>
+        <p className="gatehouse-hint">{NO_WARBAND_HINT}</p>
       )}
 
       {/* Invisible buttons over the art in the hall (same mapping). */}
@@ -210,8 +256,7 @@ export function HomeScreen({
         {toast}
       </div>
 
-      {editingProfile && <ProfileSheet onClose={() => setEditingProfile(false)} />}
-      {showCommander && <CommanderSheet onClose={() => setShowCommander(false)} />}
+      {sheets}
     </div>
   );
 }

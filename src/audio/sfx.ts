@@ -150,7 +150,7 @@ export type SfxKey =
   | "fireBoom" | "frostShatter" | "zap" | "arcaneWarp" | "curse" | "heal"
   | "summon" | "roar" | "shieldGong" | "slimeSquish" | "boneRattle" | "death"
   | "deploy" | "trapSet" | "trapSnap" | "chestCreak" | "chestOpen" | "polymorph"
-  | "anvil" | "itemReveal" | "coinSpend" | "quench" | "bellows"
+  | "anvil" | "itemReveal" | "coinSpend" | "quench" | "bellows" | "forgeFail" | "forgeBreak"
   // UI/meta family (soundboard-auditioned 2026-07-11: Glasswork sine base with
   // the Woodwork triangle tap + equip pair)
   | "uiTap" | "uiOpen" | "uiClose" | "uiSelect" | "uiConfirm" | "uiDeny"
@@ -182,7 +182,7 @@ const DRY_KEYS: Set<SfxKey> = new Set([
   "retireBank", "coinTick", "unlockFanfare", "questSting", "chestShine",
   "coinShower", "grubbinsGreet", "grubbinsHappy", "grubbinsSad",
   "grubbinsNeutral", "smithGreet", "smithHappy", "smithGruff",
-  "quench", "bellows",
+  "quench", "bellows", "forgeFail", "forgeBreak",
   "mapRustle", "torchCrackle", "mapWhisper",
 ]);
 
@@ -272,6 +272,10 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   quench(r) { burst(r, 0, 0.45, 0.12, "highpass", 5200, 1600); burst(r, 0.05, 0.3, 0.05, "bandpass", 900, 380); blip(r, 0.02, 190, 70, 0.18, "sine", 0.07); },
   // forge bellows: one round air push (scene beat, never spammed)
   bellows(r) { burst(r, 0, 0.35, 0.09, "lowpass", 900, 260); },
+  // a forge gone wrong: a dead clunk that doesn't ring, then the heat hissing out
+  forgeFail(r) { blip(r, 0, 210, 120, 0.16, "triangle", 0.2); ring(r, 0.01, [410, 437], 0.12, 0.06); burst(r, 0.06, 0.55, 0.07, "highpass", 3800, 1200); blip(r, 0.2, 180, 110, 0.3, "sine", 0.09, 0.03); },
+  // …and a piece breaking over it: one sharp crack, bits scattering
+  forgeBreak(r) { burst(r, 0, 0.05, 0.22, "highpass", 2600, 5200); blip(r, 0, 320, 90, 0.09, "triangle", 0.2); [0.09, 0.15, 0.23, 0.33].forEach((at, i) => ring(r, at, [1900 + i * 330, 2750 + i * 410], 0.07, 0.035)); },
 
   // ----- UI/meta family (all dry; quiet by design — vol ≤ .08) -------------
   // warm wood tap (nav, chips, retire-arm, deploy-zone ack)
@@ -447,7 +451,7 @@ const MIN_GAP_MS: Partial<Record<SfxKey, number>> = {
   coinTick: 40, unlockFanfare: 800, questSting: 800, chestShine: 300,
   coinShower: 500,
   grubbinsGreet: 300, grubbinsHappy: 300, grubbinsSad: 300, grubbinsNeutral: 300,
-  smithGreet: 300, smithHappy: 300, smithGruff: 300, quench: 250, bellows: 400,
+  smithGreet: 300, smithHappy: 300, smithGruff: 300, quench: 250, bellows: 400, forgeFail: 250, forgeBreak: 200,
   hitSoft: 140, hitBig: 260,
   mapRustle: 600, torchCrackle: 900, mapWhisper: 700,
 };
@@ -490,6 +494,7 @@ const HIT_FAMILY_GAP_MS = 140;
 export class SfxObserver {
   private baselined = false;
   private units = new Map<string, UnitMemo>();
+  private entrances = new Set<string>();
   private projectiles = new Set<string>();
   private vfx = new Set<string>();
   private texts = new Set<string>();
@@ -517,6 +522,9 @@ export class SfxObserver {
       if (!memo) {
         if (!first && u.state !== "dead") {
           if (ROARS_ON_SPAWN.has(u.defId)) play("roar", r);
+          else if (u.entered) {
+            // Voiced when its entrance began (below).
+          }
           else if (snap.phase === "battle" && SUMMONED.has(u.defId)) play("summon", r);
           else play("deploy", r);
         }
@@ -545,6 +553,13 @@ export class SfxObserver {
         casting: u.castTicks > 0,
         sheeped: sheeped(u),
       });
+    }
+
+    // --- monsters setting off on their way in (engine/Arrivals) ------------
+    for (const a of snap.arrivals ?? []) {
+      if (a.age < a.ticks - a.shown || this.entrances.has(a.unit.uid)) continue;
+      this.entrances.add(a.unit.uid);
+      if (!first) play(a.kind === "grave" ? "summon" : "deploy", rateFor(a.unit.defId));
     }
 
     // --- projectile launches ----------------------------------------------

@@ -1,13 +1,15 @@
-// Assassin — a fragile backline burst diver with two mechanics:
+// Assassin — a fragile backline burst diver with three mechanics:
 //   Ambush — enters stealthed (opening stealth via onSpawn); its first strike out
 //     of stealth stuns the victim 3s and reveals it (onBeforeAttack). One-time,
 //     gated by ambushReady (set in createUnit for ability "ambush").
 //   Vanish — the first lethal blow doesn't kill: survive at 1 HP, untargetable
 //     (stealth) + death-immune 2.5s to slip away (onWouldDie). Once per match.
+//   Slippery — dodges half of all hits (kits/slippery.ts).
 import type { UnitKit } from "./UnitKit";
 import { MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { getUnitDef } from "@/data/units";
+import { rollDodge } from "./slippery";
 
 export const assassinKit: UnitKit = {
   roleClass: "assassin",
@@ -31,6 +33,11 @@ export const assassinKit: UnitKit = {
       maxLife: secToTicks(0.4),
       color: getUnitDef(unit.defId).accent,
     });
+  },
+
+  // Slippery: half of all incoming hits miss (shared by the rogue family).
+  onWouldTakeDamage(unit, _amount, _source, ctx) {
+    return rollDodge(unit, ctx);
   },
 
   onWouldDie(unit, _source, ctx) {

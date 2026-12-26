@@ -987,6 +987,25 @@ gotchas live in both component headers: `Application.init()` is async (the
 textures (`texCache`, and the smith's `iconTexCache`) are module-scope +
 shared across mounts, so `app.destroy` must NOT pass `texture: true`.
 
+**With Pixel sprites on, the shop is a different screen: The Counter**
+(2026-12-24). `ShopScreen` keeps every rule and hands `components/shop/CounterShop.tsx`
+the results; the PixiJS scene above is what shows with Pixel sprites off.
+- Everything is drawn in art pixels on canvases inside real `<button>`s.
+  `layout.ts` fits it to any window: a phone shows the middle 195 columns
+  (`room.png`); anything bigger shows more of the same room (`wide.png`, only
+  loaded then) and spreads the cards, four to a row once there is width. Short
+  windows crop the room before the page scrolls.
+- `wide.png`'s middle must stay identical to `room.png`, because Grubbins'
+  frames are pasted over both. `bash wide.sh all` in the tools folder renders it
+  and refuses to pack if the middle changed.
+- Words use the pixel typeface in `components/pixel/font.ts`, which only has the
+  letters in it. **A new shop item needs a picture** (`items.py`, then
+  `export.cjs` in `tools/blender-sprites/grubbins/`) and a place in `goods.ts`;
+  `components/shop/__tests__/counter.test.ts` fails if the picture, a letter or
+  room for the name is missing.
+- The class names the shop guide points at (`.shop-card`, `.shop-grid`,
+  `.shop-reroll`, `.shop-detail-buy`) are kept on both screens.
+
 ### 10b. Weekly contracts + the monthly saga (save v18, 2026-07-28)
 
 `meta/questCycles.ts` layers two longer cadences over the daily board. Same
@@ -1033,17 +1052,29 @@ a second Reliquary erase an unclaimed, already-paid-for pick.
 Specs: `meta/__tests__/questCycles.test.ts`; clock helpers in `shop.test.ts`;
 v18 cases in `state/__tests__/persistence.test.ts`.
 
-### 11. The Blacksmith is stateless meta
+### 11. The Blacksmith: pure folds, one save field (Starmetal, v21)
 
 The Forge (BlacksmithScreen + `meta/blacksmith.ts`) replaced the Bag as the
-items home and added Salvage / Commission / Forge All. Its whole design is
-that it adds NO save state:
+items home and added Salvage / Commission / Forge All. There is no
+BlacksmithState: every fold works on `gold`, `soulShards`, `items`,
+`loadouts` and, since save v21, a `starmetal` count.
 
-- **Every fold operates on existing fields only** (`gold`, `soulShards`,
-  `items`, `loadouts`) — no BlacksmithState, no version bump, nothing for
-  `migrateSave` to do. If a future smith feature wants daily deals, limits,
-  or smith XP, THAT is the moment a schema migration arrives; don't add one
-  casually.
+- **Forging can fail (the user's numbers, 2026-12-25).** By the quality being
+  MADE: Rare 5%, Epic 15%, Legendary 30% (`FORGE_FAIL_CHANCE`). A failure loses
+  the fee and gives both copies back, except that one failure in four
+  (`FORGE_BREAK_CHANCE`) also breaks a copy. Epic ★★★ ("hardened") and
+  Legendary pieces never break (`canBreak`). A spare breaks before a worn one.
+  The free first forge and commissions never fail.
+- **Starmetal** makes one Legendary forge certain (`takesStarmetal`: epic ★★★ and
+  up). It drops from 1% of beaten dungeon bosses, first clear or replay, on its
+  own salted stream (`STARMETAL_SALT`, so no other reward moved), or costs
+  1,000 Soul Shards.
+- **The folds stay pure; the luck comes in from outside.** `BlacksmithScreen`
+  owns an RNG seeded per visit and calls `rollForge` / `rollForgeAll`, then hands
+  the outcomes to `forgeFold` / `forgeAllFold`. Never roll inside a `setSave`
+  updater: React may run it twice.
+- **What the player is told lives in `components/forge/odds.ts`**, for both looks
+  of the Forge. Change a chance in `economy.ts` and the wording follows.
 - **Salvage yields gold ONLY, never shards** (a shard yield would be a
   gold→shards pump on the premium currency), and only a FREE copy melts
   (`availableCount ≥ 1` — the smith never strips worn gear). The `SALVAGE_GOLD`
@@ -1056,13 +1087,15 @@ that it adds NO save state:
   currency is never auto-spent; legendary work stays a manual act. It walks
   keys in CANONICAL order (quality ↑ → star ↑ → line declaration order, never
   `Object.keys` insertion order) to fixpoint, and `planForgeAll`/`forgeAllFold`
-  share one private walk so the preview always equals the commit.
+  share one private walk so the preview always equals the commit. It tries each
+  planned pair once: a failed pair is not retried, whatever needed its result is
+  skipped with its fee kept, and it never spends more than the preview said.
 - **Commission is RNG-free** (chosen line, flat `COMMISSION_PRICE`, rare 1★,
   base pool only — dungeon-signature lines refused like the shop's pool), so
   there's no roll-before-fold dance.
 - **Commit-first-then-theater still holds**: the fold lands, then the
   `BlacksmithScene` act plays and one scheduled timeout fires the reveal cues
-  at the scene's exported beats (`CRAFT_REVEAL_MS` etc.). The SCENE owns
+  at the scene's exported beats (`craftRevealMs` etc.). The SCENE owns
   frame-synced anvil/quench clangs; the SCREEN owns transactional cues.
 - The Home FAB pip is `forgeableStackCount` — stacks with an OK merge right
   now (any currency), so it self-clears; it deliberately counts shard-fee
@@ -1070,10 +1103,234 @@ that it adds NO save state:
 
 Specs: `meta/__tests__/blacksmith.test.ts`.
 
+**With Pixel sprites on, the Forge is a different screen: The Smithy**
+(2026-12-24). `BlacksmithScreen` keeps every rule and hands
+`components/forge/SmithyForge.tsx` the results; the PixiJS scene shows with Pixel
+sprites off. It is built like The Counter (§10) from the same shared pieces in
+`components/pixel/` (`page.tsx`: window fitting, buttons, purses; `pictures.ts`:
+loading and the mirrored wide room).
+- **`forge/smith.ts` is the one timetable.** Blows, flights, the reveal sound
+  (`revealMs`) and the smith's frames all come from `beatsOf`. Change a beat there,
+  never with a second timer. FIRST, GAP and TAIL must match FIRST1, GAP1 and
+  TAIL1 in the tools' `smiths.py`; after changing the swing run `frames.sh`, then
+  `node export.cjs`.
+- **Better work takes longer** (`WORK`): Rare 3 blows (4.6 s until it is on the
+  rack), Epic 5 (7 s), Legendary 8 with a long last draw (10 s). Less motion
+  gives every quality the Rare length. An outcome never changes the length.
+- **He only swings for an order.** Idle is breathing, blinking and looking round.
+  His head has eight steps (`HEAD`) and `turn` moves it one step a frame, so any
+  pose runs into any other; a spec fails if a step is jumped.
+- The save still changes first, so `forge/racks.ts` decides what the racks may
+  show: during a forge they look identical whether it is going to work, fail or
+  break. He takes one order at a time (`busy`) for the same reason. While a piece
+  is in the air its
+  cell has `data-spot` but **no `data-key`**, which is how the first-forge guide
+  knows to wait; its `wait` must stay longer than a craft takes (a spec checks).
+- **Lights: only the flames move.** The light on the walls stays still. The first
+  build also relit the bricks with every flicker and every blow, and the whole room
+  flashed; `export.cjs` packs just the flames and a spec keeps the patches small.
+- The page is `overflow: clip`, not `hidden`: hidden would stop the forge from
+  staying put while the racks scroll.
+- **A new item needs a picture here too**, dungeon relics included (`relics.py` or
+  the shop's `items.py`, then `node export.cjs` in `tools/blender-sprites/forge/`,
+  which also writes `forge/sheets.ts`). `forge/__tests__/smithy.test.ts` fails if
+  a picture or a letter is missing.
+- The guide's class names (`.smith-service`, `.smith-section`, `.smith-cell`,
+  `.smith-detail-counts`, `.smith-forge-btn`, `.smith-salvage-btn`) are kept on both
+  screens.
+
+### 11b. The Black Keep: Home, Collection and Compendium with Pixel sprites on
+
+(2026-12-25) `HomeScreen`, `HubScreen` and `CompendiumScreen` keep every rule and
+hand `components/keep/` (`KeepHome`, `KeepArmoury`, `KeepLibrary`) the results.
+With Pixel sprites off the hand-drawn screens show, unchanged. Every panel these
+screens open has a pixel look too, and so do battles (see the end of this section).
+Still in the old look: the monsters of the dungeons not redrawn yet, and the dev panel.
+
+- **One pixel size for the shell.** `AppShell` measures itself with `fitShell` and
+  gives the tab bar and all three pages the same `--u`; a page only works out its
+  own columns and rows (`usePage`). All sizing is in `keep/fit.ts`. A phone shows
+  the middle 195 columns; wider windows show more of the same room, up to ten
+  cards a row and 3, 5 or 9 tomes a shelf. Past a picture's ends, only its empty
+  parts are mirrored (`drawWide`'s `band`, `SPARE` in `art.ts`), so an ultrawide
+  never shows a second gate or tomes that do not exist.
+- **Cards face south and fit.** Every unit stands wholly inside its card at full
+  size (`CARD`, `CARD_FOOT`, `sidestep`). `keep/__tests__/keep.test.ts` reads the
+  real sprites and fails if a new one is too tall or too wide: make the card
+  taller, never shrink the sprite.
+- **One clock** (`keep/clock.ts`) paints everything that moves, only what is on
+  screen, and stops while the pages slide. Its -1px margin matters: the next
+  tab's page touches this one's edge, and touching counts as seen. Low graphics
+  stops flames and mist; less motion stops everything.
+- **Only flames change the scene.** The light on the walls never does.
+- **Class names are for the guides.** `.armoury-stand`, `.gatehouse-hit`,
+  `.shelf-book` and the like carry no styling here: `.keep-page.keep-page .px-box`
+  resets them, so a new rule for such a piece needs `.keep-page.keep-page` too.
+  The Compendium's DOM order matters: the dungeon row is the first child of its
+  parent and the pinned four are the last of theirs.
+- **A new dungeon needs** a tome in the vault pictures (`archivist.py`, then
+  `node export.cjs` in `tools/blender-sprites/keep/`, which also writes
+  `keep/sheets.ts`) and a mark in `keep/marks.ts`. The spec fails without them.
+
+**The panels.** `UnitDetail` and `BagSheet` pick their look themselves
+(`usePixelArt`), so `HubScreen` and `CompendiumScreen` don't care:
+
+- `KeepUnit` (also the Compendium's creatures), `KeepBag` and `KeepEquip`. Both
+  looks read the same facts: `meta/unitFacts.ts` (level, stats with gear, skills,
+  the deck button), `bagKeys` and `equipDelta` in `meta/armoury.ts`.
+- Sizes are in `keep/panelFit.ts`, the drawing of rows, tags and stats in
+  `keep/panelArt.ts`. A plan function (`skillPlan`, `pickPlan`, `rowPlan`,
+  `bannerPlan`) wraps the words and says how tall the piece is; the drawing only
+  follows it. `panels.test.ts` runs every unit, creature, piece and window size
+  through them, so a long new name fails there, not on a phone.
+- `Overlay` portals to `<body>` and sets its own `--u`, because the shell's does
+  not reach there. In a layout effect, never return what `scrollTo` returns: new
+  Chromes hand back a promise and React takes it for a clean-up and crashes.
+- A creature without a pixel sprite is drawn as the battle draws it (`Drawn`);
+  one taller than the arch (the Bloater) stands in front of the pedestal.
+- The guides need `.detail-role`, `.detail-xp`, `.detail-stats`, `.detail-section`,
+  `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
+  are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
+  `.detail-close` as a direct child of `.detail-modal`.
+- Names are in plain letters, not doubled ones (the user's choice). The pictures
+  come from `panels.py`, then `node export_panels.cjs`.
+
+**The open book.** `BookOverlay` picks the look; `KeepBook` is the Pixel one, and
+`splashArt.ts` now serves only the hand-drawn one.
+
+- One canvas fills the window at one canvas pixel per art pixel. `bookPages.ts`
+  lays a book out for the window (`layBook`), `bookShow.ts` prints every page once
+  (`printBook`) and draws the opening and the page turns from those prints.
+- A phone's pages are small, so a long page is split over several rather than cut
+  off. `book.test.ts` lays out every book at every window size.
+- **First-page scenes** are chunky on purpose (the user asked for a 16-bit look):
+  one picture pixel is `BIG` = 2 art pixels, flat colours, black outlines. All 13
+  are in `public/sprites/keep/scenes.png`; `scenes.ts` cuts the part that fits the
+  frame, and `START` there keeps a moon or a window from being cut off at the top.
+- To change one: `bash keep.sh plates <book> plate_<book>` in
+  `tools/blender-sprites/keep/` (`plates.py`, `plates2.py`, surfaces in `chunk.py`),
+  then `node plates.cjs`, which also writes `sceneSheet.ts`. A new dungeon's book
+  needs a scene too; the spec fails without one.
+
+**Quests, War Table, Profile, Settings.** One set of rules, two looks: a hook holds
+the state, the sounds and the rules, and the old component picks who draws it.
+
+| Rules | Hand-drawn | Pixel | Its sizes |
+|---|---|---|---|
+| `quests/useQuestBoard` | `QuestBoardSheet` | `KeepQuests`, `KeepLoot` | `questPlan.ts` |
+| `commander/useWarTable` | `CommanderSheet` | `KeepCommander` | `sheetFit.ts` |
+| `profile/useProfile` | `ProfileSheet` | `KeepProfile`, `NameField` | `sheetFit.ts` |
+| `settings/useSettings` | `SettingsPanel` | `KeepSettings` | `settingsPlan.ts` |
+
+- A new rule goes in the hook, never in one of the looks. A new setting needs a
+  line in `settingsPlan` and one in `DrawnSettings`; the spec fails without the first.
+- `sheets.test.ts` puts every quest, talent, title and setting through every window
+  size: words that don't fit, letters we can't write and pieces that overlap all
+  fail there.
+- These panels cover the tab bar, so they are fitted to the whole window
+  (`fitPage(k, w, h)`), not to the page between the bars.
+- `NameField` is a real input under painted letters, with its own caret. Letters
+  our font lacks show in the system font. Sliders are real range inputs too, over a
+  painted rail; the thumb's width in CSS must stay `SLIDER.knob`.
+
+**The Dungeon Atlas.** `KeepAtlas` (map and dungeon pages), `LandCard` (the card),
+`Mini` (the miniature). Rules are shared in `atlas/atlasRules.ts`; places, roads and
+fits are in `atlasPlan.ts`.
+
+- **The miniature** is `save.deck[0]`, the leftmost unit of the warband, drawn from
+  its own sprite at a smaller size (`miniature.ts`). It is the one place a sprite is
+  shrunk, at the user's request. It walks `route(from, to)` along the roads, 1.8 s at
+  most, and a tap skips the walk. With less motion it is simply there.
+- It draws on its own small canvas, so the map under it is never painted again.
+- New roads are celebrated once: `owedUnlocks` compares the save with what was seen
+  (`fantasy-arena:atlas-seen:v1`).
+- **A new dungeon needs** a place in `data/atlasLayout.ts` and on the map
+  (`lands.py`, `world` and `world_w`), and a close-up (`floor_<id>`), then
+  `node export_atlas.cjs`, which writes `atlasSheets.ts`. `atlas.test.ts` fails
+  without them.
+- The panels' own scenes (board, table, frame, wheels) come from `sheets.py` and the
+  same exporter.
+
+**Arenas, ways out and entrances** (Pixel sprites on; with them off, or if a picture
+fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
+
+- **Pictures:** `public/arenas/<room>_<size>.png` plus a `.json` (flames in three more
+  phases, ways opening in seven steps, what stands in front of someone in a way).
+  Loaded one at a time by `assets/arenaArt.ts`, never all at once: the set is 28 MB.
+  Sizes: `tall` for windows narrower than the field, `w1`/`w2`/`w3` for wider ones.
+- **Rooms:** every dungeon has four. Floor 1 is room 1, the boss is in room 4, and the
+  floors between go round 2-3-1 or 3-2-1 by the run's seed, so two in a row always
+  differ. Arena and PvP use `solo_<room>`, which has no ways. Endless uses
+  the Depths' first room, with its gates.
+- **`engine/ArenaStage.ts`** fits the room to the canvas. Art pixels are whole screen
+  pixels where they can be. In a short window the room shrinks with the field, so its
+  ways stay where the band walks, and scenery past the picture's ends is carried on
+  mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
+- **Arrivals are simulation** (`engine/Arrivals.ts`: seeded, ordered by uid), so they are
+  part of the replay. The pictures of them are not (`engine/EntranceFx.ts`). A monster
+  still arriving can neither be hit nor act. The Bloater enters during the boss banner.
+- **A new monster's entrance:** a row in `Arrivals.ts`, a drawing in `EntranceFx.ts`, then
+  compare win rates. Anything without one walks in through a gate; oversized bosses drop in.
+- **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. No sign may ever
+  look different for the fusion-quest rare (see `assignOmens`).
+- **Redrawing:** `tools/blender-sprites/arenas/`: scenes in `arenas.py` and `rooms1-3.py`,
+  `exits.py` for the ways, then `bake.sh` and `node pack.cjs`. Entrances are in
+  `tools/blender-sprites/entrances/`. The dev server does not watch `tools/` (thousands of
+  files kept it busy), so a change there needs a reload.
+
+**The battle itself** (`components/battle/`, Pixel sprites on). `BattleScreen` chooses
+between each piece and its old twin; what they share (wording, timing, sounds) lives
+outside both: `meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSound`,
+`components/compendium/itemLadder`.
+
+- **One pixel size for all of it:** `fit.ts` `fitWar`, handed down as `WarScale` and
+  `--u`. It is smaller than the menus' on purpose: the fight comes first.
+- **Two reserves trays.** Upright phones get whole units in tall frames; a window lying
+  down or 700px and wider gets a strip of faces and names (`slimTray`, 29 rows against
+  93). Both are sized for the whole deck, not for who is left, so the field never moves.
+- **On a full-screen computer window there is no bar and no tray** (`fit.ts` `sidesOf`):
+  the field takes the whole height and `WarSides` hangs the clock, counts, leave and sound
+  on the left and the reserves with the placing time on the right, over the scenery past
+  the side walls. `WarHud` moves its own buttons there too. It needs a mouse as the main
+  pointer AND the room: size alone cannot tell a tablet lying down from a small laptop.
+  `controls.tsx` holds the buttons both layouts share.
+- **Panels are laid out by `Flow`**: each block says how many rows it takes, so drawing and
+  tap targets agree. Results keep their buttons at the foot while the rewards scroll.
+  Keep the class names `result-actions`, `btn-gold`, `lair-enter`, `path-sign`,
+  `reward-chest` and `item-pane-ladder`: the guides point at them.
+- **On the field** (`engine/PixelPass`, `PixelMarks`, `assets/chestPixels`): spells,
+  auras, bars, words, traps, remains and the chest are painted small and blown up to the
+  size of the units' own pixels. `getSettings().pixelArt` picks the look every frame.
+- The crash screen (`ErrorBoundary`) only borrows the colours: it must work when the
+  pixel kit is what broke.
+
 ### 12. New-player guides (save v20) — a layer over the game, not in it
 
-Grubbins teaches the menus. Nothing is locked or hidden except the first
-launch; the guides only explain. The whole thing sits OUTSIDE the screens:
+Whoever keeps a place teaches it: **Grubbins** the shop, **the Smith** the
+forge, and **the Archivist** (the candle-headed scribe of the Compendium)
+everything else, Home and the dungeons included. Nothing is locked or hidden
+except the first launch; the guides only explain. The whole thing sits OUTSIDE
+the screens:
+
+- **Speakers.** `GuideDef.speaker` ("grubbins" | "smith"; left out = the
+  Archivist), read through `speakerOf(id)`. Write in the speaker's voice:
+  the Archivist is dry and patient ("I know the rest. I won't tell."),
+  Grubbins speaks of himself by name and says "ya", the smith is short.
+- **Two looks, one set of rules**, as everywhere in §11b. `GuideCard` picks
+  `KeepCard` (pixel sprites on) or the old wooden card, which shows the same
+  speaker's head as its medal. The pixel card's layout is pure
+  (`cardPlan.ts`); its letters are the bitmap face, which has **no ★ or ✓**
+  (they print as "?"), and `components/guide/__tests__/card.test.ts` holds
+  every line up against the face and every window.
+- **Portraits:** `public/sprites/keep/guides.png`, one row a speaker, 54×74
+  each, rendered from the same models as their rooms by
+  `tools/blender-sprites/guides/` (`busts.sh`, then `export.cjs`). They talk
+  while a card is new, then idle; motion off holds one picture.
+- **How far a thing is into a book depends on the window**, so a step there
+  names `seek` (the Next pages button) instead of a fixed `pre` click: the
+  layer turns pages until the step's `anchor` is on screen. `arrive` names what
+  shows that a tap has landed when the next `anchor` only comes up after that
+  step's own `pre` (equipping from the Bag: the unit's row turns "worn").
 
 - **Rules are pure and tested** — `meta/guides.ts` holds every card's wording
   (`INTROS`, `GUIDES`, `DELVE_TEXT`), which one is next (`nextIntro`,
@@ -1170,7 +1427,7 @@ launch; the guides only explain. The whole thing sits OUTSIDE the screens:
    attribute only when nothing stable exists. `pre` clicks something first
    (close a sheet, turn a tab); `fallback` is ringed when the anchor is not
    there; `wait` is how long a try-it tap may take to show the next control.
-3. If Grubbins should point the way from Home, add an `IntroDef` to
+3. If the Archivist should point the way from Home, add an `IntroDef` to
    `INTROS` with a `ready(save)` and set the guide's `intro` to its id.
 4. Add the id to `REPLAY_ORDER` so Settings lists it in a sensible place.
 5. Walk it in the browser on a new save (DevPanel → "Reset guides (and

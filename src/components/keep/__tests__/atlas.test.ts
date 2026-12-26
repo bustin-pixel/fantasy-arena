@@ -1,0 +1,175 @@
+// What the map promises at every window, however far a save has come: every
+// place can be read and reached, nothing lies on anything else, and all nine
+// dungeons have their picture, their path and a card with every word on it.
+
+import { describe, expect, it, vi } from "vitest";
+import { dungeonFacts, LOCKED_FLOOR, lockedWords, marginNotes } from "@/components/atlas/atlasRules";
+import { canWrite, textWidth } from "@/components/pixel/font";
+import { worldNodes, type TrailNode } from "@/data/atlasLayout";
+import { DUNGEONS, getDungeon } from "@/data/dungeons";
+import { TIER_IDS } from "@/data/tiers";
+import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
+import { along, CARD_PAD, CARD_W, cardPlan, floorsAt, HEAD, headLines, headRows, landFit, lengthOf, namePlate, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type Rect } from "../atlasPlan";
+import { BOARD, FRAME, LANDS, LEFT, TABLE, WORKS, WORLD } from "../atlasSheets";
+import { fitPage } from "../fit";
+import { exists, pages, size } from "./helpers";
+
+vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
+
+const IDS = Object.keys(DUNGEONS);
+/** The map covers the tab bar as well. */
+const windows = pages.map(({ name, k, w, h }) => ({ name, page: fitPage(k, w, h) }));
+/** A save after each boss, in the order the gates allow. */
+const STAGES: { name: string; nodes: TrailNode[]; done: string[] }[] = [];
+for (let done: string[] = []; ; ) {
+  const nodes = worldNodes((id) => (done.includes(id) ? getDungeon(id).floors : 0));
+  STAGES.push({ name: `${done.length} cleared`, nodes, done });
+  const next = nodes.find((n) => n.state === "current");
+  if (!next) break;
+  done = [...done, next.id];
+}
+const inside = (r: Rect, w: number, h: number) => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
+const meet = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+describe("the map", () => {
+  it("has every picture it asks for, as big as it thinks", () => {
+    const want: [string, number, number][] = [
+      ["world", 195, WORLD.rows], ["world_wide", 540, WORLD.rows], ["atlas_fog", 195, WORLD.rows], ["atlas_fog_wide", 540, WORLD.rows],
+      ...IDS.flatMap((id): [string, number, number][] => [[`floor_${id}`, 195, LANDS[id].rows], [`floor_${id}_wide`, 540, LANDS[id].rows]]),
+      ["board", BOARD.narrow.w, BOARD.narrow.h], ["board_wide", BOARD.wide.w, BOARD.wide.h], ["table", TABLE.w, TABLE.h], ["frame", FRAME.w, FRAME.h], ["works", WORKS.narrow.w, WORKS.narrow.h], ["works_wide", WORKS.wide.w, WORKS.wide.h],
+    ];
+    for (const [name, w, h] of want) {
+      expect(exists(`keep/${name}.png`), name).toBe(true);
+      expect(size(`keep/${name}.png`), name).toEqual([w, h]);
+    }
+    expect(LEFT + 195).toBeLessThan(540);
+  });
+
+  it("goes through every stage of the game", () => {
+    expect(STAGES.length).toBe(IDS.length + 1);
+  });
+
+  it("keeps every name in the window, clear of the others and in its tap", () => {
+    for (const { name, page } of windows) {
+      const fit = { ox: worldFit(page).ox, view: page.view };
+      for (const s of STAGES) {
+        const plates = s.nodes.map((n) => namePlate(n, fit));
+        s.nodes.forEach((n, i) => {
+          const who = `${n.id}, ${s.name}, ${name}`;
+          const p = plates[i];
+          expect(inside(p, page.view, WORLD.h), who).toBe(true);
+          expect(p.L.every((l) => canWrite(l) && textWidth(l, p.face) <= p.w - (n.uncharted ? 0 : 9 + p.lead)), who).toBe(true);
+          const t = tapBox(n, fit);
+          expect(p.x >= t.x && p.y >= t.y && p.x + p.w <= t.x + t.w && p.y + p.h <= t.y + t.h, who).toBe(true);
+          for (let j = 0; j < i; j++) expect(meet(p, plates[j]), `${who} over ${s.nodes[j].id}`).toBe(false);
+        });
+      }
+    }
+  });
+
+  it("fills any window, and never scrolls past the land", () => {
+    for (const { name, page } of windows) {
+      const { tall, up } = worldFit(page);
+      expect(tall, name).toBeGreaterThanOrEqual(page.rows - HEAD);
+      expect(up, name).toBeGreaterThanOrEqual(0);
+      expect(up + WORLD.h, name).toBeLessThanOrEqual(tall);
+    }
+  });
+
+  it("pins its notes beside the places, over nothing", () => {
+    for (const { name, page } of windows) {
+      const fit = { ox: worldFit(page).ox, view: page.view };
+      for (const s of STAGES) {
+        const notes = marginNotes(s.nodes);
+        const out = slips(notes, s.nodes, fit);
+        if (page.view >= 320) expect(out.length, `${s.name}, ${name}`).toBe(notes.length);
+        for (const o of out) {
+          const who = `${o.id}, ${s.name}, ${name}`;
+          expect(inside(o, page.view, WORLD.h), who).toBe(true);
+          expect(o.L.every((l) => canWrite(l) && textWidth(l, "narrow") <= o.w - 10), who).toBe(true);
+          expect(s.nodes.some((n) => meet(o, namePlate(n, fit))), who).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("says why a place is barred", () => {
+    for (const s of STAGES) for (const n of s.nodes) if (n.state === "locked") expect(canWrite(lockedWords(n)), n.id).toBe(true);
+    expect(canWrite(LOCKED_FLOOR)).toBe(true);
+  });
+});
+
+describe("the roads", () => {
+  it("lead from every dungeon to every other, without a gap", () => {
+    for (const a of IDS) {
+      for (const b of IDS) {
+        const line = route(a, b);
+        if (a === b) {
+          expect(line).toEqual([]);
+          continue;
+        }
+        const [from, to] = [placeAt(a), placeAt(b)];
+        expect(Math.hypot(line[0].x - from.x, line[0].y - from.y), `${a} to ${b}`).toBeLessThan(0.01);
+        const end = line[line.length - 1];
+        expect(Math.hypot(end.x - to.x, end.y - to.y), `${a} to ${b}`).toBeLessThan(0.01);
+        for (let i = 1; i < line.length; i++) expect(Math.hypot(line[i].x - line[i - 1].x, line[i].y - line[i - 1].y), `${a} to ${b}`).toBeLessThan(3);
+      }
+    }
+  });
+
+  it("can be walked to the last step", () => {
+    const line = route("depths", "bonefields");
+    const p = along(line, lengthOf(line));
+    const to = placeAt("bonefields");
+    expect(Math.hypot(p.x - to.x, p.y - to.y)).toBeLessThan(0.01);
+    for (const [id, road] of ROADS) expect(stones(road.line).length, id).toBeGreaterThan(3);
+  });
+});
+
+describe("a dungeon's own page", () => {
+  const nobody = DEFAULT_SAVE;
+  const veteran: PlayerSave = {
+    ...DEFAULT_SAVE,
+    dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: [...TIER_IDS] }])) as unknown as PlayerSave["dungeons"],
+  };
+  const cards = IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))));
+
+  it("has every word of its card, inside the card", () => {
+    for (const { f, lv, who } of cards) {
+      const p = cardPlan(f, lv);
+      const w = CARD_W - CARD_PAD * 2;
+      const lead = f.cleared ? 10 : 0;
+      for (const l of [...p.level, ...p.bonus, ...p.gift]) expect(canWrite(l) && textWidth(l) <= w, `${who}: ${l}`).toBe(true);
+      for (const l of p.reward) expect(canWrite(l) && textWidth(l) <= w - lead, `${who}: ${l}`).toBe(true);
+      for (const l of p.secret) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
+      expect(canWrite(f.enter) && textWidth(f.enter.toUpperCase(), "bold") <= CARD_W - 20, `${who}: ${f.enter}`).toBe(true);
+      expect((p.foe + 3) * f.foes.length - 3, who).toBeLessThanOrEqual(w);
+      expect(p.foe, who).toBeGreaterThanOrEqual(20);
+      // Every difficulty done: three ticks still fit in a row.
+      expect(f.tiers.reduce((n, t) => n + textWidth(t.label) + 23, -3), who).toBeLessThanOrEqual(w);
+    }
+  });
+
+  it("stands in any window, its card under the plate and its path in view", () => {
+    for (const { name, page } of windows) {
+      for (const id of IDS) {
+        const lines = headLines(DUNGEONS[id].entryHint, page.view);
+        const head = headRows(lines.length);
+        expect(lines.every((l) => canWrite(l) && textWidth(l, "narrow") <= page.view - 14), `${id} in ${name}`).toBe(true);
+        expect(textWidth(DUNGEONS[id].name) + 57, `${id} in ${name}`).toBeLessThanOrEqual(page.view - 22);
+        const h = Math.max(...cards.filter((c) => c.id === id).map((c) => cardPlan(c.f, c.lv).h));
+        const at = landFit(page, head, h);
+        const who = `${id} in ${name}`;
+        expect(at.card.x, who).toBeGreaterThanOrEqual(2);
+        expect(at.card.x + CARD_W, who).toBeLessThanOrEqual(page.view - 2);
+        expect(at.card.y, who).toBeGreaterThanOrEqual(head + 2);
+        expect(at.card.y + h, who).toBeLessThanOrEqual(page.rows - 2);
+        const spots = floorsAt(id, getDungeon(id).floors);
+        expect(head + spots[0].y + 12, who).toBeLessThanOrEqual(page.rows);
+        for (const s of spots) expect(s.x > 12 && s.x < 183, who).toBe(true);
+        // A phone held upright shows the whole path over the card.
+        if (!at.two && page.rows >= 420) expect(head + spots[0].y + 3, who).toBeLessThanOrEqual(at.card.y);
+      }
+    }
+  });
+});

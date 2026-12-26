@@ -22,6 +22,7 @@
 import { getUnitDef } from "@/data/units";
 import type { BattleSnapshot, Projectile, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
+import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -226,6 +227,35 @@ export function projectileArc(p: Projectile): { lift: number; angle: number } {
   const vx = Math.cos(p.angle) * total;
   const vy = Math.sin(p.angle) * total - 4 * h * (1 - 2 * k);
   return { lift: 4 * h * k * (1 - k), angle: Math.atan2(vy, vx) };
+}
+
+// --- where it is all going on ---------------------------------------------------
+
+/** The part of the field any spell is drawn on right now; null when none is.
+ *  (For the pixel look, which draws them through a small canvas.) */
+export function spellArea(snap: BattleSnapshot): Area | null {
+  let a: Area | null = null;
+  const on = (uid: string, x: number, y: number, side: number, up: number, down: number) => {
+    const u = units.get(uid);
+    a = u ? around(a, u.pos.x, u.pos.y, side * bsOf(u), up * bsOf(u), down) : around(a, x, y, side, up, down);
+  };
+  for (const [uid] of casts) on(uid, 0, 0, 54, 70, 52);
+  for (const e of castEnds) on(e.uid, e.x, e.y, 64, 74, 56);
+  for (const h of heals) {
+    on(h.uid, h.x, h.y, 40, 110, 46);
+    const src = h.fromUid ? units.get(h.fromUid) : undefined;
+    if (src) a = around(a, src.pos.x, src.pos.y, 60, 90, 40);
+  }
+  for (const t of ticks) on(t.uid, 0, 0, 40, 80, 46);
+  for (const i of impacts) a = around(a, i.x, i.y, 66, 76, 66);
+  for (const s of slams) a = around(a, s.x, s.y, 80, 70, 76);
+  for (const e of shieldEnds) if (e.broke) a = around(a, e.x, e.cy, 60, 60, 80);
+  for (const p of snap.projectiles) a = around(a, p.pos.x, p.pos.y, 44, 90, 40);
+  return a;
+}
+/** Is anything drawn on this unit itself (its shield, the stars of a stun)? */
+export function wearsSpell(u: Unit, now: number): boolean {
+  return shields.has(u.uid) || shieldEnds.some((e) => e.uid === u.uid) || stunAlpha(u, now) > 0;
 }
 
 // --- observe ------------------------------------------------------------------

@@ -1,12 +1,15 @@
 // ============================================================================
 // The Blacksmith — smith services as pure meta folds over the inventory
-// algebra. STATELESS by design: everything here reads/writes only existing
-// save fields (gold / soulShards / items / loadouts), so there is no
-// BlacksmithState, no save-version bump, and nothing for migrateSave to do.
-// Services: SALVAGE (melt one free copy into gold), COMMISSION (buy a chosen
-// base line at rare 1★, no RNG), and FORGE ALL (chain every GOLD-only merge
-// to fixpoint — shard fees are never auto-spent; legendary-tier merges stay
+// algebra. The only save field of its own is `starmetal` (v21); everything else
+// reads/writes gold / soulShards / items / loadouts.
+// Services: FORGE (two copies and a fee make one better piece, or fail),
+// SALVAGE (melt one free copy into gold), COMMISSION (buy a chosen base line at
+// rare 1★, never fails), and FORGE ALL (chain every GOLD-only merge to
+// fixpoint — shard fees are never auto-spent; legendary-tier merges stay
 // a deliberate manual act). Acquisition numbers live in meta/economy.ts.
+//
+// Luck is rolled BEFORE the fold (rollForge, on the screen's own RNG) and
+// handed in as an outcome, so the folds themselves stay pure and repeatable.
 // meta/ never imports state/, engine/, or React (the shop.ts discipline);
 // folds take a structural slice and are StrictMode-safe (no-op → same ref).
 // ============================================================================
@@ -24,11 +27,84 @@ import {
   availableCount,
   canCombine,
   combineFold,
+  holdersOf,
   mergeCost,
+  mergeCostFor,
   unitsLosingFuel,
   type InventorySlice,
 } from "./inventory";
-import { COMMISSION_PRICE, SALVAGE_GOLD } from "./economy";
+import { COMMISSION_PRICE, FORGE_BREAK_CHANCE, FORGE_FAIL_CHANCE, SALVAGE_GOLD, STARMETAL_PRICE } from "./economy";
+
+// ---------------------------------------------------------------------------
+// Forge — two copies and a fee, and a chance it goes wrong.
+// ---------------------------------------------------------------------------
+
+/** made: one better piece. failed: the fee is gone, both copies come back.
+ *  broke: the fee is gone and so is one of the copies. */
+export type ForgeOutcome = "made" | "failed" | "broke";
+
+/** Whether `key` can break in a failed forge. Epic 3★ has hardened. */
+export function canBreak(key: ItemKey): boolean {
+  const p = parseItemKey(key);
+  return !!p && (p.quality === "rare" || (p.quality === "epic" && p.star < 3));
+}
+
+/** Whether Starmetal is any use on this stack: only work that makes a
+ *  legendary piece. */
+export function takesStarmetal(key: ItemKey): boolean {
+  const next = nextItemKey(key);
+  return next != null && parseItemKey(next)!.quality === "legendary";
+}
+
+/** The chance (0..1) that forging two `key` copies fails for THIS player.
+ *  Nothing at stake for the pair the smith gave away, or under Starmetal. */
+export function forgeRisk(slice: InventorySlice, key: ItemKey, starmetal = false): number {
+  const next = nextItemKey(key);
+  if (next == null || slice.guides?.forgeGift === key) return 0;
+  if (starmetal && takesStarmetal(key)) return 0;
+  return FORGE_FAIL_CHANCE[parseItemKey(next)!.quality];
+}
+
+/** Rolls one forge. Always takes two numbers off `next`, so what a later roll
+ *  sees never depends on how an earlier one went. */
+export function rollForge(slice: InventorySlice, key: ItemKey, next: () => number, starmetal = false): ForgeOutcome {
+  const fails = next() < forgeRisk(slice, key, starmetal);
+  const breaks = next() < FORGE_BREAK_CHANCE;
+  return !fails ? "made" : breaks && canBreak(key) ? "broke" : "failed";
+}
+
+/** Takes ONE copy of `key` away. A free copy goes first; if every copy is worn,
+ *  the last wearer (sorted) loses theirs, so references never outnumber copies. */
+function loseCopy(slice: InventorySlice, key: ItemKey): Pick<InventorySlice, "items" | "loadouts"> {
+  const items = { ...slice.items, [key]: slice.items[key] - 1 };
+  if (items[key] <= 0) delete items[key];
+  if (availableCount(slice.items, slice.loadouts, key) > 0) return { items, loadouts: slice.loadouts };
+  const wearer = holdersOf(slice.loadouts, key).pop();
+  if (!wearer) return { items, loadouts: slice.loadouts };
+  const worn = { ...slice.loadouts[wearer] };
+  delete worn[parseItemKey(key)!.line.slot];
+  return { items, loadouts: { ...slice.loadouts, [wearer]: worn } };
+}
+
+/** The forge fold, for an outcome already rolled. Pays the fee whatever
+ *  happens, and uses up the Starmetal if some was thrown in (which only a
+ *  "made" can come of). Returns the slice unchanged when it can't go ahead. */
+export function forgeFold(slice: InventorySlice, key: ItemKey, outcome: ForgeOutcome = "made", starmetal = false): InventorySlice {
+  if (!canCombine(slice, key).ok) return slice;
+  const held = slice.starmetal ?? 0;
+  if (starmetal && (held < 1 || !takesStarmetal(key))) return slice;
+  const left = starmetal ? held - 1 : held;
+  if (starmetal || outcome === "made") return { ...combineFold(slice, key), starmetal: left };
+  const cost = mergeCostFor(slice, key)!;
+  const kept = outcome === "broke" && canBreak(key) ? loseCopy(slice, key) : { items: slice.items, loadouts: slice.loadouts };
+  return { ...kept, gold: slice.gold - cost.gold, soulShards: slice.soulShards - cost.shards, starmetal: left };
+}
+
+/** Buys one lump of Starmetal from the smith. */
+export function buyStarmetalFold<S extends InventorySlice>(save: S): S {
+  if (save.soulShards < STARMETAL_PRICE) return save;
+  return { ...save, soulShards: save.soulShards - STARMETAL_PRICE, starmetal: (save.starmetal ?? 0) + 1 };
+}
 
 // ---------------------------------------------------------------------------
 // Salvage — melt ONE free (unequipped) copy into gold.
@@ -224,10 +300,37 @@ export function planForgeAll(slice: InventorySlice): ForgeAllPlan {
   return walkForgeAll(slice).plan;
 }
 
+/** One merge of a Forge All that went ahead, and how it came out. */
+export interface ForgeResult extends ForgeStep {
+  outcome: ForgeOutcome;
+}
+
+/** Rolls every step of `plan`, in order. */
+export function rollForgeAll(slice: InventorySlice, plan: ForgeAllPlan, next: () => number): ForgeOutcome[] {
+  return plan.steps.map((s) => rollForge(slice, s.from, next));
+}
+
+/** Works through the plan with those outcomes (all "made" when none are given).
+ *  A failure can leave a later step short of copies: that step is skipped, and
+ *  a failed pair is not tried again, so it never costs more than the plan said. */
+export function runForgeAll(slice: InventorySlice, outcomes: readonly ForgeOutcome[] = []): { end: InventorySlice; results: ForgeResult[] } {
+  const { plan } = walkForgeAll(slice);
+  let work: InventorySlice = { items: slice.items, loadouts: slice.loadouts, gold: slice.gold, soulShards: slice.soulShards };
+  const results: ForgeResult[] = [];
+  plan.steps.forEach((step, i) => {
+    if (!canCombine(work, step.from).ok) return;
+    const outcome = outcomes[i] ?? "made";
+    const { starmetal: _, ...next } = forgeFold(work, step.from, outcome);
+    work = next;
+    results.push({ ...step, outcome });
+  });
+  return { end: work, results };
+}
+
 /** The Forge All fold. Returns `save` unchanged when nothing is forgeable. */
-export function forgeAllFold<S extends InventorySlice>(save: S): S {
-  const { end, plan } = walkForgeAll(save);
-  if (plan.steps.length === 0) return save;
+export function forgeAllFold<S extends InventorySlice>(save: S, outcomes: readonly ForgeOutcome[] = []): S {
+  const { end, results } = runForgeAll(save, outcomes);
+  if (results.length === 0) return save;
   return {
     ...save,
     items: end.items,

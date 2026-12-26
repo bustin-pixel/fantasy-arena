@@ -32,6 +32,7 @@
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
+import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -177,6 +178,18 @@ let baseline = true;
 /** prefers-reduced-motion, read once per frame: summons simply appear. */
 let reduced = false;
 
+/** The part of the field any summon is arriving on; null when none is. (For the
+ *  pixel look, which draws them through a small canvas.) */
+export function summonArea(): Area | null {
+  let a: Area | null = null;
+  for (const s of arrivals.values()) {
+    a = around(a, s.x, s.y, 110, 120, 70);
+    if (s.src) a = around(a, s.src.x, s.src.y, 70, 110, 50);
+  }
+  return a;
+}
+export const isArriving = (uid: string): boolean => arrivals.has(uid);
+
 export function resetSummons(): void {
   arrivals.clear();
   seen.clear();
@@ -230,7 +243,7 @@ export function entranceOf(u: Unit, phase: MatchPhase): Entrance | null {
 // --- observe -------------------------------------------------------------------
 
 /** Advance the memo to this snapshot. Call once per frame, before drawing. */
-export function observeSummons(snap: BattleSnapshot, now: number): void {
+export function observeSummons(snap: BattleSnapshot, now: number, entrances = false): void {
   // A new match (the tick ran backwards) or a long gap (another screen, a
   // backgrounded tab) restarts the memo, so nothing replays on return.
   if (snap.tick < lastTick || now - lastWall > 1) resetSummons();
@@ -243,6 +256,8 @@ export function observeSummons(snap: BattleSnapshot, now: number): void {
     if (seen.has(u.uid)) continue;
     seen.add(u.uid);
     if (baseline || reduced || u.state === "dead") continue;
+    // Already seen climbing out or walking in (engine/EntranceFx).
+    if (entrances && u.entered) continue;
     const kind = entranceOf(u, snap.phase);
     if (!kind) continue;
     const from = u.spawnedBy ? byUid.get(u.spawnedBy) : undefined;

@@ -7,7 +7,7 @@ import { equipDelta } from "@/meta/armoury";
 import { ItemIcon } from "@/components/ItemIcon";
 import { PortraitCanvas } from "./PortraitCanvas";
 
-interface Props {
+export interface EquipProps {
   itemKey: ItemKey;
   items: Record<string, number>;
   loadouts: ItemLoadouts;
@@ -37,7 +37,7 @@ export function EquipMode({
   flash,
   onGive,
   onDone,
-}: Props) {
+}: EquipProps) {
   const p = parseItemKey(itemKey);
   if (!p) return null;
   const slot = p.line.slot;

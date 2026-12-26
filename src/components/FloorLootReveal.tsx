@@ -19,6 +19,8 @@ interface Props {
   /** Render-buffer size, to invert the renderer's centering transform. */
   bufW: number;
   bufH: number;
+  /** One of a treasure room's three (the pixel look makes room for them). */
+  shared?: boolean;
   onDismiss: () => void;
 }
 

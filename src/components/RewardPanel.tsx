@@ -7,9 +7,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { BattleRewards } from "@/meta/rewards";
-import type { BestiaryRewardResult } from "@/meta/bestiaryRewards";
+import { bestiaryLines } from "@/meta/resultWords";
 import { type ChestTier } from "@/meta/economy";
-import { DUNGEONS, milestoneUnlocksFor } from "@/data/dungeons";
 import { TIER_LABEL, type TierId } from "@/data/tiers";
 import {
   LEVEL_CAP,
@@ -31,8 +30,7 @@ import { renderPortrait } from "@/engine/Renderer";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { GameIcon } from "@/components/icons/GameIcon";
 import { useCountUp } from "@/hooks/useCountUp";
-import { playStinger } from "@/audio/music";
-import { playSfx } from "@/audio/sfx";
+import { giftsOf, useRewardStings, useXpReveal, type ChestPhase } from "@/hooks/useRewardReveal";
 
 /** One deck unit's XP movement this battle (both values pre-clamped by the
  *  same addXp the grant used, so the animation ends exactly on the saved value). */
@@ -72,45 +70,12 @@ export const CHEST_LABEL: Record<ChestTier, string> = {
   legendary: "Legendary Reliquary",
 };
 
-/** closed → (tap) → opening (sprite animates) → open (contents revealed). */
-type ChestPhase = "closed" | "opening" | "open";
-
 export function RewardPanel({ rewards, mode, dungeonId = "depths", tier = "normal", xpGains, commanderGain, hideChest }: Props) {
   const [chestPhase, setChestPhase] = useState<ChestPhase>("closed");
   const shownGold = useCountUp(rewards.gold, true);
 
-  // Clearing a dungeon (first boss kill → firstClear) hands over ALL of its
-  // gifts at once. Floor numbers are hidden in the RNG descent and the boss
-  // sits at a random depth, so the callout lists the dungeon's whole gift set
-  // rather than keying off the (now meaningless) floor number.
-  const milestoneIds =
-    mode === "depths" && rewards.firstClear && tier === "normal"
-      ? Object.values(milestoneUnlocksFor(dungeonId))
-      : [];
-
-  // Milestone/quest stings, staggered off the victory stinger (and each other)
-  // so the panel's arrival isn't a pile-up.
-  useEffect(() => {
-    const timers: number[] = [];
-    if (milestoneIds.length) timers.push(window.setTimeout(() => playSfx("unlockFanfare"), 400));
-    if (rewards.questUnlocks?.length) timers.push(window.setTimeout(() => playSfx("questSting"), milestoneIds.length ? 1100 : 400));
-    return () => timers.forEach(clearTimeout);
-    // Mount-only ceremony: rewards are frozen for this panel's lifetime.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Chest reveal: a unit or item inside is fanfare-worthy (delayed past the
-  // chestOpen jingle + tier flourish).
-  useEffect(() => {
-    if (chestPhase !== "open") return;
-    const worthy = rewards.chest?.contents.some(
-      (e) => e.kind === "unit" || e.kind === "item"
-    );
-    if (!worthy) return;
-    const t = window.setTimeout(() => playSfx("unlockFanfare"), 450);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chestPhase]);
+  const milestoneIds = giftsOf(rewards, mode, dungeonId, tier);
+  useRewardStings(rewards, milestoneIds.length, chestPhase);
 
   return (
     <div className="reward-panel">
@@ -140,6 +105,16 @@ export function RewardPanel({ rewards, mode, dungeonId = "depths", tier = "norma
         </div>
       )}
 
+      {(rewards.starmetal ?? 0) > 0 && (
+        <div className="reward-gold reward-starmetal">
+          <span aria-hidden>
+            <GameIcon name="starmetal" />
+          </span>
+          +{rewards.starmetal} Starmetal
+          <small>A Legendary forge that can’t fail</small>
+        </div>
+      )}
+
       {rewards.xp > 0 && xpGains && xpGains.length > 0 && (
         <XpCeremony xp={rewards.xp} gains={xpGains} />
       )}
@@ -164,7 +139,24 @@ export function RewardPanel({ rewards, mode, dungeonId = "depths", tier = "norma
         </div>
       )}
 
-      {rewards.bestiary && <BestiaryRewards bestiary={rewards.bestiary} />}
+      {/* The Compendium's one-time payouts. Each line's gold and shards are
+          already inside the headline totals: these only say WHERE they came
+          from. */}
+      {rewards.bestiary && (
+        <div className="reward-bestiary">
+          {bestiaryLines(rewards.bestiary).map((l) => (
+            <div className={`reward-milestone reward-${l.kind === "boss" ? "discovery boss" : l.kind}`} key={l.key}>
+              {l.lead}: <strong>{l.name}</strong> +{l.gold}g
+              {l.shards > 0 && (
+                <>
+                  {" · +"}
+                  {l.shards} <GameIcon name="shard" />
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* The loot REPLACES the chest once the lid lands — the floor's motion
           (rise + glow, nothing boxed) without floating over the XP list above,
@@ -193,57 +185,6 @@ export function RewardPanel({ rewards, mode, dungeonId = "depths", tier = "norma
       {rewards.chest && !hideChest && chestPhase === "open" && (
         <ChestLoot contents={rewards.chest.contents} iconSize={48} />
       )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Bestiary rewards — the one-time Compendium payouts (new entries, slayer
-// milestones, completed books). Pure presentation: the grant already banked
-// every coin below, and each line's gold/shards are already inside the panel's
-// headline totals — these lines only say WHERE the bonus came from.
-// ---------------------------------------------------------------------------
-
-const SLAYER_LEVEL_ROMAN = ["", "I", "II", "III", "IV", "V"];
-
-function BestiaryRewards({ bestiary }: { bestiary: BestiaryRewardResult }) {
-  return (
-    <div className="reward-bestiary">
-      {bestiary.discoveries.map((d) => (
-        <div
-          className={`reward-milestone reward-discovery${d.boss ? " boss" : ""}`}
-          key={`${d.id}:${d.kind}`}
-        >
-          {d.kind === "defeat" ? "Page complete" : "New sighting"}:{" "}
-          <strong>{getUnitDef(d.id).name}</strong> +{d.gold}g
-          {d.shards > 0 && (
-            <>
-              {" · +"}
-              {d.shards} <GameIcon name="shard" />
-            </>
-          )}
-        </div>
-      ))}
-
-      {bestiary.milestones.map((m) => (
-        <div className="reward-milestone reward-slayer" key={`${m.id}:${m.level}`}>
-          Slayer {SLAYER_LEVEL_ROMAN[m.level] ?? m.level}:{" "}
-          <strong>{getUnitDef(m.id).name}</strong> +{m.gold}g
-          {m.shards > 0 && (
-            <>
-              {" · +"}
-              {m.shards} <GameIcon name="shard" />
-            </>
-          )}
-        </div>
-      ))}
-
-      {bestiary.completedBooks.map((b) => (
-        <div className="reward-milestone reward-book" key={b.dungeonId}>
-          Bestiary complete: <strong>{DUNGEONS[b.dungeonId]?.name ?? b.dungeonId}</strong>{" "}
-          +{b.gold}g · +{b.shards} <GameIcon name="shard" />
-        </div>
-      ))}
     </div>
   );
 }
@@ -318,38 +259,6 @@ function XpRow({ gain, shownXp }: { gain: XpGain; shownXp: number }) {
   );
 }
 
-/** Shared reveal timeline: after a short beat, ease every row's shown XP from
- *  before → after over ~1.1s. Fires the level-up chime when one or more rows
- *  cross a threshold in a frame (one chime per frame batch, not per unit). */
-function useXpReveal(gains: XpGain[]): number[] {
-  const [shown, setShown] = useState<number[]>(() => gains.map((g) => g.before));
-  const rafRef = useRef(0);
-  const levelsRef = useRef<number[]>(gains.map((g) => levelFromXp(g.before)));
-  useEffect(() => {
-    const DELAY = 500;
-    const DURATION = 1100;
-    const start = performance.now() + DELAY;
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / DURATION));
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = gains.map((g) =>
-        Math.round(g.before + (g.after - g.before) * eased)
-      );
-      const newLevels = next.map(levelFromXp);
-      if (newLevels.some((lv, i) => lv > levelsRef.current[i])) {
-        playStinger("levelup");
-      }
-      levelsRef.current = newLevels;
-      setShown(next);
-      if (t < 1) rafRef.current = requestAnimationFrame(step);
-    };
-    rafRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  return shown;
-}
-
 // ---------------------------------------------------------------------------
 // Commander XP — one account-wide bar under the unit rows. Same reveal shape
 // as useXpReveal but on the COMMANDER curve (its own cap and thresholds), so
@@ -357,31 +266,9 @@ function useXpReveal(gains: XpGain[]): number[] {
 // a talent point — the tag says so, pointing the player at the tree.
 // ---------------------------------------------------------------------------
 function CommanderXpRow({ gain }: { gain: { before: number; after: number } }) {
-  const [shown, setShown] = useState(gain.before);
-  const rafRef = useRef(0);
-  const levelRef = useRef(commanderLevelFromXp(gain.before));
-  const [leveled, setLeveled] = useState(false);
-  useEffect(() => {
-    const DELAY = 700; // land after the unit bars start moving
-    const DURATION = 1100;
-    const start = performance.now() + DELAY;
-    const step = (now: number) => {
-      const t = Math.min(1, Math.max(0, (now - start) / DURATION));
-      const eased = 1 - Math.pow(1 - t, 3);
-      const next = Math.round(gain.before + (gain.after - gain.before) * eased);
-      const lv = commanderLevelFromXp(next);
-      if (lv > levelRef.current) {
-        playStinger("levelup");
-        setLeveled(true);
-      }
-      levelRef.current = lv;
-      setShown(next);
-      if (t < 1) rafRef.current = requestAnimationFrame(step);
-    };
-    rafRef.current = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // After the unit bars have started moving.
+  const [shown] = useXpReveal([gain], 700, commanderLevelFromXp);
+  const leveled = commanderLevelFromXp(shown) > commanderLevelFromXp(gain.before);
 
   const level = commanderLevelFromXp(shown);
   const need = commanderXpForNext(shown);

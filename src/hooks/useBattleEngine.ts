@@ -31,6 +31,9 @@ import type { ChestTier } from "@/meta/economy";
 import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
 import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
+import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
+import { ArenaStage } from "@/engine/ArenaStage";
+import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
 import { getDungeon } from "@/data/dungeons";
 import { ENDLESS_REROLLS_START } from "@/data/endless";
 import type { TierId } from "@/data/tiers";
@@ -55,6 +58,13 @@ const LOW_PAINT_MS = 1000 / 30 - 4;
  *  Depths is the PvE descent; Endless is the survival wave loop with between-wave
  *  boon picks — both field the whole warband and run a wave director. */
 export type BattleMode = "solo" | "pvp" | "depths" | "endless";
+
+/** The arena's way for each path the band can take. */
+const GATE_OF: Record<OutroDir, GateDir> = { up: "n", left: "w", right: "e" };
+
+/** Where the path signs stand: their upper left corners as fractions of the
+ *  field box, and the width of one of the picture's pixels there. */
+export type SignSpots = Record<OutroDir, { x: number; y: number }> & { px: number };
 
 export interface HandCard {
   index: number;
@@ -179,6 +189,11 @@ export interface UseBattleEngine {
   startOutroCamp: (onDone: () => void) => void;
   /** Post-victory outro: file the band off-screen in the chosen direction. */
   outroWalkOff: (dir: OutroDir, onDone: () => void) => void;
+  /** Where to put the path signs; null while there is no pixel arena to put
+   *  them in. */
+  signSpots: () => SignSpots | null;
+  /** Post-victory: fetch the next floor's room so it is there at once. */
+  preloadNextRoom: (nextIsBoss: boolean) => void;
   /** Descent march-in: scrap the auto-line-up and drop back to manual placement
    *  (clears the fielded warband, returns the hand, re-arms the placement timer). */
   regroup: () => void;
@@ -235,7 +250,10 @@ export function useBattleEngine(
   commanderMods?: CommanderMods | null,
   /** The commander's equipped battle spell (save.equippedSpell), frozen at
    *  mount. Null/absent = no spell, no HUD button. */
-  commanderSpell?: CommanderSpellId | null
+  commanderSpell?: CommanderSpellId | null,
+  /** Which way round this descent goes through the dungeon's rooms (any whole
+   *  number; presentation only). */
+  roomTurn = 0
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
@@ -249,6 +267,10 @@ export function useBattleEngine(
   // from the seed, so replays match); Depths is always the torchlit dungeon;
   // PVP keeps the classic field.
   const themeRef = useRef<ArenaThemeId>("grassField");
+  // The pixel arena of this match, and the monsters' entrances into it. Null in
+  // a theme that has none; drawn only while pixel sprites are on.
+  const stageRef = useRef<ArenaStage | null>(null);
+  const entrancesRef = useRef<EntranceFx | null>(null);
   // Turns snapshot diffs into unit sound effects (presentation-only).
   const sfxRef = useRef<SfxObserver>(new SfxObserver());
   // Post-victory walk cinematic. Steps in the rAF loop; the sim tick is a
@@ -351,6 +373,16 @@ export function useBattleEngine(
       : mode === "depths" ? getDungeon(dungeonId).theme
       : mode === "endless" ? "dungeon"
       : "grassField";
+    // The dungeon's rooms have ways in and out; Endless stays in the Depths'
+    // first one. Solo battles are fought in the same places without any.
+    const theme = themeRef.current;
+    const room =
+      mode === "depths" ? dungeonRoom(theme, floor, !!isBoss, roomTurn)
+      : mode === "endless" ? dungeonRoom(theme, 1, false, 0)
+      : soloRoom(theme);
+    stageRef.current = room ? new ArenaStage(room) : null;
+    entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
+    if (mode === "depths" || mode === "endless") preloadEntrances();
     sfxRef.current = new SfxObserver();
     outroRef.current = null;
     introRef.current = null;
@@ -447,10 +479,22 @@ export function useBattleEngine(
       if (paint) lastPaint = now;
       if (canvas && paint) {
         const ctx = canvas.getContext("2d");
+        const leaving = outroRef.current?.leaving() ?? null;
+        if (outroRef.current?.goingDark()) stageRef.current?.goDark(now / 1000);
         if (ctx)
           renderBattle(ctx, frameSnap, themeRef.current, {
+            stage: stageRef.current,
+            entrances: entrancesRef.current,
+            // Held ticks (a brace, a boon pick) leave the entrances standing still.
+            tickFrac:
+              c.isBraceHeld() || c.endlessStatus()?.intermission
+                ? 0
+                : Math.min(1, accRef.current / TICK_MS),
+            leaving: leaving ? GATE_OF[leaving] : null,
+            placing: c.canDeploy("player") && !!c.nextCard("player"),
             campfire: outroRef.current?.campfire() ?? null,
             chests: outroRef.current?.chests() ?? null,
+            facings: (outroRef.current ?? introRef.current)?.facings() ?? null,
           });
       }
       sfxRef.current.observe(frameSnap);
@@ -671,8 +715,29 @@ export function useBattleEngine(
       onDone();
       return;
     }
-    o.walkOff(dir, onDone);
+    const st = stageRef.current;
+    const ways = getSettings().pixelArt && !!st && st.hasWays();
+    o.walkOff(dir, onDone, ways ? (lane) => st.way(GATE_OF[dir], lane) : undefined);
   }, []);
+
+  const signSpots = useCallback((): SignSpots | null => {
+    const st = stageRef.current;
+    const cv = canvasRef.current;
+    if (!getSettings().pixelArt || !st || !cv || !st.hasWays()) return null;
+    const at = st.signSpots();
+    const f = (p: { x: number; y: number }) => ({ x: p.x / cv.width, y: p.y / cv.height });
+    return { up: f(at.n), left: f(at.w), right: f(at.e), px: st.pixel / cv.width };
+  }, []);
+
+  /** Fetch the next floor's room while the band rests, so it is there at once. */
+  const preloadNextRoom = useCallback(
+    (nextIsBoss: boolean) => {
+      const cv = canvasRef.current;
+      const room = mode === "depths" ? dungeonRoom(themeRef.current, floor + 1, nextIsBoss, roomTurn) : null;
+      if (cv && room && getSettings().pixelArt) ArenaStage.preload(room, cv.width, cv.height);
+    },
+    [mode, floor, roomTurn]
+  );
 
   const regroup = useCallback(() => {
     const c = controllerRef.current;
@@ -733,6 +798,8 @@ export function useBattleEngine(
     outroChestPoints,
     startOutroCamp,
     outroWalkOff,
+    signSpots,
+    preloadNextRoom,
     regroup,
     playerFormation,
     castCommanderSpell,

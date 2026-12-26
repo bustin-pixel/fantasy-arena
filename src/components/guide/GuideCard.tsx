@@ -1,46 +1,28 @@
 // ============================================================================
-// The guide card and the small pieces drawn around it (the Spotlight look):
-// a dark wood card with Grubbins in a medal, and the bouncing gold arrow used
-// on reward chests. Shared by GuideLayer (menus) and DelveGuide (dungeon).
+// The guide card and the arrow over a reward chest, in whichever look is on:
+// the Black Keep's (KeepCard.tsx), or the dark wood card that goes with the
+// hand-drawn screens. Either way the one speaking is whoever keeps the place
+// (GuideDef.speaker). Shared by GuideLayer (menus) and DelveGuide (dungeon).
 // Pure presentation: where things sit is decided by the callers (layout.ts).
 // ============================================================================
 
 import type { ReactNode, Ref } from "react";
+import { usePixelArt } from "@/hooks/usePixelArt";
+import type { Speaker } from "@/meta/guides";
+import { SPEAKER_NAME } from "./cardPlan";
+import { KeepArrow, KeepCard } from "./KeepCard";
 
 /** `<b>…</b>` in the wording becomes a gold name; nothing else is parsed, so
  *  card text can never inject markup. */
-export function rich(text: string): ReactNode[] {
+function rich(text: string): ReactNode[] {
   return text.split(/<b>(.*?)<\/b>/g).map((part, i) =>
     i % 2 === 1 ? <b key={i}>{part}</b> : part
   );
 }
 
-/** Grubbins, small enough for the medal. */
-export function GrubbinsFace({ size = 30 }: { size?: number }) {
-  return (
-    <svg viewBox="-20 -24 40 40" width={size} height={size} aria-hidden>
-      <path d="M-12,-2 L-19,-11 L-9,2 Z M12,-2 L19,-11 L9,2 Z" fill="#6f9a3a" />
-      <ellipse cx="0" cy="2" rx="12" ry="11" fill="#7dab44" />
-      <rect x="-8" y="-21" width="16" height="12" rx="2" fill="#2a1830" />
-      <rect x="-12" y="-10" width="24" height="3.5" rx="1.7" fill="#2a1830" />
-      <rect x="-8" y="-14" width="16" height="3" fill="#f5b301" />
-      <ellipse cx="-4.5" cy="0" rx="2.8" ry="3.2" fill="#ffe27a" />
-      <ellipse cx="4.5" cy="0" rx="2.8" ry="3.2" fill="#ffe27a" />
-      <circle cx="-4" cy=".5" r="1.2" fill="#1a140d" />
-      <circle cx="5" cy=".5" r="1.2" fill="#1a140d" />
-      <path
-        d="M-5,8 Q0,11.5 5,8"
-        stroke="#2d3f18"
-        strokeWidth="1.4"
-        fill="none"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
 /** The big bouncing arrow that points down at a reward chest. */
 export function GuideArrow({ arrowRef }: { arrowRef?: Ref<HTMLDivElement> }) {
+  if (usePixelArt()) return <KeepArrow arrowRef={arrowRef} />;
   return (
     <div className="guide-arrow" ref={arrowRef} aria-hidden>
       <svg viewBox="0 0 28 30" width="42" height="45">
@@ -56,11 +38,13 @@ export function GuideArrow({ arrowRef }: { arrowRef?: Ref<HTMLDivElement> }) {
   );
 }
 
-interface CardProps {
+export interface CardProps {
   cardRef?: Ref<HTMLDivElement>;
+  speaker: Speaker;
   text: string;
-  /** Lines under the text (the dungeon's path signs). */
-  children?: ReactNode;
+  /** The dungeon's path signs, listed under the text. Keep the array itself
+   *  the same between renders: the layout is worked out from it. */
+  signs?: readonly { src: string; text: string }[];
   /** Step dots: how many, and which one is lit. Omitted for a single card. */
   steps?: number;
   index?: number;
@@ -73,10 +57,15 @@ interface CardProps {
   passive?: boolean;
 }
 
-export function GuideCard({
+export function GuideCard(p: CardProps) {
+  return usePixelArt() ? <KeepCard {...p} /> : <WoodCard {...p} />;
+}
+
+function WoodCard({
   cardRef,
+  speaker,
   text,
-  children,
+  signs,
   steps = 1,
   index = 0,
   action,
@@ -94,12 +83,21 @@ export function GuideCard({
       onClick={onTap}
     >
       <div className="guide-card-top">
-        <div className="guide-medal">
-          <GrubbinsFace />
-        </div>
+        <div className={`guide-medal ${speaker}`} role="img" aria-label={SPEAKER_NAME[speaker]} />
         <div className="guide-text">
           {rich(text)}
-          {children}
+          {signs && signs.length > 0 && (
+            <div className="guide-omens">
+              {signs.map((sign) => (
+                <div className="guide-omen" key={sign.src}>
+                  <span className="guide-omen-glyph" aria-hidden>
+                    <img src={sign.src} alt="" draggable={false} />
+                  </span>
+                  <span>{rich(sign.text)}</span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
       {(dots || action) && (
