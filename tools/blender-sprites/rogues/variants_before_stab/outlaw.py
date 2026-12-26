@@ -135,7 +135,7 @@ def attack_outlaw(fx, P, C):
 
 VARIANT = dict(
     unit="outlaw",
-    top_row=20,                # the current outlaw's hood point in se
+    top_row=24,                # (since the family was resized 2026-12-24; the strips in the game were made at it)  # the current outlaw's hood point in se
     outline="291500",          # the current outlaw's own warm outline
     line="0d0b12",
     ramps=dict(
@@ -169,10 +169,14 @@ VARIANT = dict(
     coat=None,
     # the carry: seen from the front the hands hang wide of the coat, so its facings show; and the skirt is a coat's,
     # not a cloak's: it is not thrown back off the arms in the side and back views
-    carry={0: dict(R=((-0.186, -0.150, 0.462), (-0.20, -0.22, -0.95)), L=((0.192, -0.140, 0.450), (0.24, -0.18, -0.95))),
-           45: dict(R=((-0.196, -0.140, 0.464), (-0.22, -0.22, -0.95))),
-           315: dict(L=((0.196, -0.140, 0.464), (0.22, -0.22, -0.95))),
-           90: dict(c_open=8.0), 135: dict(c_open=8.0), 180: dict(c_open=0.0), 225: dict(c_open=8.0), 270: dict(c_open=8.0)},
+    carry={0: dict(R=((-0.186, -0.150, 0.462), (-0.66, -0.54, -0.53)), L=((0.192, -0.140, 0.450), (0.66, -0.54, -0.53))),
+           45: dict(R=((-0.196, -0.140, 0.464), (-0.58, -0.34, -0.74)), L=((0.150, -0.176, 0.456), (0.48, -0.86, -0.16))),
+           90: dict(R=((-0.150, -0.150, 0.462), (-0.66, -0.17, -0.74)), L=((0.130, -0.185, 0.480), (0.03, -0.97, 0.26)), c_open=8.0),
+           135: dict(R=((-0.290, -0.110, 0.440), (-0.66, -0.75, 0.01)), L=((0.250, -0.130, 0.450), (-0.51, 0.03, -0.86)), c_open=8.0),
+           180: dict(R=((-0.272, -0.080, 0.425), (-0.98, 0.01, -0.21)), L=((0.272, -0.080, 0.425), (0.98, 0.01, -0.21)), c_open=0.0),
+           225: dict(R=((-0.250, -0.130, 0.450), (0.51, 0.03, -0.86)), L=((0.290, -0.110, 0.440), (0.66, -0.75, 0.01)), c_open=8.0),
+           270: dict(R=((-0.130, -0.185, 0.480), (-0.03, -0.97, 0.26)), L=((0.150, -0.150, 0.462), (0.66, -0.17, -0.74)), c_open=8.0),
+           315: dict(R=((-0.150, -0.176, 0.456), (-0.48, -0.86, -0.16)), L=((0.196, -0.140, 0.464), (0.58, -0.34, -0.74)))},
     belt=dict(buckle=0.036, pouch=False),                    # (a pouch would only push through the coat)
     dagger=dict(len=0.225, w=0.022, curve=0.0, guard=0.130, pommel=0.024),      # a matched pair: long, straight, a broad gilded cross-guard
     regions=[("panel", "panel", 1.0, 0.05, 0.70, False), ("vest", "vest", 1.0, 0.05, 0.78, False)],

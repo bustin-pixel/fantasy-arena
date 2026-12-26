@@ -24,6 +24,7 @@ browser on 9445 with its own `--user-data-dir`.
 | `tray.cjs` | the reserves at any windows while placing, then a fight at the first: `TAG`, `SIZES="393x682x3;820x1180x1"`, `DECK`, `PLACE=0` |
 | `desk.cjs` | the Compendium's desk at five sizes, while the Archivist talks and after; `STILL=1` with `AGAINST=<tag>` counts the pixels that changed since that run |
 | `forge.cjs` | the Forge at rest and scrolled at six sizes, with what moved; `WORK=1` also films an order given while scrolled |
+| `sheep.cjs` | a Mage turning `WHO` into a sheep, back again, and one that dies as a sheep; `DX`/`DY` where the Mage stands, `FILM=240` for a clip |
 | `edges.cjs` | a battle's first moment at `SIZES="440x763x3"` (the user's phone): are the side walls on the screen? `DUN` |
 | `leave.cjs` | the band leaving by a side way, one row a room: `ROOMS="depths:depths2;bonefields:bonefields4"`, `LEAVE`, `W`, `H`, `TIMES` |
 | `shop.cjs` | Grubbins' shop at rest and scrolled at seven sizes, with what moved; `AGAINST=<tag>` counts the pixels that changed at rest since that run |

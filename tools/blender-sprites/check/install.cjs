@@ -1,15 +1,19 @@
 // Put a finished creature into the game's sprites.
-//   node tools/blender-sprites/check/install.cjs <unit id> <folder with its 48 files> [--dry] [--walk-attack]
+//   node tools/blender-sprites/check/install.cjs <unit id> <folder with its 48 files> [--dry] [--walk-attack] [--stands]
 // Copies <id>_<dir>[_idle|_walk|_attack|_death].png and <id>_corpse_<dir>.png to public/sprites/pixel/blender, any
 // enter/*.png strips to public/arenas/fx, and writes the unit's row in manifest.json (cell and anchor are read off
-// the pictures; a 160 cell is a boss, painted at battlefield size). Other units' rows are left exactly as they were.
+// the pictures; a cell of 160 or more is a boss, painted at battlefield size). Other units' rows are left exactly as they were.
+// <id>_<dir>_attack_slash.png in all eight views: a second attack, taken in turn with the first (`attack_alts`).
+// --stands: it never walks or strikes (the sheep), so only its idle and its death are taken.
 const fs = require("fs"), path = require("path");
 const args = process.argv.slice(2), dry = args.includes("--dry"), walks = args.includes("--walk-attack");
 const [id, dir] = args.filter((a) => !a.startsWith("--"));
 const root = path.join(__dirname, "../../..");
 const out = path.join(root, "public/sprites/pixel/blender"), fx = path.join(root, "public/arenas/fx");
 const file = path.join(root, "public/sprites/pixel/manifest.json");
-const DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"], ANIMS = ["idle", "walk", "attack", "death", ...(walks ? ["walk_attack"] : [])];
+const DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"], stands = args.includes("--stands");
+const alt = !stands && DIRS.every((d) => fs.existsSync(path.join(dir, `${id}_${d}_attack_slash.png`)));
+const ANIMS = stands ? ["idle", "death"] : ["idle", "walk", "attack", ...(alt ? ["attack_slash"] : []), "death", ...(walks ? ["walk_attack"] : [])];
 const text = fs.readFileSync(file, "utf8"), man = JSON.parse(text);
 const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 const names = DIRS.flatMap((d) => [`${id}_${d}.png`, `${id}_corpse_${d}.png`, ...ANIMS.map((a) => `${id}_${d}_${a}.png`)]);
@@ -22,10 +26,14 @@ for (const n of names) {
 }
 const b = (n) => "blender/" + n;
 const row = {
-  cell, anchor: [cell / 2, cell - 8], ...(cell === 160 ? { authoredScale: 2 } : {}), version: Math.floor(Date.now() / 1000), keep: 8,
+  ...(stands ? { walk: {}, attack: {} } : {}),
+  cell, anchor: [cell / 2, cell - 8], ...(cell >= 160 ? { authoredScale: 2 } : {}), version: Math.floor(Date.now() / 1000), keep: 8,
   dirs: ["s", "se", "e", "ne", "n", "sw", "w", "nw"], mirrored: ["sw", "w", "nw"],
   still: Object.fromEntries(DIRS.map((d) => [d, b(`${id}_${d}.png`)])),
-  ...Object.fromEntries(ANIMS.map((a) => [a, Object.fromEntries(DIRS.map((d) => [d, { file: b(`${id}_${d}_${a}.png`), frames: 8, ...(a === "attack" ? { hit: 3 } : {}) }]))])),
+  ...Object.fromEntries(ANIMS.map((a) => {
+    const set = Object.fromEntries(DIRS.map((d) => [d, { file: b(`${id}_${d}_${a}.png`), frames: 8, ...(a.startsWith("attack") ? { hit: 3 } : {}) }]));
+    return a === "attack_slash" ? ["attack_alts", [set]] : [a, set];
+  })),
   ...(walks ? {} : { walk_attack: {} }),
   corpse: Object.fromEntries(DIRS.map((d) => [d, b(`${id}_corpse_${d}.png`)])),
 };
