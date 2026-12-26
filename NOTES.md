@@ -716,9 +716,17 @@ a private RNG stream, so Depths never perturbs Arena determinism.
 `assets/sprites.ts` puts one unit on the battle canvas: its shadow, and the right picture out of
 its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only the read-only
 `Renderer` calls it. Changes there never touch determinism.
-- **There is no other look to fall back on** (since 2026-12-26). A unit whose pictures are still on
-  their way is only its shadow, and a room whose picture is, only a dark floor. Whatever fails to
-  load is asked for again every 4 s (`AGAIN_MS` in `imageSprites.ts` and `arenaArt.ts`).
+- **There is no other look to fall back on** (since 2026-12-26), so nobody may depend on their whole
+  set of pictures. `getPixelFrame` draws from whatever is here: the clip if it is, else a still
+  turned the right way, else the one picture of the unit standing and facing us. ⚠ That picture of
+  EVERYBODY is fetched at the gate (`STANCE` in `boot/plan.ts`) and decoded once the hub is up
+  (`preloadEverybody`), so its file must be called `<id>_s_idle.png` (`stances.test.ts` checks).
+- **A picture that fails is tried four times in about 3 s** (`assets/loadImage.ts`: units, rooms,
+  entrances, chests, menus), then again every 4 s. Only that one: what came is kept.
+- **A battle's clock stands still until it can be seen** (`hooks/firstSight.ts`): its room, one
+  picture of everybody in it and its monsters' entrances. No longer than 8 s, never in PvP, and
+  units can be placed meanwhile. The fighters' other pictures are asked for after that, so
+  that they do not hold up the room. Try it with pictures blocked: `Network.setBlockedURLs`.
 - **A new unit or monster needs its strips in the manifest** before it can be seen at all, and
   a line in `SHADOW_BY_ID` if it is big or flies.
 - **The clips carry all of a body's motion.** `Unit.facing` is 1-bit sim state; which of the eight
@@ -1717,8 +1725,9 @@ bars, and they rise as its pictures come (`drawn.ts`, 8 s at most). ⚠ Mounted 
 drawn: without that wait a refresh showed black, then signs on black, then the hub. A
 picture the hub needs has to load through `pictures()` or `getStance` to be waited for.
 A browser that has not got them waits at the gate while `loadArt.ts` fetches them: the menus, every playable unit and
-the solo arenas (`plan.ts`). The dungeons' rooms and monsters follow once the
-player is inside (`dungeonArt.ts`): the Depths first, and any dungeon opened on the
+the solo arenas, **the whole of the Depths** (every player's first dungeon; the user's wish, 2026-12-26)
+and one picture of every monster (`plan.ts`). The other dungeons' rooms and the rest of their monsters follow once the
+player is inside (`dungeonArt.ts`), and any dungeon opened on the
 map jumps the queue (`dungeonFirst`).
 
 - **What is in the gate** is Home itself (`keep/home.py`), drawn at half size by `hub()` in

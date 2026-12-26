@@ -33,9 +33,10 @@ import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
 import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
 import { fetchFirst } from "@/assets/imageSprites";
+import { allInSight, FirstSight } from "@/hooks/firstSight";
 import { ArenaStage } from "@/engine/ArenaStage";
 import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
-import { getDungeon } from "@/data/dungeons";
+import { dungeonBestiaryIds, getDungeon } from "@/data/dungeons";
 import { ENDLESS_REROLLS_START } from "@/data/endless";
 import type { TierId } from "@/data/tiers";
 import { generateEnemyDeck } from "@/engine/AIDeck";
@@ -279,6 +280,8 @@ export function useBattleEngine(
   // Floor-ENTRY march-in cinematic (the descent auto-line-up). Kept separate
   // from outroRef so the victory outro and a next-floor walk-in never collide.
   const introRef = useRef<OutroCinematic | null>(null);
+  /** Holds the clock until the battle can be seen. */
+  const sightRef = useRef<FirstSight | null>(null);
   // Boss-BRACE cinematic (survivors pull into a row when a boss telegraphs). Its
   // own ref — it fires mid-battle, unrelated to the deployment/victory beats.
   const braceRef = useRef<OutroCinematic | null>(null);
@@ -383,8 +386,15 @@ export function useBattleEngine(
     stageRef.current = room ? new ArenaStage(room) : null;
     entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
     if (mode === "depths" || mode === "endless") preloadEntrances();
-    // Anybody may turn into one at any moment, and nobody deploys it.
-    fetchFirst(["sheep"]);
+    const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : controllerRef.current.enemyDeck;
+    const band = playerDeck.slice(0, 4);
+    // The walks and blows of whoever fights here come before anybody else's, but
+    // not before the room. (Anybody may turn into a sheep at any moment, and
+    // nobody deploys it.)
+    const moves = () => fetchFirst([...band, ...foes, "sheep"]);
+    // A match against somebody else runs on the server's clock.
+    if (mode === "pvp") moves();
+    sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
     sfxRef.current = new SfxObserver();
     outroRef.current = null;
     introRef.current = null;
@@ -434,8 +444,10 @@ export function useBattleEngine(
     const loop = (now: number) => {
       const c = controllerRef.current;
       if (!c) return;
-      const dt = Math.min(250, now - lastRef.current);
+      const real = Math.min(250, now - lastRef.current);
       lastRef.current = now;
+      // Nothing moves until there is something to see.
+      const dt = sightRef.current?.holds(real) ? 0 : real;
       accRef.current += dt * speedRef.current;
 
       // Fixed-timestep simulation.
@@ -513,7 +525,7 @@ export function useBattleEngine(
       sfxRef.current.observe(frameSnap);
 
       // Throttled UI sync (~6/s).
-      uiThrottle += dt;
+      uiThrottle += real;
       if (uiThrottle >= 160) {
         uiThrottle = 0;
         const snap = c.snapshot();

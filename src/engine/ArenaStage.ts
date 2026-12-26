@@ -168,6 +168,11 @@ export class ArenaStage {
     if (bufW > 0 && bufH > 0) arenaPicture(room, pickSize(bufW, bufH).size);
   }
 
+  /** Is there a room to be seen? (`prepare` fetches it.) */
+  get ready(): boolean {
+    return !!this.pic;
+  }
+
   /** True once there is a picture to draw; fits it to the buffer. Every frame. */
   prepare(bufW: number, bufH: number): boolean {
     const { size, k } = pickSize(bufW, bufH);

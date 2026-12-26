@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { useEffect, useReducer } from "react";
+import { loadImage } from "@/assets/loadImage";
 
 export interface Pictures<N extends string> {
   loaded: Record<N, HTMLImageElement> | null;
@@ -21,15 +22,7 @@ export function pictures<N extends string>(dir: string, names: readonly N[]): Pi
       if (pending) return pending;
       coming++;
       pending = Promise.all(
-        names.map(
-          (name) =>
-            new Promise<[string, HTMLImageElement]>((resolve, reject) => {
-              const img = new Image();
-              img.onload = () => resolve([name, img]);
-              img.onerror = () => reject(new Error(`failed to load ${dir}${name}.png`));
-              img.src = `${dir}${name}.png`;
-            })
-        )
+        names.map((name) => loadImage(`${dir}${name}.png`).then((img): [string, HTMLImageElement] => [name, img]))
       ).then(
         (all) => (set.loaded = Object.fromEntries(all) as Set),
         (e) => {

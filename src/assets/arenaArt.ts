@@ -12,6 +12,7 @@
  * goes on over a plain dark floor (engine/Renderer).
  */
 import type { ArenaThemeId } from "@/assets/arenaThemes";
+import { AGAIN_MS, insist, loadImage } from "@/assets/loadImage";
 import { OMEN_META } from "@/data/encounters";
 
 /** `tall` is a phone held upright; `w1`..`w3` are wider windows, each made for a
@@ -148,24 +149,15 @@ export function preloadPathSigns(): void {
       }
 }
 
-/** How long one that would not load is left alone. */
-const AGAIN_MS = 4000;
 const pictures = new Map<string, ArenaPicture | "loading" | "failed">();
-
-function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => resolve(img);
-    img.onerror = () => reject(new Error(`arena picture failed: ${src}`));
-    img.src = src;
-  });
-}
 
 async function load(key: string): Promise<void> {
   try {
     const [meta, img] = await Promise.all([
-      fetch(`${ROOT}${key}.json`).then((r) =>
-        r.ok ? (r.json() as Promise<ArenaMeta>) : Promise.reject(new Error("no arena"))
+      insist(() =>
+        fetch(`${ROOT}${key}.json`).then((r) =>
+          r.ok ? (r.json() as Promise<ArenaMeta>) : Promise.reject(new Error("no arena"))
+        )
       ),
       loadImage(`${ROOT}${key}.png`),
     ]);

@@ -509,6 +509,11 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   them, 968 old sprite sheets, the old styles and two libraries only the old scenes used. A full
   copy is in `docs/_archive/old-look/`. Every screen and fight was compared with the version
   before it, picture by picture.
+- **Units always show (built 2026-12-26, not merged yet):** one lost or late picture used to
+  hide a whole unit for four seconds or more. Now a unit is drawn from whatever has arrived, one
+  picture of every monster comes with the loading screen, a lost picture is tried again within a
+  second, and a battle waits (8 seconds at most) until its room and fighters can be seen.
+  The loading screen also brings all of the Depths; the other dungeons still load while you play.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real

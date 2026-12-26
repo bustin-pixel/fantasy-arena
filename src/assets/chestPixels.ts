@@ -8,6 +8,7 @@
 // ============================================================================
 
 import type { ChestTier } from "@/meta/economy";
+import { shelf } from "./loadImage";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -42,17 +43,8 @@ const LIGHT: Record<ChestTier, Light> = {
   legendary: { glow: "#fff0b4", sparks: ["#ffffff", "#fff2b0", "#ffd76e", "#a8e6ff", "#ffb3f0", "#c8ffd8"], n: 48, aura: 2 },
 };
 
-const strips = new Map<ChestTier, HTMLImageElement>();
 /** The chest's strip, or null until it is here (asking fetches it). */
-export function chestStrip(tier: ChestTier): HTMLImageElement | null {
-  let img = strips.get(tier);
-  if (!img) {
-    img = new Image();
-    img.src = `${import.meta.env.BASE_URL}sprites/chests/${tier}.png`;
-    strips.set(tier, img);
-  }
-  return img.complete && img.naturalWidth > 0 ? img : null;
-}
+export const chestStrip = shelf((tier: ChestTier) => `${import.meta.env.BASE_URL}sprites/chests/${tier}.png`);
 
 const TAU = Math.PI * 2;
 /** Everything alive about a closed or open chest repeats on this. */

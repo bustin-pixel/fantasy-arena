@@ -2,7 +2,7 @@
 // The first thing that runs. Every visit comes in by the gate, which opens on a
 // hub that is drawn. A browser that has the hub's pictures is through in a
 // moment; one that has not waits while they come in: the first time it is here,
-// and after an update that changed some. The dungeons' follow once the player is
+// and after an update that changed some. The later dungeons' follow once the player is
 // inside.
 // ============================================================================
 
@@ -52,7 +52,7 @@ async function enter(): Promise<void> {
     // a moment, and nothing is painted while it does.
     await gate.up;
     // The code comes first: it is small, and knows what it needs.
-    const { start, drawn } = await game();
+    const { start, drawn, preloadEverybody } = await game();
     let all: Promise<ArtPlan> | null = null;
     if (back) {
       // The hub is put together behind the bars.
@@ -66,6 +66,7 @@ async function enter(): Promise<void> {
       start();
       await drawn();
     }
+    preloadEverybody();
     await gate.leave();
     // Home's own pictures first.
     if (all) theRest(all).catch(shrug);

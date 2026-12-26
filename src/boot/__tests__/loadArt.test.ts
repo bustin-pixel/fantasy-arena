@@ -92,25 +92,32 @@ describe("planArt", () => {
   };
   const paths = (l: readonly ArtFile[]) => l.map((f) => f.path);
 
-  it("keeps the menus, the units and the solo arenas for the gate", () => {
+  it("keeps the menus, the units, the solo arenas and the Depths for the gate", () => {
     const { hub } = planArt(list, "tall", true);
-    expect(paths(hub).sort()).toEqual(["arenas/solo_depths_tall.json", "arenas/solo_depths_tall.png", "sprites/forge/smithy/room.png", "sprites/keep/home.png", "sprites/pixel/k.png"]);
+    expect(paths(hub).sort()).toEqual(["arenas/depths_tall.json", "arenas/depths_tall.png", "arenas/solo_depths_tall.json", "arenas/solo_depths_tall.png", "sprites/forge/smithy/room.png", "sprites/keep/home.png", "sprites/pixel/bones.png", "sprites/pixel/k.png"]);
     expect(paths(planArt(list, "w3", false).hub)).toContain("sprites/keep/home_wide.png");
   });
 
-  it("gives each dungeon its rooms and monsters, the Depths first", () => {
+  it("gives every other dungeon its rooms, and the monsters that are not here yet", () => {
     const { dungeons } = planArt(list, "tall", true);
-    expect(dungeons[0].id).toBe("depths");
-    expect(paths(dungeons[0].files)).toEqual(["arenas/depths_tall.json", "arenas/depths_tall.png", "sprites/pixel/bones.png"]);
+    // The skeletons walk the Bonefields too.
+    expect(dungeons.flatMap((d) => paths(d.files)).filter((p) => /depths|bones/.test(p))).toEqual([]);
     const wilds = paths(dungeons.find((d) => d.id === "wilds")!.files);
     expect(wilds).toHaveLength(9);
     expect(wilds).toContain("sprites/pixel/wolf.png");
   });
 
+  it("has one picture of every monster at the gate, and does not fetch it twice", () => {
+    const wolf = { folders: {}, units: { dire_wolf: { "blender/dire_wolf_s_idle.png?v=3": 1, "blender/dire_wolf_n_idle.png?v=3": 1, "blender/dire_wolf_s.png?v=3": 1 } } };
+    const { hub, dungeons } = planArt(wolf, "tall", true);
+    expect(paths(hub)).toEqual(["sprites/pixel/blender/dire_wolf_s_idle.png?v=3"]);
+    expect(paths(dungeons.find((d) => d.id === "wilds")!.files).sort()).toEqual(["sprites/pixel/blender/dire_wolf_n_idle.png?v=3", "sprites/pixel/blender/dire_wolf_s.png?v=3"]);
+  });
+
   it("never leaves a playable unit for later", () => {
     const every: ArtList = { folders: {}, units: Object.fromEntries(DECKABLE_UNIT_IDS.map((id) => [id, { [`${id}.png`]: 1 }])) };
     expect(planArt(every, "tall", true).hub).toHaveLength(DECKABLE_UNIT_IDS.length);
-    expect(Object.keys(DUNGEONS)).toEqual(planArt(every, "tall", true).dungeons.map((d) => d.id));
+    expect(Object.keys(DUNGEONS)).toEqual(["depths", ...planArt(every, "tall", true).dungeons.map((d) => d.id)]);
   });
 });
 

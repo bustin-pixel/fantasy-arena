@@ -4,6 +4,7 @@
 // Presentation only; every function here is a pure drawing of its arguments.
 // ============================================================================
 import type { Vec2 } from "@/types";
+import { shelf } from "@/assets/loadImage";
 
 export type Ctx = CanvasRenderingContext2D;
 export type Rgb = readonly [number, number, number];
@@ -32,17 +33,8 @@ export const lit = (c: Rgb, f: number): Rgb => [
   Math.min(255, c[2] * f) | 0,
 ];
 
-const images = new Map<string, HTMLImageElement>();
 /** A picture from arenas/fx, or null while it loads. */
-export function picture(name: string): HTMLImageElement | null {
-  let img = images.get(name);
-  if (!img) {
-    img = new Image();
-    img.src = `${ROOT}${name}.png`;
-    images.set(name, img);
-  }
-  return img.complete && img.naturalWidth > 0 ? img : null;
-}
+export const picture = shelf((name) => `${ROOT}${name}.png`);
 export function canvas(w: number, h: number): { cv: HTMLCanvasElement; c: Ctx } {
   const cv = document.createElement("canvas");
   cv.width = w;
