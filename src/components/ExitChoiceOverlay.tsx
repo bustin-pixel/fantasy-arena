@@ -16,7 +16,6 @@ import { playSfx } from "@/audio/sfx";
 import { WarNews } from "@/components/battle/WarHud";
 import { button, type ButtonKind } from "@/components/pixel/kit";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { getSettings } from "@/state/settings";
 import type { OutroDir } from "@/hooks/OutroCinematic";
 import type { SignSpots } from "@/hooks/useBattleEngine";
 import { pathSignSrc, type GateDir } from "@/assets/arenaArt";
@@ -25,8 +24,8 @@ import { OMEN_META, type Omen, type OmenArrow, type OmenDir } from "@/data/encou
 interface Props {
   /** What each arrow shows + leads to (a rare quarry's omen is a disguise). */
   omens: Record<OmenDir, OmenArrow>;
-  /** Where the arena wants its signs. Without one (pixel sprites off) they
-   *  stand at the field's edges. */
+  /** Where the arena wants its signs. Without a picture
+   *  of the room they stand at the field's edges. */
   spots: () => SignSpots | null;
   onChoose: (dir: OutroDir) => void;
 }
@@ -71,7 +70,7 @@ export function ExitChoiceOverlay({ omens, spots, onChoose }: Props) {
   const at = spots();
   return (
     <div className="exit-choice" role="dialog" aria-label="Choose your path">
-      {!chosen && (getSettings().pixelArt ? <WarNews at={0.86}>{REST}</WarNews> : <div className="exit-choice-banner">{REST}</div>)}
+      {!chosen && <WarNews at={0.86}>{REST}</WarNews>}
       {DIRS.map((dir) => {
         if (chosen && chosen !== dir) return null;
         const omen = omens[dir].omen;

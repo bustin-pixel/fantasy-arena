@@ -165,7 +165,7 @@ function starUp(key: string): string {
 // ---------------------------------------------------------------------------
 
 /** A Legendary the player has just tapped in the grid, while it is still a
- *  rumor (locked, with a padlock and no price). ArmouryCard sets data-rarity. */
+ *  rumor (locked, with a padlock and no price). KeepArmoury sets data-rarity. */
 const TAPPED_LEGENDARY =
   '.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)';
 

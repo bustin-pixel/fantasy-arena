@@ -1,53 +1,25 @@
 // ============================================================================
 // BlacksmithScreen — the Forge. A full-screen App view (the ShopScreen
-// pattern): animated smith set piece up top, the inventory + smith services
-// below. Two looks, one forge: with pixel sprites on (the default) it is "The
-// Smithy" (components/forge/SmithyForge); with them off, the hand-drawn screen
-// at the foot of this file. Both get the same gear, plans and services from
-// here. This ABSORBS the old BagSheet — inventory browsing, merge (now
-// "Forge"), plus the new Salvage / Commission / Forge All services.
+// pattern). What it looks like is "The Smithy" (components/forge/SmithyForge);
+// the gear, plans and services (Forge, Salvage, Commission, Forge All) come
+// from here.
 //
 // Everything is commit-first-then-theater (the Bag's grant-then-reveal rule):
-// a forge's luck is rolled here, the pure fold lands in the save immediately, then the scene plays its
-// sequence and one scheduled timeout fires the reveal cues at the scene's
-// exported beat. All mutations go through the context's folds; this component
-// only routes taps, plays sounds, and makes the smith swing.
+// a forge's luck is rolled here, the pure fold lands in the save immediately,
+// then the scene plays its sequence and one scheduled timeout fires the reveal
+// cues at the scene's beat (components/forge/smith). All mutations go through
+// the context's folds; this component only routes taps, plays sounds, and makes
+// the smith swing.
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { ItemSlot } from "@/types";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useGameState } from "@/state/GameStateContext";
-import {
-  BlacksmithScene,
-  COMMISSION_REVEAL_MS,
-  craftRevealMs,
-  SALVAGE_MS,
-  SCENE_ASPECT,
-  montageTotalMs,
-  type SmithAct,
-} from "@/components/BlacksmithScene";
+import type { SmithAct } from "@/components/forge/act";
 import { pickPieces, revealMs } from "@/components/forge/smith";
-import { forgeOdds, resultOf, runOdds } from "@/components/forge/odds";
 import { bySlot as sortRacks } from "@/components/forge/racks";
 import { SmithyForge } from "@/components/forge/SmithyForge";
-import { GoldPill, ShardPill } from "@/components/CurrencyPills";
-import { GameIcon } from "@/components/icons/GameIcon";
-import { ItemIcon } from "@/components/ItemIcon";
-import {
-  BASE_LINES_BY_SLOT,
-  describeItemKey,
-  ITEM_LINES,
-  makeItemKey,
-  nextItemKey,
-  parseItemKey,
-} from "@/data/items";
-import {
-  availableCount,
-  canCombine,
-  countReferences,
-  mergeCostFor,
-  unitsLosingFuel,
-} from "@/meta/inventory";
+import { makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
+import { canCombine } from "@/meta/inventory";
 import {
   COMMISSION_QUALITY,
   COMMISSION_STAR,
@@ -58,15 +30,10 @@ import {
   rollForgeAll,
   runForgeAll,
   salvageValue,
-  takesStarmetal,
 } from "@/meta/blacksmith";
-import { COMMISSION_PRICE, STARMETAL_PRICE } from "@/meta/economy";
-import { RARITIES } from "@/data/rarities";
-import { getUnitDef } from "@/data/units";
+import { STARMETAL_PRICE } from "@/meta/economy";
 import { playSfx, type SfxKey } from "@/audio/sfx";
 import { playStinger } from "@/audio/music";
-import type { PlayerSave } from "@/state/persistence";
-import { usePixelArt } from "@/hooks/usePixelArt";
 import { prefersReducedMotion } from "@/utils/motion";
 import { generateSeed, RNG } from "@/utils/rng";
 import { SMITH_BARKS, type SmithBark } from "./smithBarks";
@@ -74,12 +41,6 @@ import { SMITH_BARKS, type SmithBark } from "./smithBarks";
 interface Props {
   onExit: () => void;
 }
-
-const SLOT_LABELS: Record<ItemSlot, string> = {
-  weapon: "Weapons",
-  armor: "Armor",
-  trinket: "Trinkets",
-};
 
 const BARK_MS = 2600;
 /** He grumbles aloud for these; over a plain forge the reveal chime is enough. */
@@ -107,10 +68,7 @@ export function BlacksmithScreen({ onExit }: Props) {
   // read the same walk, so preview ≡ result.
   const plan = useMemo(() => planForgeAll(save), [save]);
 
-  // Which look: the same Settings flag that swaps the unit roster.
-  const pixelArt = usePixelArt();
-
-  // The smith's speech bubble. Only The Smithy has a mouth to say it with.
+  // The smith's speech bubble.
   const [bark, setBark] = useState<{ text: string; nonce: number } | null>(null);
   const [cheer, setCheer] = useState(0);
   const barkCounts = useRef<Partial<Record<SmithBark, number>>>({});
@@ -132,7 +90,6 @@ export function BlacksmithScreen({ onExit }: Props) {
   };
   const greeted = useRef(false);
   useEffect(() => {
-    if (!pixelArt) return;
     const tm = window.setTimeout(() => {
       if (greeted.current) return; // already put to work
       greeted.current = true;
@@ -144,7 +101,7 @@ export function BlacksmithScreen({ onExit }: Props) {
       hush();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pixelArt]);
+  }, []);
 
   // The Forge's own luck: a fresh stream each visit, never the match RNG.
   const luck = useRef<RNG | null>(null);
@@ -156,18 +113,14 @@ export function BlacksmithScreen({ onExit }: Props) {
   // One pending reveal cue, synced to the scene's exported beats. Latest wins:
   // the fold is already committed, so an interrupted reveal loses nothing.
   const revealTimer = useRef<number | null>(null);
-  // How it came out, in words, for the hand-drawn look (The Smithy draws it).
-  const [verdict, setVerdict] = useState("");
-  const scheduleReveal = (ms: number, sfx: SfxKey, bark: SmithBark, stinger = false, words = "") => {
+  const scheduleReveal = (ms: number, sfx: SfxKey, bark: SmithBark, stinger = false) => {
     if (revealTimer.current !== null) window.clearTimeout(revealTimer.current);
     greeted.current = true;
-    setVerdict("");
     hush(); // he doesn't talk while he hammers
     revealTimer.current = window.setTimeout(() => {
       playSfx(sfx);
       if (stinger) playStinger("levelup");
-      if (pixelArt) say(bark);
-      setVerdict(words);
+      say(bark);
     }, ms);
   };
   useEffect(
@@ -207,34 +160,6 @@ export function BlacksmithScreen({ onExit }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [buying, confirmForgeAll, commissionOpen, selected, onExit]);
 
-  // Scene sizing: fill the column width, capped to half the viewport height so
-  // the pinned forge (sticky, see .smith-scene-wrap) always leaves at least
-  // half the screen for the scrolling inventory. It deliberately does NOT
-  // shrink to fit the inventory anymore — a full bag used to squeeze the forge
-  // down to a stamp; the screen scrolls under the pinned forge instead.
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const [sceneW, setSceneW] = useState(0);
-  const measure = () => {
-    const wrapW = wrapRef.current?.clientWidth ?? 0;
-    const maxH = window.innerHeight * 0.5; // forge caps at half the viewport
-    const target = Math.min(wrapW, Math.floor(maxH * SCENE_ASPECT));
-    setSceneW((w) => (Math.abs(w - target) > 1 ? target : w));
-  };
-  useEffect(() => {
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  useEffect(measure);
-
-  // Brief pop on the grid cell of a fresh forge/commission result.
-  const [justForged, setJustForged] = useState<string | null>(null);
-  useEffect(() => {
-    if (justForged === null) return;
-    const tm = window.setTimeout(() => setJustForged(null), 700);
-    return () => window.clearTimeout(tm);
-  }, [justForged]);
-
   const bumpAct = (next: Omit<SmithAct, "nonce">) =>
     setAct((a) => ({ ...next, nonce: (a?.nonce ?? 0) + 1 }));
 
@@ -251,10 +176,9 @@ export function BlacksmithScreen({ onExit }: Props) {
       before: { items: save.items, loadouts: save.loadouts },
     } as const;
     bumpAct(job);
-    const ms = pixelArt ? revealMs(job, prefersReducedMotion()) : craftRevealMs(to);
+    const ms = revealMs(job, prefersReducedMotion());
     if (outcome === "made") scheduleReveal(ms, "itemReveal", qualityUp ? "upgraded" : "forged", qualityUp);
-    else scheduleReveal(ms, "forgeFail", outcome, false, resultOf({ ...job, nonce: 0 }));
-    setJustForged(outcome === "made" ? to : null);
+    else scheduleReveal(ms, "forgeFail", outcome);
     setSelected(null); // clear the stage — the anvil is the show
   };
 
@@ -269,7 +193,7 @@ export function BlacksmithScreen({ onExit }: Props) {
     }
     buyStarmetal();
     playSfx("coinSpend");
-    if (pixelArt) say("starmetal");
+    say("starmetal");
     setBuying(false);
   };
 
@@ -278,7 +202,7 @@ export function BlacksmithScreen({ onExit }: Props) {
     if (value == null || !canSalvage(save, key).ok) return;
     salvageItem(key); // commit FIRST
     bumpAct({ kind: "salvage", fromKey: key });
-    scheduleReveal(pixelArt ? revealMs({ kind: "salvage" }) : SALVAGE_MS, "coinSpend", "salvage");
+    scheduleReveal(revealMs({ kind: "salvage" }), "coinSpend", "salvage");
     setSelected(null);
   };
 
@@ -293,8 +217,7 @@ export function BlacksmithScreen({ onExit }: Props) {
     commissionItems(commissionPick, n); // commit FIRST (whole batch, atomic)
     playSfx("coinSpend");
     bumpAct({ kind: "commission", toKey: key, count: n, before: { items: save.items, loadouts: save.loadouts } });
-    scheduleReveal(pixelArt ? revealMs({ kind: "commission", toKey: key }) : COMMISSION_REVEAL_MS, "itemReveal", "commission");
-    setJustForged(key);
+    scheduleReveal(revealMs({ kind: "commission", toKey: key }), "itemReveal", "commission");
     setCommissionOpen(false);
   };
 
@@ -315,11 +238,9 @@ export function BlacksmithScreen({ onExit }: Props) {
     bumpAct(job);
     const wrong = tally.failed + tally.broke > 0;
     scheduleReveal(
-      pixelArt ? revealMs(job) : montageTotalMs(results.length),
+      revealMs(job),
       tally.made > 0 ? "itemReveal" : "forgeFail",
-      !wrong ? "montage" : tally.made > 0 ? "mixed" : "failed",
-      false,
-      wrong ? resultOf({ ...job, nonce: 0 }) : ""
+      !wrong ? "montage" : tally.made > 0 ? "mixed" : "failed"
     );
     setConfirmForgeAll(false);
     setSelected(null);
@@ -353,502 +274,17 @@ export function BlacksmithScreen({ onExit }: Props) {
     setCommissionQty(Math.min(commissionMax, Math.max(1, n)));
   };
 
-  if (pixelArt) {
-    return (
-      <SmithyForge
-        save={save} plan={plan} act={act} bark={bark} cheer={cheer}
-        selected={selected} confirming={confirmForgeAll} buying={buying}
-        commission={{ open: commissionOpen, pick: commissionPick, qty: commissionQty, max: commissionMax }}
-        onHome={goHome}
-        onSelect={(key) => (key === null ? setSelected(null) : openDetail(key))}
-        onForge={forge} onSalvage={salvage} onAskStarmetal={askStarmetal} onBuyStarmetal={buyOneStarmetal}
-        onAskForgeAll={(open) => (open ? askForgeAll() : setConfirmForgeAll(false))} onForgeAll={commitForgeAll}
-        onCommission={(open) => (open ? openCommission() : setCommissionOpen(false))}
-        onPick={pickPattern} onQty={setQty} onCommit={commitCommission}
-      />
-    );
-  }
-
   return (
-    <div className="smith-screen">
-      <div className="smith-scene-wrap" ref={wrapRef}>
-        {sceneW > 0 && <BlacksmithScene width={sceneW} act={act} />}
-        <div className="smith-header">
-          <button
-            type="button"
-            className="smith-back"
-            onClick={goHome}
-            aria-label="Back to Home"
-          >
-            ← Home
-          </button>
-          <div className="smith-pills">
-            <ShardPill />
-            <GoldPill />
-          </div>
-        </div>
-        <h1 className="smith-title">The Forge</h1>
-      </div>
-
-      <div className="smith-body">
-        {verdict && <p className="smith-verdict" role="status">{verdict}</p>}
-        <div className="smith-actions">
-          <button
-            type="button"
-            className="smith-service"
-            disabled={plan.steps.length === 0}
-            onClick={askForgeAll}
-            title={
-              plan.steps.length === 0
-                ? "Nothing gold-mergeable right now — shard-fee work stays manual."
-                : `${plan.steps.length} merges, ${plan.totalGold} gold total`
-            }
-          >
-            <GameIcon name="forge" /> Forge All ×{plan.steps.length} —{" "}
-            <GameIcon name="gold" /> {plan.totalGold.toLocaleString()}
-          </button>
-          <button
-            type="button"
-            className="smith-service"
-            onClick={openCommission}
-          >
-            Commission… — <GameIcon name="gold" /> {COMMISSION_PRICE}
-          </button>
-        </div>
-
-        {totalStacks === 0 && (
-          <p className="smith-empty">
-            The racks are bare — chests from battles, dungeons and endless
-            milestones drop gear (dungeon bosses guard their own signature
-            relics). Or commission the smith to forge a piece from scratch.
-          </p>
-        )}
-
-        {(Object.keys(bySlot) as ItemSlot[]).map((slot) =>
-          bySlot[slot].length === 0 ? null : (
-            <section className="smith-section" key={slot}>
-              <h3 className="smith-section-title">{SLOT_LABELS[slot]}</h3>
-              <div className="smith-grid">
-                {bySlot[slot].map((key) => {
-                  const count = save.items[key];
-                  const equipped = countReferences(save.loadouts, key);
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      className={`smith-cell${
-                        justForged === key ? " just-forged" : ""
-                      }`}
-                      data-key={key}
-                      onClick={() => openDetail(key)}
-                      aria-label={ITEM_LINES[parseItemKey(key)!.lineId].name}
-                    >
-                      <ItemIcon itemKey={key} size={56} />
-                      {count > 1 && <span className="smith-count">×{count}</span>}
-                      {equipped > 0 && (
-                        <span className="smith-equipped" title="Equipped">
-                          E{equipped > 1 ? equipped : ""}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )
-        )}
-      </div>
-
-      {selected !== null && save.items[selected] > 0 && (
-        <SmithDetail
-          key={selected}
-          itemKey={selected}
-          count={save.items[selected]}
-          save={save}
-          onForge={(starmetal) => forge(selected, starmetal)}
-          onBuy={() => askStarmetal(true)}
-          onSalvage={() => salvage(selected)}
-          onClose={() => setSelected(null)}
-        />
-      )}
-
-      {commissionOpen && (
-        <div
-          className="smith-detail-overlay"
-          onClick={() => setCommissionOpen(false)}
-        >
-          <div
-            className="smith-detail smith-commission"
-            role="dialog"
-            aria-label="Commission the smith"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="smith-panel-title">Commission the Smith</h3>
-            <p className="smith-panel-note">
-              Any base pattern, forged fresh at {RARITIES[COMMISSION_QUALITY].label}{" "}
-              ★, and it never fails. Dungeon relics can&rsquo;t be commissioned — bosses guard those.
-            </p>
-            {(Object.keys(SLOT_LABELS) as ItemSlot[]).map((slot) => (
-              <div key={slot}>
-                <h4 className="smith-section-title">{SLOT_LABELS[slot]}</h4>
-                <div className="smith-com-grid">
-                  {BASE_LINES_BY_SLOT[slot].map((lineId) => {
-                    const key = makeItemKey(
-                      lineId,
-                      COMMISSION_QUALITY,
-                      COMMISSION_STAR
-                    );
-                    return (
-                      <button
-                        key={lineId}
-                        type="button"
-                        className={`smith-com-card${
-                          commissionPick === lineId ? " selected" : ""
-                        }`}
-                        onClick={() => pickPattern(lineId)}
-                      >
-                        <ItemIcon itemKey={key} size={44} hideStars />
-                        <span className="smith-com-name">
-                          {ITEM_LINES[lineId].name}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-            {/* Fixed-height (3-line) preview — flavour clamps to 1 line, stats
-                to 2 — so picking a pattern NEVER resizes the panel. */}
-            <div className="smith-com-desc">
-              {commissionPick ? (
-                <>
-                  <span className="smith-com-flavor">
-                    {ITEM_LINES[commissionPick].desc}
-                  </span>
-                  <span className="smith-com-stats">
-                    {describeItemKey(
-                      makeItemKey(commissionPick, COMMISSION_QUALITY, COMMISSION_STAR)
-                    ).join(" · ")}
-                  </span>
-                </>
-              ) : (
-                <span className="smith-com-desc-empty">
-                  Pick a pattern to preview it — forged fresh at{" "}
-                  {RARITIES[COMMISSION_QUALITY].label} ★.
-                </span>
-              )}
-            </div>
-            <div className="smith-detail-actions smith-com-actions">
-              <button
-                type="button"
-                className="btn smith-close smith-com-close"
-                onClick={() => setCommissionOpen(false)}
-              >
-                Close
-              </button>
-              <div className="smith-com-buy">
-                <div className="smith-com-qty" role="group" aria-label="How many">
-                  <button
-                    type="button"
-                    className="smith-qty-btn"
-                    aria-label="One fewer"
-                    disabled={commissionQty <= 1}
-                    onClick={() => setQty(commissionQty - 1)}
-                  >
-                    −
-                  </button>
-                  <span className="smith-qty-n" aria-live="polite">
-                    ×{commissionQty}
-                  </span>
-                  <button
-                    type="button"
-                    className="smith-qty-btn"
-                    aria-label="One more"
-                    disabled={commissionQty >= commissionMax}
-                    onClick={() => setQty(commissionQty + 1)}
-                  >
-                    +
-                  </button>
-                  <button
-                    type="button"
-                    className="smith-qty-max"
-                    disabled={commissionQty >= commissionMax}
-                    onClick={() => setQty(commissionMax)}
-                  >
-                    Max
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  className={`btn btn-gold smith-com-commit${
-                    save.gold < COMMISSION_PRICE * commissionQty ? " cant" : ""
-                  }`}
-                  disabled={
-                    !commissionPick ||
-                    save.gold < COMMISSION_PRICE * commissionQty
-                  }
-                  onClick={commitCommission}
-                >
-                  Commission{commissionQty > 1 ? ` ×${commissionQty}` : ""} —{" "}
-                  <GameIcon name="gold" />{" "}
-                  {(COMMISSION_PRICE * commissionQty).toLocaleString()}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {buying && (
-        <div className="smith-detail-overlay" onClick={() => askStarmetal(false)}>
-          <div className="smith-detail" role="dialog" aria-label="Buy Starmetal" onClick={(e) => e.stopPropagation()}>
-            <h3 className="smith-panel-title">Buy Starmetal?</h3>
-            <p className="smith-panel-note">
-              A glowing lump of metal from a fallen star. Melt one into the forge and a
-              Legendary piece can&rsquo;t fail. Dungeon bosses carry one, very rarely.
-            </p>
-            <p className="smith-warning">
-              <GameIcon name="warning" /> This spends {STARMETAL_PRICE.toLocaleString()} of your{" "}
-              {save.soulShards.toLocaleString()} Soul Shards.
-            </p>
-            <div className="smith-detail-actions">
-              <button type="button" className="btn smith-close" onClick={() => askStarmetal(false)}>
-                Cancel
-              </button>
-              <button type="button" className="btn btn-gold" disabled={save.soulShards < STARMETAL_PRICE} onClick={buyOneStarmetal}>
-                Buy 1 — <GameIcon name="shard" /> {STARMETAL_PRICE.toLocaleString()}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {confirmForgeAll && (
-        <div
-          className="smith-detail-overlay"
-          onClick={() => setConfirmForgeAll(false)}
-        >
-          <div
-            className="smith-detail"
-            role="dialog"
-            aria-label="Forge everything"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="smith-panel-title">Forge everything?</h3>
-            <p className="smith-panel-note">
-              {plan.steps.length} merge{plan.steps.length === 1 ? "" : "s"} for{" "}
-              <GameIcon name="gold" /> {plan.totalGold.toLocaleString()}. {runOdds(plan)} Shard-fee work (legendary tier)
-              is left for your own hand.
-            </p>
-            {plan.touchesEquipped && (
-              <p className="smith-warning">
-                <GameIcon name="warning" /> Uses gear your units are wearing —
-                upgrades stay equipped where possible.
-              </p>
-            )}
-            <div className="smith-detail-actions">
-              <button
-                type="button"
-                className="btn smith-close"
-                onClick={() => setConfirmForgeAll(false)}
-              >
-                Cancel
-              </button>
-              <button type="button" className="btn btn-gold" onClick={commitForgeAll}>
-                <GameIcon name="forge" /> Forge All
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// The item detail overlay — the BagSheet detail pane reborn as a floating
-// panel (the shop-inspect pattern), with Forge AND Salvage actions.
-// ---------------------------------------------------------------------------
-
-interface SmithDetailProps {
-  itemKey: string;
-  count: number;
-  save: PlayerSave;
-  onForge: (starmetal: boolean) => void;
-  onBuy: () => void;
-  onSalvage: () => void;
-  onClose: () => void;
-}
-
-function SmithDetail({
-  itemKey,
-  count,
-  save,
-  onForge,
-  onBuy,
-  onSalvage,
-  onClose,
-}: SmithDetailProps) {
-  const p = parseItemKey(itemKey)!;
-  const rarity = RARITIES[p.quality];
-  const next = nextItemKey(itemKey);
-  // What THIS player pays: nothing for the pair the smith gave away.
-  const cost = mergeCostFor(save, itemKey);
-  const onTheHouse = cost != null && cost.gold === 0 && cost.shards === 0;
-  const check = canCombine(save, itemKey);
-  const [star, setStar] = useState(false);
-  const using = star && save.starmetal > 0;
-  const odds = forgeOdds(save, itemKey, using);
-  const losing = unitsLosingFuel(save, itemKey);
-  const free = availableCount(save.items, save.loadouts, itemKey);
-  const melt = canSalvage(save, itemKey);
-  const meltValue = salvageValue(itemKey);
-  const holders = Object.keys(save.loadouts)
-    .filter((defId) => {
-      const l = save.loadouts[defId];
-      return l.weapon === itemKey || l.armor === itemKey || l.trinket === itemKey;
-    })
-    .sort();
-
-  const costLabel: ReactNode = cost ? (
-    onTheHouse ? (
-      "free"
-    ) : cost.shards > 0 ? (
-      <>
-        <GameIcon name="shard" /> {cost.shards} shards
-      </>
-    ) : (
-      <>
-        <GameIcon name="gold" /> {cost.gold}g
-      </>
-    )
-  ) : (
-    ""
-  );
-  const blockLabel: ReactNode = check.ok
-    ? null
-    : check.reason === "copies"
-      ? "Need 2 copies"
-      : check.reason === "gold"
-        ? `Need ${cost?.gold}g`
-        : check.reason === "shards"
-          ? (
-            <>
-              Need <GameIcon name="shard" /> {cost?.shards} shards
-            </>
-          )
-          : check.reason === "capped"
-            ? "Fully upgraded"
-            : null;
-
-  return (
-    <div className="smith-detail-overlay" onClick={onClose}>
-      <div
-        className="smith-detail"
-        style={{ borderColor: rarity.color }}
-        role="dialog"
-        aria-label={`${p.line.name} details`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="smith-detail-head">
-          <ItemIcon itemKey={itemKey} size={64} />
-          <div className="smith-detail-title">
-            <span className="smith-detail-name" style={{ color: rarity.color }}>
-              {p.line.name}
-            </span>
-            <span className="smith-detail-tier">
-              {rarity.label} {"★".repeat(p.star)}
-              {p.line.dungeonId && (
-                <span className="smith-detail-sig"> · dungeon relic</span>
-              )}
-            </span>
-            <span className="smith-detail-counts">
-              Owned ×{count} · {free} free
-              {holders.length > 0 &&
-                ` · worn by ${holders.map((id) => getUnitDef(id).name).join(", ")}`}
-            </span>
-          </div>
-        </div>
-        <p className="smith-detail-desc">{p.line.desc}</p>
-        <ul className="smith-detail-effects">
-          {describeItemKey(itemKey).map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-
-        {next && (
-          <div className="smith-next">
-            <div className="smith-next-head">
-              Next: {RARITIES[parseItemKey(next)!.quality].label}{" "}
-              {"★".repeat(parseItemKey(next)!.star)}
-            </div>
-            <ul className="smith-detail-effects next">
-              {describeItemKey(next).map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-            {odds && <p className={`smith-odds${odds.chance === 0 ? " sure" : ""}`}>{odds.text}</p>}
-          </div>
-        )}
-        {!next && (
-          <div className="smith-maxed">Fully upgraded — legendary ★★★</div>
-        )}
-
-        <div className="smith-detail-buttons">
-          {takesStarmetal(itemKey) && (
-            <div className="smith-star-row">
-              <button type="button" className="btn" aria-pressed={using} disabled={save.starmetal < 1} onClick={() => setStar(!star)}>
-                <GameIcon name="starmetal" /> {using ? "Starmetal added" : "Add Starmetal"} ({save.starmetal})
-              </button>
-              <button type="button" className="btn" disabled={save.soulShards < STARMETAL_PRICE} onClick={onBuy}>
-                Buy 1 — <GameIcon name="shard" /> {STARMETAL_PRICE.toLocaleString()}
-              </button>
-            </div>
-          )}
-          {next && (
-            <button
-              type="button"
-              className="btn btn-add smith-forge-btn"
-              disabled={!check.ok}
-              onClick={() => onForge(using)}
-            >
-              {check.ok ? (
-                <>
-                  <GameIcon name="forge" /> Forge 2 → 1 ({costLabel})
-                </>
-              ) : (
-                blockLabel ?? "Forge"
-              )}
-            </button>
-          )}
-          {check.ok && losing.length > 0 && (
-            <span className="smith-warning">
-              <GameIcon name="warning" /> Uses gear equipped on{" "}
-              {losing.map((id) => getUnitDef(id).name).join(", ")} —{" "}
-              {getUnitDef(losing[0]).name} keeps the upgraded item
-            </span>
-          )}
-          <button
-            type="button"
-            className="btn smith-salvage-btn"
-            disabled={!melt.ok}
-            onClick={onSalvage}
-          >
-            {melt.ok
-              ? (
-                <>
-                  Salvage 1 — +<GameIcon name="gold" /> {meltValue}
-                </>
-              )
-              : melt.ok === false && melt.reason === "equipped"
-                ? "All copies equipped — unequip first"
-                : "Salvage"}
-          </button>
-          <button type="button" className="btn smith-close" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
+    <SmithyForge
+      save={save} plan={plan} act={act} bark={bark} cheer={cheer}
+      selected={selected} confirming={confirmForgeAll} buying={buying}
+      commission={{ open: commissionOpen, pick: commissionPick, qty: commissionQty, max: commissionMax }}
+      onHome={goHome}
+      onSelect={(key) => (key === null ? setSelected(null) : openDetail(key))}
+      onForge={forge} onSalvage={salvage} onAskStarmetal={askStarmetal} onBuyStarmetal={buyOneStarmetal}
+      onAskForgeAll={(open) => (open ? askForgeAll() : setConfirmForgeAll(false))} onForgeAll={commitForgeAll}
+      onCommission={(open) => (open ? openCommission() : setCommissionOpen(false))}
+      onPick={pickPattern} onQty={setQty} onCommit={commitCommission}
+    />
   );
 }

@@ -12,7 +12,6 @@ import { icon, ICONS, rect, text, textWidth, type Ctx } from "@/components/pixel
 import { canWrite } from "@/components/pixel/font";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import type { HotKey } from "@/components/gatehouse/layout";
 import { FPS, paintRoom, usePicture, useRoom, type Sight } from "./art";
 import { useClock, useMotion } from "./clock";
 import { HOME_FOOT } from "./fit";
@@ -21,6 +20,9 @@ import { Lane, Purses, usePage } from "./parts";
 import { MIST } from "./sheets";
 import { drawFace } from "./sprites";
 import { ART, caption, fitted, knob, stud, studWidth, tag, tagWidth, wornPlate } from "./ui";
+
+/** What can be tapped on the Home screen. */
+export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless";
 
 export interface Place {
   key: HotKey;

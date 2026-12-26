@@ -4,9 +4,7 @@
 // of parchment, wax stamps, bars that fill, switches.
 // ============================================================================
 
-import { hasStance } from "@/assets/imageSprites";
 import { button, dither, dot, icon, noise, plate, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
-import { oldPortrait } from "./bookPages";
 import { LINE } from "./panelArt";
 import { drawFace } from "./sprites";
 
@@ -101,28 +99,6 @@ export function gauge(g: Ctx, x: number, y: number, w: number, n: number, goal: 
   if (f > 2 && f < w - 2) rect(g, x + f, y + 1, 1, 5, "F");
 }
 
-/** One of those the battle still draws by hand, its head and shoulders filling
- *  `n` square. */
-function oldFace(g: Ctx, id: string, n: number): void {
-  const big = Math.round(n * 1.55);
-  const pic = oldPortrait(id, big);
-  const d = pic.getContext("2d")!.getImageData(0, 0, big, big).data;
-  let [left, right, top, foot] = [big, 0, big, 0];
-  for (let y = 0; y < big; y++) {
-    for (let x = 0; x < big; x++) {
-      if (d[(y * big + x) * 4 + 3] === 0) continue;
-      left = Math.min(left, x);
-      right = Math.max(right, x);
-      top = Math.min(top, y);
-      foot = Math.max(foot, y);
-    }
-  }
-  if (foot < top) return;
-  const h = foot - top + 1;
-  // A small one stands on the floor of its box; a tall one shows from the top.
-  g.drawImage(pic, Math.round((n - left - right - 1) / 2), h < n ? n - 1 - foot : 1 - top);
-}
-
 /** What light falls on a foe not met yet: its face, but deep in the dark. */
 const DARK = [[8, 9, 14], [17, 19, 28], [31, 34, 49], [51, 56, 78], [80, 88, 118]];
 function inShadow(g: Ctx, n: number): void {
@@ -136,8 +112,7 @@ function inShadow(g: Ctx, n: number): void {
   g.putImageData(all, 0, 0);
 }
 
-/** A foe's box, `s` square: its face, in shadow until it has been met. Those
- *  the battle still draws by hand stand whole in it. */
+/** A foe's box, `s` square: its face, in shadow until it has been met. */
 export function foeBox(g: Ctx, id: string, known: boolean, x: number, y: number, s: number, edge: Ink): void {
   const n = s - 4;
   rect(g, x, y, s, s, "k");
@@ -147,8 +122,7 @@ export function foeBox(g: Ctx, id: string, known: boolean, x: number, y: number,
   const c = document.createElement("canvas");
   c.width = c.height = n;
   const q = c.getContext("2d")!;
-  if (hasStance(id)) drawFace(q, id, 0, 0, n);
-  else oldFace(q, id, n);
+  drawFace(q, id, 0, 0, n);
   if (!known) inShadow(q, n);
   g.drawImage(c, x + 2, y + 2);
 }

@@ -2,8 +2,8 @@
 // PixelPass — turns whatever is drawn with curves and soft light into the same
 // pixels the units are made of.
 //
-// The battle's spells and shots are drawn by code (SpellFx, SummonFx). With pixel sprites on, that code draws into a small canvas at one
-// pixel per SPRITE pixel; `harden` then leaves only a few tones and a few steps
+// The battle's spells and shots are drawn by code (SpellFx, SummonFx) into a
+// small canvas at one pixel per SPRITE pixel; `harden` then leaves only a few tones and a few steps
 // of see-through, patterned the way old games faked them; and the result is
 // enlarged by whole pixels. The effects themselves know nothing about it.
 // ============================================================================

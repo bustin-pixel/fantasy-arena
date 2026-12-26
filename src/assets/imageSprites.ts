@@ -1,9 +1,7 @@
 /**
- * Hi-bit pixel sprite registry — the raster half of `drawUnitSprite`.
- *
- * Units listed in the manifest draw from generated PNGs instead of the
- * procedural canvas code in `sprites.ts`. Everything else keeps drawing
- * procedurally; that path is the permanent fallback, not a temporary one.
+ * Unit art registry: every unit's strips, loaded from the PNGs the manifest
+ * names, and which cell of them to draw (`sprites.ts` draws it). What will not
+ * load is asked for again after a while; until it is here nothing is drawn.
  *
  * The generation recipe and the palette/anchor contract live in
  * `docs/pixel-sprite-style.md`. Cell geometry is PUBLISHED IN THE MANIFEST and
@@ -178,6 +176,9 @@ export function nearestFacingWithArt(
   return best;
 }
 
+/** How long what would not load is left alone. */
+const AGAIN_MS = 4000;
+
 /** True once the manifest is here; asking for it starts it loading. */
 function haveManifest(): boolean {
   if (manifestState === "idle") {
@@ -201,9 +202,12 @@ function haveManifest(): boolean {
         goOn();
       })
       .catch(() => {
-        // No manifest = no pixel art anywhere. The whole roster stays
-        // procedural, which is a complete and correct drawing.
+        // No manifest = no units anywhere. Asked for again by whoever draws next.
         manifestState = "failed";
+        setTimeout(() => {
+          if (manifestState === "failed") manifestState = "idle";
+          notifyLoad();
+        }, AGAIN_MS);
       });
   }
   return manifestState === "done" && !!manifest;
@@ -427,10 +431,18 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
     // At least one still, so every state has a last-resort frame. It used to
     // require all 8, but facing lookups now snap to the nearest facing that
     // has art (diagonal-4 units ship only se/ne/sw/nw), so a partial set can
-    // no longer flip a unit back to the procedural style as it turns.
+    // no longer lose a unit as it turns.
     loaded.set(defId, Object.keys(out.still).length > 0 ? out : null);
   } catch {
     loaded.set(defId, null);
+    const mine = era;
+    setTimeout(() => {
+      if (mine !== era) return;
+      loaded.delete(defId);
+      started.delete(defId);
+      stancesAsked.delete(defId);
+      notifyLoad();
+    }, AGAIN_MS);
   }
   // The menus have its stance already, and look no different for the rest.
   if (missed.delete(defId) || !stances.has(defId)) notifyLoad();
@@ -441,14 +453,13 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
 //
 // ⚠ WHY: art decodes ASYNCHRONOUSLY. `getPixelFrame` returns null until a
 // unit's strips are in, so anything that paints a canvas ONCE — the collection
-// cards, the warband pedestals, the reward panel — can paint the procedural fallback
-// and then keep it forever, because nothing tells React the art has arrived.
+// cards, the warband pedestals, the reward panel — can paint nobody
+// and then keep it that way, because nothing tells React the art has arrived.
 // The battle canvas never showed this: it repaints every rAF, so it picks the
 // art up on the next frame regardless.
 //
-// Listeners fire when a unit finishes loading (successfully or not). Combined
-// with the `pixelArt` setting in `useSpriteEpoch`, this is what lets a
-// one-shot canvas know it must repaint.
+// Listeners fire when a unit finishes loading (successfully or not): through
+// `useSpriteEpoch`, this is what lets a one-shot canvas know it must repaint.
 // ---------------------------------------------------------------------------
 const loadListeners = new Set<() => void>();
 
@@ -504,23 +515,13 @@ export interface PixelFrame {
   ay: number;
   /** The manifest's `authoredScale` (1 for standard-size art). */
   authoredScale: number;
-  /**
-   * True when this came from a multi-frame CLIP rather than a static still.
-   *
-   * The caller uses it to drop the procedural bob/lunge: those exist to fake
-   * life in art that cannot move on its own, and doubling them onto a clip that
-   * already animates reads as a judder. It has to be reported per FRAME, not
-   * per unit, because coverage is uneven — a unit can have a walk clip for one
-   * facing and fall back to the still for another.
-   */
-  animated?: boolean;
 }
 
 /**
  * Pick the sprite cell for a unit's current direction and animation state.
  *
- * `null` means "no pixel art available, draw procedurally" — that covers a unit
- * with no art, art still decoding, and the manifest having failed to load.
+ * `null` means there is nothing to draw yet: art still decoding, or it (or the
+ * manifest) would not load.
  *
  * `phase` is 0..1 through the current animation; the caller owns timing so this
  * stays a pure lookup.
@@ -555,7 +556,7 @@ export function getPixelFrame(
     const strip = dd ? unit.death[dd] : undefined;
     if (strip) {
       const i = Math.min(strip.frames - 1, Math.floor(phase * strip.frames));
-      return { img: strip.img, sx: i * unit.cell, ...geom, animated: true };
+      return { img: strip.img, sx: i * unit.cell, ...geom };
     }
     const dc = nearestFacingWithArt(unit.corpse, dir);
     const corpse = dc ? unit.corpse[dc] : undefined;
@@ -573,7 +574,7 @@ export function getPixelFrame(
     if (strip) {
       const n = strip.frames;
       const i = (Math.floor(phase * n) + (strip.hit ?? 0)) % n;
-      return { img: strip.img, sx: i * unit.cell, ...geom, animated: true };
+      return { img: strip.img, sx: i * unit.cell, ...geom };
     }
   }
 
@@ -611,7 +612,7 @@ export function getPixelFrame(
       // NEXT swing — which is what the wind-up is for.
       const n = strip.frames;
       const i = (Math.floor(phase * n) + (strip.hit ?? 0)) % n;
-      return { img: strip.img, sx: i * unit.cell, ...geom, animated: true };
+      return { img: strip.img, sx: i * unit.cell, ...geom };
     }
   }
 
@@ -622,7 +623,7 @@ export function getPixelFrame(
       // A walk LOOPS, so wrap rather than clamping to the last frame the way a
       // one-shot attack or death does.
       const i = Math.floor(phase * strip.frames) % strip.frames;
-      return { img: strip.img, sx: i * unit.cell, ...geom, animated: true };
+      return { img: strip.img, sx: i * unit.cell, ...geom };
     }
   }
 
@@ -647,13 +648,12 @@ function standing(unit: LoadedUnit, dir: number, phase: number | null): PixelFra
       // frame. The exporter drops the head of the clip so frame 0 and the last
       // frame agree, which is what stops the wrap from popping.
       const i = Math.floor(phase * strip.frames) % strip.frames;
-      return { img: strip.img, sx: i * unit.cell, ...geom, animated: true };
+      return { img: strip.img, sx: i * unit.cell, ...geom };
     }
   }
 
   // Anything unmatched, and any facing with no clip for this state: the
-  // nearest directional still. A unit whose idle has not been generated keeps
-  // the procedural bob applied by the caller's transform.
+  // nearest directional still.
   const ds = nearestFacingWithArt(unit.still, dir);
   const still = ds ? unit.still[ds] : undefined;
   return still ? { img: still, sx: 0, ...geom } : null;
@@ -665,11 +665,6 @@ function standing(unit: LoadedUnit, dir: number, phase: number | null): PixelFra
 export function bigSpriteHeight(defId: string, dir = 0): number {
   const tall = loaded.get(defId)?.tall;
   return tall?.[DIRS[dir]] ?? tall?.s ?? 0;
-}
-
-/** True once a unit's art is resident — lets callers skip procedural setup. */
-export function hasPixelArt(defId: string): boolean {
-  return !!loaded.get(defId);
 }
 
 /** Test/dev hook: forget everything so a reload re-requests the assets. */

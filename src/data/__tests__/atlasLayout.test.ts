@@ -12,7 +12,7 @@ import {
   floorNodes,
   floorTrailPoints,
   markerNodeId,
-  trailPath,
+  trailSamples,
   worldEdges,
   worldNodes,
   worldTrailPlan,
@@ -108,46 +108,33 @@ describe("floorTrailPoints", () => {
   });
 });
 
-describe("trailPath", () => {
+describe("trailSamples", () => {
   const pts = floorTrailPoints("depths", 5).map((p) => ({
     x: p.x * 100,
     y: p.y * 125,
   }));
 
-  it("emits one segment per point pair, all valid path strings", () => {
-    const { d, segments } = trailPath(pts);
-    expect(d.startsWith("M ")).toBe(true);
-    expect(segments.length).toBe(pts.length - 1);
-    for (const s of segments) {
-      expect(s.startsWith("M ")).toBe(true);
-      expect(s).toContain("C ");
-      expect(s).not.toContain("NaN");
-    }
-    expect(d).not.toContain("NaN");
+  it("gives one run of points per pair, from node to node", () => {
+    const runs = trailSamples(pts);
+    expect(runs.length).toBe(pts.length - 1);
+    runs.forEach((run, i) => {
+      const last = run[run.length - 1];
+      expect(run[0].x).toBeCloseTo(pts[i].x, 5);
+      expect(run[0].y).toBeCloseTo(pts[i].y, 5);
+      expect(last.x).toBeCloseTo(pts[i + 1].x, 5);
+      expect(last.y).toBeCloseTo(pts[i + 1].y, 5);
+    });
   });
 
-  it("segment endpoints land on the node points", () => {
-    const { segments } = trailPath(pts);
-    for (let i = 0; i < segments.length; i++) {
-      const nums = segments[i].match(/-?\d+(\.\d+)?/g)!.map(Number);
-      // "M x0 y0 C c1x c1y, c2x c2y, x1 y1" → first pair and last pair.
-      expect(nums[0]).toBeCloseTo(pts[i].x, 1);
-      expect(nums[1]).toBeCloseTo(pts[i].y, 1);
-      expect(nums[nums.length - 2]).toBeCloseTo(pts[i + 1].x, 1);
-      expect(nums[nums.length - 1]).toBeCloseTo(pts[i + 1].y, 1);
-    }
-  });
-
-  it("degenerate inputs return empty rather than throwing", () => {
-    expect(trailPath([]).segments).toEqual([]);
-    expect(trailPath([{ x: 1, y: 1 }]).d).toBe("");
-    // Duplicate points must not divide by zero.
-    const dup = trailPath([
+  it("too few points, or two in one place, never throw or divide by zero", () => {
+    expect(trailSamples([])).toEqual([]);
+    expect(trailSamples([{ x: 1, y: 1 }])).toEqual([]);
+    const dup = trailSamples([
       { x: 10, y: 10 },
       { x: 10, y: 10 },
       { x: 20, y: 20 },
     ]);
-    expect(dup.d).not.toContain("NaN");
+    expect(dup.flat().every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))).toBe(true);
   });
 });
 

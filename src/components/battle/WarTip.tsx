@@ -12,12 +12,25 @@ import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { frame, levelTag, LINE, MARK, tag } from "@/components/keep/panelArt";
 import { fitted } from "@/components/keep/ui";
-import { EFFECT_LABELS } from "@/components/BattleUnitTip";
 import { useSize } from "./parts";
 
 const W = 128;
 const STAR = ["..H..", ".HHH.", "HHFHH", ".HHH.", "..H.."];
 const STUD = ["..6..", ".6.6.", "6...6", ".6.6.", "..6.."];
+
+const EFFECT_LABELS: Record<string, string> = {
+  burn: "Burning",
+  slow: "Slowed",
+  stun: "Stunned",
+  shield: "Shielded",
+  haste: "Hastened",
+  poison: "Poisoned",
+  silence: "Silenced",
+  stealth: "Hidden",
+  death_immune: "Undying",
+  taunt: "Taunted",
+  fear: "Feared",
+};
 
 export function WarTip({ unit: u, bufW, bufH, onClose }: { unit: InspectedUnit; bufW: number; bufH: number; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);

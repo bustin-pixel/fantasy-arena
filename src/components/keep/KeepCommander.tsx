@@ -1,11 +1,10 @@
 // ============================================================================
-// The War Table in the pixel look: the Commander's level, the three branches of
+// The War Table: the Commander's level, the three branches of
 // talents and the battle spell, under (or beside) a table with its map and
-// candles. Same rules as the hand-drawn sheet (components/commander/useWarTable).
+// candles. Its rules are components/commander/useWarTable.
 // ============================================================================
 
 import { useRef } from "react";
-import type { CommanderProps } from "@/components/CommanderSheet";
 import { pointsWords, talentsOf, useWarTable, type Offer } from "@/components/commander/useWarTable";
 import { BRANCH_IDS, canBuyTalent, COMMANDER_LEVEL_CAP, pointsSpentInBranch, SPELLS, TIER_GATES, type BranchId, type TalentAllocation, type TalentDef } from "@/meta/commander";
 import { button, dim, dot, icon, plate, rect, stoneWall, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
@@ -30,7 +29,7 @@ const EMBLEM: Record<BranchId, readonly string[]> = {
   arcanist: ["...v...", "...D...", ".v.D.v.", "vDDFDDv", ".v.D.v.", "...D...", "...v..."],
 };
 
-export function KeepCommander({ onClose }: CommanderProps) {
+export function KeepCommander({ onClose }: { onClose: () => void }) {
   const t = useWarTable(onClose);
   const pageRef = useRef<HTMLDivElement>(null);
   const page = usePage(pageRef);

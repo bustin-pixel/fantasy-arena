@@ -1,20 +1,17 @@
 // ============================================================================
-// A unit's Info in the pixel look: it stands in a torchlit alcove with its gear
+// A unit's Info: it stands in a torchlit alcove with its gear
 // hung on the boards beside it, its page under its name. A wide window opens
-// the page in two. The words and numbers are meta/unitFacts, the same as the
-// hand-drawn panel's; the class names are what the guides look for.
+// the page in two. The words and numbers are meta/unitFacts; the class
+// names are what the guides look for.
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { ItemLoadout, ItemLoadouts, ItemSlot } from "@/types";
-import type { UnitDetailProps } from "@/components/UnitDetail";
 import { playSfx } from "@/audio/sfx";
 import { describeItemKey, ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
 import { TENDENCIES } from "@/data/tendencies";
 import { getUnitDef } from "@/data/units";
-import { renderPortrait } from "@/engine/Renderer";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { hasStance } from "@/assets/imageSprites";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { holdersOf } from "@/meta/inventory";
 import { deckOffer, unitFacts, wearable, type UnitFacts } from "@/meta/unitFacts";
@@ -32,6 +29,38 @@ import { ALCOVE } from "./panelSheets";
 import { usePage } from "./parts";
 import { drawUnit, heightOf } from "./sprites";
 import { knob, wornPlate } from "./ui";
+
+export interface UnitDetailProps {
+  defId: string;
+  deck: string[];
+  onToggle: (id: string) => void;
+  onClose: () => void;
+  /** Compendium mode: pure lore page — hides the deck count and the
+   *  add/remove footer (monsters can't join a warband anyway). */
+  readonly?: boolean;
+  /** Locked-unit mode: the footer offers Unlock (at the rarity price) instead
+   *  of Add. `gold` gates affordability; `onBuy` performs the purchase. */
+  locked?: boolean;
+  gold?: number;
+  onBuy?: () => void;
+  /** Overrides the unlock price (e.g. a rare-spawn quest discount). Defaults
+   *  to the unit's rarity price. */
+  unlockPrice?: number;
+  /** When a locked unit isn't purchasable yet (its unlock quest isn't done),
+   *  this hint replaces the Unlock button and explains how to earn it. */
+  lockHint?: string;
+  /** The unit's total battle XP. Enables the level chip, the XP bar, and the
+   *  leveled Health/Damage readouts. Omit (Compendium monsters, locked units)
+   *  to hide all level UI. */
+  totalXp?: number;
+  /** Equipment (hub only): the item inventory + all loadouts, with equip /
+   *  unequip callbacks scoped to THIS unit. Omit any of the four (Compendium,
+   *  locked units) to hide the Equipment section. */
+  items?: Record<string, number>;
+  loadouts?: ItemLoadouts;
+  onEquip?: (key: string) => void;
+  onUnequip?: (slot: ItemSlot) => void;
+}
 
 export function KeepUnit(p: UnitDetailProps) {
   const { defId, items, loadouts, onEquip, onUnequip } = p;
@@ -112,11 +141,10 @@ export function KeepUnit(p: UnitDetailProps) {
 
 // --- the alcove -------------------------------------------------------------
 
-/** Where a unit's feet go, and rows of it a drawn creature may take. */
+/** Where a unit's feet go. */
 const FEET = { x: 90, y: 91 };
 /** A giant steps down in front of the pedestal, or its head would be cut off. */
 export const footing = (up: number) => Math.max(FEET.y, up + 2);
-const DRAWN = 92;
 
 function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; niche: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -149,21 +177,8 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
   return (
     <Box className="px-label" x={x} y={3} w={ALCOVE.w} h={niche}>
       <canvas ref={ref} width={ALCOVE.w} height={niche} className="px-canvas" aria-hidden />
-      {!hasStance(id) && <Drawn id={id} />}
     </Box>
   );
-}
-
-/** A creature with no pixel sprite yet, as the battle draws it. */
-function Drawn({ id }: { id: string }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const { life } = useMotion();
-  const size = 240;
-  useClock(ref, life ? 24 : 0, () => {
-    const g = ref.current?.getContext("2d");
-    if (g) renderPortrait(g, id, size, { live: life, transparent: true, anchorOffset: 1 });
-  }, [id, life]);
-  return <Box x={FEET.x - DRAWN / 2} y={FEET.y + 7 - DRAWN} w={DRAWN} h={DRAWN}><canvas ref={ref} width={size} height={size} className="keep-drawn" aria-hidden /></Box>;
 }
 
 const SLOT = { w: 36, h: 40 };

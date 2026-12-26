@@ -5,7 +5,7 @@
 // ============================================================================
 
 import type { ItemSlot } from "@/types";
-import type { SmithAct } from "@/components/BlacksmithScene";
+import type { SmithAct } from "./act";
 import { ITEM_LINES, parseItemKey, type ItemQuality } from "@/data/items";
 import type { InventorySlice } from "@/meta/inventory";
 

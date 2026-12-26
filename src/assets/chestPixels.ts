@@ -1,17 +1,21 @@
 // ============================================================================
 // chestPixels — the six reward chests in the units' own pixels, square to the
 // camera: Blender renders (tools/blender-sprites/chests) with the light, the
-// sparks and the idle life put on here. Same beats as chestArt.ts, which stays
-// for when pixel sprites are off: rattle, lid, burst.
+// sparks and the idle life put on here. Its beats: rattle, lid, burst.
 //
 // One strip a chest, 80 pixels a picture: eight closed and breathing, four of
 // rattle, nine of the lid going up, eight open.
 // ============================================================================
 
 import type { ChestTier } from "@/meta/economy";
-import { OPEN_AT, RATTLE_MS, SWING_MS } from "./chestArt";
 
 type Ctx = CanvasRenderingContext2D;
+
+/** The timeline of an opening (ms): it rattles, the lid swings up, and what is
+ *  inside shows the moment it lands. */
+const RATTLE_MS = 380;
+const SWING_MS = 340;
+export const OPEN_AT = RATTLE_MS + SWING_MS;
 
 /** Side of a picture, the middle of the chest, and the row it stands on. */
 export const CHEST_CELL = 80;

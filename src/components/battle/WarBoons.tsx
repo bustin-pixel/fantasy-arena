@@ -1,15 +1,14 @@
 // ============================================================================
 // Between two waves of Endless: the wave just cleared, the boons on offer, a
 // reroll or a rest instead, everything taken so far, and the way out with the
-// winnings. The fight is frozen under it. Same choices and same two-tap guards
-// as components/BoonPickOverlay, which is the other look of it.
+// winnings. The fight is frozen under it. Skipping and retiring
+// ask twice.
 // ============================================================================
 
 import { useRef, useState } from "react";
-import type { BoonOffer } from "@/engine/EndlessController";
+import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
 import { boonRankLabel, BOONS, boonStackSummary } from "@/data/boons";
 import { playSfx } from "@/audio/sfx";
-import type { BoonPickProps } from "@/components/BoonPickOverlay";
 import { button, dither, icon, plate, rect, text, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -24,6 +23,30 @@ import { useSize } from "./parts";
 const NARROW = 184;
 const CARD = 118;
 const PAD = 9;
+
+interface BoonPickProps {
+  wave: number;
+  offers: BoonOffer[];
+  boonsPicked: BoonTally[];
+  onPick: (index: number) => void;
+  /** Rerolls still banked this run (0 disables the button). */
+  rerollsLeft: number;
+  /** Spend a reroll for a fresh set of offers; stays in the intermission. */
+  onReroll: () => void;
+  /** Decline the offers for extra healing instead. */
+  onSkip: () => void;
+  /** Retire the run here — bank the rewards for the waves already cleared. */
+  onRetire: () => void;
+  /** True at the single intermission after the capstone wave fell. */
+  atFinalWaveChoice: boolean;
+  /** Bank the run as a completed conquest (capstone only). */
+  onFinish: () => void;
+  /** Whether this run has spent its one legendary / one mythic pick. Told to the
+   *  player explicitly, because otherwise the gold cards simply stop appearing
+   *  and that reads as a bug rather than a rule. */
+  legendarySlotUsed: boolean;
+  mythicSlotUsed: boolean;
+}
 
 export function WarBoons(p: BoonPickProps) {
   const { wave, offers, boonsPicked } = p;

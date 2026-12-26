@@ -4,7 +4,7 @@
 // these words.
 // ============================================================================
 
-import type { SmithAct } from "@/components/BlacksmithScene";
+import type { SmithAct } from "./act";
 import { nextItemKey, parseItemKey } from "@/data/items";
 import { RARITIES } from "@/data/rarities";
 import { canBreak, forgeRisk, takesStarmetal, type ForgeAllPlan, type ForgeOutcome } from "@/meta/blacksmith";

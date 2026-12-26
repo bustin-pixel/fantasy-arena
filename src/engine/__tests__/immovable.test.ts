@@ -67,10 +67,10 @@ describe("bosses cannot be pushed", () => {
     boss.hitFlash = HIT_FLASH_TICKS;
     boss.attackedByUid = orc.uid;
     look(2, 102);
-    expect(unitMotion(boss, 0, 0, true, 102).white).toBeGreaterThan(0.5);
+    expect(unitMotion(boss, 0, 0, 102).white).toBeGreaterThan(0.5);
     const still = (from: number) => {
       for (let t = from; t < from + 0.7; t += 0.03) {
-        const m = unitMotion(boss, 0, 0, true, t);
+        const m = unitMotion(boss, 0, 0, t);
         expect([Math.abs(m.dx), Math.abs(m.dy), m.lift]).toEqual([0, 0, 0]);
       }
     };

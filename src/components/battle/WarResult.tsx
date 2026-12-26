@@ -17,7 +17,7 @@ import { giftsOf, useRewardStings, useXpReveal, type ChestPhase } from "@/hooks/
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { CHEST_CELL } from "@/assets/chestPixels";
 import { ChestSprite } from "@/components/ChestSprite";
-import { CHEST_LABEL, type XpGain } from "@/components/RewardPanel";
+import { CHEST_LABEL } from "@/meta/economy";
 import { button, icon, ICONS, plate, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -38,6 +38,14 @@ const IN = W - PAD * 2;
 /** Rows of the arms and the ribbon, which stay put. */
 const HEAD = 56;
 const BUTTON = 20;
+
+/** One deck unit's XP movement this battle (both values pre-clamped by the
+ *  same addXp the grant used, so the animation ends exactly on the saved value). */
+export interface XpGain {
+  defId: string;
+  before: number;
+  after: number;
+}
 
 export interface WayOn {
   label: string;

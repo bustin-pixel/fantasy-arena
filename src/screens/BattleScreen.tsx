@@ -2,17 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { FormationMark, ItemLoadouts } from "@/types";
 import { useBattleEngine, type BattleMode } from "@/hooks/useBattleEngine";
 import { CHEST_POINT, type OutroDir } from "@/hooks/OutroCinematic";
-import { BattleHud, BattleTopBar } from "@/components/BattleHud";
-import { BattleUnitTip } from "@/components/BattleUnitTip";
-import { BoonPickOverlay, rarityColor } from "@/components/BoonPickOverlay";
-import { CardTray } from "@/components/CardTray";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
-import { FloorLootReveal } from "@/components/FloorLootReveal";
 import { prefersReducedMotion } from "@/utils/motion";
 import { getSettings, lowGraphics } from "@/state/settings";
-import { usePixelArt } from "@/hooks/usePixelArt";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { WAR_MARK } from "@/components/battle/art";
 import { useWarFit, WarScale } from "@/components/battle/parts";
@@ -38,7 +32,6 @@ import {
   isTierCleared,
 } from "@/state/persistence";
 import type { TierId } from "@/data/tiers";
-import { ENDLESS_FINAL_WAVE } from "@/data/endless";
 import { resultWords } from "@/meta/resultWords";
 import {
   computeBattleRewards,
@@ -68,11 +61,9 @@ import {
   resolveCommanderMods,
   type CommanderMods,
 } from "@/meta/commander";
-import { RewardPanel } from "@/components/RewardPanel";
 import { generateSeed } from "@/utils/rng";
 import { monthIndexLocal, weekIndexLocal } from "@/meta/shop";
 import { playStinger, setMusicTrack } from "@/audio/music";
-import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
 
 interface Props {
@@ -141,7 +132,7 @@ export function BattleScreen({
   // Frozen at mount (useState initializers): the pre-battle XP snapshot and
   // the level map the match runs at. MUST NOT re-derive from live `save` —
   // the post-battle XP grant would change them and re-create the match under
-  // the results screen. xpAtStart also feeds the RewardPanel's bar animation.
+  // the results screen. xpAtStart also feeds the results screen's bars.
   const [xpAtStart] = useState<Record<string, number>>(() =>
     Object.fromEntries(deck.map((id) => [id, save.unitXp[id] ?? 0]))
   );
@@ -238,8 +229,7 @@ export function BattleScreen({
     roomTurn
   );
   const wrapRef = useRef<HTMLDivElement>(null);
-  // The Black Keep's look, and how many screen pixels one of its pixels takes.
-  const pixel = usePixelArt();
+  // How many screen pixels one of the panels' pixels takes.
   const rootRef = useRef<HTMLDivElement>(null);
   const { k, slim, sides } = useWarFit(rootRef);
   const recordedRef = useRef(false);
@@ -251,10 +241,6 @@ export function BattleScreen({
   const [rewards, setRewards] = useState<BattleRewards | null>(null);
   // Endless: waves cleared this run, captured for the results screen.
   const [endlessWaves, setEndlessWaves] = useState(0);
-  /** Endless: did this run take the capstone? Derived from the wave count, not
-   *  the phase — someone who claimed at 100 and someone who pressed on and fell
-   *  at 137 both conquered it. */
-  const endlessConquered = endlessWaves >= ENDLESS_FINAL_WAVE;
   // Endless: the pre-run best, frozen at mount — the post-battle grant updates
   // the save, so reading it live would always show this run as the best.
   const [bestAtStart] = useState(() => endlessBestWave(save));
@@ -452,12 +438,11 @@ export function BattleScreen({
   // Size the render buffer to the field box's ASPECT (not a fixed 480×720), so
   // the arena fills it edge-to-edge instead of leaving black letterbox bars.
   // The renderer re-centers the 480×720 world inside this buffer, and
-  // handleTap/BattleUnitTip invert the same transform. See fieldTransform.
+  // handleTap/WarTip invert the same transform. See fieldTransform.
   //
   // The buffer is sized in DEVICE pixels, not a fixed 720-tall one. It used to
   // be fixed, which meant the browser resampled the whole arena by an arbitrary
-  // fractional factor on its way to the screen — survivable for vector art,
-  // fatal for pixel sprites, whose 1px outlines average into grey. Matching
+  // fractional factor on its way to the screen — fatal for pixel sprites, whose 1px outlines average into grey. Matching
   // device pixels makes that resample 1:1 and lets blitPixelFrame land sprites
   // on whole pixels at a whole scale.
   //
@@ -465,8 +450,8 @@ export function BattleScreen({
   // out to min(r.width/480, r.height/720) either way. Only resolution moves.
   //
   // DPR is floored (integer scales only) and capped at 2: a 3x phone would mean
-  // ~8x the pixels of the old buffer every frame, and the arena is drawn
-  // procedurally, so that cost lands straight on the frame budget.
+  // ~8x the pixels of the old buffer every frame, and that cost lands
+  // straight on the frame budget.
   useEffect(() => {
     const wrap = wrapRef.current;
     const canvas = canvasRef.current;
@@ -714,7 +699,7 @@ export function BattleScreen({
     prevIntermissionWave.current = wave;
   }, [ui.intermission]);
 
-  // --- the results screen, the same in both looks ---
+  // --- the results screen ---
   const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired });
   const payout = {
     mode,
@@ -749,21 +734,14 @@ export function BattleScreen({
             { label: "Return to Hub", go: onExit },
           ]
         : [{ label: "Return to Hub", main: true, go: onExit }];
-  const wayButton = (way: WayOn) => (
-    <button key={way.label} className={`btn ${way.main ? "btn-gold" : "btn-close-ghost"}`} onClick={way.go}>
-      {way.label}
-    </button>
-  );
   const buffer = { bufW: canvasRef.current?.width ?? FIELD_WIDTH, bufH: canvasRef.current?.height ?? FIELD_HEIGHT };
-  const Boons = pixel ? WarBoons : BoonPickOverlay;
-  const FloorLoot = pixel ? WarFloorLoot : FloorLootReveal;
 
   return (
     <WarScale.Provider value={k}>
-    <div ref={rootRef} className={`screen battle${pixel ? " wide war" : ""}`} style={pixel ? ({ "--u": `${k}px` } as CSSProperties) : undefined}>
+    <div ref={rootRef} className="screen battle wide war" style={{ "--u": `${k}px` } as CSSProperties}>
       {/* Counter/timer bar sits ABOVE the field in normal flow so units at the
           map's top edge are never hidden under it. */}
-      {pixel ? !sides && <WarBar ui={ui} mode={mode} onExit={onExit} /> : <BattleTopBar ui={ui} mode={mode} onExit={onExit} />}
+      {!sides && <WarBar ui={ui} mode={mode} onExit={onExit} />}
       <div className="field-wrap" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -782,46 +760,19 @@ export function BattleScreen({
             if (t) handleTap(t.clientX, t.clientY);
           }}
         />
-        {!isTreasureRoom && pixel && (
+        {!isTreasureRoom && (
           <WarHud ui={ui} mode={mode} sides={sides} speed={speed} onSpeed={setSpeed} onRegroup={regroup} onCastSpell={castCommanderSpell} />
         )}
-        {!isTreasureRoom && !pixel && (
-          <BattleHud
-            ui={ui}
-            speed={speed}
-            onSpeed={setSpeed}
-            mode={mode}
-            onRegroup={regroup}
-            onCastSpell={castCommanderSpell}
-          />
-        )}
         {/* Out of the way of what a chest opened early holds. */}
-        {treasureBanner && pixel && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>Treasure Room</WarNews>}
-        {treasureBanner && !pixel && (
-          <div className="treasure-banner" role="status">
-            ✦ Treasure Room ✦
-          </div>
-        )}
+        {treasureBanner && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>Treasure Room</WarNews>}
         {outroStage === "choice" &&
-          (nextIsBoss && pixel ? (
+          (nextIsBoss ? (
             <WarLair onEnter={() => chooseExit("up")} />
-          ) : nextIsBoss ? (
-            <div className="lair-choice" role="dialog" aria-label="The boss lair">
-              <p className="lair-omen">
-                <GameIcon name="bossSkull" /> The boss&apos;s lair lies just ahead…
-              </p>
-              <button
-                className="btn btn-gold lair-enter"
-                onClick={() => chooseExit("up")}
-              >
-                Enter the Lair
-              </button>
-            </div>
           ) : (
             <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
           ))}
         {outroStage === "chest" && chestRevealed && rewards?.chest && (
-          <FloorLoot
+          <WarFloorLoot
             contents={rewards.chest.contents}
             anchor={{ x: CHEST_POINT.x, y: CHEST_POINT.y - 34 }}
             {...buffer}
@@ -839,7 +790,7 @@ export function BattleScreen({
             const pt = outroChestPoints().find((p) => p.index === i)?.point;
             if (!pt) return null;
             return (
-              <FloorLoot
+              <WarFloorLoot
                 key={i}
                 contents={treasureChests[i].contents}
                 anchor={{ x: pt.x, y: pt.y - 34 }}
@@ -855,7 +806,7 @@ export function BattleScreen({
               />
             );
           })}
-        {inspected && pixel && (
+        {inspected && (
           <WarTip
             key={inspected.uid}
             unit={inspected}
@@ -863,27 +814,16 @@ export function BattleScreen({
             onClose={() => setInspectedUid(null)}
           />
         )}
-        {inspected && !pixel && (
-          <BattleUnitTip
-            unit={inspected}
-            {...buffer}
-            onClose={() => setInspectedUid(null)}
-          />
-        )}
       </div>
 
-      {pixel && sides && <WarSides ui={ui} mode={mode} sides={sides} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={onExit} />}
-      {!isTreasureRoom && !(pixel && sides) && (pixel ? (
-        <WarTray slim={slim} deck={deck} hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
-      ) : (
-        <CardTray hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />
-      ))}
+      {sides && <WarSides ui={ui} mode={mode} sides={sides} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={onExit} />}
+      {!isTreasureRoom && !sides && <WarTray slim={slim} deck={deck} hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />}
 
       {/* Endless: the between-wave boon pick. The sim is frozen behind it.
           The phase guard matters for retirement: the controller stays in its
           intermission after a retire, but the match has resolved. */}
       {mode === "endless" && ui.phase === "battle" && ui.intermission && (
-        <Boons
+        <WarBoons
           wave={ui.intermission.wave}
           offers={ui.intermission.offers}
           boonsPicked={ui.boonsPicked}
@@ -910,7 +850,7 @@ export function BattleScreen({
         />
       )}
 
-      {showResult && pixel && (
+      {showResult && (
         <WarResult
           words={words}
           boons={mode === "endless" ? ui.boonsPicked : []}
@@ -919,41 +859,6 @@ export function BattleScreen({
           {...payout}
         />
       )}
-      {showResult && !pixel && (
-        <div className="result-overlay">
-          <div
-            className={`result-card ${
-              mode === "endless"
-                ? endlessConquered
-                  ? "victory conquest"
-                  : retired
-                    ? "victory"
-                    : "defeat"
-                : ui.phase
-            }`}
-          >
-            <h2>{words.title}</h2>
-            <p>{words.say.map((s, i) => (typeof s === "number" ? <strong key={i}>{s}</strong> : s))}</p>
-            {mode === "endless" && ui.boonsPicked.length > 0 && (
-              <div className="boon-tally-chips result-boons">
-                {ui.boonsPicked.map((b) => (
-                  <span
-                    key={b.id}
-                    className="boon-chip"
-                    style={{ borderColor: rarityColor(b.rarity) }}
-                  >
-                    {b.name}
-                    {b.count > 1 && <strong> ×{b.count}</strong>}
-                  </span>
-                ))}
-              </div>
-            )}
-            {rewards && <RewardPanel rewards={rewards} floor={floor} {...payout} />}
-            {ways.length > 1 ? <div className="result-actions">{ways.map(wayButton)}</div> : ways.map(wayButton)}
-          </div>
-        </div>
-      )}
-
       {/* The new-player guides' between-floor cards, and the arrow over every
           reward chest (components/guide/DelveGuide). Never during a fight. */}
       <DelveGuide

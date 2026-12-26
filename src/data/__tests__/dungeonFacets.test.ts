@@ -16,9 +16,9 @@
 import { describe, expect, it } from "vitest";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
 import { DUNGEON_TRACKS } from "@/audio/music";
-import { hasSplashScene } from "@/components/compendium/splashArt";
+import { SCENES } from "@/components/keep/sceneSheet";
 import { WORLD_POINTS } from "@/data/atlasLayout";
-import { ATLAS_BIOMES } from "@/data/atlasBiomes";
+import { LANDS } from "@/components/keep/atlasSheets";
 
 describe("every dungeon has its layer-owned facets", () => {
   it("a soundtrack set — floor tracks + a bespoke boss track", () => {
@@ -32,7 +32,7 @@ describe("every dungeon has its layer-owned facets", () => {
 
   it("a painted compendium splash scene", () => {
     for (const id of DUNGEON_IDS) {
-      expect(hasSplashScene(id), `${id} has no splash scene`).toBe(true);
+      expect(SCENES, `${id} has no splash scene`).toContain(id);
     }
   });
 
@@ -47,9 +47,9 @@ describe("every dungeon has its layer-owned facets", () => {
     }
   });
 
-  it("an atlas biome", () => {
+  it("a page of its own in the atlas", () => {
     for (const id of DUNGEON_IDS) {
-      expect(ATLAS_BIOMES[id], `${id} has no ATLAS_BIOMES entry`).toBeDefined();
+      expect(LANDS[id], `${id} has no picture in the atlas`).toBeDefined();
     }
   });
 });

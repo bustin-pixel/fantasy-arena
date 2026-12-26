@@ -11,12 +11,13 @@ import { canWrite, textWidth, wrapText, type Face } from "@/components/pixel/fon
 import { BOONS, boonStackSummary } from "@/data/boons";
 import { ENDLESS_FINAL_WAVE } from "@/data/endless";
 import { ITEM_LINES } from "@/data/items";
-import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { DECKABLE_UNIT_IDS, getUnitDef, UNITS } from "@/data/units";
+import { CHEST_LABEL } from "@/meta/economy";
 import type { ChestContent } from "@/meta/rewards";
 import { SPELLS } from "@/meta/commander";
 import { resultWords } from "@/meta/resultWords";
 import { DEFAULT_SAVE } from "@/state/persistence";
+import { cast, GOLD, GREAT_ROWS } from "../art";
 import { spellWidth } from "../controls";
 import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, TRAY, WAR_W } from "../fit";
 import { boonChip, boonChipWidth, rowsOf } from "../Flow";
@@ -115,6 +116,21 @@ describe("the reserves", () => {
         expect(times, name).toBeGreaterThan(0.75);
       }
     }
+  });
+});
+
+describe("the banner", () => {
+  it("can write every name in great letters, tails and all", () => {
+    let foot = 0;
+    const g = { fillStyle: "", fillRect: (_x: number, y: number, _w: number, h: number) => (foot = Math.max(foot, y + h)) };
+    for (const { name } of Object.values(UNITS))
+      for (const times of [0, 1]) {
+        foot = 0;
+        cast(g as unknown as CanvasRenderingContext2D, name, 150, 0, times, GOLD);
+        // The letters, and the shadow round them.
+        expect(foot, name).toBeGreaterThan(0);
+        expect(foot, name).toBeLessThanOrEqual((GREAT_ROWS << times) + 2);
+      }
   });
 });
 

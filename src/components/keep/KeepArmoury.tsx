@@ -14,7 +14,6 @@ import { RARITIES, RARITY_ORDER } from "@/data/rarities";
 import { MAX_DECK } from "@/utils/constants";
 import { fetchFirst } from "@/assets/imageSprites";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import type { BarSpec } from "@/components/armoury/ActionBar";
 import { usePedestalDrag } from "@/components/armoury/usePedestalDrag";
 import { button, clipped, ellipse, icon, ICONS, plate, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
@@ -25,6 +24,23 @@ import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, sidestep, STAGE, type PageFit
 import { Lane, Purses, usePage, useReveal } from "./parts";
 import { drawUnit, reachOf } from "./sprites";
 import { ART, chip, chipWidth, fitted, gearMarks, glow, goldPrice, knob, stud, studWidth, pedestalName } from "./ui";
+
+export interface BarButton {
+  label: string;
+  /** "gold" = the highlighted second action (Use / Remove / Unlock / Yes);
+   *  "off" = shown but dimmed (Unlock when gold is short — still tappable so
+   *  it can say how much is needed). */
+  tone?: "plain" | "gold" | "off";
+  ariaLabel?: string;
+  onClick: () => void;
+}
+
+/** The two small buttons under an enlarged unit. */
+export interface BarSpec {
+  buttons: BarButton[];
+  /** A one-line question above the buttons (the Unlock confirm). */
+  prompt?: string;
+}
 
 export interface CardView {
   id: string;

@@ -12,7 +12,7 @@ import { GUIDES } from "@/meta/guides";
 import { SMITH_BARKS } from "@/screens/smithBarks";
 import { forgeFold, planForgeAll, type ForgeOutcome } from "@/meta/blacksmith";
 import { STARMETAL_PRICE } from "@/meta/economy";
-import type { SmithAct } from "@/components/BlacksmithScene";
+import type { SmithAct } from "../act";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { PIECE, pieceAt } from "../art";
 import { CELL, CELL_ROW, fitForge, forgeLayout, RACKS, RAIL, ROOM, SERVICES, STRIP, UP, W, WING } from "../layout";

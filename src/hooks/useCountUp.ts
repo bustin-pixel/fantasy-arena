@@ -1,7 +1,6 @@
 // ============================================================================
 // useCountUp — animate 0 → target over ~800ms. Presentation only; the real
-// value is already committed to the save (grant-then-reveal). Shared by the
-// results-screen RewardPanel and the on-floor loot reveal (FloorLootReveal).
+// value is already committed to the save (grant-then-reveal).
 // ============================================================================
 
 import { useEffect, useRef, useState } from "react";

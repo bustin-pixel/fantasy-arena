@@ -1,12 +1,10 @@
 // ============================================================================
-// The Profile in the pixel look: the chosen unit in a gilt frame with its name
+// The Profile: the chosen unit in a gilt frame with its name
 // and title on a plate, and under (or beside) it the name to write, the titles
-// earned and every icon. Same rules as the hand-drawn sheet
-// (components/profile/useProfile).
+// earned and every icon. Its rules are components/profile/useProfile.
 // ============================================================================
 
 import { useRef } from "react";
-import type { ProfileProps } from "@/components/ProfileSheet";
 import { NO_TITLES, useProfile } from "@/components/profile/useProfile";
 import { getAvatar, DEFAULT_AVATAR_ID } from "@/meta/avatars";
 import { getUnitDef } from "@/data/units";
@@ -29,7 +27,7 @@ import { EDGES, FOOT_H, FRAME_PIC, ICON, iconGrid, NAMED, OPENING, PAGE, pairFit
 import { drawFace, drawUnit, heightOf, reachOf } from "./sprites";
 import { chip, glow, knob } from "./ui";
 
-export function KeepProfile({ onClose }: ProfileProps) {
+export function KeepProfile({ onClose }: { onClose: () => void }) {
   const p = useProfile(onClose);
   const { save } = p;
   const pageRef = useRef<HTMLDivElement>(null);

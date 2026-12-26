@@ -1,8 +1,7 @@
 // ============================================================================
 // The Profile's state, apart from how it looks. Icon and title taps apply
 // INSTANTLY; the name commits once, on any way out, and an emptied field goes
-// back to the name before. The hand-drawn sheet (components/ProfileSheet) and
-// the pixel one (components/keep/KeepProfile) both stand on this.
+// back to the name before. components/keep/KeepProfile shows it.
 // ============================================================================
 
 import { useMemo, useState } from "react";

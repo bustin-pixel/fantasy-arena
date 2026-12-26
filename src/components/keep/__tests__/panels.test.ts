@@ -3,7 +3,7 @@
 // guides find what they point at.
 
 import { describe, expect, it, vi } from "vitest";
-import { TAB_LABEL } from "@/components/armoury/BagSheet";
+import { TAB_LABEL } from "../KeepBag";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { cardName } from "@/components/shop/goods";
 import { questForUnlock } from "@/data/dungeons";

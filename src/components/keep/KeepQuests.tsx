@@ -1,15 +1,13 @@
 // ============================================================================
-// The Bulletin Board in the pixel look: a board of old planks with every notice
-// a sheet of parchment on a nail. Same rules as the hand-drawn sheet
-// (components/quests/useQuestBoard); the guides find the pieces by the names
-// that sheet gave them.
+// The Bulletin Board: a board of old planks with every notice
+// a sheet of parchment on a nail. Its rules are components/quests/useQuestBoard;
+// the guides find the pieces by their class names.
 // ============================================================================
 
 import { memo, useRef } from "react";
 import { playSfx } from "@/audio/sfx";
 import { ITEM_LINES, makeItemKey } from "@/data/items";
 import { sweepEarned } from "@/meta/questCycles";
-import type { QuestBoardProps } from "@/components/QuestBoardSheet";
 import { TAB_LABEL, useQuestBoard, type BoardTab } from "@/components/quests/useQuestBoard";
 import { usePieces } from "@/components/forge/art";
 import { cardName } from "@/components/shop/goods";
@@ -31,7 +29,7 @@ import { knob } from "./ui";
 
 const TABS: BoardTab[] = ["daily", "weekly", "monthly"];
 
-export function KeepQuests({ onClose }: QuestBoardProps) {
+export function KeepQuests({ onClose }: { onClose: () => void }) {
   const b = useQuestBoard();
   const { save, tab, active, offers, weekly, saga, theme, slotsFree, cost, canRefresh, pendingPick, ceremony } = b;
   const pageRef = useRef<HTMLDivElement>(null);

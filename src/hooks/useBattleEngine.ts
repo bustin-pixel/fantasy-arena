@@ -268,8 +268,7 @@ export function useBattleEngine(
   // from the seed, so replays match); Depths is always the torchlit dungeon;
   // PVP keeps the classic field.
   const themeRef = useRef<ArenaThemeId>("grassField");
-  // The pixel arena of this match, and the monsters' entrances into it. Null in
-  // a theme that has none; drawn only while pixel sprites are on.
+  // The arena of this match, and the monsters' entrances into it.
   const stageRef = useRef<ArenaStage | null>(null);
   const entrancesRef = useRef<EntranceFx | null>(null);
   // Turns snapshot diffs into unit sound effects (presentation-only).
@@ -495,7 +494,7 @@ export function useBattleEngine(
         const leaving = outroRef.current?.leaving() ?? null;
         if (outroRef.current?.goingDark()) stageRef.current?.goDark(now / 1000);
         if (ctx)
-          renderBattle(ctx, frameSnap, themeRef.current, {
+          renderBattle(ctx, frameSnap, {
             stage: stageRef.current,
             entrances: entrancesRef.current,
             // Held ticks (a brace, a boon pick) leave the entrances standing still.
@@ -730,14 +729,14 @@ export function useBattleEngine(
       return;
     }
     const st = stageRef.current;
-    const ways = getSettings().pixelArt && !!st && st.hasWays();
+    const ways = !!st && st.hasWays();
     o.walkOff(dir, onDone, ways ? (lane) => st.way(GATE_OF[dir], lane) : undefined);
   }, []);
 
   const signSpots = useCallback((): SignSpots | null => {
     const st = stageRef.current;
     const cv = canvasRef.current;
-    if (!getSettings().pixelArt || !st || !cv || !st.hasWays()) return null;
+    if (!st || !cv || !st.hasWays()) return null;
     const at = st.signSpots();
     const f = (p: { x: number; y: number }) => ({ x: p.x / cv.width, y: p.y / cv.height });
     return { up: f(at.n), left: f(at.w), right: f(at.e), px: st.pixel / cv.width };
@@ -748,7 +747,7 @@ export function useBattleEngine(
     (nextIsBoss: boolean) => {
       const cv = canvasRef.current;
       const room = mode === "depths" ? dungeonRoom(themeRef.current, floor + 1, nextIsBoss, roomTurn) : null;
-      if (cv && room && getSettings().pixelArt) ArenaStage.preload(room, cv.width, cv.height);
+      if (cv && room) ArenaStage.preload(room, cv.width, cv.height);
     },
     [mode, floor, roomTurn]
   );

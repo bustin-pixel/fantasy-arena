@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { offerOf, pointsWords } from "@/components/commander/useWarTable";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { NO_TITLES } from "@/components/profile/useProfile";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { CHEST_LABEL } from "@/meta/economy";
 import { cardName } from "@/components/shop/goods";
 import { VERSION } from "@/components/settings/useSettings";
 import { ITEM_LINES } from "@/data/items";

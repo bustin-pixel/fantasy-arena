@@ -91,7 +91,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
   ctx: BattleGrantCtx
 ): S {
   // Whole-deck XP: every fielded unit earns the full amount (addXp is the
-  // same clamp the RewardPanel preview uses, so preview ≡ persisted).
+  // same clamp the results screen's preview uses, so preview ≡ persisted).
   const unitXp = { ...save.unitXp };
   if (rewards.xp > 0) {
     for (const id of new Set(ctx.deck ?? [])) {

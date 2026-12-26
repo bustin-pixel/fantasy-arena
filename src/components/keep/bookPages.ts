@@ -5,7 +5,6 @@
 // at their full size, so a page takes as many as fit.
 // ============================================================================
 
-import { hasStance } from "@/assets/imageSprites";
 import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/components/compendium/books";
 import { piece, type Pieces } from "@/components/forge/art";
 import type { Face } from "@/components/pixel/font";
@@ -13,10 +12,8 @@ import { clipped, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, tex
 import { BOONS, boonMaxStacks } from "@/data/boons";
 import { ITEM_LINES } from "@/data/items";
 import { getUnitDef, SLAYER_MONSTER_IDS } from "@/data/units";
-import { renderPortrait } from "@/engine/Renderer";
 import { SLAYER_DMG_PER_LEVEL, SLAYER_LEVEL_CAP, slayerProgress } from "@/meta/slayer";
 import type { PlayerSave } from "@/state/persistence";
-import { sheet, type Picture } from "./bookArt";
 import { sidestep } from "./fit";
 import { bookMark } from "./marks";
 import { drawScene } from "./scenes";
@@ -34,7 +31,7 @@ export interface Room {
   h: number;
 }
 /** Something on a page that is more than ink: the guides point at some of them,
- *  a tap opens others. The names are the hand-drawn book's. */
+ *  a tap opens others. */
 export interface Spot {
   cls: string;
   x: number;
@@ -156,37 +153,8 @@ function framed(g: Ctx, scenes: HTMLImageElement | null, id: string, x: number, 
 
 // --- the creatures -----------------------------------------------------------------
 
-function nearest(inks: readonly number[][], r: number, g: number, b: number): number {
-  let [best, far] = [0, Infinity];
-  for (let i = 0; i < inks.length; i++) {
-    const c = inks[i];
-    const d = (r - c[0]) ** 2 + (g - c[1]) ** 2 + (b - c[2]) ** 2;
-    if (d < far) [best, far] = [i, d];
-  }
-  return best;
-}
-/** `n` colours that serve all of `px` best, judged on every seventh pixel. */
-function fewColours(px: Float32Array, n: number): number[][] {
-  const some: number[][] = [];
-  for (let i = 0; i < px.length; i += 21) some.push([px[i], px[i + 1], px[i + 2]]);
-  const inks = [some[some.length >> 1]];
-  const off = (p: number[]) => Math.min(...inks.map((q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2));
-  while (inks.length < n) inks.push(some.reduce((a, p) => (off(p) > off(a) ? p : a)));
-  for (let pass = 0; pass < 7; pass++) {
-    const sum = inks.map(() => [0, 0, 0, 0]);
-    for (const p of some) {
-      const s = sum[nearest(inks, p[0], p[1], p[2])];
-      for (let k = 0; k < 3; k++) s[k] += p[k];
-      s[3]++;
-    }
-    sum.forEach((s, i) => s[3] && (inks[i] = [s[0] / s[3], s[1] / s[3], s[2] / s[3]]));
-  }
-  return inks.map((c) => c.map(Math.round));
-}
-
-/** Rows of a plate over its highest creature: under the feet, and over the head. */
+/** Rows of a plate under the feet. */
 const GROUND = 8;
-const SKY = 4;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
@@ -196,58 +164,6 @@ export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, d
 
 const WASH = ["#6e5133", "#7e6040", "#957749"];
 const FILL: Record<Exclude<Tier, "defeated">, string> = { undiscovered: "#5c4229", encountered: "#20150f" };
-
-/** `size` square, of a creature still only drawn by hand: its portrait, as art
- *  pixels. */
-const drawnOld = new Map<string, Picture>();
-export function oldPortrait(id: string, size: number): Picture {
-  const key = `${id} ${size}`;
-  const done = drawnOld.get(key);
-  if (done) return done;
-  const S = 5;
-  const big = sheet(size * S, size * S);
-  renderPortrait(big.g, id, size * S, { transparent: true });
-  const src = big.g.getImageData(0, 0, size * S, size * S).data;
-  const out = sheet(size, size);
-  const img = out.g.createImageData(size, size);
-  const solid: number[] = [];
-  const px: number[] = [];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const s = [0, 0, 0, 0];
-      for (let j = 0; j < S; j++) {
-        for (let i = 0; i < S; i++) {
-          const q = ((y * S + j) * size * S + x * S + i) * 4;
-          const a = src[q + 3];
-          for (let k = 0; k < 3; k++) s[k] += src[q + k] * a;
-          s[3] += a;
-        }
-      }
-      if (s[3] < 255 * S * S * 0.42) continue;
-      solid.push((y * size + x) * 4);
-      px.push(s[0] / s[3], s[1] / s[3], s[2] / s[3]);
-    }
-  }
-  if (px.length) {
-    const inks = fewColours(Float32Array.from(px), 16);
-    solid.forEach((at, n) => {
-      const c = inks[nearest(inks, px[n * 3], px[n * 3 + 1], px[n * 3 + 2])];
-      img.data.set([c[0], c[1], c[2], 255], at);
-    });
-  }
-  out.g.putImageData(img, 0, 0);
-  drawnOld.set(key, out.c);
-  return out.c;
-}
-/** Only its shape, in one colour. */
-function flat(src: Picture, colour: string): Picture {
-  const s = sheet(src.width, src.height);
-  s.g.drawImage(src, 0, 0);
-  s.g.globalCompositeOperation = "source-in";
-  s.g.fillStyle = colour;
-  s.g.fillRect(0, 0, src.width, src.height);
-  return s.c;
-}
 
 /** Too broad for a plate `w` across. */
 export const isBust = (id: string, w: number): boolean => (BROAD[id] ?? 0) > w - 4;
@@ -286,14 +202,8 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
     const reach = reachOf(id);
     const at = reach && !bust ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
-    if (hasStance(id)) {
-      if (known) drawUnit(g, id, at, foot, 0);
-      else shadowOf(g, id, at, foot, FILL[tier]);
-    } else {
-      const size = Math.min(w - 6, h - 4, 96);
-      const old = oldPortrait(id, size);
-      g.drawImage(known ? old : flat(old, FILL[tier]), cx - (size >> 1), y + h - 3 - size);
-    }
+    if (known) drawUnit(g, id, at, foot, 0);
+    else shadowOf(g, id, at, foot, FILL[tier]);
   });
   const edge: Ink = mastered ? "G" : known ? rarity.d : "y";
   rect(g, x + 1, y + 1, w - 2, 1, mastered ? "H" : edge);

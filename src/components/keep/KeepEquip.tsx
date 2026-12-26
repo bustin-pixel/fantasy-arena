@@ -1,17 +1,16 @@
 // ============================================================================
-// Equipping from the Bag in the pixel look: the piece in hand on a banner that
+// Equipping from the Bag: the piece in hand on a banner that
 // stays put, and every unit the player owns under it, with what each would take
-// off and what would change. Same rules and words as components/armoury/EquipMode.
+// off and what would change.
 // ============================================================================
 
 import { useRef } from "react";
-import type { EquipProps } from "@/components/armoury/EquipMode";
 import { describeItemKey, parseItemKey, type ItemKey } from "@/data/items";
 import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { equipDelta } from "@/meta/armoury";
 import { availableCount, holdersOf } from "@/meta/inventory";
-import type { ItemLoadout, Rarity } from "@/types";
+import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
 import { button, clipped, icon, nails, plate, RARITY_INK, rarityFrame, rect, stars, stoneWall, text, textWidth, wrapText, type Ctx } from "@/components/pixel/kit";
 import { Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -21,6 +20,21 @@ import { equipFit } from "./panelFit";
 import { usePage } from "./parts";
 import { drawUnit } from "./sprites";
 import { wornPlate } from "./ui";
+
+interface EquipProps {
+  itemKey: ItemKey;
+  items: Record<string, number>;
+  loadouts: ItemLoadouts;
+  /** Owned units to list, in display order. */
+  units: string[];
+  /** The active warband (rows get a "Warband" tag). */
+  deck: string[];
+  levelOf: (defId: string) => number;
+  /** The row that just received the item (a brief green ring). */
+  flash: string | null;
+  onGive: (defId: string) => void;
+  onDone: () => void;
+}
 
 export function KeepEquip({ itemKey, items, loadouts, units, deck, levelOf, flash, onGive, onDone }: EquipProps) {
   const rootRef = useRef<HTMLDivElement>(null);

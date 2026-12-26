@@ -10,7 +10,7 @@ type-clean under strict mode, determinism verified across every unit type.
 
 Two parts: **data** (stats + what the hub detail panel shows) and **behavior** (a
 *kit*, if the unit does anything beyond attack + move). The hub detail panel
-(`components/UnitDetail.tsx`) is data-driven, so every unit must surface fully there.
+(`components/keep/KeepUnit.tsx`) is data-driven, so every unit must surface fully there.
 
 1. **Stats** — define it in `data/units.ts` with full stats (hp, damage,
    attackSpeed, moveSpeed, range, role, color, accent). These render in the panel
@@ -196,7 +196,7 @@ Barrage via `fireAbility` — plus a *second* one, Blink, that runs off its own
 
 **The `lifesteal` filler convention is display-load-bearing:** summons and Depths
 monsters use `ability: "lifesteal"` as a "never casts" placeholder, and
-`UnitDetail` HIDES that slot unless the unit actually sets `def.lifesteal` (only
+The info panel HIDES that slot unless the unit actually sets `def.lifesteal` (only
 the Orc does). So a monster's real kit must live in `traits` — which the
 Compendium's lore page shows — and giving a unit the lifesteal slot without
 `def.lifesteal` means it displays no ability at all (correct for monsters,
@@ -244,7 +244,8 @@ anything else; then the rare quest catalyst (if it rolled) enters ALONE, then th
 boss. The rare
 and the boss are each preceded by a ~2s telegraph banner (`BOSS_TELEGRAPH_SEC` /
 `BOSS_BANNER_SEC`, `data/depths.ts`): `state.waveBanner` (a `WaveBanner`) rides the
-snapshot to `BattleHud`'s centered `.wave-banner` overlay. Non-boss floors keep the
+snapshot to `WarHud`'s centered banner. Its great letters come from `battle/art.ts` `word()`, which
+needs room for tails (g, j, p, q, y): with capitals' rows only, "Apex Beast" crashed the screen. Non-boss floors keep the
 continuous trickle (`stepTrickle`). Invariants preserved: monster composition +
 spawn positions are byte-identical to the old single-queue build (SAME RNG call
 order — only the pacing changed), and the un-spawned boss still counts as an
@@ -339,10 +340,10 @@ Aegis Knight's soak is the answer, which a generic sweep deck lacks).
 - **A dungeon owns its facets** (`data/dungeons.ts`): `bossChestTier`,
   `capstone`, and `milestoneUnlocks` live on the def (they used to be parallel
   `Record<dungeonId, …>` maps in `meta/rewards` + `meta/economy`). The facets
-  that CAN'T move — `DUNGEON_TRACKS` (audio/music), the splash `SCENES`
-  (compendium), `WORLD_POINTS`/`ATLAS_BIOMES` (atlas) — all sit in layers that
+  that CAN'T move — `DUNGEON_TRACKS` (audio/music), the books' `SCENES`
+  (compendium), `WORLD_POINTS`/`LANDS` (atlas) — all sit in layers that
   import `data/dungeons`, so moving them would cycle. Every one of those lookups
-  **falls back silently** (Depths music, armory still-life, no pin), so
+  **falls back silently** (Depths music, no scene, no pin), so
   `data/__tests__/dungeonFacets.test.ts` asserts each dungeon has an entry.
   **Adding a dungeon? A red line there is the checklist.**
 
@@ -490,12 +491,10 @@ its own XOR-salted stream (`0x1e6e0d` — the house idiom, cf. `0x5eed` Lucky
 Coin), so it perturbs neither the coin roll nor `rollChest`'s stream and every
 legacy chest seed still rolls byte-identically.
 
-**⚠ Three places a new chest tier breaks WITHOUT a compile error:**
+**⚠ Two places a new chest tier breaks WITHOUT a compile error:**
 `quests.ts` `VALID_TIERS` (a whitelist — an omission silently nulls persisted
-quest rewards on load), the `.tier-<name>` CSS class (built by template
-literal), and `chestArt.ts`'s `drawBodyDecor`/`drawLidDecor`/`drawLatch`, whose
-terminal `else` is the DRAGON branch — a new tier silently inherits scales and
-horns.
+quest rewards on load), and its picture, `public/sprites/chests/<tier>.png`
+(`assets/chestPixels.ts` just draws nothing until one arrives).
 
 **The capstone, and why it can't cause an accidental victory.** Endless was
 architecturally forbidden from resolving to `victory`: `reservesSentinel` pins
@@ -511,15 +510,6 @@ Clearing wave 100 doesn't force a stop: declining simply never calls
 "conquered" because it keys off the **wave count**, not the phase.
 
 Repeatable on purpose — at ~3.5% of runs even at max power it can't be farmed.
-
-**Art.** `drawChest` gained an optional free-running `ambientMs`, because `t` is
-pinned at 0 while a chest is shut and `ChestSprite` drew one static frame and
-stopped. Only the legendary tier reads it (rotating ray fans, breathing halo,
-orbiting motes); every other tier ignores it, so passing 0 is today's behaviour.
-Verified by reading pixels back (screenshots don't work in the preview pane):
-closed-chest light *outside* the body is 7157 lit px / 149 units for legendary
-vs 4083/70 arcane, 3813/58 dragon, and an unchanged 550/11 for wooden/silver/
-gold; frame-hashing five ambient times gives legendary 5 distinct frames, dragon 1.
 
 **Testing gotcha:** god-mode healing alone canNOT drive a run to wave 100 —
 first-offer drafting leaves the warband unable to out-damage a wave-88 horde and
@@ -722,34 +712,19 @@ doubles as `enemyReserves`, which is what keeps a momentarily-cleared board
 from counting as victory while monsters are still waiting off-screen. It owns
 a private RNG stream, so Depths never perturbs Arena determinism.
 
-### 6. Sprite art is presentation-only and portrait-stub-safe
-`assets/sprites.ts` draws every unit procedurally (no art assets), consumed only by
-the read-only `Renderer`. Sprite edits are pure presentation — they never touch
-determinism or the test surface (nothing under test imports it). Two traps when
-editing a draw routine:
-- **Portraits pass a minimal `Unit` stub.** `renderPortrait` (`Renderer.ts`) fakes a
-  unit with only `defId`/`facing`/`animState`/`animTime`/`attackSpeed`/`state` — no
-  `uid`, `effects`, `transformed`, or `mysticForm`. Guard every such read
-  (`unit.effects?.…`, `unit.mysticForm` defaulting, hashed-uid phase falling back to
-  0), or the hub/Compendium card throws and trips the app ErrorBoundary. Any new
-  per-unit field a sprite reads needs the same guard.
-- **Ambient loops use a wall clock, not `unit.animTime`.** `animTime` resets to 0 on
-  every state change (AnimationSystem), which would pop looping embers/wisps/gleams.
-  `drawUnitSprite` builds a presentation-only clock from `performance.now()` + a
-  per-unit phase hashed off `uid`; static portraits pass `live:false` to freeze it and
-  skip the particle emitters. Wall time is fine here — it never feeds back into the sim.
-- **Bodies must be authored facing right (+x).** `drawUnitSprite` flips via
-  `ctx.scale(unit.facing, …)` where `facing = 1` means "my target is to my right" —
-  a body drawn head-left shows its target its tail (and its attack lunge goes
-  backwards). The giant rat is authored head-left and corrected with a
-  `ctx.scale(-1, 1)` mirror at the top of its draw fn (the wolf/boar were rebuilt
-  head-right in their glow-ups); draw new bodies facing right, or add the same
-  mirror.
-
-Per-unit variation is data-in-code, not forked draw fns: the two knights share
-`drawKnight` + a `KnightLivery` colour set; the five mages share `drawMage` + an
-element tag; the Mystic Archer reads `unit.mysticForm` for its gold/violet aura.
-Shared body, per-unit colour — keep it that way.
+### 6. Sprite art is presentation-only
+`assets/sprites.ts` puts one unit on the battle canvas: its shadow, and the right picture out of
+its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only the read-only
+`Renderer` calls it. Changes there never touch determinism.
+- **There is no other look to fall back on** (since 2026-12-26). A unit whose pictures are still on
+  their way is only its shadow, and a room whose picture is, only a dark floor. Whatever fails to
+  load is asked for again every 4 s (`AGAIN_MS` in `imageSprites.ts` and `arenaArt.ts`).
+- **A new unit or monster needs its strips in the manifest** before it can be seen at all, and
+  a line in `SHADOW_BY_ID` if it is big or flies.
+- **The clips carry all of a body's motion.** `Unit.facing` is 1-bit sim state; which of the eight
+  views to draw comes from the target's position (`dir8` in `Renderer`).
+- **The hand-drawn art is kept, not deleted:** `docs/_archive/old-look/` (its README says what is
+  where). Nothing loads it. `9ed7c6f` is the last commit with both looks in it.
 
 ### 7. The economy is meta-layer only (and its invariants)
 Rewards/chests/unlocks (Economy slice 1) never touch the sim. Rules that keep it
@@ -779,8 +754,8 @@ sound:
   `computeBattleRewards` sets `questUnlock` when the fielded `deck` + battle
   `slain` satisfy a floor's quest (Slime Knight = beat the rare Floor-5 Slime
   with a Knight). Three UI surfaces read the state: the card badge + the detail
-  footer (`HubScreen` → `ArmouryCard`'s padlock/price / `UnitDetail.lockHint`+
-  `unlockPrice`) and the results callout (`RewardPanel`).
+  footer (`KeepArmoury`'s padlock/price / `KeepUnit`'s `lockHint`+
+  `unlockPrice`) and the results callout (`WarResult`).
 - **Dungeons are data** (`data/dungeons.ts`): a `Dungeon` owns its tiers/boss/
   scaling/budget/theme/floors + one rare-spawn `quest`. The Depths is
   `DUNGEONS.depths` (wraps the legacy `depths.ts` tuning unchanged → byte-identical
@@ -844,7 +819,7 @@ Rules that keep the system sound:
   **arena mirror** is unchanged: arena AI spawns at the player's average deck
   level (`MatchController.enemyLevel`) so the fair-fight mode stays fair.
 - **The difficulty TIER is the third frozen match input** (save v14): picked on
-  the atlas sheet (`FloorInfoPanel` pills), stamped into `DungeonRun.tier`, and
+  the dungeon card (`LandCard` pills), stamped into `DungeonRun.tier`, and
   plumbed `MatchOptions.tier → WaveController → monsterLevelFor` exactly like
   `unitLevels` — it never draws RNG, so one seed spawns the identical
   composition/positions at every tier (spec-guarded). `data/tiers.ts` owns the
@@ -861,7 +836,7 @@ Rules that keep the system sound:
   deliberately NOT extended with tier: depths runs already aren't
   replay-reconstructable (it omits dungeonId/floor/encounter too).
 - **XP rides the reward fold**: `computeBattleRewards().xp` → whole-deck fold
-  in `grantBattleRewards` via `addXp` (the SAME clamp the RewardPanel preview
+  in `grantBattleRewards` via `addXp` (the SAME clamp the results card's preview
   uses — preview must always equal the persisted value). Tier multipliers
   apply inside `computeBattleRewards` as `round(base × xpMult)` FIRST (identity
   at Normal), then the loss fraction rounds off that.
@@ -895,7 +870,7 @@ playbook — one bake point, deterministic match input — plus its own invarian
   same-slot lines read identically at rare 1★" — a new line can't ship as
   a clone.
 - **Items bake at `createUnit` only** — nested rounding, LEVEL FIRST:
-  `round(round(def × lvlMult) × itemMult)`. UnitDetail mirrors this exact
+  `round(round(def × lvlMult) × itemMult)`. `meta/unitFacts.ts` mirrors this exact
   math so the panel equals the battlefield. No loadout = no `latentItems`/
   `itemMods` fields at all ⇒ an itemless sim is byte-identical to pre-items
   builds (`items.test.ts` digest-identity specs guard this).
@@ -978,18 +953,8 @@ shelf that is re-rolled from its inputs everywhere it's needed:
 Specs: `meta/__tests__/shop.test.ts`; v10 migration cases in
 `state/__tests__/persistence.test.ts`.
 
-**The NPC set pieces are PixiJS (the app's only WebGL surfaces).**
-`components/GrubbinsScene.tsx` ("Gilded Baron", 2026-07-10) and
-`components/BlacksmithScene.tsx` (the Forge) own the repo's only
-`pixi.js`/`pixi-filters` imports — battle canvas is still plain 2D. Shared
-gotchas live in both component headers: `Application.init()` is async (the
-`disposed` guard covers unmount/StrictMode races), and the canvas-generated
-textures (`texCache`, and the smith's `iconTexCache`) are module-scope +
-shared across mounts, so `app.destroy` must NOT pass `texture: true`.
-
-**With Pixel sprites on, the shop is a different screen: The Counter**
-(2026-12-24). `ShopScreen` keeps every rule and hands `components/shop/CounterShop.tsx`
-the results; the PixiJS scene above is what shows with Pixel sprites off.
+**The shop's screen is The Counter** (2026-12-24). `ShopScreen` keeps every rule and hands
+`components/shop/CounterShop.tsx` the results.
 - Everything is drawn in art pixels on canvases inside real `<button>`s.
   `layout.ts` fits it to any window: a phone shows the middle 195 columns
   (`room.png`); anything bigger shows more of the same room (`wide.png`, only
@@ -1006,7 +971,7 @@ the results; the PixiJS scene above is what shows with Pixel sprites off.
   `components/shop/__tests__/counter.test.ts` fails if the picture, a letter or
   room for the name is missing.
 - The class names the shop guide points at (`.shop-card`, `.shop-grid`,
-  `.shop-reroll`, `.shop-detail-buy`) are kept on both screens.
+  `.shop-reroll`, `.shop-detail-buy`) must stay.
 
 ### 10b. Weekly contracts + the monthly saga (save v18, 2026-07-28)
 
@@ -1096,7 +1061,7 @@ BlacksmithState: every fold works on `gold`, `soulShards`, `items`,
   base pool only — dungeon-signature lines refused like the shop's pool), so
   there's no roll-before-fold dance.
 - **Commit-first-then-theater still holds**: the fold lands, then the
-  `BlacksmithScene` act plays and one scheduled timeout fires the reveal cues
+  smith's act (`SmithyScene`) plays and one scheduled timeout fires the reveal cues
   at the scene's exported beats (`craftRevealMs` etc.). The SCENE owns
   frame-synced anvil/quench clangs; the SCREEN owns transactional cues.
 - The Home FAB pip is `forgeableStackCount` — stacks with an OK merge right
@@ -1105,12 +1070,10 @@ BlacksmithState: every fold works on `gold`, `soulShards`, `items`,
 
 Specs: `meta/__tests__/blacksmith.test.ts`.
 
-**With Pixel sprites on, the Forge is a different screen: The Smithy**
-(2026-12-24). `BlacksmithScreen` keeps every rule and hands
-`components/forge/SmithyForge.tsx` the results; the PixiJS scene shows with Pixel
-sprites off. It is built like The Counter (§10) from the same shared pieces in
-`components/pixel/` (`page.tsx`: window fitting, buttons, purses; `pictures.ts`:
-loading and the mirrored wide room).
+**The Forge's screen is The Smithy** (2026-12-24). `BlacksmithScreen` keeps every rule and
+hands `components/forge/SmithyForge.tsx` the results. It is built like The Counter (§10) from
+the same shared pieces in `components/pixel/` (`page.tsx`: window fitting, buttons, purses;
+`pictures.ts`: loading and the mirrored wide room).
 - **`forge/smith.ts` is the one timetable.** Blows, flights, the reveal sound
   (`revealMs`) and the smith's frames all come from `beatsOf`. Change a beat there,
   never with a second timer. FIRST, GAP and TAIL must match FIRST1, GAP1 and
@@ -1143,13 +1106,12 @@ loading and the mirrored wide room).
   `.smith-detail-counts`, `.smith-forge-btn`, `.smith-salvage-btn`) are kept on both
   screens.
 
-### 11b. The Black Keep: Home, Collection and Compendium with Pixel sprites on
+### 11b. The Black Keep: Home, Collection, Compendium, the panels, the atlas and battles
 
 (2026-12-25) `HomeScreen`, `HubScreen` and `CompendiumScreen` keep every rule and
 hand `components/keep/` (`KeepHome`, `KeepArmoury`, `KeepLibrary`) the results.
-With Pixel sprites off the hand-drawn screens show, unchanged. Every panel these
-screens open has a pixel look too, and so do battles (see the end of this section).
-Still in the old look: the dev panel. Every dungeon's monsters and bosses are redrawn since 2026-12-26.
+The hand-drawn screens and the "Pixel sprites" setting that switched to them were archived on
+2026-12-26 (`docs/_archive/old-look/`). Only the dev panel is still plain HTML.
 
 - **One pixel size for the shell.** `AppShell` measures itself with `fitShell` and
   gives the tab bar and all three pages the same `--u`; a page only works out its
@@ -1176,12 +1138,10 @@ Still in the old look: the dev panel. Every dungeon's monsters and bosses are re
   `node export.cjs` in `tools/blender-sprites/keep/`, which also writes
   `keep/sheets.ts`) and a mark in `keep/marks.ts`. The spec fails without them.
 
-**The panels.** `UnitDetail` and `BagSheet` pick their look themselves
-(`usePixelArt`), so `HubScreen` and `CompendiumScreen` don't care:
+**The panels.** `KeepUnit` (also the Compendium's creatures), `KeepBag` and `KeepEquip` read
+their facts from `meta/unitFacts.ts` (level, stats with gear, skills, the deck button), and
+`bagKeys` and `equipDelta` in `meta/armoury.ts`.
 
-- `KeepUnit` (also the Compendium's creatures), `KeepBag` and `KeepEquip`. Both
-  looks read the same facts: `meta/unitFacts.ts` (level, stats with gear, skills,
-  the deck button), `bagKeys` and `equipDelta` in `meta/armoury.ts`.
 - Sizes are in `keep/panelFit.ts`, the drawing of rows, tags and stats in
   `keep/panelArt.ts`. A plan function (`skillPlan`, `pickPlan`, `rowPlan`,
   `bannerPlan`) wraps the words and says how tall the piece is; the drawing only
@@ -1192,8 +1152,7 @@ Still in the old look: the dev panel. Every dungeon's monsters and bosses are re
 - `Overlay` portals to `<body>` and sets its own `--u`, because the shell's does
   not reach there. In a layout effect, never return what `scrollTo` returns: new
   Chromes hand back a promise and React takes it for a clean-up and crashes.
-- A creature without a pixel sprite is drawn as the battle draws it (`Drawn`);
-  one taller than the arch (the Bloater) stands in front of the pedestal.
+- One taller than the arch (the Bloater) stands in front of the pedestal.
 - The guides need `.detail-role`, `.detail-xp`, `.detail-stats`, `.detail-section`,
   `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
   are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
@@ -1201,8 +1160,7 @@ Still in the old look: the dev panel. Every dungeon's monsters and bosses are re
 - Names are in plain letters, not doubled ones (the user's choice). The pictures
   come from `panels.py`, then `node export_panels.cjs`.
 
-**The open book.** `BookOverlay` picks the look; `KeepBook` is the Pixel one, and
-`splashArt.ts` now serves only the hand-drawn one.
+**The open book** is `KeepBook`.
 
 - One canvas fills the window at one canvas pixel per art pixel. `bookPages.ts`
   lays a book out for the window (`layBook`), `bookShow.ts` prints every page once
@@ -1218,18 +1176,17 @@ Still in the old look: the dev panel. Every dungeon's monsters and bosses are re
   then `node plates.cjs`, which also writes `sceneSheet.ts`. A new dungeon's book
   needs a scene too; the spec fails without one.
 
-**Quests, War Table, Profile, Settings.** One set of rules, two looks: a hook holds
-the state, the sounds and the rules, and the old component picks who draws it.
+**Quests, War Table, Profile, Settings.** A hook holds the state, the sounds and the rules; the
+panel only draws.
 
-| Rules | Hand-drawn | Pixel | Its sizes |
-|---|---|---|---|
-| `quests/useQuestBoard` | `QuestBoardSheet` | `KeepQuests`, `KeepLoot` | `questPlan.ts` |
-| `commander/useWarTable` | `CommanderSheet` | `KeepCommander` | `sheetFit.ts` |
-| `profile/useProfile` | `ProfileSheet` | `KeepProfile`, `NameField` | `sheetFit.ts` |
-| `settings/useSettings` | `SettingsPanel` | `KeepSettings` | `settingsPlan.ts` |
+| Rules | Panel | Its sizes |
+|---|---|---|
+| `quests/useQuestBoard` | `KeepQuests`, `KeepLoot` | `questPlan.ts` |
+| `commander/useWarTable` | `KeepCommander` | `sheetFit.ts` |
+| `profile/useProfile` | `KeepProfile`, `NameField` | `sheetFit.ts` |
+| `settings/useSettings` | `KeepSettings` | `settingsPlan.ts` |
 
-- A new rule goes in the hook, never in one of the looks. A new setting needs a
-  line in `settingsPlan` and one in `DrawnSettings`; the spec fails without the first.
+- A new rule goes in the hook. A new setting needs a line in `settingsPlan`.
 - `sheets.test.ts` puts every quest, talent, title and setting through every window
   size: words that don't fit, letters we can't write and pieces that overlap all
   fail there.
@@ -1257,8 +1214,8 @@ fits are in `atlasPlan.ts`.
 - The panels' own scenes (board, table, frame, wheels) come from `sheets.py` and the
   same exporter.
 
-**Arenas, ways out and entrances** (Pixel sprites on; with them off, or if a picture
-fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
+**Arenas, ways out and entrances.** If a room's picture fails to load, the fight goes on over a
+plain dark floor while it is asked for again. `arenaThemes.ts` only names the places and picks one.
 
 - **Pictures:** `public/arenas/<room>_<size>.png` plus a `.json` (flames in three more
   phases, ways opening in seven steps, what stands in front of someone in a way).
@@ -1273,10 +1230,9 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   ways stay where the band walks, and scenery past the picture's ends is carried on
   mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
 - **The sheep** (whoever Polymorph takes) has its own pixel pictures under the id `sheep`, which is no
-  unit: only a still, an idle, a death and a corpse, as a sheep cannot walk or strike. `pixelArtId` in
+  unit: only a still, an idle, a death and a corpse, as a sheep cannot walk or strike. `drawUnitSprite` in
   `sprites.ts` and `artOf` in `Renderer.ts` swap it in; it keeps looking the way its victim looked. Drawn
   by `tools/blender-sprites/sheep/`, installed with `install.cjs … --stands`, filmed with `check/sheep.cjs`.
-  The hand-drawn one stays as the fallback (pixel art off, or not loaded yet).
   A puff of smoke hides the change both ways (`SheepFx.ts`): the body swaps 0.14 s after the spell, inside
   the smoke, so the drawing asks `isSheep(uid)` and not the effects. Its colours are tones `PixelPass` keeps.
 - **The side walls are always on the screen** (`pickSize`). A window only a little wider than the
@@ -1371,9 +1327,8 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   `tools/blender-sprites/entrances/`. The dev server does not watch `tools/` (thousands of
   files kept it busy), so a change there needs a reload.
 
-**The battle itself** (`components/battle/`, Pixel sprites on). `BattleScreen` chooses
-between each piece and its old twin; what they share (wording, timing, sounds) lives
-outside both: `meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSound`,
+**The battle itself** (`components/battle/`). Wording, timing and sounds live outside the drawing:
+`meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSound`,
 `components/compendium/itemLadder`.
 
 - **One pixel size for all of it:** `fit.ts` `fitWar`, handed down as `WarScale` and
@@ -1405,7 +1360,7 @@ outside both: `meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSo
   `reward-chest` and `item-pane-ladder`: the guides point at them.
 - **On the field** (`engine/PixelPass`, `PixelMarks`, `assets/chestPixels`): spells,
   auras, bars, words, traps, remains and the chest are painted small and blown up to the
-  size of the units' own pixels. `getSettings().pixelArt` picks the look every frame.
+  size of the units' own pixels.
 - The crash screen (`ErrorBoundary`) only borrows the colours: it must work when the
   pixel kit is what broke.
 
@@ -1421,12 +1376,9 @@ the screens:
   Archivist), read through `speakerOf(id)`. Write in the speaker's voice:
   the Archivist is dry and patient ("I know the rest. I won't tell."),
   Grubbins speaks of himself by name and says "ya", the smith is short.
-- **Two looks, one set of rules**, as everywhere in §11b. `GuideCard` picks
-  `KeepCard` (pixel sprites on) or the old wooden card, which shows the same
-  speaker's head as its medal. The pixel card's layout is pure
-  (`cardPlan.ts`); its letters are the bitmap face, which has **no ★ or ✓**
-  (they print as "?"), and `components/guide/__tests__/card.test.ts` holds
-  every line up against the face and every window.
+- **The card is `KeepCard`.** Its layout is pure (`cardPlan.ts`); its letters are the bitmap
+  face, which has **no ★ or ✓** (they print as "?"), and `components/guide/__tests__/card.test.ts`
+  holds every line up against the face and every window.
 - **Portraits:** `public/sprites/keep/guides.png`, one row a speaker, 54×74
   each, rendered from the same models as their rooms by
   `tools/blender-sprites/guides/` (`busts.sh`, then `export.cjs`). They talk
@@ -1477,7 +1429,7 @@ the screens:
   explains the system on that unit — one card on the tapped card, then its
   panel opens by itself on the rumor. Its root is the tapped card
   (`.armoury-card.locked.big[data-rarity="legendary"]:has(.lock-only)`;
-  `ArmouryCard` sets `data-rarity`), which is also its own place, so it can
+  `KeepArmoury` sets `data-rarity`), which is also its own place, so it can
   play in a Collection visit that has had its guide.
 - **A guide frame that moved nothing writes nothing.** `measure` runs every
   frame while a card is up; it now skips the style writes when the ringed
@@ -1583,7 +1535,7 @@ GameStateProvider" once. Reload the page; it is not a real error.
   `docs/_archive/corpseArt.ts`). The body fade AND the pixel death clip (`fallPhase`) are timed by MotionFx, NOT
   `deathFade`: the sim stops on the blow that ends a fight, so anything timed by
   sim ticks freezes for whoever took it, which on a boss floor is often the boss.
-  Vector-only effects (squash, topple) skip pixel art. After that blow
+  After that blow
   `settleField` (hooks/OutroCinematic) finishes the last swings and numbers, and
   `BOSS_DOWN_MS` / `LAST_DOWN_MS` (hooks/ceremony) hold the chest or result card
   back. Lengthen a boss's fall (`BIG_FALL_SEC`) and `BOSS_DOWN_MS` together.
@@ -1714,54 +1666,25 @@ shield silently soaks the damage you're trying to measure.
 
 ## Hub slide performance (2026-12-22)
 
-The Gatehouse's fire, mist and dust are ~35 CSS animations on elements INSIDE
-two page-sized SVGs in `.shell-bg`. An animated SVG child cannot be composited
-on its own, so each frame repaints the whole scene. Two rules keep that off
-the pager's slide:
+Two rules keep the slide between Home, Collection and Compendium smooth:
 
-- `AppShell.holdScene` adds `.shell-bg.still` (animations paused) on every
-  pager scroll event, and lifts it 140ms after the last one only if the pager
-  rests on Home. So the scene is frozen mid-slide and while Collection or
-  Compendium is showing. Class only, no React state.
-- Where supported (`@supports (animation-timeline: scroll())`), `.hall` is
-  panned by the pager's scroll timeline (`hall-pan`) on the compositor. The
-  scroll handler's `syncHall` stays as the fallback (Firefox, old Safari,
-  reduced motion — whose global `animation: none` switches `hall-pan` off).
-
-- **The floor's mist is not in the SVG any more.** The two floor bands, the
-  front veil and the Endless pit's glow are HTML boxes in `.gh-mist-layer`
-  (`GatehouseScene.MistLayerBand`), slid by a transform, so a frame of them
-  is a compositor move, not a repaint of the lower third of the scene. They
-  are placed in scene units with container query units (`--u` = one scene
-  unit, the SVG's "xMidYMax meet"); the mask is the SVG's `#ghb-floormask` as
-  a CSS radial gradient. Same textures, positions, speeds and phase: frozen
-  screenshots before and after match at 375x812 and 1024x768. Where `cqw` is
-  not supported (`LAYERED` false) the old in-SVG bands still draw.
-- **The mist behind the gate's bars stays in the SVG** (it is between the
-  gate's layers) and moves 10 times a second (`steps()`, `MIST_STEPS_PER_SEC`)
-  instead of every frame. It drifts under a pixel per step. Keep the rate at
-  10: the bands' delays are tenths of a second, so they step on the same
-  frames.
-- **The pager's page is a ref, not state** (`AppShell.showPage`). It flips
-  halfway through every slide; as state it re-rendered all three screens
-  right then. The tab bar and the wallet cluster are updated by class.
-
-None of this is measured on a phone. What still repaints every frame on Home
-is small: the flames, sparks, dust motes, banner sway and glows.
+- `AppShell.holdScene` stops the pages' one clock (`holdClock`, `keep/clock.ts`) on every pager
+  scroll event and lets it go 140ms after the last one. No React state.
+- **The pager's page is a ref, not state** (`AppShell.showPage`). It flips halfway through every
+  slide; as state it re-rendered all three screens right then. The tab bar is updated by class.
 
 ## Settings added 2026-12-22 (Graphics, motion, backup)
 
 All in `state/settings.ts` (own storage key, so a save reset or a restored
-backup never touches them). Two are mirrored as classes on `<html>` by
-`applyRootClasses` for CSS: `gfx-low`, `reduce-motion`.
+backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
+`applyRootClasses` for CSS: `reduce-motion`.
 
 - **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
   `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
   battle canvas (`BattleScreen`), the battlefield PAINTED 30 times a second
-  (`useBattleEngine`; the sim and the sounds keep their pace), 1x Forge and
-  hand-drawn Shop scenes, and `html.gfx-low` rules that hide Home's dust and
-  sparks and the atlas's drifting fx, and stop the mist and torchlight. The
-  pixel Shop scene keeps its resolution (fractional scaling ruins pixel art).
+  (`useBattleEngine`; the sim and the sounds keep their pace), and no mist or moving
+  flames in the menus (`weather` in `keep/clock.ts`). The pictures keep their
+  resolution (fractional scaling ruins pixel art).
 - **`reduceMotion`** is the device's reduced-motion setting, asked for in the
   game: `utils/motion.ts` `prefersReducedMotion()` is true for either, and
   `html.reduce-motion` repeats the global `animation: none` rule. Anything
@@ -1823,7 +1746,7 @@ map jumps the queue (`dungeonFirst`).
   pictures; a menu needs one, facing us (`getStance`). `start()` asks for every playable
   unit's, so the Collection is ready before it is opened; the other pictures follow two units
   at a time, the warband's first (`fetchFirst`). ⚠ In a menu use `getStance`/`hasStance`, not
-  `getPixelFrame`/`hasPixelArt`: those fetch all 50 before anything shows.
+  `getPixelFrame`: it fetches all 50 before anything shows.
 - **Only the warband on its pedestals breathes** in the Collection (the user's wish,
   2026-12-26); the cards under it are painted once.
 - See the first visit again in dev: `/?gate`. `check/refresh_film.cjs` films a refresh picture

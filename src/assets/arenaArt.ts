@@ -8,8 +8,8 @@
  * what stands in FRONT of somebody walking through a way. engine/ArenaStage
  * puts them together.
  *
- * The old hand-drawn backdrops (assets/arenaThemes) stay: they are what you see
- * with pixel sprites switched off, or when a picture will not load.
+ * One that will not load is asked for again after a while; until then the battle
+ * goes on over a plain dark floor (engine/Renderer).
  */
 import type { ArenaThemeId } from "@/assets/arenaThemes";
 import { OMEN_META } from "@/data/encounters";
@@ -148,6 +148,8 @@ export function preloadPathSigns(): void {
       }
 }
 
+/** How long one that would not load is left alone. */
+const AGAIN_MS = 4000;
 const pictures = new Map<string, ArenaPicture | "loading" | "failed">();
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -170,6 +172,7 @@ async function load(key: string): Promise<void> {
     pictures.set(key, { meta, img });
   } catch {
     pictures.set(key, "failed");
+    setTimeout(() => pictures.delete(key), AGAIN_MS);
   }
 }
 

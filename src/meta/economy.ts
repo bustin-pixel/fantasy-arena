@@ -104,6 +104,16 @@ export type ChestTier =
   | "dragon"
   | "legendary";
 
+/** What each chest is called. */
+export const CHEST_LABEL: Record<ChestTier, string> = {
+  wooden: "Wooden Chest",
+  silver: "Silver Chest",
+  gold: "Golden Chest",
+  arcane: "Arcane Chest",
+  dragon: "Dragon's Hoard",
+  legendary: "Legendary Reliquary",
+};
+
 /** Ascending chest ladder — the ONE ordering shared by the reward fold and
  *  the UI previews (was a rewards.ts local; exported with the tier system so
  *  chest bumps can't drift between the fold and the atlas sheet).

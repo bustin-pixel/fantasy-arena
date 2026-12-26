@@ -1,7 +1,7 @@
 // ============================================================================
-// A dungeon's card in the pixel look: its difficulties, who lives there, what
-// its boss is worth and the way in. The words come from the same place as the
-// hand-drawn card's (components/atlas/atlasRules).
+// A dungeon's card: its difficulties, who lives there, what
+// its boss is worth and the way in. The words come from
+// components/atlas/atlasRules.
 // ============================================================================
 
 import { useState } from "react";

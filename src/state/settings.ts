@@ -33,17 +33,6 @@ export interface GameSettings {
   /** The one-time "running slowly? try Low graphics" offer has been answered
    *  (either way), so it is never shown again. */
   lowGfxOffered: boolean;
-  /** Draw units from the generated PIXEL sprites (the default), or from the
-   *  ORIGINAL hand-coded procedural art.
-   *
-   *  ⚠ The procedural `draw*` functions in `assets/sprites.ts` are the game's
-   *  original look and its permanent fallback — they are NOT dead code. This
-   *  flag makes them reachable on demand so the pre-pixel art can always be
-   *  seen and compared. Turning it off costs nothing: `drawUnitSprite` simply
-   *  skips the pixel lookup and falls through to the same switch that any
-   *  unconverted unit already uses. The shop follows the same flag
-   *  (`ShopScreen` picks between CounterShop and its hand-drawn screen). */
-  pixelArt: boolean;
 }
 
 const DEFAULTS: GameSettings = {
@@ -57,17 +46,11 @@ const DEFAULTS: GameSettings = {
   damageNumbers: true,
   keepAwake: true,
   lowGfxOffered: false,
-  pixelArt: true,
 };
 
 const KEY = "fantasy-arena/settings/v1";
 /** Pre-settings-panel mute toggle key, migrated on first load. */
 const LEGACY_MUTE_KEY = "fantasy-arena/music-muted";
-
-/** One-time marker for the "pixel art is now the default" migration below. (An
- *  earlier build forced it OFF once, under `…/pixel-default-off`; that marker may
- *  still sit in a player's storage and is ignored.) */
-const PIXEL_DEFAULT_ON_KEY = "fantasy-arena/settings/pixel-default-on";
 
 let settings: GameSettings | null = null;
 const listeners: Array<(s: GameSettings) => void> = [];
@@ -96,41 +79,17 @@ function load(): GameSettings {
     damageNumbers: bool(loaded.damageNumbers, DEFAULTS.damageNumbers),
     keepAwake: bool(loaded.keepAwake, DEFAULTS.keepAwake),
     lowGfxOffered: bool(loaded.lowGfxOffered, DEFAULTS.lowGfxOffered),
-    pixelArt: typeof loaded.pixelArt === "boolean" ? loaded.pixelArt : DEFAULTS.pixelArt,
   };
 
-  // ⚠ ONE-TIME: turn pixel art on, once, for players who already have
-  // `pixelArt: false` on disk.
-  //
-  // Flipping the DEFAULT alone would not reach them. The build before this one
-  // forced the setting off for everyone and wrote it out, and `updateSettings`
-  // persists the WHOLE object, so every returning player has `false` stored
-  // whether or not they ever touched the toggle. The two cannot be told apart,
-  // so someone who had turned it off on purpose is switched on once too.
-  //
-  // The marker makes it fire exactly once, so a player who turns pixel art off
-  // afterwards keeps it off.
-  try {
-    if (localStorage.getItem(PIXEL_DEFAULT_ON_KEY) !== "1") {
-      settings.pixelArt = DEFAULTS.pixelArt;
-      localStorage.setItem(PIXEL_DEFAULT_ON_KEY, "1");
-      localStorage.setItem(KEY, JSON.stringify(settings));
-    }
-  } catch {
-    /* private mode — the default already applies for this session */
-  }
   applyRootClasses(settings);
   return settings;
 }
 
-/** The settings CSS reads, as classes on <html> (styles.css: `html.gfx-low`,
+/** The one setting CSS reads, as a class on <html> (styles.css:
  *  `html.reduce-motion`). No-op outside a browser. */
 function applyRootClasses(s: GameSettings): void {
   if (typeof document === "undefined") return;
-  const root = document.documentElement.classList;
-  root.toggle("gfx-low", s.graphics === "low");
-  root.toggle("reduce-motion", s.reduceMotion);
-  root.toggle("old-look", !s.pixelArt);
+  document.documentElement.classList.toggle("reduce-motion", s.reduceMotion);
 }
 
 /** True while the player has picked Low graphics. */

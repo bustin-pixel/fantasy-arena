@@ -1,7 +1,7 @@
 // ============================================================================
-// A reward claimed in the pixel look: the chest to tap, then what was in it.
+// A reward claimed: the chest to tap, then what was in it.
 // Everything here was granted before the chest was shown, so closing it early
-// loses nothing. Same words as components/ChestLoot.
+// loses nothing.
 // ============================================================================
 
 import { useContext } from "react";
@@ -17,7 +17,7 @@ import { icon, ICONS, RARITY_INK, stars, text, textWidth, wrapText } from "@/com
 import { Box, boxStyle } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import type { Ceremony } from "@/components/quests/useQuestBoard";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { CHEST_LABEL } from "@/meta/economy";
 import { cardName } from "@/components/shop/goods";
 import { boxed, LINE } from "./panelArt";
 import { KeepScale } from "./parts";

@@ -50,8 +50,7 @@ import {
   type IntroDef,
 } from "@/meta/guides";
 import { usePicture } from "@/components/keep/art";
-import { GuideCard } from "./GuideCard";
-import { GuideFrame } from "./KeepCard";
+import { GuideFrame, KeepCard } from "./KeepCard";
 import {
   anchorEls,
   boxAround,
@@ -526,7 +525,7 @@ export function GuideLayer() {
         )}
         {showing && anchored && <div className="guide-ring" ref={ringRef} />}
         {showing && (
-          <GuideCard
+          <KeepCard
             cardRef={cardRef}
             speaker={speakerOf(run.id)}
             text={step.text}
@@ -549,7 +548,7 @@ export function GuideLayer() {
     return createPortal(
       <GuideFrame kind="intro">
         {anchored && <div className="guide-ring" ref={ringRef} />}
-        <GuideCard cardRef={cardRef} speaker={speakerOf(intro.id)} text={intro.text(save)} />
+        <KeepCard cardRef={cardRef} speaker={speakerOf(intro.id)} text={intro.text(save)} />
       </GuideFrame>,
       document.body
     );

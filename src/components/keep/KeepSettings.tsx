@@ -1,11 +1,10 @@
 // ============================================================================
-// The Settings in the pixel look: brass wheels over a list of iron switches.
-// Same rules and words as the hand-drawn panel (components/settings/useSettings).
+// The Settings: brass wheels over a list of iron switches.
+// Their rules are components/settings/useSettings.
 // ============================================================================
 
 import { useRef, useState } from "react";
 import { playSfx } from "@/audio/sfx";
-import type { SettingsProps } from "@/components/SettingsPanel";
 import { useSettings } from "@/components/settings/useSettings";
 import { REPLAYABLE_GUIDES } from "@/meta/guides";
 import { button, dim, dither, dot, icon, plate, rect, stoneWall, text, textWidth, type Ctx } from "@/components/pixel/kit";
@@ -20,7 +19,7 @@ import { REPLAY, segSpots, settingsFit, settingsPlan, SLIDER, titleFace, TOGGLE,
 import { head, iron, SHEET_MARK } from "./sheetArt";
 import { knob, wornPlate } from "./ui";
 
-export function KeepSettings({ onClose }: SettingsProps) {
+export function KeepSettings({ onClose }: { onClose: () => void }) {
   const p = useSettings(onClose);
   const [open, setOpen] = useState(false);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -39,7 +38,7 @@ export function KeepSettings({ onClose }: SettingsProps) {
       p.replayGuide("all");
     },
   };
-  /** The same sounds and side effects as the hand-drawn switches. */
+  /** What a switch does, and how it sounds. */
   const change = (c: Control, v: number) => {
     if (c.kind === "slider") return p.set({ [c.id]: v / 100 });
     if (c.kind === "toggle") {

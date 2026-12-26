@@ -155,7 +155,7 @@ export class ArenaStage {
     e: { step: 0, target: 0, ms: 100, at: 0, until: 0 },
   };
   private thicket: Thicket | null = null;
-  /** The picture would not load: the old backdrop has to do. */
+  /** There is no picture: it would not load, and is being asked for again. */
   failed = false;
   /** When the room was first shown, and when it began to go dark (seconds). */
   private shownAt: number | null = null;
@@ -170,13 +170,13 @@ export class ArenaStage {
 
   /** True once there is a picture to draw; fits it to the buffer. Every frame. */
   prepare(bufW: number, bufH: number): boolean {
-    if (this.failed) return false;
     const { size, k } = pickSize(bufW, bufH);
     if (this.picSize !== size) {
       const got = arenaPicture(this.room, size);
       if (got === "failed") {
         this.failed = !this.pic;
       } else if (got !== "loading") {
+        this.failed = false;
         this.pic = got;
         this.picSize = size;
         this.fit = null;

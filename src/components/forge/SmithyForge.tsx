@@ -16,7 +16,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { ItemSlot } from "@/types";
-import type { SmithAct } from "@/components/BlacksmithScene";
+import type { SmithAct } from "./act";
 import {
   bubbleSize, clipped, dim, nails, plate, rarityFrame, rect, purseWidth, speech, stars as starRow, stoneWall,
   text, textWidth, wrapText, type Ctx,

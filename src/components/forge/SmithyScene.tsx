@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { playSfx } from "@/audio/sfx";
-import type { SmithAct } from "@/components/BlacksmithScene";
+import type { SmithAct } from "./act";
 import { drawWide } from "@/components/pixel/pictures";
 import { icon, ICONS, RARITY_INK, stars, text, type Ctx } from "@/components/pixel/kit";
 import { parseItemKey, type ItemQuality } from "@/data/items";

@@ -6,7 +6,6 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import type { Speaker } from "@/meta/guides";
-import { usePixelArt } from "@/hooks/usePixelArt";
 import { button, clipped, dither, dot, ellipse, plate, rect, text as write, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -15,7 +14,6 @@ import { useClock, useMotion } from "@/components/keep/clock";
 import { fitShell } from "@/components/keep/fit";
 import { iron } from "@/components/keep/sheetArt";
 import { ALCOVE, BOARD, BUTTON, buttonWidth, cardPlan, FACE, FACE_FPS, faceAt, LINE, plainText, SIGN, signWordsX, SPEAKER_NAME, talkFor, type CardPlan, type Run } from "./cardPlan";
-import type { CardProps } from "./GuideCard";
 
 interface Scale {
   k: number;
@@ -36,12 +34,30 @@ function useScale(): Scale {
   return at;
 }
 
-/** The fixed layer the guides are drawn on, in whichever look is on. */
+export interface CardProps {
+  cardRef?: Ref<HTMLDivElement>;
+  speaker: Speaker;
+  text: string;
+  /** The dungeon's path signs, listed under the text. Keep the array itself
+   *  the same between renders: the layout is worked out from it. */
+  signs?: readonly { src: string; text: string }[];
+  /** Step dots: how many, and which one is lit. Omitted for a single card. */
+  steps?: number;
+  index?: number;
+  /** "next"/"done" draw the button; "try" the Try it label; none = no foot. */
+  action?: "next" | "done" | "try";
+  onNext?: () => void;
+  /** A tap on the card itself, outside its button. */
+  onTap?: () => void;
+  /** Does not take taps (the dungeon cards sit beside the game). */
+  passive?: boolean;
+}
+
+/** The fixed layer the guides are drawn on. */
 export function GuideFrame({ kind, children }: { kind: "guide" | "intro" | "delve"; children: ReactNode }) {
-  const pixel = usePixelArt();
   const { k } = useScale();
   return (
-    <div className={`guide-layer${pixel ? " keep" : ""}`} data-kind={kind} style={pixel ? ({ "--u": `${k}px` } as CSSProperties) : undefined}>
+    <div className="guide-layer keep" data-kind={kind} style={{ "--u": `${k}px` } as CSSProperties}>
       {children}
     </div>
   );

@@ -60,9 +60,9 @@ src/
 ├─ utils/              ← seeded RNG, constants, math
 ├─ state/              ← localStorage persistence + GameState context
 ├─ hooks/              ← useBattleEngine: fixed-tick sim + rAF render bridge
-├─ components/         ← armoury/ (Collection), gatehouse/ (Home), BattleHud
-├─ screens/            ← HomeScreen (Gatehouse), HubScreen (Armoury), BattleScreen (canvas)
-└─ assets/             ← procedural sprite drawing
+├─ components/         ← keep/ (menus, panels, atlas), battle/, shop/, forge/, pixel/ (shared kit)
+├─ screens/            ← HomeScreen, HubScreen (Collection), CompendiumScreen, BattleScreen (canvas)
+└─ assets/             ← loading and picking the sprite and arena pictures
 ```
 
 ### Determinism rules

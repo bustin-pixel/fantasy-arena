@@ -1,21 +1,20 @@
 // ============================================================================
-// The Dungeon Atlas in the pixel look: the land under the moon, dark where the
+// The Dungeon Atlas: the land under the moon, dark where the
 // road is still barred and clouded over where nobody has been, with the leftmost
 // unit of the warband walking it as a miniature. A tap on a dungeon walks there
 // and opens its own page: the path down to the lair, and the card to enter by.
-// Same rules and words as the hand-drawn map (components/atlas).
+// Its rules and words are components/atlas/atlasRules.
 // ============================================================================
 
 import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Vec2 } from "@/types";
 import { playSfx } from "@/audio/sfx";
 import { dungeonFirst } from "@/boot/dungeonArt";
-import type { DungeonAtlasProps } from "@/components/atlas/DungeonAtlas";
 import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
 import { markAllSeen } from "@/components/atlas/atlasSeen";
 import { floorNodes, hash01, markerNodeId, trailSamples, worldNodes, type TrailNode } from "@/data/atlasLayout";
 import { getDungeon, type Dungeon } from "@/data/dungeons";
-import { tierMonsterLevel } from "@/data/tiers";
+import { tierMonsterLevel, type TierId } from "@/data/tiers";
 import { LEVEL_CAP } from "@/meta/leveling";
 import { useGameState } from "@/state/GameStateContext";
 import { highestClearedFloorOf } from "@/state/persistence";
@@ -50,7 +49,16 @@ let leftAt: string | null = null;
 
 const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms));
 
-export function KeepAtlas({ onEnterDungeon, onClose }: DungeonAtlasProps) {
+interface Props {
+  /** Start a fresh RUN in this dungeon at the picked difficulty tier (the
+   *  "Enter Dungeon" button). The RNG "hunt for the boss" descent begins at
+   *  floor 1 and stays in the battle screen floor-to-floor — the atlas is no
+   *  longer visited between floors. */
+  onEnterDungeon: (dungeonId: string, tier: TierId) => void;
+  onClose: () => void;
+}
+
+export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
   const { save } = useGameState();
   const [landId, setLandId] = useState<string | null>(null);
   const [floor, setFloor] = useState(1);

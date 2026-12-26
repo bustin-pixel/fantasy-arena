@@ -79,7 +79,7 @@ export function swapSlots(deck: readonly string[], i: number, j: number): string
 // ---------------------------------------------------------------------------
 
 /** A unit's shown HP / damage with a given loadout — the same nested rounding
- *  as UnitDetail and the engine bake (level first, then items). */
+ *  as meta/unitFacts and the engine bake (level first, then items). */
 export function shownStats(
   defId: string,
   level: number,

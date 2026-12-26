@@ -33,7 +33,7 @@ import type { Unit, Vec2 } from "@/types";
 import { FIELD_HEIGHT, FIELD_WIDTH, TICK_MS } from "@/utils/constants";
 import type { ChestTier } from "@/meta/economy";
 import type { FloorChest } from "@/engine/Renderer";
-import { OPEN_AT, spawnSparkles, type Sparkle } from "@/assets/chestArt";
+import { OPEN_AT } from "@/assets/chestPixels";
 import { dir8Index } from "@/assets/imageSprites";
 
 /** Presentational stroll speed (field px/s) — unhurried victors. */
@@ -157,7 +157,6 @@ interface ChestState {
    *  the chest is still shut, which is what drives the legendary idle aura. */
   ambient: number;
   revealed: boolean;
-  sparkles: Sparkle[];
   onReveal: (() => void) | null;
 }
 function makeChestState(point: Vec2, tier: ChestTier): ChestState {
@@ -168,7 +167,6 @@ function makeChestState(point: Vec2, tier: ChestTier): ChestState {
     clock: 0,
     ambient: 0,
     revealed: false,
-    sparkles: [],
     onReveal: null,
   };
 }
@@ -322,7 +320,6 @@ export class OutroCinematic {
       tier: c.tier,
       t: c.opened ? c.clock : 0,
       opening: c.opened,
-      sparkles: c.sparkles,
       clock: c.ambient,
     }));
   }
@@ -511,14 +508,13 @@ export class OutroCinematic {
   /** Advance the scene. Called once per rAF frame with real (unscaled) dt. */
   step(dtMs: number): void {
     // Reward chest(s): advance each opened lid and fire its one-shot reveal the
-    // instant it lands (spawning that chest's burst sparkles at the same beat).
+    // instant it lands.
     for (const c of this.chestList) {
       c.ambient += dtMs; // always — an unopened legendary chest still glows
       if (!c.opened) continue;
       c.clock += dtMs;
       if (!c.revealed && c.clock >= OPEN_AT) {
         c.revealed = true;
-        c.sparkles = spawnSparkles(c.tier, c.clock);
         const cb = c.onReveal;
         c.onReveal = null;
         cb?.();

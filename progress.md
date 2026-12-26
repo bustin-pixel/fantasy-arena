@@ -314,8 +314,7 @@ handshake with file anchors + commit sequencing in
    dungeon signatures, never legendary quality) + one 200g pre-purchase
    reroll + shop theme track + coinSpend SFX; save v10 `shop` bookkeeping;
    invariants in NOTES hazard 10. **Redrawn in pixel art as "The Counter"
-   (built 2026-12-24, not merged yet)**, same rules; the older scene shows with
-   Pixel sprites off. Cut by the user: boosts/potions of any
+   (built 2026-12-24, not merged yet)**, same rules. Cut by the user: boosts/potions of any
    kind. **Still open for later slices:** the distinction goods this slice
    absorbed — unit skins (palette swaps — mostly cheap via `color`/`accent`,
    but the sprite glow-up added hardcoded literals — knight `KnightLivery`
@@ -418,8 +417,8 @@ folds in `meta/blacksmith.ts` over existing fields (NOTES §11). Audio:
 smith gibberish voice family (95 Hz gravel) + quench/bellows SFX. Home FAB
 pip = `forgeableStackCount` (merge-ready stacks, self-clearing).
 - **Redrawn in pixel art as "The Smithy" (built 2026-12-24, not merged yet)**: a
-  dwarf smith who hammers, talks and hands the finished piece back. Same rules;
-  the older scene shows with Pixel sprites off (NOTES §11).
+  dwarf smith who hammers, talks and hands the finished piece back. Same rules
+  (NOTES §11).
 - **Forging can fail, and Starmetal (built 2026-12-25, not merged yet)**: 5% / 15% /
   30% for Rare / Epic / Legendary work, one failure in four breaks a copy
   (never Epic ★★★ or Legendary). Starmetal, 1% from bosses or 1,000 shards,
@@ -457,8 +456,7 @@ and the "adding a unit" checklist in `NOTES.md`.
 - **Phoenix** (legendary) — immolation aura + a once-per-match rebirth.
 
 ### PIXEL sprites rebuilt in Blender — playable roster + The Depths ✅ SHIPPED (PR #80 and #81 merged 2026-12-24)
-Live, and **on by default** (Settings → Pixel sprites turns the hand-drawn art
-back on; returning players were switched on once). Grimdark direction. Every
+Live, and on by default. Grimdark direction. Every
 sprite is rendered headless from a Blender script, in **eight real facings**
 (nothing mirrored, weapons stay in the same hand).
 
@@ -506,8 +504,11 @@ sprite is rendered headless from a Blender script, in **eight real facings**
 - **The `/dungeon` command** runs this whole process for the next one, and first asks how
   each creature should enter, from a menu. It lives in `.claude/skills/dungeon/` on the
   main PC only.
-- **Next:** the old hand-drawn art can be archived and taken out of the game now, as the user
-  planned for when every monster and boss is redrawn. Ask first.
+- **The old art is archived and out of the game (built 2026-12-26, not merged yet):** the
+  hand-drawn units, arenas, chests and screens, the "Pixel sprites" setting that switched to
+  them, 968 old sprite sheets, the old styles and two libraries only the old scenes used. A full
+  copy is in `docs/_archive/old-look/`. Every screen and fight was compared with the version
+  before it, picture by picture.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
@@ -529,7 +530,7 @@ only on the main PC.
 
 - **Home, Collection and Compendium (built 2026-12-25, not merged yet)**: moonlit
   keep, armoury with pedestals, and the Archivist's desk over a vault of tomes.
-  They fill any window. Shown with Pixel sprites on (NOTES §11b); the Compendiums
+  They fill any window (NOTES §11b); the Compendiums
   that were not picked are in `docs/library-compendium-mockups.md`.
 - **Unit info, the bag and equipping (built 2026-12-25, not merged yet)**: the unit
   in a torchlit alcove, an open satchel, and the list of units to hand a piece to.

@@ -151,7 +151,7 @@ export interface UnitDef {
   /** Fraction of basic-attack damage healed back (0..1). Passive; independent
    *  of the ability slot, so a unit can have both lifesteal and an active. */
   lifesteal?: number;
-  /** Accent color used for procedural sprite + portrait. */
+  /** The body's color, for what flies off it (goo, splashes). */
   color: string;
   /** Hex accent for ability effects/projectiles. */
   accent: string;

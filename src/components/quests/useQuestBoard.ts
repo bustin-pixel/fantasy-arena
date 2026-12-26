@@ -1,8 +1,7 @@
 // ============================================================================
 // The Bulletin Board's rules, apart from how it looks: what is pinned to it
-// today, what may be claimed, and the claim itself. The hand-drawn sheet
-// (components/QuestBoardSheet) and the pixel board (components/keep/KeepQuests)
-// both stand on this.
+// today, what may be claimed, and the claim itself. components/keep/KeepQuests
+// shows it.
 //
 // Claiming follows grant-then-reveal: the chest is rolled and the save fold
 // committed FIRST, then the ceremony plays, so closing it early loses nothing.

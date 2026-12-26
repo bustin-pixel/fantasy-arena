@@ -2,18 +2,12 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { HubScreen } from "@/screens/HubScreen";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { CompendiumScreen } from "@/screens/CompendiumScreen";
-import { DungeonWall } from "@/components/DungeonWall";
-import { DungeonVines } from "@/components/DungeonVines";
-import { GatehouseBack, GatehouseFront } from "@/components/gatehouse/GatehouseScene";
-import { SettingsPanel } from "@/components/SettingsPanel";
-import { QuestBoardSheet } from "@/components/QuestBoardSheet";
-import { DungeonAtlas } from "@/components/atlas/DungeonAtlas";
-import { GoldPill, ShardPill } from "@/components/CurrencyPills";
+import { KeepAtlas } from "@/components/keep/KeepAtlas";
+import { KeepQuests } from "@/components/keep/KeepQuests";
+import { KeepSettings } from "@/components/keep/KeepSettings";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import type { TierId } from "@/data/tiers";
-import { GameIcon } from "@/components/icons/GameIcon";
 import { playSfx } from "@/audio/sfx";
-import { usePixelArt } from "@/hooks/usePixelArt";
 import { useFit } from "@/components/pixel/page";
 import { fitShell } from "@/components/keep/fit";
 import { holdClock } from "@/components/keep/clock";
@@ -58,31 +52,24 @@ export function AppShell({
   onAtlasConsumed,
 }: Props) {
   const trackRef = useRef<HTMLDivElement>(null);
-  // The pixel look (the Black Keep) sizes its three pages and the tab bar with
-  // one pixel, measured here.
-  const pixelArt = usePixelArt();
+  // The Black Keep sizes its three pages and the tab bar with one pixel,
+  // measured here.
   const shellRef = useRef<HTMLDivElement>(null);
   const keep = useFit(shellRef, fitShell);
-  const hallRef = useRef<HTMLDivElement>(null);
-  // The Gatehouse's front layer (floor props over the vignette) pans with it.
-  const hallFrontRef = useRef<HTMLDivElement>(null);
   // Pending "restore scroll-snap" timeout from the last drag (see endDrag).
   const snapTimer = useRef<number | null>(null);
-  // The backdrop, and the timer that lets its animations run again once a
-  // slide has come to rest on Home (see holdScene).
-  const bgRef = useRef<HTMLDivElement>(null);
+  // Lets the pages' animations run again once a slide has come to rest (see
+  // holdScene).
   const sceneTimer = useRef<number | null>(null);
   // Which page the pager rests on (lands on Home, the centre). A ref, not
   // state: it flips halfway through every slide, and re-rendering the shell
   // (all three screens) right then costs the slide a frame. showPage updates
-  // the two things that show it, the tab bar and the wallet cluster.
+  // the one thing that shows it, the tab bar.
   const pageRef = useRef(1);
-  const clusterRef = useRef<HTMLDivElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const showPage = (idx: number) => {
     if (pageRef.current === idx) return;
     pageRef.current = idx;
-    clusterRef.current?.classList.toggle("off-home", idx !== 1);
     navRef.current?.querySelectorAll(".pager-tab").forEach((tab, i) => {
       tab.classList.toggle("active", i === idx);
       tab.setAttribute("aria-current", String(i === idx));
@@ -114,32 +101,16 @@ export function AppShell({
     moved: false,
   });
 
-  // Pan the dungeon "hall" 1:1 with the pager so swiping feels like walking down
-  // the corridor — the gate lives at the Home position; swipe away to plain brick.
-  const syncHall = (scrollLeft: number) => {
-    const t = `translate3d(${-scrollLeft}px,0,0)`;
-    if (hallRef.current) hallRef.current.style.transform = t;
-    if (hallFrontRef.current) hallFrontRef.current.style.transform = t;
-  };
-
-  // The Gatehouse's fire, mist and dust animate INSIDE two page-sized SVGs,
-  // so every frame of them repaints the whole scene. That is fine standing
-  // still on Home, but it competes with a slide (and is wasted work while
-  // another page is showing). So the scene holds still while the pager moves
-  // and while Home is off screen, and picks up where it left off after.
-  // Class only, no React state: a slide must not re-render anything.
+  // The pages' fires, mist and idling units stop while the pager moves, so
+  // they don't compete with the slide, and pick up where they left off after.
+  // No React state: a slide must not re-render anything.
   const SCENE_REST_MS = 140;
   const holdScene = () => {
-    bgRef.current?.classList.add("still");
     holdClock(true);
     if (sceneTimer.current !== null) clearTimeout(sceneTimer.current);
     sceneTimer.current = window.setTimeout(() => {
       sceneTimer.current = null;
       holdClock(false);
-      const track = trackRef.current;
-      if (!track) return;
-      const onHome = Math.abs(track.scrollLeft - track.clientWidth) < 2;
-      bgRef.current?.classList.toggle("still", !onHome);
     }, SCENE_REST_MS);
   };
   useEffect(
@@ -155,16 +126,13 @@ export function AppShell({
     const track = trackRef.current;
     if (!track) return;
     track.scrollLeft = track.clientWidth;
-    syncHall(track.scrollLeft);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Derive the active page from scroll position for the tab bar, and pan the hall.
+  // Derive the active page from scroll position for the tab bar.
   const onScroll = () => {
     const track = trackRef.current;
     if (!track) return;
     holdScene();
-    syncHall(track.scrollLeft);
     const idx = Math.round(track.scrollLeft / (track.clientWidth || 1));
     showPage(idx);
   };
@@ -288,28 +256,12 @@ export function AppShell({
   return (
     <KeepScale.Provider value={keep.k}>
     <div className="app-shell" ref={shellRef} style={{ "--u": `${keep.k}px` } as CSSProperties}>
-      {/* Wallet + settings gear. Shown on the HOME page only (per the design) —
-          faded out (not unmounted) elsewhere so a mid-swipe doesn't pop
-          elements in and out. (Items live behind the Forge FAB on Home.)
-          The pixel pages draw their own. */}
-      {!pixelArt && <div ref={clusterRef} className={`top-right-cluster${page === 1 ? "" : " off-home"}`}>
-        <ShardPill />
-        <GoldPill />
-        <button
-          type="button"
-          className="settings-btn"
-          aria-label="Settings"
-          onClick={openSettings}
-        >
-          <GameIcon name="settings" />
-        </button>
-      </div>}
-      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <KeepSettings onClose={() => setSettingsOpen(false)} />}
       {questsOpen && (
-        <QuestBoardSheet onClose={() => { playSfx("uiClose"); setQuestsOpen(false); }} />
+        <KeepQuests onClose={() => { playSfx("uiClose"); setQuestsOpen(false); }} />
       )}
       {atlasOpen && (
-        <DungeonAtlas
+        <KeepAtlas
           onEnterDungeon={(dungeonId, tier) => {
             closeAtlas();
             onEnterDungeon(dungeonId, tier);
@@ -317,32 +269,6 @@ export function AppShell({
           onClose={closeAtlas}
         />
       )}
-      <div className={`shell-bg${pixelArt ? " plain" : ""}`} ref={bgRef} aria-hidden="true">
-        {/* One continuous hall (3 pages wide) panned 1:1 with the pager. Brick
-            spans it all; the Gatehouse (floor, gate, props) lives in the middle
-            (Home) third. HomeScreen lays its tap targets over this art.
-            The pixel pages paint their own rooms; only the equip screen still
-            shows the brick. */}
-        <div className="hall" ref={hallRef}>
-          <DungeonWall />
-          {!pixelArt && <><div className="hall-third" style={{ left: "0%" }}>
-            <DungeonVines />
-          </div>
-          <div className="hall-third" style={{ left: "33.3333%" }}>
-            <DungeonVines />
-            <GatehouseBack />
-          </div>
-          <div className="hall-third" style={{ left: "66.6667%" }}>
-            <DungeonVines />
-          </div></>}
-        </div>
-        {/* The Gatehouse's floor props, above the shell vignette (as mocked). */}
-        {!pixelArt && <div className="hall hall-front" ref={hallFrontRef}>
-          <div className="hall-third" style={{ left: "33.3333%" }}>
-            <GatehouseFront />
-          </div>
-        </div>}
-      </div>
       <div
         className="pager"
         ref={trackRef}
@@ -370,19 +296,7 @@ export function AppShell({
           <CompendiumScreen />
         </section>
       </div>
-      {pixelArt ? <TabBar ref={navRef} tabs={PAGES} cols={keep.cols} view={keep.view} active={page} onGo={onTab} /> : <nav className="pager-nav" aria-label="Pages" ref={navRef}>
-        {PAGES.map((label, i) => (
-          <button
-            key={label}
-            type="button"
-            className={`pager-tab${page === i ? " active" : ""}`}
-            aria-current={page === i}
-            onClick={() => onTab(i)}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>}
+      <TabBar ref={navRef} tabs={PAGES} cols={keep.cols} view={keep.view} active={page} onGo={onTab} />
     </div>
     </KeepScale.Provider>
   );

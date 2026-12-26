@@ -1,12 +1,10 @@
 // ============================================================================
-// The Bag in the pixel look: an open satchel with everything the player owns
+// The Bag: an open satchel with everything the player owns
 // in it, a tile to a stack. Tapping one closes it into equipping (KeepEquip).
-// Same rules and words as the hand-drawn sheet (components/armoury/BagSheet).
 // ============================================================================
 
 import { useMemo, useRef, useState } from "react";
-import type { ItemSlot } from "@/types";
-import { TAB_LABEL, type BagProps } from "@/components/armoury/BagSheet";
+import type { ItemLoadouts, ItemSlot } from "@/types";
 import { ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
 import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
@@ -25,6 +23,19 @@ import { SATCHEL } from "./panelSheets";
 import { usePage } from "./parts";
 import { drawFace } from "./sprites";
 import { knob } from "./ui";
+
+export const TAB_LABEL: Record<ItemSlot, string> = {
+  weapon: "Weapons",
+  armor: "Armor",
+  trinket: "Trinkets",
+};
+
+interface BagProps {
+  items: Record<string, number>;
+  loadouts: ItemLoadouts;
+  onPick: (key: ItemKey) => void;
+  onClose: () => void;
+}
 
 export const BAG_FOOT = "Tap an item, then tap a unit to equip it. Merging and salvaging stay at the Forge.";
 export const bagEmpty = (slot: ItemSlot) => `No ${TAB_LABEL[slot].toLowerCase()} yet. Items come from chests, the Shop and the Forge.`;

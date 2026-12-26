@@ -39,8 +39,7 @@ import {
   speakerOf,
 } from "@/meta/guides";
 import { fieldTransform } from "@/utils/constants";
-import { GuideArrow, GuideCard } from "./GuideCard";
-import { GuideFrame } from "./KeepCard";
+import { GuideFrame, KeepArrow, KeepCard } from "./KeepCard";
 import { boxAround, findVisible, place, placeCard, type Box } from "./layout";
 
 interface Props {
@@ -260,7 +259,7 @@ export function DelveGuide({
       ))}
       {chestStage &&
         [0, 1, 2].map((i) => (
-          <GuideArrow
+          <KeepArrow
             key={i}
             arrowRef={(el) => {
               arrowRefs.current[i] = el;
@@ -268,10 +267,10 @@ export function DelveGuide({
           />
         ))}
       {card && (
-        <GuideCard cardRef={cardRef} speaker={WHO} text={card.text} signs={card.signs} passive />
+        <KeepCard cardRef={cardRef} speaker={WHO} text={card.text} signs={card.signs} passive />
       )}
       {!card && showChestCard && (
-        <GuideCard cardRef={cardRef} speaker={WHO} text={DELVE_TEXT.chest} passive />
+        <KeepCard cardRef={cardRef} speaker={WHO} text={DELVE_TEXT.chest} passive />
       )}
     </GuideFrame>,
     document.body

@@ -1,0 +1,17 @@
+// steps for walk.cjs: every menu.  SET=1 Home's panels, 2 Collection, 3 Compendium and map, 4 shop and forge; none = all
+module.exports=async({shot,click,back,step,settle,labels,TALK,a})=>{const S=process.env.SET;const say=async w=>{if(TALK)console.log("["+w+"] "+(await labels()).slice(0,2600))};const on=n=>!S||S.includes(n);
+const pop=async(what,name,more)=>{if(!await click(what))return;await step(900);await settle();await shot(name);await say(name);if(more)await more();for(let i=0;i<3;i++)await back();await step(600);await settle()};
+if(on("1")){await shot("home");
+await pop("Open Quests","quests",async()=>{for(const t of ["Weekly","Monthly"]){await click(t);await shot("quests_"+t)}});
+await pop("Edit profile","profile");await pop("Commander, level","commander",async()=>{await click(".cmd-node",0);await shot("commander_node")});
+await pop("Settings","settings",async()=>{await a.js("(()=>{const e=document.querySelector('.settings-modal .keep-scroll,.settings-body');if(e)e.scrollTop=9999})()");await settle();await shot("settings_end")})}
+if(on("2")){await click(".pager-tab",0);await step(1500);await settle();await shot("collection");
+await click("Select Knight");await shot("picked");await click("Info");await step(900);await settle();await shot("info");await say("info");await click(".art-slot",0);await step(600);await settle();await shot("info_slot");await say("slot");for(let i=0;i<3;i++)await back();await settle();
+await click("Legendary");await shot("legendary");await click("Slime Knight");await shot("grid_picked");await click("Owned");
+await pop("Open the bag","bag",async()=>{await click(".armoury-tile",2);await step(600);await settle();await shot("equip");await say("equip");await click(".armoury-urow",1);await step(900);await settle();await shot("equipped")});await shot("collection_after")}
+if(on("3")){await click(".pager-tab",2);await step(1500);await settle();await shot("compendium");
+for(const [b,n,turns] of [["Heroes of the Arena","heroes",3],["Book of Tendencies","tendencies",2],["Book of Boons","boons",2],["Arms & Relics","arms",2],["The Rogue's Den","den",4]])await pop(b+": open the book","book_"+n,async()=>{for(let i=1;i<=turns;i++){await click(".book-arrow",-1);await step(1500);await settle();await shot("book_"+n+i)}if(n==="arms"||n==="heroes"){await say(n);await click(".px-tap.book-card",0);await step(600);await settle();await shot("book_"+n+"_open")}});
+await click(".pager-tab",1);await step(1500);await settle();
+await pop("open the Dungeon Atlas","atlas",async()=>{for(const d of ["The Wilds","The Eclipse Spire"]){await click(d,-1);await step(2500);await settle();await shot("atlas_"+d.replace(/\W/g,""));await say(d);await click("Hard");await shot("atlas_"+d.replace(/\W/g,"")+"_hard");await back();await step(1500);await settle()}})}
+if(on("4")){await pop("Open Shop","shop",async()=>{await click(".shop-card",0);await step(400);await settle();await shot("shop_card");await say("card");await click(".shop-detail-buy");await step(700);await settle();await shot("shop_bought");await click(".shop-pack");await step(400);await settle();await shot("shop_pack")});
+await pop("Open the Forge","forge",async()=>{await click(".smith-cell",3);await step(400);await settle();await shot("forge_item");await say("item");await click(".smith-forge-btn");await step(900);await settle();await shot("forge_work");await step(12000);await settle();await shot("forge_done");await back();await click(".smith-service",1);await step(500);await settle();await shot("forge_service");await say("service")})}};

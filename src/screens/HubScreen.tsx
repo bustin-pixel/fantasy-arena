@@ -10,18 +10,12 @@
 // GameStateContext.purchaseUnit (prices, quest gates, gold).
 // ============================================================================
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { questForUnlock } from "@/data/dungeons";
-import { rarityRank, RARITY_ORDER, RARITIES } from "@/data/rarities";
+import { rarityRank } from "@/data/rarities";
 import { parseItemKey, type ItemKey } from "@/data/items";
 import type { Rarity } from "@/types";
-import { UnitDetail } from "@/components/UnitDetail";
-import { ArmouryScene } from "@/components/armoury/ArmouryScene";
-import { ArmouryCard } from "@/components/armoury/ArmouryCard";
-import { ActionBar, type BarButton, type BarSpec } from "@/components/armoury/ActionBar";
-import { BagSheet } from "@/components/armoury/BagSheet";
-import { EquipMode } from "@/components/armoury/EquipMode";
 import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
@@ -30,9 +24,10 @@ import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
 import { useGameState } from "@/state/GameStateContext";
 import { playSfx } from "@/audio/sfx";
-import { usePixelArt } from "@/hooks/usePixelArt";
-import { KeepArmoury } from "@/components/keep/KeepArmoury";
+import { KeepArmoury, type BarButton, type BarSpec } from "@/components/keep/KeepArmoury";
+import { KeepBag } from "@/components/keep/KeepBag";
 import { KeepEquip } from "@/components/keep/KeepEquip";
+import { KeepUnit } from "@/components/keep/KeepUnit";
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const nameOf = (id: string) => getUnitDef(id).name;
@@ -59,7 +54,6 @@ export function HubScreen() {
   const deck = save.deck;
   const unlockedUnits = save.unlockedUnits;
 
-  const rootRef = useRef<HTMLDivElement>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   /** The enlarged unit (a pedestal unit or a collection card). */
   const [sel, setSel] = useState<string | null>(null);
@@ -74,7 +68,6 @@ export function HubScreen() {
   const [held, setHeld] = useState<ItemKey | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
-  const pixelArt = usePixelArt();
 
   const isOwned = (id: string) => unlockedUnits.includes(id);
   const levelOf = (id: string) => levelFromXp(save.unitXp[id] ?? 0);
@@ -90,11 +83,6 @@ export function HubScreen() {
     const t = window.setTimeout(() => setFlash(null), FLASH_MS);
     return () => clearTimeout(t);
   }, [flash]);
-
-  // Entering equip mode starts the list at the top (the page scrolls).
-  useEffect(() => {
-    if (held) rootRef.current?.closest(".pager-page")?.scrollTo({ top: 0 });
-  }, [held]);
 
   /** Every action starts from a clean slate: no selection, no placing, no
    *  confirm, no notification (the mockup's rule — nothing lingers). */
@@ -401,11 +389,11 @@ export function HubScreen() {
     }
   };
 
-  /** The panels that open over the page, whichever look it wears. */
+  /** The panels that open over the page. */
   const sheets = (
     <>
       {bagOpen && (
-        <BagSheet
+        <KeepBag
           items={save.items}
           loadouts={save.loadouts}
           onPick={pickItem}
@@ -414,7 +402,7 @@ export function HubScreen() {
       )}
 
       {detailId && (
-        <UnitDetail
+        <KeepUnit
           defId={detailId}
           deck={deck}
           onToggle={toggle}
@@ -426,7 +414,7 @@ export function HubScreen() {
           lockHint={detailLockHint}
           // Level UI only for owned units — a locked unit has no XP story yet.
           totalXp={isOwned(detailId) ? save.unitXp[detailId] ?? 0 : undefined}
-          // Equipment slots (UnitDetail hides them for locked units itself).
+          // Equipment slots (KeepUnit hides them for locked units itself).
           items={save.items}
           loadouts={save.loadouts}
           onEquip={(key) => equipItem(detailId, key)}
@@ -451,165 +439,49 @@ export function HubScreen() {
     },
   };
 
-  if (pixelArt && equipping) return <KeepEquip {...equipping} />;
-  if (pixelArt) {
-    return (
-      <>
-        <KeepArmoury
-          deck={deck}
-          warbandIndex={save.activeWarband}
-          warbandCount={WARBAND_COUNT}
-          onSwitchWarband={switchWarband}
-          selected={sel}
-          bar={pedestalBar ?? (sel ? cardBar(sel) : null)}
-          placing={place}
-          onlyTarget={only}
-          flash={flash}
-          loadouts={save.loadouts}
-          unworn={unworn}
-          gold={save.gold}
-          shards={save.soulShards}
-          tip={
-            tip ||
-            (sel && !selOnPedestal && !confirmBuy && isOwned(sel) && useLabel(deck, sel) === "Use"
-              ? `${nameOf(sel)}: tap Use to add`
-              : "")
-          }
-          notice={toast}
-          dragEnabled={!place && !bagOpen && !detailId}
-          onTapUnit={tapPedestalUnit}
-          onTapEmpty={tapEmptyPedestal}
-          onSwap={swap}
-          onOpenBag={openBag}
-          scope={scope}
-          rarity={rarity}
-          onScope={pickScope}
-          onRarity={pickRarity}
-          cards={rosterIds.map((id) => {
-            const owned = isOwned(id);
-            const price = owned ? null : priceOf(id);
-            return { id, owned, level: levelOf(id), loadout: save.loadouts[id], price, affordable: price != null && save.gold >= price };
-          })}
-          onTapCard={tapCard}
-          emptyText={emptyText}
-          onBackground={onBackground}
-        />
-        {sheets}
-      </>
-    );
-  }
-
+  if (equipping) return <KeepEquip {...equipping} />;
   return (
-    <div ref={rootRef} className="screen hub armoury" onClick={onBackground}>
-      {equipping ? (
-        <EquipMode {...equipping} />
-      ) : (
-        <>
-          <ArmouryScene
-            deck={deck}
-            warbandIndex={save.activeWarband}
-            warbandCount={WARBAND_COUNT}
-            onSwitchWarband={switchWarband}
-            selected={selOnPedestal}
-            placing={place}
-            onlyTarget={only}
-            flash={flash}
-            loadouts={save.loadouts}
-            unworn={unworn}
-            tip={tip}
-            dragEnabled={!place && !bagOpen && !detailId}
-            onTapUnit={tapPedestalUnit}
-            onTapEmpty={tapEmptyPedestal}
-            onSwap={swap}
-            onOpenBag={openBag}
-            bar={pedestalBar && <ActionBar {...pedestalBar} />}
-          />
-
-          <div className="armoury-roster-head">
-            <h3>
-              {scope === "owned" ? "Your Units" : "All Units"}
-              <span className="roster-count">{rosterIds.length}</span>
-            </h3>
-            <span className="armoury-note">not in this warband</span>
-          </div>
-          <div className="roster-filter armoury-filter" role="group" aria-label="Filter units">
-            <button
-              type="button"
-              className={`filter-chip${scope === "owned" ? " active" : ""}`}
-              aria-pressed={scope === "owned"}
-              onClick={() => pickScope("owned")}
-            >
-              Owned
-            </button>
-            <button
-              type="button"
-              className={`filter-chip${scope === "all" ? " active" : ""}`}
-              data-guide="chip-all"
-              aria-pressed={scope === "all"}
-              onClick={() => pickScope("all")}
-            >
-              All
-            </button>
-            {RARITY_ORDER.map((r) => (
-              <button
-                key={r}
-                type="button"
-                className={`filter-chip${rarity === r ? " active" : ""}`}
-                style={{ "--chip": RARITIES[r].color } as React.CSSProperties}
-                aria-pressed={rarity === r}
-                onClick={() => pickRarity(r)}
-              >
-                {RARITIES[r].label}
-              </button>
-            ))}
-            <span className="armoury-goldpill" title="Your gold">
-              <i />
-              {fmt(save.gold)}
-            </span>
-          </div>
-
-          <div className="armoury-grid">
-            {rosterIds.map((id) => {
-              const owned = isOwned(id);
-              const price = owned ? null : priceOf(id);
-              return (
-                <ArmouryCard
-                  key={id}
-                  defId={id}
-                  owned={owned}
-                  level={levelOf(id)}
-                  loadout={save.loadouts[id]}
-                  price={price}
-                  affordable={price != null && save.gold >= price}
-                  selected={sel === id}
-                  placing={place === id}
-                  flash={flash === id}
-                  onTap={() => tapCard(id)}
-                  bar={sel === id ? <ActionBar {...cardBar(id)} /> : undefined}
-                />
-              );
-            })}
-            {rosterIds.length === 0 && (
-              <p className="armoury-grid-empty">
-                {emptyText}
-              </p>
-            )}
-          </div>
-        </>
-      )}
-
-      {/* Notifications live in their own lane just above the tab bar, where no
-          control sits; the next action clears them. */}
-      <div className="armoury-toast-lane">
-        <div
-          className={`armoury-toast${toast ? " show" : ""}${toast?.warn ? " warn" : ""}`}
-          role="status"
-        >
-          {toast?.text ?? ""}
-        </div>
-      </div>
-
+    <>
+      <KeepArmoury
+        deck={deck}
+        warbandIndex={save.activeWarband}
+        warbandCount={WARBAND_COUNT}
+        onSwitchWarband={switchWarband}
+        selected={sel}
+        bar={pedestalBar ?? (sel ? cardBar(sel) : null)}
+        placing={place}
+        onlyTarget={only}
+        flash={flash}
+        loadouts={save.loadouts}
+        unworn={unworn}
+        gold={save.gold}
+        shards={save.soulShards}
+        tip={
+          tip ||
+          (sel && !selOnPedestal && !confirmBuy && isOwned(sel) && useLabel(deck, sel) === "Use"
+            ? `${nameOf(sel)}: tap Use to add`
+            : "")
+        }
+        notice={toast}
+        dragEnabled={!place && !bagOpen && !detailId}
+        onTapUnit={tapPedestalUnit}
+        onTapEmpty={tapEmptyPedestal}
+        onSwap={swap}
+        onOpenBag={openBag}
+        scope={scope}
+        rarity={rarity}
+        onScope={pickScope}
+        onRarity={pickRarity}
+        cards={rosterIds.map((id) => {
+          const owned = isOwned(id);
+          const price = owned ? null : priceOf(id);
+          return { id, owned, level: levelOf(id), loadout: save.loadouts[id], price, affordable: price != null && save.gold >= price };
+        })}
+        onTapCard={tapCard}
+        emptyText={emptyText}
+        onBackground={onBackground}
+      />
       {sheets}
-    </div>
+    </>
   );
 }

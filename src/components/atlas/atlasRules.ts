@@ -1,7 +1,6 @@
 // ============================================================================
-// What the Dungeon Atlas says and allows, apart from how it looks: the
-// hand-drawn parchment and the pixel map (components/keep/KeepAtlas) both ask
-// here, so neither can drift from what a dungeon really holds.
+// What the Dungeon Atlas says and allows, apart from how it looks
+// (components/keep/KeepAtlas asks here).
 // ============================================================================
 
 import {
@@ -17,7 +16,7 @@ import type { TrailNode } from "@/data/atlasLayout";
 import { questUnlockIds } from "@/data/depths";
 import { isTierUnlocked, prevTier, TIER_IDS, TIER_LABEL, tierMonsterLevel, type TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { CHEST_LABEL } from "@/meta/economy";
 import { TIER_REWARDS } from "@/meta/economy";
 import { averageDeckLevel, LEVEL_CAP, levelFromXp } from "@/meta/leveling";
 import { effectiveBossChestTier } from "@/meta/rewards";

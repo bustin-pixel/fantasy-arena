@@ -8,7 +8,6 @@ import { createPerfWatch } from "@/meta/perfWatch";
 import { getSettings, subscribeSettings, updateSettings } from "@/state/settings";
 import { playSfx } from "@/audio/sfx";
 import { KeepOffer } from "@/components/keep/KeepOffer";
-import { usePixelArt } from "@/hooks/usePixelArt";
 
 const owed = () => {
   const s = getSettings();
@@ -47,27 +46,10 @@ export function PerfOffer({ show }: { show: boolean }) {
     return () => cancelAnimationFrame(raf);
   }, [watching, slow]);
 
-  const pixel = usePixelArt();
   if (!slow || !show) return null;
   const answer = (low: boolean) => {
     playSfx("uiSelect");
     updateSettings(low ? { graphics: "low", lowGfxOffered: true } : { lowGfxOffered: true });
   };
-  if (pixel) return <KeepOffer onAnswer={answer} />;
-  return (
-    <div className="perf-offer" role="dialog" aria-label="Graphics suggestion">
-      <p className="perf-offer-text">
-        The game seems to be running slowly on this device. <b>Low graphics</b> is
-        smoother. You can change it any time in Settings.
-      </p>
-      <div className="perf-offer-row">
-        <button type="button" className="perf-offer-no" onClick={() => answer(false)}>
-          Keep High
-        </button>
-        <button type="button" className="guide-next" onClick={() => answer(true)}>
-          Switch to Low
-        </button>
-      </div>
-    </div>
-  );
+  return <KeepOffer onAnswer={answer} />;
 }

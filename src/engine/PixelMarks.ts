@@ -1,8 +1,8 @@
 // ============================================================================
 // PixelMarks — what the battle shows over and under its units, drawn by hand in
 // sprite pixels: health bars with their level, the marks of what ails a unit,
-// the numbers that fly off a hit, the Hunter's trap, the Forge Golem's vents and the band's campfire. The
-// hand-drawn versions stay in Renderer for when pixel sprites are off.
+// the numbers that fly off a hit, the Hunter's trap, the Forge Golem's vents and
+// the band's campfire.
 // ============================================================================
 
 import type { StatusEffectType, Unit } from "@/types";

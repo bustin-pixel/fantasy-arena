@@ -4,7 +4,7 @@
 // BlacksmithScreen times its sounds by it.
 // ============================================================================
 
-import type { SmithAct, SmithActKind } from "@/components/BlacksmithScene";
+import type { SmithAct, SmithActKind } from "./act";
 import { parseItemKey, type ItemQuality } from "@/data/items";
 import type { ForgeOutcome } from "@/meta/blacksmith";
 import { HEAD, POSE, SHAKE, STRIKE } from "./sheets";

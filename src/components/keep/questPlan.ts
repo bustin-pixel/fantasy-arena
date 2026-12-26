@@ -8,7 +8,7 @@ import { describeQuest, questLocation, WELCOME_QUEST_ID, WELCOME_QUEST_TITLE, ty
 import { describeWeekly, isFinalStage, type MonthlySagaState, type SagaTheme, type WeeklyQuest } from "@/meta/questCycles";
 import { QUEST_ACTIVE_MAX, WEEKLY_SWEEP_CHEST_TIER, type ChestTier } from "@/meta/economy";
 import { DIFFICULTY_LABEL, KIND_TITLE, WEEKLY_TITLE, type BoardTab } from "@/components/quests/useQuestBoard";
-import { CHEST_LABEL } from "@/components/RewardPanel";
+import { CHEST_LABEL } from "@/meta/economy";
 import { purseWidth, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
 import { BOARD } from "./atlasSheets";
 import { W, type PageFit } from "./fit";

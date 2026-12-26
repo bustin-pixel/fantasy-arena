@@ -1,8 +1,7 @@
 // ============================================================================
 // The Settings' state, apart from how they look: every switch writes straight
 // through to state/settings; the backup, the restore and the reset ask twice.
-// The hand-drawn panel (components/SettingsPanel) and the pixel one
-// (components/keep/KeepSettings) both stand on this.
+// components/keep/KeepSettings shows it.
 // ============================================================================
 
 import { useEffect, useRef, useState } from "react";

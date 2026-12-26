@@ -1,6 +1,6 @@
 // ============================================================================
 // Difficulty tiers — Normal / Hard / Elite, picked per dungeon RUN on the
-// atlas sheet (FloorInfoPanel) and frozen for the whole descent, exactly like
+// atlas and frozen for the whole descent, exactly like
 // unitLevels: a deterministic match input that never draws RNG.
 //
 // A tier changes ONE thing about the fight: the monster-level band. Each

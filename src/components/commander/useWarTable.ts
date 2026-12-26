@@ -1,9 +1,8 @@
 // ============================================================================
 // The War Table's state, apart from how it looks: the Commander's level, the
 // talent that is picked out, what may be learned, the respec that asks twice.
-// The tree's own rules live in meta/commander; the hand-drawn sheet
-// (components/CommanderSheet) and the pixel one (components/keep/KeepCommander)
-// both stand on this.
+// The tree's own rules live in meta/commander; components/keep/KeepCommander
+// shows it.
 // ============================================================================
 
 import { useMemo, useState } from "react";
