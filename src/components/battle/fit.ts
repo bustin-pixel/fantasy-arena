@@ -61,12 +61,13 @@ export function sideHand(ids: readonly string[]): { w: number; face: Face } {
 
 // --- the reserves -----------------------------------------------------------
 
-/** Rows from the top of a reserve's frame to its feet: room for the Orc's axe. */
-export const STAND = 68;
-export const RESERVE_H = STAND + 15;
-/** Rows of the whole tray: its gold seam, the badge that overlaps the frame,
- *  and the frames. */
-export const TRAY = RESERVE_H + 10;
+/** On a phone: rows of a reserve's picture, its head and shoulders, and of the
+ *  whole frame with the name under it. */
+export const BUST = 20;
+export const RESERVE_H = BUST + 12;
+/** Rows of the whole tray: its gold seam and the frames. As low as names and a
+ *  finger allow, for on a phone every row of it makes the fight smaller. */
+export const TRAY = RESERVE_H + 8;
 const RESERVE_MIN = 38;
 const GAP = 3;
 
@@ -90,12 +91,8 @@ export const slimWidth = (id: string, face: Face): number => FACE + 11 + Math.ma
 /** What the chosen one says under its name. */
 export const NEXT = "Next in";
 
-export type Reach = readonly [left: number, right: number];
-/** Columns of a reserve's frame: its unit's own reach, staff and all, and its
- *  name. */
-export function reserveWidth(id: string, [left, right]: Reach, face: Face): number {
-  return Math.max(RESERVE_MIN, left + right + 5, textWidth(getUnitDef(id).name, face) + 6);
-}
+/** Columns of a reserve's frame on a phone: its name's. */
+export const reserveWidth = (id: string, face: Face): number => Math.max(RESERVE_MIN, textWidth(getUnitDef(id).name, face) + 6);
 const across = (widths: readonly number[]) => widths.reduce((n, w) => n + w + GAP, -GAP);
 /** How a hand stands in `view` columns, given how wide each of it is in a
  *  lettering: which one its names take, and how much smaller its pixels are

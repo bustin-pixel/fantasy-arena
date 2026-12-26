@@ -117,7 +117,7 @@ describe("planArt", () => {
 // What real battles were measured to use (tools/blender-sprites/check/arenasize.cjs).
 describe("arenaShape", () => {
   it.each([
-    [390, 664, 2, false, "w3"],
+    [390, 664, 2, false, "w1"],
     [390, 844, 2, false, "tall"],
     [430, 932, 2, false, "tall"],
     [820, 1180, 2, false, "w2"],

@@ -1325,15 +1325,27 @@ outside both: `meta/resultWords`, `hooks/useRewardReveal`, `hooks/useCountdownSo
 
 - **One pixel size for all of it:** `fit.ts` `fitWar`, handed down as `WarScale` and
   `--u`. It is smaller than the menus' on purpose: the fight comes first.
-- **Two reserves trays.** Upright phones get whole units in tall frames; a window lying
-  down or 700px and wider gets a strip of faces and names (`slimTray`, 29 rows against
-  93). Both are sized for the whole deck, not for who is left, so the field never moves.
+- **Two reserves trays.** Upright phones get heads and shoulders over their names (`TRAY`,
+  40 rows); a window lying down or 700px and wider gets a strip of faces with the names
+  beside them (`slimTray`, 29 rows). Both are sized for the whole deck, not for who is
+  left, so the field never moves. On a phone the height left over decides how big the
+  fight is: every row added to that tray shrinks it (it was 93 rows with whole units until
+  2026-12-26, and the fight a fifth smaller; the user asked for the room).
 - **On a full-screen computer window there is no bar and no tray** (`fit.ts` `sidesOf`):
   the field takes the whole height and `WarSides` hangs the clock, counts, leave and sound
   on the left and the reserves with the placing time on the right, over the scenery past
   the side walls. `WarHud` moves its own buttons there too. It needs a mouse as the main
   pointer AND the room: size alone cannot tell a tablet lying down from a small laptop.
   `controls.tsx` holds the buttons both layouts share.
+- **The Compendium's desk is one picture** (`KeepLibrary.tsx` `Desk`): the Archivist, his speech
+  bubble and the four desk books' emblems, counts and names. As canvases of their own over the
+  moving, sticky desk they were missing on an iPhone (2026-12-26) and nowhere else; every iPhone
+  browser is WebKit, which none of our checks run. Words that must show go into the moving picture.
+- **A face in a small square** (`keep/sprites.ts` `drawFace`: reserves, results, bag, Home's
+  nameplate, the avatar picker, the dungeon card) is centred on the eyes by `FACES`, one row
+  for each playable unit and for monsters whose head is not on top. A new or redrawn unit
+  needs its row, or its hat or crest fills the square; `check/faces.cjs` with `PICK=1` lays
+  the heads out under a ruler, without it shows every square.
 - **Panels are laid out by `Flow`**: each block says how many rows it takes, so drawing and
   tap targets agree. Results keep their buttons at the foot while the rewards scroll.
   Keep the class names `result-actions`, `btn-gold`, `lair-enter`, `path-sign`,

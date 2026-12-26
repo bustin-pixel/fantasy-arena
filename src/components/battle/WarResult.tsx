@@ -25,7 +25,7 @@ import { LINE, tag } from "@/components/keep/panelArt";
 import { Loot, lootPlan } from "@/components/keep/KeepLoot";
 import { Scroll } from "@/components/keep/Overlay";
 import { gauge, iron, stamp, stampWidth } from "@/components/keep/sheetArt";
-import { drawFace, UNDER_PLUME } from "@/components/keep/sprites";
+import { drawFace } from "@/components/keep/sprites";
 import { fitted } from "@/components/keep/ui";
 import { emblem, halo, ribbon, WAR_MARK } from "./art";
 import { BOON_CHIP, boonChip, boonChipWidth, drawBoonChip, Flow, rowsOf } from "./Flow";
@@ -232,7 +232,7 @@ const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done }: {
         w={IN} h={h} deps={[id, level, fill, rose, epoch]}
         draw={(g) => {
           plate(g, 0, 0, 22, 22, "1", RARITY_INK[def.rarity].c, RARITY_INK[def.rarity].d);
-          drawFace(g, id, 2, 2, 18, UNDER_PLUME);
+          drawFace(g, id, 2, 2, 18);
           climbHead(g, def.name, `Lv ${level}`, level >= LEVEL_CAP, rose ? "Level up!" : top ? "Max" : "");
           gauge(g, 26, 13, IN - 26, fill, IN - 28, rose ? ["J", "l", "L"] : ["f", "E", "e"], "1");
           if (rose) text(g, now, 26, 23, "l", { face: "narrow", shadow: "K" });

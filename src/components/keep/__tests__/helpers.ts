@@ -32,11 +32,17 @@ export function size(file: string): [w: number, h: number] {
 /** What of a picture under public/ is painted. */
 export const painted = (file: string) => decode(readFileSync(`public/${file}`));
 
+/** The strip of a unit's idle pictures facing us (for `painted`), and where its
+ *  feet are in each. */
+export function standing(id: string): { file: string; cell: number; anchor: [x: number, y: number] } {
+  const { cell, anchor, idle } = JSON.parse(readFileSync(`${PUBLIC}pixel/manifest.json`, "utf8"))[id];
+  return { file: `sprites/pixel/${idle.s.file}`, cell, anchor };
+}
+
 /** How far a unit's idle pictures, facing us, reach from its feet. */
 export function reach(id: string): { up: number; left: number; right: number } {
-  const manifest = JSON.parse(readFileSync(`${PUBLIC}pixel/manifest.json`, "utf8"));
-  const { cell, anchor, idle } = manifest[id];
-  const { w, h, alpha } = decode(readFileSync(`${PUBLIC}pixel/${idle.s.file}`));
+  const { file, cell, anchor } = standing(id);
+  const { w, h, alpha } = painted(file);
   const far = { up: 0, left: 0, right: 0 };
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {

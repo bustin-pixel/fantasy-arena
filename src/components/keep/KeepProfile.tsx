@@ -68,7 +68,8 @@ export function KeepProfile({ onClose }: ProfileProps) {
                   g.translate(2, 2);
                   if (on) glow(g, 0, 0, ICON.w, ICON.h);
                   rarityFrame(g, 0, 0, ICON.w, ICON.h, def.rarity);
-                  clipped(g, 3, 3, ICON.w - 6, ICON.h - 5, () => drawFace(g, id, 3, 3, ICON.w - 6));
+                  // As tall as the frame is inside, and trimmed to its width.
+                  drawFace(g, id, 2, 3, ICON.h - 5, -1);
                   g.restore();
                   if (!locked) return;
                   dim(g, 2, 2, ICON.w, ICON.h, 0.38, 0.1);

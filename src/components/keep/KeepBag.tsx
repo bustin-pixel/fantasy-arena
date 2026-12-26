@@ -178,7 +178,7 @@ function Tile({ x, y, itemKey, owned, free, holders, pieces, epoch, onPick }: Ti
             const fx = 4 + i * 10;
             rect(g, fx, y0 + 2, 18, 18, "k");
             rect(g, fx + 1, y0 + 3, 16, 16, "a");
-            drawFace(g, shown[i], fx + 1, y0 + 3, 16, FACE);
+            drawFace(g, shown[i], fx + 1, y0 + 3, 16);
           }
           const nx = 14 + shown.length * 10;
           const L = holders.length > 1 ? [String(holders.length), "units"] : holderLines(getUnitDef(holders[0]).name, w - 2 - nx);
@@ -188,5 +188,3 @@ function Tile({ x, y, itemKey, owned, free, holders, pieces, epoch, onPick }: Ti
     </Tap>
   );
 }
-/** Columns across before a head counts as one, or a Knight is all plume. */
-const FACE = 12;

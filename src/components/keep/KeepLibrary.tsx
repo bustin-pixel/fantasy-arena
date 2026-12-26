@@ -6,7 +6,7 @@
 // owns what a tap does.
 // ============================================================================
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { BookDef } from "@/components/compendium/books";
 import { dither, rect, speech, wrapText, type Ctx } from "@/components/pixel/kit";
 import { Box, boxStyle, type Place } from "@/components/pixel/page";
@@ -51,6 +51,7 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
   // Here before a book is opened, so its first page never waits for its scene.
   usePicture("scenes");
   const byId = new Map(books.map((b) => [b.id, b]));
+  const pinned = (Object.keys(PINNED) as Pinned[]).flatMap((id) => byId.get(id) ?? []);
 
   return (
     <div className="screen px-screen keep-page keep-library" ref={rootRef}>
@@ -58,15 +59,15 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
       <div className="keep-wall"><Box className="athenaeum px-label" x={0} y={0} w={cols} h={tall} /></div>
 
       <section className={`keep-stage${at.pinned ? " pinned" : ""}`} style={{ height: `calc(${at.desk} * var(--u))` }} aria-label="Reference books">
-        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} />
+        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} talking={talking} />
         <Box className="px-label" x={0} y={at.desk} w={cols} h={5}>
           <PixelCanvas w={cols} h={5} deps={[]} draw={(g) => { dither(g, 0, 0, cols, 5, "K", 2); rect(g, 0, 0, cols, 2, "K"); }} />
         </Box>
-        <Greeting x={mid} crop={at.crop} on={talking} />
+        <Box className="athenaeum-hint px-label" x={mid + BUBBLE_X} y={bubbleY(at.crop) - at.crop} w={W - BUBBLE_X} h={70}><p className="px-sr">{WORDS}</p></Box>
         <div className="athenaeum-row">
-          {(Object.keys(PINNED) as Pinned[]).map((id) => {
-            const book = byId.get(id);
-            return book && <Book key={id} book={book} box={PINNED[id]} x={mid} y={-at.crop} pad={8} names={SHORT[id]} namesAt={SHORT_AT} onTap={() => onOpen(book)} />;
+          {pinned.map((book) => {
+            const id = book.id as Pinned;
+            return <Book key={id} book={book} box={PINNED[id]} x={mid} y={-at.crop} pad={8} names={SHORT[id]} namesAt={SHORT_AT} painted onTap={() => onOpen(book)} />;
           })}
         </div>
       </section>
@@ -99,8 +100,20 @@ const SPAN = { vault3: [4, 188], vault5: [-60, 316], vault9: [-190, 576] } as co
 
 // --- the Archivist ----------------------------------------------------------
 
-function Desk({ cols, mid, crop, rows }: { cols: number; mid: number; crop: number; rows: number }) {
+/** Everything on the desk is painted into this one picture, the words too: laid
+ *  over it as canvases of their own, iPhones left them out (seen 2026-12-26). */
+function Desk({ cols, mid, crop, rows, books, talking }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; talking: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const told = books.map((b) => `${b.id} ${countOf(b)}`).join();
+  const words = useMemo(() => {
+    const all = document.createElement("canvas");
+    [all.width, all.height] = [W, DESK_ROWS];
+    const g = all.getContext("2d");
+    if (g) for (const b of books) bookWords(g, b, PINNED[b.id as Pinned], SHORT[b.id as Pinned], SHORT_AT);
+    return all;
+    // `told` is all of `books` that is written here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [told]);
   const art = useRoom("desk", cols);
   const him = usePicture("archivist");
   const { life, weather } = useMotion();
@@ -113,8 +126,10 @@ function Desk({ cols, mid, crop, rows }: { cols: number; mid: number; crop: numb
       const { x, y, w, h, frames } = ARCHIVIST;
       const f = Math.floor(t * FPS + 0.01) % frames;
       g.drawImage(him, (f % 8) * w, (f >> 3) * h, w, h, mid + x, y - crop, w, h);
+      g.drawImage(words, mid, -crop);
+      if (talking) bubble(g, mid + BUBBLE_X, bubbleY(crop) - crop);
     },
-    [art, him, cols, rows, mid, crop, weather]
+    [art, him, cols, rows, mid, crop, weather, words, talking]
   );
   return <Box x={0} y={0} w={cols} h={rows}><canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden /></Box>;
 }
@@ -153,29 +168,16 @@ function useGreeting(ref: React.RefObject<HTMLElement>): boolean {
   return on;
 }
 
-function Greeting({ x, crop, on }: { x: number; crop: number; on: boolean }) {
-  // Beside his head; lower where the top of the picture is trimmed away.
-  const [x0, y0] = [119, Math.max(20, crop)];
-  return (
-    <Box className="athenaeum-hint px-label" x={x + x0} y={y0 - crop} w={W - x0} h={70}>
-      <p className="px-sr">{WORDS}</p>
-      {on && (
-        <div className="px-bark">
-          <PixelCanvas
-            w={W - x0} h={70} deps={[]}
-            draw={(g) => {
-              const [bx, by] = [127 - x0, 2];
-              speech(g, bx, by, LINES, bx + 6, by + 62);
-              for (let i = 0; i < 7; i++) {
-                rect(g, bx - i, by + 40 + i, 2, 8 - i, "k");
-                if (i < 6) rect(g, bx - i, by + 41 + i, 2, Math.max(1, 6 - i), "C");
-              }
-            }}
-          />
-        </div>
-      )}
-    </Box>
-  );
+/** Beside his head; lower where the top of the picture is trimmed away. */
+const BUBBLE_X = 119;
+const bubbleY = (crop: number) => Math.max(20, crop);
+function bubble(g: Ctx, x: number, y: number) {
+  const [bx, by] = [x + 8, y + 2];
+  speech(g, bx, by, LINES, bx + 6, by + 62);
+  for (let i = 0; i < 7; i++) {
+    rect(g, bx - i, by + 40 + i, 2, 8 - i, "k");
+    if (i < 6) rect(g, bx - i, by + 41 + i, 2, Math.max(1, 6 - i), "C");
+  }
 }
 
 // --- the vault --------------------------------------------------------------
@@ -214,10 +216,22 @@ export function coverOnShelf(id: string, k: number): Place | null {
   return { x: r.left / k + x, y: r.top / k + y, w, h };
 }
 
+type Cover = readonly [x0: number, y0: number, x1: number, y1: number];
+const countOf = ({ locked, progress: p }: BookDef) => (p && !locked ? `${p.done}/${p.total}` : "");
+
+/** Its emblem, count and name, where the picture has its cover. */
+function bookWords(g: Ctx, book: BookDef, [x0, y0, x1, y1]: Cover, names: string[], namesAt: number) {
+  const cx = (x0 + x1) >> 1;
+  const count = countOf(book);
+  if (!book.locked) bookMark(g, book.id, cx, y1 - Math.round((y1 - y0) * 0.53) - 1, book.accent);
+  if (count) plaque(g, cx, y1 - (isPinned(book.id) ? 11 : 12), count);
+  caption(g, names, cx, namesAt, isPinned(book.id) ? "narrow" : "body", book.locked ? "B" : "D");
+}
+
 interface BookProps {
   book: BookDef;
   /** Its cover, in the picture's own columns and rows. */
-  box: readonly [x0: number, y0: number, x1: number, y1: number];
+  box: Cover;
   /** Where the picture's column and row 0 stand on the page. */
   x: number;
   y: number;
@@ -227,20 +241,17 @@ interface BookProps {
   namesAt: number;
   /** The vault it hangs chained in: that piece of it shakes when tried. */
   chained?: RoomArt | null;
+  /** Its words are in the picture under it already. */
+  painted?: boolean;
   onTap: (el: HTMLElement) => void;
 }
-function Book({ book, box: [x0, y0, x1, y1], x, y, pad, names, namesAt, chained, onTap }: BookProps) {
+function Book({ book, box, x, y, pad, names, namesAt, chained, painted, onTap }: BookProps) {
+  const [x0, y0, x1, y1] = box;
   const [w, h] = [x1 - x0 + pad * 2, namesAt + names.length * 9 + 1 - y0 + 3];
-  const cx = ((x0 + x1) >> 1) - x0 + pad;
   const top = 3;
   const cover = y1 - y0;
   const p = book.locked ? undefined : book.progress;
-  const count = p && `${p.done}/${p.total}`;
-  const words = (g: Ctx) => {
-    if (!book.locked) bookMark(g, book.id, cx, top + cover - Math.round(cover * 0.53) - 1, book.accent);
-    if (count) plaque(g, cx, top + cover - (isPinned(book.id) ? 11 : 12), count);
-    caption(g, names, cx, top + namesAt - y0, isPinned(book.id) ? "narrow" : "body", book.locked ? "B" : "D");
-  };
+  const [dx, dy] = [pad - x0, top - y0];
   return (
     <button
       type="button" className={`px-tap shelf-book${book.locked ? " locked" : ""}`} style={boxStyle({ x: x + x0 - pad, y: y + y0 - top, w, h })}
@@ -255,7 +266,14 @@ function Book({ book, box: [x0, y0, x1, y1], x, y, pad, names, namesAt, chained,
           />
         </span>
       )}
-      <Box className="px-label" x={0} y={0} w={w} h={h}><PixelCanvas w={w} h={h} deps={[book.id, book.locked, count, names.join()]} draw={words} /></Box>
+      {!painted && (
+        <Box className="px-label" x={0} y={0} w={w} h={h}>
+          <PixelCanvas
+            w={w} h={h} deps={[book.id, book.locked, countOf(book), names.join()]}
+            draw={(g) => bookWords(g, book, [x0 + dx, y0 + dy, x1 + dx, y1 + dy], names, namesAt + dy)}
+          />
+        </Box>
+      )}
       <Box className="keep-edge px-label" x={0} y={0} w={w} h={h}>
         <PixelCanvas
           w={w} h={h} deps={[book.locked]}

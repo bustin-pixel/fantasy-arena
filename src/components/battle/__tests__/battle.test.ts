@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { CHEST_CELL } from "@/assets/chestPixels";
 import { itemLadder } from "@/components/compendium/itemLadder";
-import { exists, pages, reach, size } from "@/components/keep/__tests__/helpers";
+import { exists, pages, size } from "@/components/keep/__tests__/helpers";
 import { lootPlan } from "@/components/keep/KeepLoot";
 import { canWrite, textWidth, wrapText, type Face } from "@/components/pixel/font";
 import { BOONS, boonStackSummary } from "@/data/boons";
@@ -18,14 +18,13 @@ import { SPELLS } from "@/meta/commander";
 import { resultWords } from "@/meta/resultWords";
 import { DEFAULT_SAVE } from "@/state/persistence";
 import { spellWidth } from "../controls";
-import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, STAND, TRAY, WAR_W, type Reach } from "../fit";
+import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, TRAY, WAR_W } from "../fit";
 import { boonChip, boonChipWidth, rowsOf } from "../Flow";
 import { CHAIN, PLATE_ROWS, RESERVES_HEAD, SCORE_H } from "../WarSides";
 
 vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
 
 const windows = pages.map(({ name, w, h, dpr }) => ({ name, w, h, dpr, k: fitWar(w, h, dpr), slim: slimTray(w, h) }));
-const far = new Map<string, Reach>(DECKABLE_UNIT_IDS.map((id) => [id, [reach(id).left, reach(id).right]]));
 /** The four that ask for the most room: no hand can be wider. */
 const widest = (wide: (id: string) => number) => [...DECKABLE_UNIT_IDS].sort((a, b) => wide(b) - wide(a)).slice(0, 4);
 
@@ -40,10 +39,18 @@ describe("the battle's window", () => {
     }
   });
 
-  it("leaves the arena most of the height, and nearly all of it on a computer", () => {
+  it("leaves the arena four fifths of the height, and nearly all of it on a computer", () => {
     for (const { name, w, h, k, slim } of windows) {
       const arena = 1 - ((BAR + (slim ? SLIM_TRAY : TRAY)) * k) / h;
-      expect(arena, name).toBeGreaterThan(w >= 1000 && h >= 700 ? 0.86 : slim ? 0.8 : 0.66);
+      expect(arena, name).toBeGreaterThan(w >= 1000 && h >= 700 ? 0.86 : 0.8);
+    }
+  });
+
+  it("makes the fight on a phone nearly as big as its width allows", () => {
+    // Taller than 2:3 with the bars off, the width decides; browser bars and all.
+    for (const [w, h] of [[393, 682], [390, 664], [390, 844], [430, 739], [360, 640], [412, 780]]) {
+      const field = h - (BAR + TRAY) * fitWar(w, h, 3);
+      expect(Math.min(w / 480, field / 720) / (w / 480), `${w}x${h}`).toBeGreaterThan(0.94);
     }
   });
 });
@@ -84,18 +91,19 @@ describe("the panels at the arena's sides", () => {
 });
 
 describe("the reserves", () => {
-  it("stand wholly inside their frames, whoever they are", () => {
-    for (const id of DECKABLE_UNIT_IDS) {
-      const r = reach(id);
-      // The frame's own edge takes a row.
-      expect(r.up, id).toBeLessThan(STAND - 1);
-      expect(reserveWidth(id, far.get(id)!, "narrow"), id).toBeGreaterThanOrEqual(r.left + r.right + 3);
+  it("are big enough for a finger", () => {
+    // The whole height of the tray takes the tap; on the smallest phone too.
+    for (const { name, w, h, k, slim } of windows) {
+      if (slim || w <= 320) continue;
+      const wide = DECKABLE_UNIT_IDS.map((id) => (face: Face) => reserveWidth(id, face)).sort((a, b) => b("narrow") - a("narrow"));
+      const { times } = reservesFit(wide.slice(0, 4), Math.floor(w / k + 0.01));
+      expect(TRAY * k * times, `${name} ${h}`).toBeGreaterThanOrEqual(44);
     }
   });
 
   it("fit side by side, even the four widest", () => {
     for (const { name, w, k, slim } of windows) {
-      const wide = (id: string) => (face: Face) => (slim ? slimWidth(id, face) : reserveWidth(id, far.get(id)!, face));
+      const wide = (id: string) => (face: Face) => (slim ? slimWidth : reserveWidth)(id, face);
       for (const by of ["body", "narrow"] as const) {
         const hand = widest((id) => wide(id)(by)).map(wide);
         const { face, times } = reservesFit(hand, Math.floor(w / k + 0.01));

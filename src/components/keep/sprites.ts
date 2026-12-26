@@ -113,13 +113,43 @@ function measure(id: string): Reach | null {
   return reach;
 }
 
-/** Columns across at which a head starts, for `drawFace` below: the helmet, not
- *  the plume on it. */
-export const UNDER_PLUME = 9;
-/** The middle of the face on those who do not carry it on top (four legs, a
- *  hump): rows above the feet, columns right of them. The dungeon card's "boss"
- *  and "rare" tags hide the top four rows of a box, so eyes go under that. */
-const FACES: Record<string, { up: number; x?: number }> = {
+/** The middle of the face, level with the eyes: rows above the feet, columns
+ *  right of them. Every playable unit has its own, for a tall hat or a crest
+ *  would fill a small square and push the face out of it; so do the monsters who
+ *  do not carry theirs on top (four legs, a hump). The dungeon card's "boss" and
+ *  "rare" tags hide the top four rows of a box, so eyes go under that.
+ *  `check/faces.cjs` with PICK=1 lays the heads out under a ruler. */
+export const FACES: Record<string, { up: number; x?: number }> = {
+  archer: { up: 37, x: -1 },
+  ranger: { up: 36, x: -2 },
+  hunter: { up: 36, x: -2 },
+  mystic_archer: { up: 36, x: -2 },
+  knight: { up: 29 },
+  warrior: { up: 30 },
+  aegis_knight: { up: 33 },
+  holy_knight: { up: 31 },
+  slime_knight: { up: 35 },
+  berserker: { up: 32, x: -1 },
+  ogre: { up: 32, x: -1 },
+  orc: { up: 32, x: -1 },
+  mage: { up: 29 },
+  arcane_mage: { up: 29 },
+  fire_mage: { up: 29 },
+  ice_mage: { up: 29 },
+  electric_mage: { up: 29 },
+  archmage: { up: 27 },
+  necromancer: { up: 29 },
+  warlock: { up: 29 },
+  summoner: { up: 28 },
+  healer: { up: 32 },
+  priest: { up: 30 },
+  seraph: { up: 26 },
+  assassin: { up: 34 },
+  outlaw: { up: 35 },
+  rogue: { up: 34 },
+  trickster: { up: 34 },
+  engineer: { up: 33, x: -1 },
+  // Monsters.
   grizzly: { up: 23 },
   razorback: { up: 16 },
   apex_beast: { up: 22 },
@@ -133,24 +163,29 @@ const FACES: Record<string, { up: number; x?: number }> = {
   elder_treant: { up: 47 },
   arcane_wisp: { up: 24, x: 2 },
 };
+/** Columns across at which the head of anybody else starts: the skull, not what
+ *  stands up from it. */
+const HEAD = 9;
 
-/** Its face, `size` square, for a small frame: the top of the sprite, centred
- *  on the head, or wherever `FACES` says. The head starts at the first row `wide` pixels across; asking
- *  for more of them starts it under a helmet's plume. */
-export function drawFace(g: Ctx, id: string, x: number, y: number, size: number, wide = 3): boolean {
+/** Its face, `size` square, for a small frame: in the middle where `FACES` says
+ *  it is, else the top of the sprite, centred on the head. `more` columns either
+ *  side of the square show the shoulders too. */
+export function drawFace(g: Ctx, id: string, x: number, y: number, size: number, more = 0): boolean {
   const f = getStance(id, 0);
   if (!f) return false;
   const face = FACES[id];
-  if (face) {
-    const [left, top] = [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)];
-    g.save();
-    g.beginPath();
-    g.rect(x, y, size, size);
-    g.clip();
-    g.drawImage(f.img, f.sx + left, top, size, size, x, y, size, size);
-    g.restore();
-    return true;
-  }
+  const [left, top] = face ? [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)] : headOf(f, size);
+  g.save();
+  g.beginPath();
+  g.rect(x - more, y, size + 2 * more, size);
+  g.clip();
+  // The whole cell: a wide frame may look past its edge.
+  g.drawImage(f.img, f.sx, 0, f.cell, f.cell, x - left, y - top, f.cell, f.cell);
+  g.restore();
+  return true;
+}
+/** Where a square with its head in it starts. */
+function headOf(f: NonNullable<ReturnType<typeof getStance>>, size: number): [left: number, top: number] {
   const c = document.createElement("canvas");
   c.width = c.height = f.cell;
   const h = c.getContext("2d", { willReadFrequently: true })!;
@@ -166,7 +201,7 @@ export function drawFace(g: Ctx, id: string, x: number, y: number, size: number,
     return n;
   };
   const from = (j: number) => {
-    while (j < f.cell && body(j) < wide) j++;
+    while (j < f.cell && body(j) < HEAD) j++;
     return j;
   };
   let top = from(0);
@@ -188,14 +223,6 @@ export function drawFace(g: Ctx, id: string, x: number, y: number, size: number,
     }
   }
   const mid = count ? Math.round(sum / count) : f.ax;
-  const sx = mid - (size >> 1);
-  const sy = Math.max(0, top - 1);
-  g.save();
-  g.beginPath();
-  g.rect(x, y, size, size);
-  g.clip();
-  g.drawImage(c, sx, sy, size, size, x, y, size, size);
-  g.restore();
-  return true;
+  return [mid - (size >> 1), Math.max(0, top - 1)];
 }
 

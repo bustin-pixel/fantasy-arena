@@ -8,7 +8,7 @@ import { hasStance } from "@/assets/imageSprites";
 import { button, dither, dot, icon, noise, plate, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
 import { oldPortrait } from "./bookPages";
 import { LINE } from "./panelArt";
-import { drawFace, UNDER_PLUME } from "./sprites";
+import { drawFace } from "./sprites";
 
 export const SHEET_MARK = {
   back: ["...6.", "..66.", ".666.", "6666.", ".666.", "..66.", "...6."],
@@ -147,7 +147,7 @@ export function foeBox(g: Ctx, id: string, known: boolean, x: number, y: number,
   const c = document.createElement("canvas");
   c.width = c.height = n;
   const q = c.getContext("2d")!;
-  if (hasStance(id)) drawFace(q, id, 0, 0, n, UNDER_PLUME);
+  if (hasStance(id)) drawFace(q, id, 0, 0, n);
   else oldFace(q, id, n);
   if (!known) inShadow(q, n);
   g.drawImage(c, x + 2, y + 2);

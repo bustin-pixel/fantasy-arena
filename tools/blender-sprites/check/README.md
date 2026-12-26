@@ -20,6 +20,9 @@ browser on 9445 with its own `--user-data-dir`.
 | `play_rec.cjs` | records a run |
 | `fell.cjs` | a slain boss keeps the way it fell while its killer walks round it: `UNIT`, `OUT` |
 | `foes.cjs`, `card.cjs`, `ruler.cjs` | faces: every box on the dungeon cards (`ONLY`), one real card (`DUN`, `MET`, `CLEARED`), and where a head sits in its sprite (`IDS`) |
+| `faces.cjs` | every playable unit's face in each small square; with `PICK=1` (and `PART=0\|1`) the heads under a ruler, for `FACES` |
+| `tray.cjs` | the reserves at any windows while placing, then a fight at the first: `TAG`, `SIZES="393x682x3;820x1180x1"`, `DECK`, `PLACE=0` |
+| `desk.cjs` | the Compendium's desk at five sizes, while the Archivist talks and after; `STILL=1` with `AGAINST=<tag>` counts the pixels that changed since that run |
 | `endsheet.cjs` | a contact sheet of a recorded run: `TAG`, `TIMES`, `CUT`, `SC`, `COLS`, `OUT` |
 | `sheetr.cjs` | any pictures side by side: `ITEMS="path\|x\|y\|w\|h\|scale;..."`, `COLS`, `OUT` |
 
