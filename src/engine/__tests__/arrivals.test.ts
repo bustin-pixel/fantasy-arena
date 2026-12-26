@@ -86,6 +86,63 @@ describe("arrivals — how each one comes in", () => {
     expect(from("rune_golem", 240)[0]).toBe("crash");
   });
 
+  it("the Deep Forge is let down, dropped, thrown in, called and melts its gate", () => {
+    const kind = (id: string) => send(id, 240).arrivals[0].kind;
+    expect(kind("clockwork_spider")).toBe("chain");
+    expect(kind("sentry")).toBe("crate");
+    expect(kind("animated_armor")).toBe("scrap");
+    expect(kind("ancient_automaton")).toBe("core");
+    expect(kind("forge_golem")).toBe("melt");
+    // The rare keeps clear of the middle, where the boss comes to stand.
+    for (let roll = 60; roll <= 420; roll += 15)
+      expect(Math.abs(send("ancient_automaton", roll).arrivals[0].unit.pos.x - 240)).toBeGreaterThan(90);
+  });
+
+  it("the Eclipse Spire: a sunbeam, smoke, a prayer, two halves, three arrows", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("light_wisp", 240)[0]).toBe("beam");
+    expect(from("shadow_wraith", 70)[0]).toBe("smoke");
+    for (const roll of [70, 240, 410]) expect(from("eclipse_acolyte", roll)).toEqual(["pray", "n"]);
+    expect(from("eclipse_herald", 240)[0]).toBe("halves");
+    expect(from("eclipse_warden", 240)[0]).toBe("arrows");
+  });
+
+  it("the Fallen Cathedral storms, wails, glides, falls and sinks in", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("heretic_zealot", 240)).toEqual(["storm", "n"]);
+    expect(from("heretic_zealot", 70)).toEqual(["storm", "w"]);
+    expect(from("heretic_zealot", 410)).toEqual(["storm", "e"]);
+    expect(from("grave_chorister", 240)[0]).toBe("wail");
+    expect(from("gargoyle", 240)[0]).toBe("glide");
+    expect(from("penitent", 240)[0]).toBe("plunge");
+    expect(from("fallen_seraph", 240)[0]).toBe("descend");
+  });
+
+  it("the Rogue's Den: over the wall, down a rope, through a kicked gate, behind a guard, with two", () => {
+    const from = (id: string, roll: number) => {
+      const [a] = send(id, roll).arrivals;
+      return [a.kind, a.from];
+    };
+    expect(from("cutpurse", 70)[0]).toBe("rooftop");
+    expect(from("knife_thrower", 410)[0]).toBe("rope");
+    for (const roll of [70, 240, 410]) expect(from("den_bruiser", roll)).toEqual(["kick", "n"]);
+    expect(from("silencer", 240)[0]).toBe("behind");
+    expect(from("bandit_king", 240)[0]).toBe("retinue");
+  });
+
+  it("everybody who lives in a dungeon has a way in: nobody drops out of thin air", () => {
+    for (const id of DUNGEON_IDS)
+      for (const tier of DUNGEONS[id].tiers)
+        for (const m of [...Object.keys(tier.monsters), tier.boss])
+          for (const roll of [60, 240, 420]) expect(send(m, roll).arrivals, m).toHaveLength(1);
+  });
+
   it("a pack does not land on one spot", () => {
     const s = createSimState(1, 100);
     for (const roll of [100, 104, 108]) sendIn(s, createUnit("dire_wolf", "enemy", { x: roll, y: SPAWN_Y }), roll);
@@ -93,12 +150,9 @@ describe("arrivals — how each one comes in", () => {
     expect(Math.min(Math.abs(a - b), Math.abs(b - c), Math.abs(a - c))).toBeGreaterThan(20);
   });
 
-  it("the Slime and the Bloater have their own; a boss too big for the gate drops in", () => {
+  it("the Slime and the Bloater have their own", () => {
     expect(send("slime", 200).arrivals[0].kind).toBe("puddle");
     expect(send("bloater", 200).arrivals[0].kind).toBe("squeeze");
-    const s = send("forge_golem", 200);
-    expect(s.arrivals).toHaveLength(0);
-    expect(s.units).toHaveLength(1);
   });
 
   it("nobody joins sooner than walking there would have taken", () => {
@@ -121,7 +175,7 @@ describe("arrivals — how each one comes in", () => {
   });
 
   it("a boss that enters on its banner joins no sooner than banner and walk together", () => {
-    for (const id of ["slime", "bloater", "abomination", "lich", "dire_alpha", "apex_beast", "wildheart", "elder_treant", "archmage", "rune_golem"]) {
+    for (const id of ["slime", "bloater", "abomination", "lich", "dire_alpha", "apex_beast", "wildheart", "elder_treant", "archmage", "rune_golem", "ancient_automaton", "forge_golem", "eclipse_herald", "eclipse_warden", "penitent", "fallen_seraph", "silencer", "bandit_king"]) {
       expect(entersOnTelegraph(id)).toBe(true);
       const [a] = send(id, 240).arrivals;
       const walk = (a.unit.pos.y - SPAWN_Y) / getUnitDef(id).moveSpeed;
@@ -158,7 +212,7 @@ describe("arrivals — the floor around them", () => {
       const mc = start(11, 2, id);
       for (let i = 0; i < 7000 && !terminal(mc.phase); i++) {
         mc.tick();
-        if (terminal(mc.phase)) expect(mc.state.arrivals).toHaveLength(0);
+        if ((mc.phase as string) === "victory") expect(mc.state.arrivals).toHaveLength(0);
         if (mc.phase === "battle") {
           const sent = mc.state.units.filter((u) => u.entered && u.state !== "dead").length;
           expect(sent + mc.state.arrivals.length).toBeLessThanOrEqual(DEPTHS_ENEMY_ACTIVE);

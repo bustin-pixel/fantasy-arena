@@ -162,6 +162,10 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   wildheart: { up: 49 },
   elder_treant: { up: 47 },
   arcane_wisp: { up: 24, x: 2 },
+  forge_golem: { up: 68 },
+  eclipse_warden: { up: 88 },
+  fallen_seraph: { up: 82 },
+  bandit_king: { up: 91, x: 1 },
 };
 /** Columns across at which the head of anybody else starts: the skull, not what
  *  stands up from it. */

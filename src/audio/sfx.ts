@@ -16,8 +16,12 @@
 // about any of this.
 // ============================================================================
 
-import type { BattleSnapshot, Unit } from "@/types";
+import type { BattleSnapshot, EntranceKind, Unit } from "@/types";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { CHAIN_LANDS, CORE_IN, CRATE_LANDS, MELT_OUT, MELT_ROARS, MELT_TEARS, PARTS, SCRAP_LANDS, SCRAP_STIRS } from "@/engine/EntranceForge";
+import { ARROW_HITS, BEAM_FULL, BLOOMS, SUN_LIT, TOUCH, WARDEN_UP, WRAITH_UP } from "@/engine/EntranceSpire";
+import { BEATS_WINGS, DOORS, GLIDE_LANDS, HALO_CRACKS, HALO_LIT, PLUNGED, TOUCHES, WAILS } from "@/engine/EntranceCathedral";
+import { BLADES_LIT, DROPPED, GUARD_DOWN, KICKED, KING_LAUGHS, KING_OUT, KING_STABS, LETS_GO, THUMP } from "@/engine/EntranceDen";
 import { LANDS } from "@/engine/EntranceVault";
 import { TICK_MS } from "@/utils/constants";
 import {
@@ -431,6 +435,38 @@ const ROARS_ON_SPAWN = new Set(["bloater"]);
 
 const rateFor = (defId: string): number => RATE[defId] ?? 1;
 
+/** What an entrance sounds like, and when (ms into it). Whoever falls is heard
+ *  when it lands, not when it sets off. */
+type Beats = readonly (readonly [ms: number, sound: SfxKey])[];
+const STEPS_IN: Beats = [[0, "deploy"]];
+const RISES: Beats = [[0, "summon"]];
+const CALLED: ReadonlySet<EntranceKind> = new Set<EntranceKind>([
+  "grave", "bones", "rite", "gather", "wake", "sprout", "grow", "heart", "weave", "sparks", "portal", "shade", "images",
+]);
+const BEATS: Partial<Record<EntranceKind, Beats>> = {
+  crash: [[LANDS, "slam"]],
+  chain: [[60, "chainRattle"], [CHAIN_LANDS, "deploy"]],
+  crate: [[CRATE_LANDS, "slam"]],
+  scrap: [[SCRAP_LANDS, "anvil"], [SCRAP_STIRS, "summon"]],
+  core: [[CORE_IN.from, "summon"], ...PARTS.filter((p, i) => i !== 1).map((p) => [p.to, "anvil"] as const)],
+  beam: [[BEAM_FULL, "summon"]],
+  smoke: [[WRAITH_UP, "summon"]],
+  pray: [[0, "deploy"], [SUN_LIT, "summon"]],
+  halves: [[0, "deploy"], [TOUCH, "summon"], [BLOOMS, "shieldGong"]],
+  arrows: [[ARROW_HITS[0], "slam"], [ARROW_HITS[1], "slam"], [ARROW_HITS[2], "fireBoom"], [WARDEN_UP, "shieldGong"]],
+  storm: [[DOORS, "slam"]],
+  wail: [[0, "summon"], [WAILS, "arcaneWarp"]],
+  glide: [[GLIDE_LANDS, "slam"]],
+  plunge: [[PLUNGED, "slam"], [HALO_LIT, "summon"]],
+  descend: [[500, "summon"], [TOUCHES, "shieldGong"], [HALO_CRACKS, "frostShatter"], [BEATS_WINGS, "fireBoom"]],
+  rooftop: [[DROPPED, "deploy"]],
+  rope: [[LETS_GO, "deploy"]],
+  kick: [[THUMP, "slam"], [KICKED, "slam"]],
+  behind: [[0, "deploy"], [GUARD_DOWN, "deploy"], [BLADES_LIT, "sword"]],
+  retinue: [[0, "deploy"], [KING_STABS, "anvil"], [KING_OUT, "slam"], [KING_LAUGHS, "roar"]],
+  melt: [[0, "fireBoom"], [MELT_TEARS, "slam"], [MELT_OUT, "slam"], [MELT_ROARS, "roar"]],
+};
+
 /** Currently a harmless sheep (mirrors the renderer's polymorph check). */
 const sheeped = (u: Unit): boolean =>
   u.effects?.some((e) => e.type === "polymorph") ?? false;
@@ -496,7 +532,8 @@ const HIT_FAMILY_GAP_MS = 140;
 export class SfxObserver {
   private baselined = false;
   private units = new Map<string, UnitMemo>();
-  private entrances = new Set<string>();
+  /** How many of its sounds each arrival has made. */
+  private entrances = new Map<string, number>();
   private projectiles = new Set<string>();
   private vfx = new Set<string>();
   private texts = new Set<string>();
@@ -559,13 +596,12 @@ export class SfxObserver {
 
     // --- monsters setting off on their way in (engine/Arrivals) ------------
     for (const a of snap.arrivals ?? []) {
-      if (a.age < a.ticks - a.shown || this.entrances.has(a.unit.uid)) continue;
-      // One that falls from the ceiling is heard when it lands.
-      const falls = a.kind === "crash";
-      if (falls && (a.age - (a.ticks - a.shown)) * TICK_MS < LANDS) continue;
-      this.entrances.add(a.unit.uid);
-      const called = ["grave", "bones", "rite", "gather", "wake", "sprout", "grow", "heart", "weave", "sparks", "portal", "shade", "images"].includes(a.kind);
-      if (!first) play(falls ? "slam" : called ? "summon" : "deploy", rateFor(a.unit.defId));
+      const t = (a.age - (a.ticks - a.shown)) * TICK_MS;
+      const beats = BEATS[a.kind] ?? (CALLED.has(a.kind) ? RISES : STEPS_IN);
+      const done = this.entrances.get(a.unit.uid) ?? 0;
+      if (done >= beats.length || t < beats[done][0]) continue;
+      this.entrances.set(a.unit.uid, done + 1);
+      if (!first) play(beats[done][1], rateFor(a.unit.defId));
     }
 
     // --- projectile launches ----------------------------------------------

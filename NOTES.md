@@ -1149,7 +1149,7 @@ loading and the mirrored wide room).
 hand `components/keep/` (`KeepHome`, `KeepArmoury`, `KeepLibrary`) the results.
 With Pixel sprites off the hand-drawn screens show, unchanged. Every panel these
 screens open has a pixel look too, and so do battles (see the end of this section).
-Still in the old look: the monsters of the dungeons not redrawn yet, and the dev panel.
+Still in the old look: the dev panel. Every dungeon's monsters and bosses are redrawn since 2026-12-26.
 
 - **One pixel size for the shell.** `AppShell` measures itself with `fitShell` and
   gives the tab bar and all three pages the same `--u`; a page only works out its
@@ -1272,6 +1272,13 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   pixels where they can be. In a short window the room shrinks with the field, so its
   ways stay where the band walks, and scenery past the picture's ends is carried on
   mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
+- **The sheep** (whoever Polymorph takes) has its own pixel pictures under the id `sheep`, which is no
+  unit: only a still, an idle, a death and a corpse, as a sheep cannot walk or strike. `pixelArtId` in
+  `sprites.ts` and `artOf` in `Renderer.ts` swap it in; it keeps looking the way its victim looked. Drawn
+  by `tools/blender-sprites/sheep/`, installed with `install.cjs … --stands`, filmed with `check/sheep.cjs`.
+  The hand-drawn one stays as the fallback (pixel art off, or not loaded yet).
+  A puff of smoke hides the change both ways (`SheepFx.ts`): the body swaps 0.14 s after the spell, inside
+  the smoke, so the drawing asks `isSheep(uid)` and not the effects. Its colours are tones `PixelPass` keeps.
 - **The side walls are always on the screen** (`pickSize`). A window only a little wider than the
   field (a big phone, once the tray got small) used to get a wide window's room, whose walls stand
   farther out than it could show: no walls, no side ways (user, 2026-12-26). `arenaDoors.test.ts` tries
@@ -1289,12 +1296,40 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   `node trees.cjs <room> <size>` lays the poses over the room.
 - **Arrivals are simulation** (`engine/Arrivals.ts`: seeded, ordered by uid), so they are
   part of the replay. The pictures of them are not (`engine/EntranceFx.ts`). A monster
-  still arriving can neither be hit nor act. The bosses and rares of the Depths, the
-  Bonefields, the Wilds, the Overgrowth and the Sealed Vault enter during the boss banner. The Bonefields' two
+  still arriving can neither be hit nor act. Every boss and rare enters during the
+  boss banner, and everybody who lives in a dungeon has a way in (`arrivals.test.ts` checks it). The Bonefields' two
   rites (Bonecaller, Lich) and the Abomination's timing are in `engine/EntranceBones.ts`, the
   Wilds' beasts in `engine/EntranceWilds.ts`, the Overgrowth's plants in
-  `engine/EntranceGrove.ts`, the Vault's in `engine/EntranceVault.ts`, the shared pixel
-  helpers in `engine/EntrancePixels.ts`.
+  `engine/EntranceGrove.ts`, the Vault's in `engine/EntranceVault.ts`, the Forge's in
+  `engine/EntranceForge.ts`, the Spire's in `engine/EntranceSpire.ts`, the Cathedral's in
+  `engine/EntranceCathedral.ts`, the Den's in `engine/EntranceDen.ts`, the shared pixel helpers in
+  `engine/EntrancePixels.ts`. Sounds: one row per way in in `BEATS` (`audio/sfx.ts`).
+- **Nothing may appear out of thin air** (user's rule, 2026-12-26): whatever comes in, parts and props
+  too, is seen coming from a gate, over the wall, out of the sky or through the floor.
+- **The Forge Golem melts the far gate** (`GateMelt`): the shut gate is cut out of the room's own picture
+  (`ArenaStage.farDoor`), heated, sagged and torn by code; `GAP` follows his hands in the strip, picture
+  by picture. The hole stays, and `stage.ruined` keeps the gate's cover from being drawn over it.
+- **The Bandit King is taller than a computer's window is above the gate**, so the view tilts up while he
+  climbs out and comes back down as he steps forward (`EntranceLayers.tilt`, rows of the screen;
+  `ArenaStage.drawLoft` draws the wall going up into the dark, which needs a room whose top row is
+  plain wall). A phone shows enough wall and never tilts. What of him is still inside the doorway is a
+  second strip, `bandit_king_s_door_in`, cut to the opening's shape (`Doorway`).
+- **The Bandit King's cell is 224 px, not 160** (anchor 112,216): his slash needs the arm and the sword at full
+  stretch, 105 px from his feet. He is no bigger for it; his two door strips stay 160, for the game cuts them
+  to the doorway. The steel in the air behind the blade is part of the strips (`draw_trail` in his script).
+- **The Silencer has two attacks**, taken in turn like the rogues': `attack` is the one-two stab, `attack_alts` the
+  crossing cut. `check/install.cjs` writes that row by itself when `<id>_<dir>_attack_slash.png` is there. His cell is
+  112 px (anchor 56,104) for the reach of the stab; he is no bigger for it, and his entrance strip stays 96.
+  `check/duel.cjs` films any creature striking from every side.
+- **What stays on the floor a while** (the Sentry's crate, the Silencer's guard) goes through `holeFor`,
+  like the pits.
+- **Burning vents:** a trap with a burn rider (the Forge Golem's) is drawn as a glowing crack
+  (`pixelVent`), not as a Hunter's bear trap. Looks only.
+- **Smoke, mist and dust in heaps** are built from `clump` in `EntrancePixels.ts` (lit from the upper left, four
+  tones). For a mist, draw the clumps to one canvas and that canvas half see-through; clump by clump it
+  looks like a ring of stones.
+- **A killing blow lets go of the freeze** (`unitMotion` in `MotionFx.ts`): a unit killed while still frozen
+  from the blow before used to show its lying pose for a moment before it fell.
 - **The ring of fire** (`engine/FireRing.ts`) is one drawing in two colours: blue for the Vault's
   Imp coming in, red for the Void Imps the Warlock summons (`SummonFx.ts`, only with pixel
   sprites). A change to it shows in both.
@@ -1316,10 +1351,15 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
 - **The user picks each monster's entrance** from a menu before it is drawn (`/dungeon`).
 - **A beast taller than 64 px** that is not a boss (the Apex Beast) also gets its health bar
   from its measured height (`standsTall` in `Renderer.ts`, one height per view), and a taller plate in the open
-  book (`TALL`, `BROAD` in `keep/bookPages.ts`).
+  book (`TALL`, `BROAD` in `keep/bookPages.ts`). A smaller one whose halo or crown the usual bar
+  would cross is named in `REACHES_UP` (`assets/imageSprites.ts`): look at 1920x1080, where the art is
+  drawn larger than on a phone.
 - **Faces in small boxes** (dungeon card): `drawFace` starts at the top of the sprite; whoever carries the
   head lower has a line in `FACES` (`keep/sprites.ts`). A foe not met yet shows the same face in shadow; the
   boss of a cleared dungeon always counts as met.
+- **A boss on an ordinary creature's card** (the Book of Tendencies names the Bandit King) is a portrait,
+  crown and face (`isBust` in `keep/bookPages.ts`). Across the fold, both halves of a boss page have equally
+  tall headings (`headingBlock`).
 - **A new monster's entrance:** a row in `Arrivals.ts` and a drawing in `EntranceFx.ts`. It joins
   no sooner than it would have walked there (`arrivals.test.ts` checks). Anything without one walks in through a gate; oversized bosses drop in.
 - **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. They are fetched when the

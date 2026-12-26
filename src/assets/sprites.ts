@@ -220,6 +220,9 @@ interface DrawOpts {
    *  Selects the walk_attack strip during an attack; units without that art
    *  fall back to the plain attack strip inside getPixelFrame. */
   displacing?: boolean;
+  /** Drawn as a sheep? The battle says so itself: the body changes inside the
+   *  smoke, a moment after the spell (engine/SheepFx). Absent = by its effects. */
+  sheep?: boolean;
   /** Battle motion layered on by the Renderer (engine/MotionFx, SpellFx): hit
    *  hops, toppling deaths, drop-in landings, a caster's float. Absent =
    *  identity, which is every portrait and card. */
@@ -366,21 +369,23 @@ export function drawUnitSprite(
   const scale = (opts.scale ?? 1) * bossScale;
   const live = !opts.staticPose;
 
-  // A polymorphed unit always draws as a sheep, procedurally, whatever art it
-  // has. The Druid's Bear Form and the Archmage's Mirror Image, by contrast,
-  // draw from ANOTHER body's pixel strips when that art exists (and fall back
-  // to their procedural bodies when it doesn't):
+  // Three bodies are not the unit's own, and draw from ANOTHER one's pixel
+  // strips (falling back to procedural bodies when that art isn't there):
+  //   - A polymorphed unit is a sheep, whoever it was: `sheep`. It has no walk
+  //     and no attack, because a sheep only stands there (or falls over).
   //   - Bear Form has its own generated body under the id `summoner_bear`.
   //   - Mirror Image is a translucent 0.95× copy of the Archmage, so it borrows
   //     the Archmage's strips (see the mirror handling at the blit below).
   // Resolved here because the pixel-frame lookup needs the borrowed id.
-  const polymorphed = !!unit.effects?.some((e) => e.type === "polymorph");
+  const polymorphed = opts.sheep ?? !!unit.effects?.some((e) => e.type === "polymorph");
   const bearForm = def.id === "summoner" && unit.transformed;
-  const pixelArtId = bearForm
-    ? "summoner_bear"
-    : def.id === "mirror_image"
-      ? "archmage"
-      : def.id;
+  const pixelArtId = polymorphed
+    ? "sheep"
+    : bearForm
+      ? "summoner_bear"
+      : def.id === "mirror_image"
+        ? "archmage"
+        : def.id;
 
   // ⚠ Resolved BEFORE the transform, because a real animated clip has to
   // SUPPRESS the procedural bob/lunge below — the transform bakes them in and
@@ -397,13 +402,15 @@ export function drawUnitSprite(
   const pixelState =
     unit.state === "dead"
       ? "dead"
-      : unit.animState === "attacking" || unit.animState === "casting"
-        ? opts.displacing
-          ? "walk_attack"
-          : "attack"
-        : unit.animState === "moving"
-          ? "walk"
-          : "idle";
+      : polymorphed
+        ? "idle"
+        : unit.animState === "attacking" || unit.animState === "casting"
+          ? opts.displacing
+            ? "walk_attack"
+            : "attack"
+          : unit.animState === "moving"
+            ? "walk"
+            : "idle";
   // ⚠ THE PROCEDURAL ART BELOW IS NOT DEAD CODE. Every `draw*` function in
   // this file is the game's ORIGINAL hand-coded look and its permanent
   // fallback: a unit with no generated art, art still decoding, a failed
@@ -411,17 +418,16 @@ export function drawUnitSprite(
   // the switch further down. Do NOT delete the procedural functions when a
   // unit gains pixel art — the settings toggle exists so the pre-pixel art
   // stays reachable and comparable forever.
-  const frame =
-    polymorphed || !getSettings().pixelArt
-      ? null
-      : getPixelFrame(
-          pixelArtId,
-          opts.dir8 ?? 0,
-          pixelState,
-          opts.animPhase ?? 0,
-          // Portraits pass a minimal Unit stub with no counter: that is swing 0.
-          unit.attackCount ?? 0
-        );
+  const frame = !getSettings().pixelArt
+    ? null
+    : getPixelFrame(
+        pixelArtId,
+        opts.dir8 ?? 0,
+        pixelState,
+        opts.animPhase ?? 0,
+        // Portraits pass a minimal Unit stub with no counter: that is swing 0.
+        unit.attackCount ?? 0
+      );
 
   // An animated clip carries its own motion, so the procedural bob and lunge
   // are switched off for it — running both reads as a double-bounce, and on
@@ -498,9 +504,8 @@ export function drawUnitSprite(
     }
   }
 
-  // A polymorphed unit draws as a harmless sheep regardless of its def id.
-  // (The hub portrait passes a minimal stub with no effects — hence the `?.`.)
-  if (unit.effects?.some((e) => e.type === "polymorph")) {
+  // The hand-drawn sheep, for as long as the pixel one is not here.
+  if (polymorphed && !frame) {
     drawSheep(ctx);
     ctx.restore();
     return;

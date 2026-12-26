@@ -14,6 +14,14 @@
 //   heart weave           thorns, plants that shoot up, a heart, a mat of roots
 //   sparks portal shade   the Sealed Vault (engine/EntranceVault): sparks, blue
 //   images crash          fire, an empty shadow, wrong Archmages, a fallen giant
+//   chain crate scrap     the Deep Forge (engine/EntranceForge): let down, dropped,
+//   core melt             thrown in; parts that are called; a gate that melts
+//   beam smoke pray       the Eclipse Spire (engine/EntranceSpire): sunbeam, smoke
+//   halves arrows         under the gate, a prayer, two halves, arrows of light
+//   storm wail glide      the Fallen Cathedral (engine/EntranceCathedral): through
+//   plunge descend        the doors, up through the floor, out of the sky
+//   rooftop rope kick     the Rogue's Den (engine/EntranceDen): over the wall, down
+//   behind retinue        a rope, a kicked gate, behind a guard, with two guards
 //
 // Presentation only: it reads `Arrival.age` and draws. It needs a pixel arena
 // (engine/ArenaStage); without one the monsters simply drop in when they join,
@@ -32,9 +40,14 @@ import { GATHER, GATHER_FEET, GATHER_CELL, gatherAt, boneRite, darkRite } from "
 import { LOPE, LURK, PACK, PROWL, PROWLED, cell, eyes as eyePair, furrow, gallop, howl, leap, packSince, roar, wake } from "@/engine/EntranceWilds";
 import { grow, heart, rootNet, sprout, tumble, unroll, weave, type RootNet } from "@/engine/EntranceGrove";
 import { crash, craterArt, craterAt, images, portal, shade, sparks } from "@/engine/EntranceVault";
+import { SCRAP_LANDS, CORE_AT, CORE_IN, GateMelt, PARTS, STANDS_AT, STRIDES, THROWN, chain, core, corePart, crate, crateArt, crateOpen, goldTrail, golem, golemAt, scrap, thrown } from "@/engine/EntranceForge";
+import { HALF_FROM, HALF_GAP, MET, PRAYED, PRAY_FROM, arrows, beam, half, halves, pray, smoke } from "@/engine/EntranceSpire";
+import { DOORS, descend, glide, plunge, slammed, storm, wail } from "@/engine/EntranceCathedral";
+import { BRUISER_WALKS, Doorway, GUARD_AHEAD, GUARD_FROM, GUARD_STOPS, KICKED, KING_AHEAD, KING_STANDS, KING_STEPS, KING_TALL, THUMP, behind, bruiserFrame, guardArt, guardAt, guardLies, guardWalk, kicked, king, kingAt, kingLooms, rooftop, ropeDown } from "@/engine/EntranceDen";
 import { canvas, clamp01, css, dust, ease, grit, hash, inPixels, lit, picture, seedOf, shadow, slab, TAU, type Ctx, type Rgb } from "@/engine/EntrancePixels";
 
 const FEET = 26;
+const FIELD_WIDTH = 480;
 const TICK = 50;
 /** How high the far way is, in art pixels: whoever is taller has to duck. */
 const LINTEL = 62;
@@ -75,6 +88,44 @@ export function preloadEntrances(): void {
     "imp_s_portal",
     "cultist_s_rise",
     "rune_golem_s_crash",
+    "clockwork_spider_s_chain",
+    "sentry_s_crate",
+    "sentry_crate_open",
+    "animated_armor_s_scrap",
+    "ancient_automaton_parts",
+    "ancient_automaton_s_core",
+    "forge_golem_s_gate",
+    "forge_golem_s_gate_in",
+    "light_wisp_s_gather",
+    "shadow_wraith_s_smoke",
+    "eclipse_acolyte_s_pray",
+    "eclipse_herald_light",
+    "eclipse_herald_dark",
+    "eclipse_herald_s_merge",
+    "eclipse_warden_arrow",
+    "eclipse_warden_s_kneel",
+    "heretic_zealot_s_run",
+    "heretic_zealot_e_run",
+    "heretic_zealot_w_run",
+    "grave_chorister_s_rise",
+    "gargoyle_shadow",
+    "gargoyle_s_land",
+    "penitent_s_fall",
+    "fallen_seraph_s_sink",
+    "cutpurse_s_drop",
+    "knife_thrower_s_rope",
+    "den_bruiser_s_kick",
+    "silencer_s_reveal",
+    "den_guard_s",
+    "den_guard_e",
+    "den_guard_w",
+    "den_guard_s_walk",
+    "den_guard_n_walk",
+    "den_guard_e_walk",
+    "den_guard_w_walk",
+    "den_guard_s_fall",
+    "bandit_king_s_door",
+    "bandit_king_s_door_in",
   ])
     picture(n);
 }
@@ -320,6 +371,9 @@ export interface EntranceLayers {
   bodies: EntranceBody[];
   /** The Bloater shaking the room, in art pixels. */
   shake: Vec2;
+  /** How far the view is tilted up, in rows of the screen: a short window (a
+   *  computer's) ends just over the gate, and a boss can be taller than that. */
+  tilt: number;
 }
 
 /** The Renderer's own unit drawing, for a stand-in walking its way in. */
@@ -339,13 +393,19 @@ export class EntranceFx {
   private now = 0;
   /** The roots on the floor, while the Elder Treant comes together. */
   private nets = new Map<string, RootNet>();
+  /** The far gate, once the Forge Golem has had his hands on it. */
+  private melt: GateMelt | null = null;
+  /** The far doorway with the Bandit King still behind it. */
+  private doorway: Doorway | null = null;
+  /** Bruisers who found the gate open: nothing to kick. */
+  private openFor = new Map<string, boolean>();
 
   constructor(private stage: ArenaStage) {}
 
   /** This frame's entrances. `frac` is how far the clock is into the next tick
    *  (0 while the fight is held), `k` the units' own enlargement. */
   layers(arrivals: readonly Arrival[], now: number, frac: number, k: number, drawUnit: DrawStandIn): EntranceLayers {
-    const out: EntranceLayers = { ground: [], bodies: [], shake: { x: 0, y: 0 } };
+    const out: EntranceLayers = { ground: [], bodies: [], shake: { x: 0, y: 0 }, tilt: 0 };
     const busy = new Set<string>();
     this.now = now;
     for (const a of arrivals) {
@@ -399,6 +459,26 @@ export class EntranceFx {
         case "shade":
         case "images":
         case "crash":
+        case "chain":
+        case "crate":
+        case "scrap":
+        case "core":
+        case "melt":
+        case "beam":
+        case "smoke":
+        case "pray":
+        case "halves":
+        case "arrows":
+        case "storm":
+        case "wail":
+        case "glide":
+        case "plunge":
+        case "descend":
+        case "rooftop":
+        case "rope":
+        case "kick":
+        case "behind":
+        case "retinue":
           this.beast(out, a, t, total, now, k, drawUnit);
           break;
         default:
@@ -409,6 +489,7 @@ export class EntranceFx {
     // The Bloater is out: the wall stays as he left it, and the way open.
     if (this.wall && !this.scars && !arrivals.some((a) => a.kind === "squeeze")) this.keepScars();
     if (this.scars) out.ground.unshift((ctx) => this.blitScene(ctx, this.scars!));
+    if (this.melt && !arrivals.some((a) => a.kind === "melt" && a.age >= a.ticks - a.shown)) out.ground.unshift((ctx) => this.melt!.drawLeft(ctx, now, k));
     return out;
   }
 
@@ -707,6 +788,352 @@ export class EntranceFx {
         });
         break;
       }
+      case "chain":
+        stand(chain(t, tone, seed));
+        break;
+      case "crate": {
+        const fall = crate(t, tone, seed);
+        // Its sides stay on the floor when it walks off.
+        const lying = crateOpen(t) ? this.holeFor(a.unit.uid, feet, 1, crateArt) : null;
+        if (lying) {
+          this.shape(lying, 1);
+          lying.leftAt = now;
+        }
+        stand({
+          ...fall,
+          under: (c) => {
+            if (lying) this.blitHole(c, lying, "back");
+            fall.under(c);
+          },
+        });
+        break;
+      }
+      case "scrap": {
+        st.open("n", now, 7, 34, 700);
+        if (t < THROWN) break;
+        const { u } = thrown(t);
+        const { mouth, beyond } = st.way("n", (seed % 2 ? 1 : -1) * 0.5 * hash(seed), true);
+        const from = { x: beyond.x + (mouth.x - beyond.x) * 0.45, y: beyond.y + (mouth.y - beyond.y) * 0.45 };
+        const pos = { x: from.x + (at.x - from.x) * u, y: from.y + (at.y - from.y) * u };
+        const pass = u < 1 ? st.passing("n", pos) : null;
+        out.bodies.push({
+          y: pos.y,
+          way: pass ? "n" : null,
+          draw: (ctx) => {
+            ctx.save();
+            if (pass) ctx.globalAlpha *= pass.alpha;
+            inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => scrap(c, t, pass?.dark ?? 0, tone, seed));
+            ctx.restore();
+          },
+        });
+        if (t > SCRAP_LANDS && t < SCRAP_LANDS + 110) out.shake = { x: 0, y: Math.floor(t / 55) % 2 };
+        break;
+      }
+      case "beam":
+        stand(beam(t, seed));
+        break;
+      case "smoke": {
+        const gate = st.farFoot();
+        stand(smoke(t, { x: (gate.x - feet.x) / px, y: (gate.y - feet.y) / px }, seed));
+        break;
+      }
+      case "pray": {
+        st.open("n", now, 7, 44, 900);
+        if (t < PRAY_FROM) break;
+        const { pos, pass } = this.along(a, "n", (t - PRAY_FROM) / (PRAYED - PRAY_FROM), 0);
+        const fade = clamp01((t - PRAY_FROM) / 220);
+        out.bodies.push({
+          y: pos.y,
+          way: pass ? "n" : null,
+          draw: (ctx) => {
+            ctx.save();
+            ctx.globalAlpha *= (pass?.alpha ?? 1) * fade;
+            inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => pray(c, t, pass?.dark ?? 0, seed));
+            ctx.restore();
+          },
+        });
+        break;
+      }
+      case "halves":
+        if (t >= MET) stand(halves(t, tone, seed));
+        else
+          for (const side of ["w", "e"] as const) {
+            st.open(side, now, 7, 40, 900);
+            if (t < HALF_FROM) continue;
+            // In through its gate, then straight to its side of the spot.
+            const { mouth, beyond } = st.way(side, 0, true);
+            const to = { x: at.x + (side === "w" ? -1 : 1) * HALF_GAP * px, y: at.y };
+            const [d0, d1] = [Math.abs(mouth.x - beyond.x), Math.hypot(to.x - mouth.x, to.y - mouth.y)];
+            const v = clamp01((t - HALF_FROM) / (MET - HALF_FROM));
+            const d = (v * (1.5 - 0.5 * v * v)) * (d0 + d1);
+            const [p, q, u] = d < d0 ? [beyond, mouth, d / d0] : [mouth, to, (d - d0) / d1];
+            const pos = { x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u };
+            const pass = st.passing(side, pos);
+            out.bodies.push({
+              y: pos.y,
+              way: pass ? side : null,
+              draw: (ctx) => {
+                ctx.save();
+                ctx.globalAlpha *= (pass?.alpha ?? 1) * clamp01((t - HALF_FROM) / 200);
+                inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => half(c, t, side, pass?.dark ?? 0, seed));
+                ctx.restore();
+              },
+            });
+          }
+        break;
+      case "arrows":
+        stand(arrows(t, tone, seed));
+        break;
+      case "wail":
+        stand(wail(t, seed));
+        break;
+      case "glide":
+        stand(glide(t, tone, seed));
+        break;
+      case "plunge":
+        stand(plunge(t, tone, seed));
+        break;
+      case "descend":
+        stand(descend(t, tone, seed));
+        break;
+      case "rope":
+        stand(ropeDown(t, tone, seed));
+        break;
+      case "storm": {
+        if (t > DOORS - 50) st.open(dir, now, 7, 8, 1100);
+        const { u, f, stop } = storm(t, total);
+        if (t < DOORS) break;
+        const { pos, pass } = this.along(a, dir, u, (seed % 2 ? 1 : -1) * 0.5 * hash(seed));
+        const strip = `heretic_zealot_${dir === "n" ? "s" : dir === "w" ? "e" : "w"}_run`;
+        const back = dir === "n" ? 0 : dir === "w" ? -1 : 1;
+        out.bodies.push({
+          y: pos.y,
+          way: pass ? dir : null,
+          draw: (ctx) => {
+            ctx.save();
+            if (pass) ctx.globalAlpha *= pass.alpha;
+            inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => {
+              shadow(c, 0, -1, 12, 4);
+              cell(c, strip, f, pass?.dark ?? 0);
+              for (let i = 0; i < 4; i++) dust(c, t, { at: stop + i * 45, x: back * (4 + 8 * i), y: back ? 0 : -5 * i, n: 4, r: 10, color: lit(tone, 1.6), seed: seed + i, life: 420 });
+            });
+            ctx.restore();
+          },
+        });
+        if (dir === "n") {
+          const foot = st.farFoot();
+          out.bodies.push({ y: foot.y - FEET + 1, way: null, draw: (ctx) => inPixels(ctx, foot, k, (c) => slammed(c, t, seed)) });
+          if (t > DOORS && t < DOORS + 90) out.shake = { x: 0, y: Math.floor(t / 45) % 2 };
+        }
+        break;
+      }
+      case "rooftop": {
+        const foot = st.farFoot();
+        // Beside the gate, never on top of it.
+        const off = at.x - foot.x;
+        const x = Math.abs(off) < 58 ? foot.x + (off < 0 ? -58 : 58) : at.x;
+        const r = rooftop(t, { x: (x - feet.x) / px, y: (foot.y - feet.y) / px - 70 }, tone, seed);
+        out.ground.push((ctx) => inPixels(ctx, feet, k, r.under));
+        out.bodies.push({ y: at.y + r.depth * px, way: null, draw: (ctx) => inPixels(ctx, feet, k, r.body) });
+        break;
+      }
+      case "kick": {
+        if (!this.openFor.has(a.unit.uid)) this.openFor.set(a.unit.uid, st.opened("n") > 0.4);
+        if (this.openFor.get(a.unit.uid)) {
+          st.open("n", now, 7, 40, 900);
+          if (t > 300) this.stroll(out, a, t, 300, total, "n", 0.8, drawUnit);
+          break;
+        }
+        if (t > THUMP && t < THUMP + 90) st.open("n", now, 1, 20, 20);
+        if (t > KICKED - 30) st.open("n", now, 7, 6, 1100);
+        const foot = st.farFoot();
+        const sill = { x: foot.x, y: foot.y - FEET + 2 * px };
+        if (t < BRUISER_WALKS) {
+          if (t >= KICKED)
+            out.bodies.push({
+              y: sill.y,
+              way: null,
+              draw: (ctx) =>
+                inPixels(ctx, { x: sill.x, y: sill.y + FEET }, k, (c) => {
+                  shadow(c, 0, -1, 17, 5);
+                  cell(c, "den_bruiser_s_kick", bruiserFrame(t));
+                }),
+            });
+        } else {
+          const u = clamp01((t - BRUISER_WALKS) / (total - BRUISER_WALKS));
+          const pos = { x: sill.x + (at.x - sill.x) * u, y: sill.y + (at.y - sill.y) * u };
+          const body: Unit = { ...a.unit, pos, facing: at.x < sill.x ? -1 : 1, state: "moving", animState: "moving", animTime: (t / 1000) * 0.9 };
+          const facing = dir8Index(at.x - sill.x, at.y - sill.y);
+          out.bodies.push({ y: pos.y, way: null, draw: (ctx) => drawUnit(ctx, body, facing, { dir: "n", dark: 0, alpha: 1 }) });
+        }
+        out.bodies.push({ y: sill.y + 1, way: null, draw: (ctx) => inPixels(ctx, foot, k, (c) => kicked(c, t, seed)) });
+        if ((t > THUMP && t < THUMP + 70) || (t > KICKED && t < KICKED + 170)) out.shake = { x: 0, y: Math.floor(t / 45) % 2 ? 1 : -1 };
+        break;
+      }
+      case "behind": {
+        if (t < GUARD_STOPS) {
+          st.open("n", now, 7, 40, 900);
+          if (t < GUARD_FROM) break;
+          const { pos, pass } = this.along(a, "n", (t - GUARD_FROM) / (GUARD_STOPS - GUARD_FROM), 0);
+          const ahead = GUARD_AHEAD * px * clamp01((t - GUARD_FROM) / (GUARD_STOPS - GUARD_FROM));
+          out.bodies.push({
+            y: pos.y + ahead,
+            way: pass ? "n" : null,
+            draw: (ctx) => {
+              ctx.save();
+              ctx.globalAlpha *= (pass?.alpha ?? 1) * clamp01((t - GUARD_FROM) / 200);
+              inPixels(ctx, { x: pos.x, y: pos.y + ahead + FEET }, k, (c) => {
+                shadow(c, 0, -1, 12, 4);
+                cell(c, "den_guard_s_walk", guardWalk(t), pass?.dark ?? 0);
+              });
+              ctx.restore();
+            },
+          });
+          break;
+        }
+        const lying = guardLies(t) ? this.holeFor(a.unit.uid, feet, 1, guardArt) : null;
+        if (lying) {
+          this.shape(lying, 1);
+          lying.leftAt = now;
+        }
+        const r = behind(t, tone, seed);
+        stand({
+          ...r,
+          under: (c) => {
+            if (lying) this.blitHole(c, lying, "back");
+            r.under(c);
+          },
+        });
+        break;
+      }
+      case "retinue": {
+        const foot = st.farFoot();
+        if (t < KING_STEPS + 1500) st.open("n", now, 7, 60, 500);
+        const doorway = (this.doorway ??= new Doorway(st));
+        out.bodies.push({ y: -1000, way: null, draw: (ctx) => doorway.draw(ctx, t, k) });
+        for (const side of [-1, 1] as const) {
+          const g = guardAt(t, side);
+          if (!g) continue;
+          const pos = { x: foot.x + g.x * px, y: foot.y - FEET + g.y * px };
+          const pass = st.passing("n", pos);
+          out.bodies.push({
+            y: pos.y,
+            way: pass ? "n" : null,
+            draw: (ctx) => {
+              ctx.save();
+              ctx.globalAlpha *= pass?.alpha ?? 1;
+              inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => {
+                shadow(c, 0, -1, 12, 4);
+                cell(c, g.strip, g.f, pass?.dark ?? 0);
+              });
+              ctx.restore();
+            },
+          });
+        }
+        const { f, shake } = kingAt(t);
+        if (shake.x || shake.y) out.shake = shake;
+        if (f < 0) break;
+        const sill = { x: foot.x, y: foot.y - FEET + KING_AHEAD * px };
+        const u = clamp01((t - KING_STEPS) / (KING_STANDS - KING_STEPS));
+        // Room for his crown, wherever he stands by now.
+        const feetAt = st.rowsAbove(sill.y + (at.y - sill.y) * u + FEET);
+        out.tilt = Math.round(kingLooms(t) * Math.max(0, KING_TALL * k - feetAt));
+        if (t >= KING_STEPS && t < KING_STANDS) {
+          const pos = { x: sill.x + (at.x - sill.x) * u, y: sill.y + (at.y - sill.y) * u };
+          const body: Unit = { ...a.unit, pos, facing: 1, state: "moving", animState: "moving", animTime: (t - KING_STEPS) / 1000 };
+          out.bodies.push({ y: pos.y, way: null, draw: (ctx) => drawUnit(ctx, body, 0, { dir: "n", dark: 0, alpha: 1 }) });
+        } else {
+          const pos = t >= KING_STANDS ? at : f < 14 ? { x: foot.x, y: foot.y - FEET } : sill;
+          out.bodies.push({ y: pos.y + 0.5, way: null, draw: (ctx) => inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => king(c, t, tone, seed)) });
+        }
+        break;
+      }
+      case "core":
+        this.assemble(out, a, t, now, k, px);
+        stand(core(t, tone, seed));
+        break;
+      case "melt": {
+        this.melt ??= new GateMelt(st);
+        if (!this.melt.ready()) {
+          // No gate here to melt: he walks in, and roars where he stops.
+          this.melt = null;
+          st.open("n", now, 7, 60, 1600);
+          if (t < STANDS_AT) this.stroll(out, a, t, 900, STANDS_AT, "n", 1, drawUnit, true);
+          else stand({ under: () => {}, body: (c) => golem(c, t, tone, seed), shake: golemAt(t).shake });
+          break;
+        }
+        st.open("n", now, 7, 1, 1e7);
+        st.ruined = true;
+        const melt = this.melt;
+        const foot = st.farFoot();
+        const from = { x: foot.x, y: foot.y - FEET };
+        out.bodies.push({ y: -1000, way: null, draw: (ctx) => melt.draw(ctx, t, now, k) });
+        out.shake = golemAt(t).shake;
+        if (t >= STRIDES && t < STANDS_AT) {
+          const u = (t - STRIDES) / (STANDS_AT - STRIDES);
+          const pos = { x: from.x + (at.x - from.x) * u, y: from.y + 8 * px + (at.y - from.y - 8 * px) * u };
+          const body: Unit = { ...a.unit, pos, facing: 1, state: "moving", animState: "moving", animTime: ((t - STRIDES) / 1000) * 1.35 };
+          out.bodies.push({ y: pos.y, way: null, draw: (ctx) => drawUnit(ctx, body, 0, { dir: "n", dark: 0, alpha: 1 }) });
+        } else {
+          // Half in the gate his feet are on its line; then he is out of it.
+          const pos = t >= STANDS_AT ? at : { x: from.x, y: from.y + (golemAt(t).f >= 7 ? 8 * px : 0) };
+          out.bodies.push({ y: pos.y, way: null, draw: (ctx) => inPixels(ctx, { x: pos.x, y: pos.y + FEET }, k, (c) => golem(c, t, tone, seed)) });
+        }
+        break;
+      }
+    }
+  }
+
+  /** The Automaton's core, and then its parts, in by the side gates. */
+  private assemble(out: EntranceLayers, a: Arrival, t: number, now: number, k: number, px: number): void {
+    const st = this.stage;
+    const at = a.unit.pos;
+    const seed = seedOf(a.unit.uid);
+    for (const side of ["w", "e"] as const) if (t < 3000) st.open(side, now, 7, 40, 500);
+    const own: "w" | "e" = at.x < FIELD_WIDTH / 2 ? "w" : "e";
+    const flying = [
+      { row: 0, ...CORE_AT, ...CORE_IN, side: own },
+      ...PARTS,
+    ];
+    for (const p of flying) {
+      if (t < p.from || t >= p.to) continue;
+      const { mouth, beyond } = st.way(p.side, (hash(seed + p.row) - 0.5) * 0.8, true);
+      // Low through the gate, then up in a bow to where it belongs.
+      const start = { x: beyond.x * 0.6 + mouth.x * 0.4, y: beyond.y };
+      const end = { x: at.x + p.x * px, y: at.y };
+      const up0 = 20;
+      const where = (s: number) => {
+        const u = p.row === 0 ? ease(s) : s * s * (1.9 - 0.9 * s);
+        return {
+          x: start.x + (end.x - start.x) * u,
+          y: start.y + (end.y - start.y) * u,
+          up: up0 + (-p.y - up0) * u + (p.row === 0 ? 10 : 26) * Math.sin(Math.PI * u),
+        };
+      };
+      const s = clamp01((t - p.from) / (p.to - p.from));
+      const w = where(s);
+      const pass = st.passing(p.side, { x: w.x, y: start.y });
+      const feet = { x: w.x, y: w.y + FEET };
+      out.ground.push((ctx) => inPixels(ctx, feet, k, (c) => shadow(c, 0, -1, p.row === 0 ? 4 : 7, p.row === 0 ? 1.6 : 2.6)));
+      out.bodies.push({
+        y: w.y,
+        way: null,
+        draw: (ctx) => {
+          inPixels(ctx, { x: at.x, y: at.y + FEET }, k, (c) =>
+            goldTrail(c, t, p.from, p.to, seed + p.row * 9, (v) => {
+              const q = where(v);
+              return { x: (q.x - at.x) / px, y: (q.y - at.y) / px - q.up };
+            })
+          );
+          ctx.save();
+          if (pass) ctx.globalAlpha *= pass.alpha;
+          inPixels(ctx, feet, k, (c) => {
+            c.translate(0, -Math.round(w.up));
+            corePart(c, p.row, t, s, pass?.dark ?? 0);
+          });
+          ctx.restore();
+        },
+      });
     }
   }
 

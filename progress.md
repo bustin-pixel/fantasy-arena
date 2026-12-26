@@ -491,12 +491,23 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   Cultist and the Rune Golem, in the local game for the user to check. The rare Archmage kept
   the look he already had and got his own way in. The Warlock's imps now come out of the same
   new ring of fire, in red.
+- **The Deep Forge (built 2026-12-26, not merged yet):** Clockwork Spider, Forge Sentry, Animated
+  Armor, the rare Ancient Automaton and the Forge Golem, in the local game for the user to check.
+- **The Eclipse Spire (built 2026-12-26, not merged yet):** Light Wisp, Shadow Wraith, Eclipse
+  Acolyte, the rare Eclipse Herald and the Eclipse Warden, in the local game for the user to check.
+- **The Fallen Cathedral (built 2026-12-26, not merged yet):** Heretic Zealot, Grave Chorister,
+  Gargoyle, the rare Penitent and Seraphiel the Forsworn, in the local game for the user to check.
+- **The Rogue's Den (built 2026-12-26, not merged yet):** Cutpurse, Knife Thrower, Den Bruiser, the
+  rare Silencer and the Bandit King, in the local game for the user to check. **With this every
+  monster and boss of all nine dungeons is redrawn.**
+- **Weapons held properly (built 2026-12-26, not merged yet):** the Rogue, Outlaw, Assassin and
+  Trickster grip their daggers (stab and slash), the Bandit King and the Silencer their blades; the
+  Heretic Zealot cuts with the outside of his curved blade; the Eclipse Warden holds his bow edge-on.
 - **The `/dungeon` command** runs this whole process for the next one, and first asks how
   each creature should enter, from a menu. It lives in `.claude/skills/dungeon/` on the
   main PC only.
-- **Then:** The Deep Forge, The Eclipse Spire, The Fallen Cathedral, The Rogue's Den, each
-  with its boss and rare spawn. Until then they show older pixel art or the hand-drawn art
-  beside the new sprites.
+- **Next:** the old hand-drawn art can be archived and taken out of the game now, as the user
+  planned for when every monster and boss is redrawn. Ask first.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
@@ -539,8 +550,7 @@ only on the main PC.
   computer windows the reserves tray is a slim strip, about 6% of the height, not 21%, and
   in full screen the bar and the tray go altogether: clock, counts, buttons and reserves
   hang at the arena's sides. Phones and tablets keep theirs.
-- **Still in the old look:** monsters and bosses of every dungeon but the Depths, the
-  Bonefields, the Wilds, the Overgrowth and the Sealed Vault, one dungeon at a time.
+- **Still in the old look:** only the dev panel.
 - **Arenas and dungeon rooms (built 2026-12-25, not merged yet)**: 18 arenas and 27 more
   dungeon rooms, a lair for every boss, ways out that open for the band, new path signs,
   and battles that fill any window (NOTES §11b).
@@ -558,12 +568,22 @@ only on the main PC.
   the Elder Treant. In the Sealed Vault (2026-12-26, picked by the user), sparks spin together
   into the Wisp, Imps climb out of a ring of blue fire, an empty shadow slides in and the
   Cultist stands up out of it, the Rune Golem crashes down from the ceiling, and the Archmage
-  blinks to two wrong spots, leaving a pale copy at each, before the right one. Where a way is trees or bushes nothing slides aside any more: they
-  rustle, and monsters (and the band, leaving) push through between them. Elsewhere monsters walk in through the gates. **The user's rule:**
-  only what belongs underground (undead, skeletons, roots and shoots) comes up through the floor. **Ideas for
-  the other dungeons, none drawn:** spiders drop and armour
-  assembles (Deep Forge), wraiths rise from shadows (Eclipse Spire), gargoyles drop off
-  the walls (Fallen Cathedral), bandits jump from rooftops (Rogue's Den).
+  blinks to two wrong spots, leaving a pale copy at each, before the right one. In the Deep Forge (2026-12-26, picked by the user), the Spider comes down on
+  a chain, the Sentry falls in an iron-bound crate that bursts open, the Armor is thrown in as scrap and
+  pulls itself together, the Automaton's core rolls in and calls its parts through the side gates, and
+  the Forge Golem melts the gate and squeezes through the hole. In the Eclipse Spire (same day), a
+  sunbeam falls and the Wisp gathers in it, the Wraith seeps under the gate as smoke, the Acolyte walks
+  in praying, a light and a dark half slide together into the Herald, and three arrows of light strike
+  the floor before the Warden lands among them. In the Fallen Cathedral, Zealots burst the doors open,
+  the Chorister rises from the grave in cold mist, the Gargoyle's shadow circles before it lands, the
+  Penitent falls from the sky and gets up, and Seraphiel sinks down until his feet touch and the gold
+  light turns dark. In the Rogue's Den, the Cutpurse jumps off the roof and rolls, the Knife Thrower
+  slides down a rope, the Bruiser kicks the gate in, a guard falls over and the Silencer was standing
+  behind him, and the Bandit King squeezes out of a door far too small for him after his guards. Where a
+  way is trees or bushes nothing slides aside any more: they
+  rustle, and monsters (and the band, leaving) push through between them. Elsewhere monsters walk in through the gates. **The user's rules:**
+  only what belongs underground (undead, skeletons, roots and shoots) comes up through the floor, and
+  nothing appears out of thin air.
 - A PC version proper is saved for later.
 
 ### New-player guides ✅ SHIPPED (PR #77 merged 2026-12-22, save v20)

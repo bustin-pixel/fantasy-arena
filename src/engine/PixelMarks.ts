@@ -1,7 +1,7 @@
 // ============================================================================
 // PixelMarks — what the battle shows over and under its units, drawn by hand in
 // sprite pixels: health bars with their level, the marks of what ails a unit,
-// the numbers that fly off a hit, the Hunter's trap and the band's campfire. The
+// the numbers that fly off a hit, the Hunter's trap, the Forge Golem's vents and the band's campfire. The
 // hand-drawn versions stay in Renderer for when pixel sprites are off.
 // ============================================================================
 
@@ -187,6 +187,32 @@ export function pixelTrap(ctx: Ctx, k: number, x: number, y: number): void {
   inSpritePixels(ctx, k, x, y, (g) => {
     ellipse(g, 0, 3, 9, 3, "K", 2);
     icon(g, TRAP, -8, -5);
+  });
+}
+
+/** The Forge Golem's vent: the floor split open over the fire. */
+const VENT = [
+  "...........kkk....",
+  "..kkk....kkfqkkk..",
+  ".kqffkkkkfEEfkfqk.",
+  "kqfEEfffEFFEfkkkk.",
+  ".kkfEFFFFEffk.....",
+  "...kffEEffkfqk....",
+  "..kqkkfffkkkkfk...",
+  "..kk..kqfk...kk...",
+  ".......kk.........",
+];
+export function pixelVent(ctx: Ctx, k: number, x: number, y: number, t: number): void {
+  inSpritePixels(ctx, k, x, y, (g) => {
+    g.globalAlpha = 0.3 + 0.05 * [0, 1, 2, 1][Math.floor(t * 6) & 3];
+    ellipse(g, 0, 1, 15, 7, "f", 2);
+    g.globalAlpha = 1;
+    icon(g, VENT, -9, -4);
+    // Embers go up out of it.
+    for (let i = 0; i < 5; i++) {
+      const s = (t * 1.1 + i * 0.37) % 1;
+      if (s < 0.85) dot(g, Math.round(-6 + ((i * 7) % 13) + Math.sin(s * 5 + i)), Math.round(-1 - 17 * s), s < 0.35 ? "F" : s < 0.6 ? "E" : "f");
+    }
   });
 }
 

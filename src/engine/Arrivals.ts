@@ -60,11 +60,30 @@ const GRAVE: Record<string, { kind?: EntranceKind; sec: number; y: [number, numb
   arcane_wisp: { kind: "sparks", sec: 1.75, y: [118, 166] },
   imp: { kind: "portal", sec: 2.15, y: [128, 182] },
   cultist: { kind: "shade", sec: 2.3, y: [106, 140] },
+  // Down on a chain, in a crate, and as a heap of scrap thrown in at the gate.
+  clockwork_spider: { kind: "chain", sec: 1.6, y: [150, 214] },
+  sentry: { kind: "crate", sec: 2.5, y: [108, 148] },
+  animated_armor: { kind: "scrap", sec: 3.2, y: [160, 192] },
+  // Out of the dust in a sunbeam, and as smoke from under the shut gate.
+  light_wisp: { kind: "beam", sec: 1.8, y: [118, 166] },
+  shadow_wraith: { kind: "smoke", sec: 2.75, y: [140, 200] },
+  // Up through the floor out of cold mist; and out of the air, shadow first.
+  grave_chorister: { kind: "wail", sec: 2.35, y: [118, 170] },
+  gargoyle: { kind: "glide", sec: 3, y: [108, 150] },
+  // Over the top of the wall, and down a rope.
+  cutpurse: { kind: "rooftop", sec: 2.05, y: [122, 182] },
+  knife_thrower: { kind: "rope", sec: 2.5, y: [116, 170] },
 };
 /** Out of the trees at the nearer side, and over in one bound. */
 const LEAP = { sec: 1.3, in: 92, y: [150, 262] as [number, number] };
 /** Lopes in through the far way, rears up and roars: seen for all of it. */
 const ROAR = { sec: 2.8, y: 184 };
+/** Kicks the far gate in, stands there a moment, and walks in. */
+const KICK = { sec: 3.05, fan: 58, y: [88, 112] as [number, number] };
+/** The doors fly open and it is half-way across the room. */
+const STORM_SEC = 1.9;
+/** Walks in through the far way praying, and lights a small black sun. */
+const PRAY = { sec: 3.1, fan: 74, y: [112, 150] as [number, number] };
 /** A charge carries further into the room than a walk. */
 const CHARGE_IN = 108;
 const CHARGE_SIDE_SEC = 1.5;
@@ -97,6 +116,28 @@ const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; shown?: num
   archmage: { kind: "images", sec: 4.3, at: (roll) => ({ x: Math.max(178, Math.min(302, roll)), y: 132 }) },
   // Drops from the ceiling, and lights up in its own dust.
   rune_golem: { kind: "crash", sec: 5.6, shown: 5.1, at: () => ({ x: FIELD_WIDTH / 2, y: 140 }) },
+  // Its core floats in and calls its parts through the side gates. Never in the
+  // middle: that is where the boss of its floor comes to stand.
+  ancient_automaton: {
+    kind: "core",
+    sec: 5,
+    shown: 4.6,
+    at: (roll) => ({ x: roll < FIELD_WIDTH / 2 ? Math.max(112, Math.min(144, roll)) : Math.max(336, Math.min(368, roll)), y: 132 }),
+  },
+  // The shut gate glows, sags, and he tears it open.
+  forge_golem: { kind: "melt", sec: 6.3, shown: 6.2, at: () => ({ x: FIELD_WIDTH / 2, y: 134 }) },
+  // A dark half and a light one, by opposite side gates; they meet and are one.
+  eclipse_herald: { kind: "halves", sec: 5.4, shown: 5.2, at: (roll) => ({ x: Math.max(180, Math.min(300, roll)), y: 168 }) },
+  // Falls out of the sky, stays down a while, and pulls itself up.
+  penitent: { kind: "plunge", sec: 4.9, shown: 4.6, at: (roll) => ({ x: Math.max(140, Math.min(340, roll)), y: 148 }) },
+  // Feathers first; then he sinks down, and the gold in him goes out.
+  fallen_seraph: { kind: "descend", sec: 6.3, shown: 6.2, at: () => ({ x: FIELD_WIDTH / 2, y: 150 }) },
+  // A guard walks in, stops and falls. It was right behind him.
+  silencer: { kind: "behind", sec: 4.6, shown: 4.4, at: (roll) => ({ x: Math.max(150, Math.min(330, roll)), y: 140 }) },
+  // Two guards, and then he climbs out of a door far too small for him.
+  bandit_king: { kind: "retinue", sec: 7.7, shown: 7.6, at: () => ({ x: FIELD_WIDTH / 2, y: 148 }) },
+  // Three arrows of light; he kneels where the third one strikes.
+  eclipse_warden: { kind: "arrows", sec: 5.3, shown: 5.1, at: () => ({ x: FIELD_WIDTH / 2, y: 148 }) },
 };
 
 /** True for the ones whose entrance IS the announcement (see above). */
@@ -166,26 +207,33 @@ function planFor(state: SimState, defId: string, roll: number): Plan | null {
   const west = roll < SIDE_ROLL;
   const charges = defId === "razorback";
   const rolls = defId === "thornbeast";
+  const storms = defId === "heretic_zealot";
   if (speed >= SIDE_MIN_SPEED && (west || roll > FIELD_WIDTH - SIDE_ROLL)) {
-    const far = charges || rolls ? CHARGE_IN : SIDE_IN;
+    const far = charges || rolls || storms ? CHARGE_IN : SIDE_IN;
     return {
-      kind: charges ? "charge" : rolls ? "roll" : west ? "west" : "east",
+      kind: charges ? "charge" : rolls ? "roll" : storms ? "storm" : west ? "west" : "east",
       from: west ? "w" : "e",
       pos: { x: west ? far : FIELD_WIDTH - far, y: SIDE_Y },
-      ...wait(SIDE_Y, secToTicks(rolls ? ROLL_SEC : charges ? CHARGE_SIDE_SEC : SIDE_SHOW_SEC)),
+      ...wait(SIDE_Y, secToTicks(rolls ? ROLL_SEC : charges || storms ? CHARGE_SIDE_SEC : SIDE_SHOW_SEC)),
     };
   }
   if (defId === "grizzly") {
     const pos = { x: Math.max(140, Math.min(340, roll)), y: ROAR.y };
     return { kind: "roar", from: "n", pos, ...wait(pos.y, secToTicks(ROAR.sec)) };
   }
+  const slow = defId === "eclipse_acolyte" ? PRAY : defId === "den_bruiser" ? KICK : null;
+  if (slow) {
+    const x = FIELD_WIDTH / 2 + Math.max(-slow.fan, Math.min(slow.fan, roll - FIELD_WIDTH / 2));
+    const pos = clearSpot(state, x, roll, slow.y);
+    return { kind: slow === PRAY ? "pray" : "kick", from: "n", pos, ...wait(pos.y, secToTicks(slow.sec)) };
+  }
   // The far gate, then fanning out toward the side it was rolled for.
-  const sec = rolls ? ROLL_SEC : GATE_SEC;
+  const sec = rolls ? ROLL_SEC : storms ? STORM_SEC : GATE_SEC;
   const y = Math.max(70, Math.min(170, SPAWN_Y + speed * sec));
   const fan = Math.min(100, (y - 34) * 0.9);
   const x = FIELD_WIDTH / 2 + Math.max(-fan, Math.min(fan, roll - FIELD_WIDTH / 2));
   const ticks = secToTicks(sec);
-  return { kind: charges ? "charge" : rolls ? "roll" : "north", from: "n", pos: { x, y }, ticks, shown: ticks };
+  return { kind: charges ? "charge" : rolls ? "roll" : storms ? "storm" : "north", from: "n", pos: { x, y }, ticks, shown: ticks };
 }
 
 /** Send a freshly made monster in. `unit` is fully scaled and levelled; only

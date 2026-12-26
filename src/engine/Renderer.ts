@@ -19,6 +19,8 @@ import { bigSpriteHeight, dir8Index, hasPixelArt } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
+import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
+import { isPolymorphed } from "@/engine/StatusEffectSystem";
 import {
   fallPhase,
   motionParticles,
@@ -56,6 +58,7 @@ import {
   pixelLogs,
   pixelNumber,
   pixelTrap,
+  pixelVent,
 } from "@/engine/PixelMarks";
 import { CHEST_CELL, CHEST_FOOT, CHEST_X, chestPicture } from "@/assets/chestPixels";
 import { drawStatusIcon, hasStatusIcon } from "@/assets/statusIcons";
@@ -98,6 +101,10 @@ function piece(ctx: Ctx, area: Area, draw: (c: Ctx) => void): void {
 function bossScaleOf(u: Unit): number {
   return getUnitDef(u.defId).battleScale ?? 1;
 }
+/** Whose pixel art a unit is drawn from: a polymorphed one is a sheep. */
+function artOf(u: Unit): string {
+  return isSheep(u.uid) ? "sheep" : u.defId;
+}
 /** Screen-y of the top of a unit's drawn sprite. For an enlarged boss the sprite
  *  grows up from its feet, so the head sits higher than the collision radius. */
 function spriteTopY(u: Unit): number {
@@ -105,7 +112,7 @@ function spriteTopY(u: Unit): number {
   const top = u.pos.y - SPRITE_FEET * (bs - 1) - SPRITE_HEAD * bs;
   // A boss painted at its own size is a whole number of screen pixels to each
   // of its own, so how tall it stands on the field depends on the screen.
-  const tall = inPixels ? bigSpriteHeight(u.defId, looking.get(u.uid)) : 0;
+  const tall = inPixels ? bigSpriteHeight(artOf(u), looking.get(u.uid)) : 0;
   if (!tall) return top;
   const head = u.pos.y + SPRITE_FEET - (tall + WALK_BOB) / pixelRatio;
   // Close under the top of the screen the bar stays on it.
@@ -114,7 +121,7 @@ function spriteTopY(u: Unit): number {
 
 /** Does its bar have to go by the picture rather than by its radius? */
 function standsTall(u: Unit): boolean {
-  return bossScaleOf(u) > 1 || (inPixels > 0 && bigSpriteHeight(u.defId) > 0);
+  return bossScaleOf(u) > 1 || (inPixels > 0 && bigSpriteHeight(artOf(u)) > 0);
 }
 
 // Static theme backdrops, pre-rendered once per theme to offscreen canvases.
@@ -313,11 +320,12 @@ const DIR_N = 4;
  * the enemy's look S. Defaulting everything to S made freshly placed units
  * stand with their backs to the fight.
  *
- * The dead keep looking the way they fell, wherever their killer walks to.
+ * The dead keep looking the way they fell, wherever their killer walks to; and
+ * a sheep, which has no target, the way it looked before it was one.
  */
 function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
-  const fell = u.state === "dead" ? looking.get(u.uid) : undefined;
-  if (fell !== undefined) return fell;
+  const kept = u.state === "dead" || isPolymorphed(u) || isSheep(u.uid) ? looking.get(u.uid) : undefined;
+  if (kept !== undefined) return kept;
   const t = u.targetUid ? posByUid.get(u.targetUid) : undefined;
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
@@ -814,8 +822,7 @@ function drawTinted(
 /** `pass`: this one is inside a way of the arena (engine/ArenaStage) — how dark
  *  it is there, how faded; no health bar or status icons in there. */
 function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing | null): void {
-  const polymorphed = u.effects.some((e) => e.type === "polymorph");
-  const pixel = !polymorphed && getSettings().pixelArt && hasPixelArt(u.defId);
+  const pixel = getSettings().pixelArt && hasPixelArt(artOf(u));
   // Called every frame even mid-freeze: it keeps learning the swing period.
   const phase = animPhaseOf(u, now);
   const mo = unitMotion(u, dir8, phase, pixel, now);
@@ -883,6 +890,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     dir8: mo.dir8,
     animPhase: mo.animPhase,
     displacing: isDisplacing(u),
+    sheep: isSheep(u.uid),
     motion:
       sp.lift || sf.lift || sf.sx !== 1 || sf.sy !== 1
         ? {
@@ -924,6 +932,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     });
   }
   ctx.restore();
+  const smoke = puffArea(u);
+  if (smoke) piece(ctx, smoke, (c) => drawPuff(c, u));
 
   ctx.restore();
 
@@ -1283,7 +1293,8 @@ function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number])
 /** Paint a full frame. */
 function drawTrap(ctx: Ctx, t: BattleSnapshot["traps"][number]): void {
   if (inPixels) {
-    pixelTrap(ctx, inPixels, t.x, t.y);
+    if (t.rider?.effectType === "burn") pixelVent(ctx, inPixels, t.x, t.y, performance.now() / 1000);
+    else pixelTrap(ctx, inPixels, t.x, t.y);
     return;
   }
   ctx.save();
@@ -1368,6 +1379,7 @@ export function renderBattle(
   const waiting = !!stage && !arena && !stage.failed;
   observeMotion(snap, now, !!arena);
   observeSpells(snap, now);
+  observeSheep(snap, now);
   observeSummons(snap, now, !!arena);
 
   // Whoever is still coming in: worked out first, because an entrance opens
@@ -1383,11 +1395,14 @@ export function renderBattle(
   // Screen shake on kills and crits shifts the whole frame. The background is
   // painted once unshifted first, so the strip the shake uncovers at the edge
   // shows arena rather than the last frame.
-  const shake = getSettings().screenShake ? { ...shakeOffset(now) } : NO_SHAKE;
+  const shake = getSettings().screenShake ? { ...shakeOffset(now) } : { ...NO_SHAKE };
   if (arena && coming && getSettings().screenShake && !prefersReducedMotion()) {
     shake.x += (coming.shake.x * arena.pixel) / scale;
     shake.y += (coming.shake.y * arena.pixel) / scale;
   }
+  // A boss too tall for a short window: the view tilts up to him.
+  const tilt = arena && coming ? coming.tilt : 0;
+  shake.y += tilt / scale;
   const shaking = shake.x !== 0 || shake.y !== 0;
   const still = getSettings().graphics !== "high" || prefersReducedMotion();
   const backdrop = () => {
@@ -1406,6 +1421,7 @@ export function renderBattle(
   // buffer is sized to the display box's aspect (BattleScreen), and the
   // background art is abstract, so stretching it to fill is imperceptible. ---
   backdrop();
+  if (arena && tilt > 0) arena.drawLoft(ctx, tilt);
   if (!stage || stage.failed) drawZones(ctx, theme, bufW, scale, offsetY);
   else if (arena && extras?.placing) drawPlacing(ctx, scale, offsetX, offsetY);
 

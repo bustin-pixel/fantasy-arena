@@ -20,7 +20,7 @@ import { sheet, type Picture } from "./bookArt";
 import { sidestep } from "./fit";
 import { bookMark } from "./marks";
 import { drawScene } from "./scenes";
-import { drawUnit, reachOf, shadowOf } from "./sprites";
+import { drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
 
 /** The pictures pages are printed with; one that is not here yet leaves its
  *  place dark until it is. */
@@ -104,13 +104,17 @@ function write(g: Ctx, { L, face }: Words, x: number, y: number, ink: Ink, align
   L.forEach((l, i) => text(g, l, x, y + i * LINE[face], ink, { face, align }));
 }
 
-function headingBlock(s: string, w: number): Block {
-  const words: Words = textWidth(s) <= w ? { L: [s], face: "body" } : textWidth(s, "narrow") <= w ? { L: [s], face: "narrow" } : lettered(s, w);
-  const h = 7 + words.L.length * 9;
+const titled = (s: string, w: number): Words =>
+  textWidth(s) <= w ? { L: [s], face: "body" } : textWidth(s, "narrow") <= w ? { L: [s], face: "narrow" } : lettered(s, w);
+/** `lines`: as tall as the longer heading of the page beside it. */
+function headingBlock(s: string, w: number, lines = 1): Block {
+  const words = titled(s, w);
+  const n = Math.max(lines, words.L.length);
+  const h = 7 + n * 9;
   return {
     h, gap: 0,
     draw: (g, y) => {
-      write(g, { ...words, face: words.face }, w >> 1, y, HEAD, "center");
+      write(g, words, w >> 1, y + (((n - words.L.length) * 9) >> 1), HEAD, "center");
       const [r, m] = [y + h - 6, w >> 1];
       rect(g, 4, r, w - 8, 1, RULE);
       dither(g, 0, r, 4, 1, RULE, 2);
@@ -186,9 +190,9 @@ const SKY = 4;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
-const TALL: Record<string, number> = { ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
+const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, silencer: 63, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
 export const plateFor = (id: string): number => TALL[id] ?? PLATE;
-export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, apex_beast: 84, elder_treant: 124, rune_golem: 134 };
+export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, apex_beast: 84, elder_treant: 124, rune_golem: 134, forge_golem: 134, eclipse_warden: 128, fallen_seraph: 134, bandit_king: 134 };
 
 const WASH = ["#6e5133", "#7e6040", "#957749"];
 const FILL: Record<Exclude<Tier, "defeated">, string> = { undiscovered: "#5c4229", encountered: "#20150f" };
@@ -245,12 +249,19 @@ function flat(src: Picture, colour: string): Picture {
   return s.c;
 }
 
+/** Too broad for a plate `w` across. */
+export const isBust = (id: string, w: number): boolean => (BROAD[id] ?? 0) > w - 4;
+
 /** A creature in its plate, washed in with thin ink: in full once slain, else
  *  the dark shape of it. */
 function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: number, h: number, mastered: boolean): void {
   const rarity = RARITY_INK[getUnitDef(id).rarity];
   const known = tier === "defeated";
-  const [cx, foot] = [x + (w >> 1), y + h - GROUND];
+  // A boss on an ordinary creature's card (the Book of Tendencies names one) has
+  // no room to stand: his portrait, from the crown down.
+  const bust = isBust(id, w);
+  const cx = x + (w >> 1) - (bust ? FACES[id]?.x ?? 0 : 0);
+  const foot = bust ? y + 7 + heightOf(id) : y + h - GROUND;
   rect(g, x, y, w, h, "w");
   const wash = (rx: number, ry: number, c: string, half: boolean) => {
     g.fillStyle = c;
@@ -273,7 +284,7 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
       for (let i = x + 2; i < x + w - 2; i++) if ((i * 3 + j * 5) % (j < 2 ? 7 : 4) < 2) g.fillRect(i, foot - 1 + j, 1, 1);
     }
     const reach = reachOf(id);
-    const at = reach ? cx + sidestep(w, reach) : cx;
+    const at = reach && !bust ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
     if (hasStance(id)) {
       if (known) drawUnit(g, id, at, foot, 0);
@@ -550,10 +561,10 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
     leaves.push({ blocks, end: spare >= 34 ? Math.min(y + 22, room.h - 10) : undefined, heading: now.heading, words: "" });
     now = null;
   };
-  const start = (heading: string, title = true) => {
+  const start = (heading: string, title = true, lines = 1) => {
     finish();
     now = { heading, list: [], used: 0 };
-    if (title) put(headingBlock(heading, w));
+    if (title) put(headingBlock(heading, w, lines));
   };
   const fits = (h: number, gap: number) => !!now && now.used + (now.list.length ? gap : 0) + h <= room.h;
   function put(b: Block): void {
@@ -603,10 +614,11 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
       if (BROAD[id] > w - 4) {
         finish();
         if (leaves.length % 2) leaves.push(blank(p.heading));
-        start(p.heading);
+        const name = tierIn(save, id) === "undiscovered" ? "???" : getUnitDef(id).name;
+        const lines = Math.max(titled(p.heading, w).L.length, titled(name, w).L.length);
+        start(p.heading, true, lines);
         put(halfBoss(save, id, room, fold, true));
-        const tier = tierIn(save, id);
-        start(tier === "undiscovered" ? "???" : getUnitDef(id).name);
+        start(name, true, lines);
         now!.heading = p.heading;
         put(halfBoss(save, id, room, fold, false));
       } else {

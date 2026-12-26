@@ -347,6 +347,9 @@ export const hasStance = (defId: string): boolean => !!loaded.get(defId) || stan
 
 /** The health bar's usual place clears anybody up to this tall (the Orc is 62). */
 const NORMAL_TALL = 64;
+/** Not that tall, but on a big screen, where the art is drawn larger, the usual bar
+ *  would cross their head, or what is over it: a halo, the tips of a crown. */
+const REACHES_UP = new Set(["eclipse_herald", "ancient_automaton", "shadow_wraith", "penitent", "den_bruiser", "silencer"]);
 
 /** The first row of a picture with anything on it. */
 function firstRow(img: HTMLImageElement): number {
@@ -420,7 +423,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
     });
     await Promise.all(jobs);
     const high = Object.entries(out.still).map(([d, img]) => [d, out.ay - firstRow(img)] as const);
-    if (out.authoredScale > 1 || high.some(([, rows]) => rows > NORMAL_TALL)) out.tall = Object.fromEntries(high);
+    if (out.authoredScale > 1 || REACHES_UP.has(defId) || high.some(([, rows]) => rows > NORMAL_TALL)) out.tall = Object.fromEntries(high);
     // At least one still, so every state has a last-resort frame. It used to
     // require all 8, but facing lookups now snap to the nearest facing that
     // has art (diagonal-4 units ship only se/ne/sw/nw), so a partial set can

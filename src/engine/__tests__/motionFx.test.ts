@@ -181,4 +181,19 @@ describe("MotionFx", () => {
     expect(unitMotion(boss, 0, 1, true, T + 3).alpha).toBe(1);
     expect(unitMotion(boss, 0, 1, true, T + 4.5).hidden).toBe(true);
   });
+
+  it("killed while still frozen from the blow before, it starts its fall standing", () => {
+    const { knight, orc } = duel();
+    observeMotion(snap(1, [knight, orc]), T);
+    orc.hitFlash = 4;
+    orc.attackedByUid = knight.uid;
+    observeMotion(snap(2, [knight, orc]), T + 0.05);
+    // Frozen near the end of its swing ...
+    expect(unitMotion(orc, 0, 0.9, true, T + 0.05).animPhase).toBe(0.9);
+    orc.state = "dead";
+    orc.hitFlash = 0;
+    observeMotion(snap(3, [knight, orc]), T + 0.08);
+    // ... which in the fall would be the body on the ground.
+    expect(unitMotion(orc, 0, fallPhase(orc, T + 0.08), true, T + 0.08).animPhase).toBe(0);
+  });
 });

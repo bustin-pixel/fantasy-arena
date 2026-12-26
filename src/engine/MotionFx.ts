@@ -364,7 +364,9 @@ export function unitMotion(
       t.holdPhase = animPhase;
       t.holdAnim = u.animTime;
     }
-    out.animPhase = t.holdPhase;
+    // Killed while still frozen from the blow before: that pose was a step of its
+    // swing, and the same step of its fall is the body on the ground.
+    if (!dead) out.animPhase = t.holdPhase;
     out.animTime = t.holdAnim;
   }
 

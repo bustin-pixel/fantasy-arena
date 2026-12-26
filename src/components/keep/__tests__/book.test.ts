@@ -12,13 +12,14 @@ import { getUnitDef, UNITS } from "@/data/units";
 import { GUIDES, MAX_SEEK } from "@/meta/guides";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { titleLines, type Picture } from "../bookArt";
-import { boonTags, BROAD, joined, layBook, lettered, plateFor, spotsOf, type Leaf, type Spot } from "../bookPages";
+import { boonTags, BROAD, isBust, joined, layBook, lettered, plateFor, spotsOf, type Leaf, type Spot } from "../bookPages";
 import { bookFit, MARGIN, pageAt } from "../bookShow";
 import { CLOSING, OPENING, shutBook, swingingCover, turningLeaf, type Sheet } from "../bookStage";
 import { fitPage, sidestep } from "../fit";
 import { hasMark } from "../marks";
 import { sceneWindow } from "../scenes";
 import { SCENE, SCENES } from "../sceneSheet";
+import { FACES } from "../sprites";
 import { exists, pages, reach, size } from "./helpers";
 
 // It needs a browser canvas as it loads, and nothing here draws.
@@ -125,6 +126,11 @@ describe("an open book", () => {
       for (const leaves of books.map((b) => layBook(b, VETERAN, room, MARGIN.spine))) {
         for (const s of leaves.flatMap((l) => flat(spotsOf(l)))) {
           if (!s.unit || !exists(`pixel/blender/${s.unit}_s_idle.png`)) continue;
+          if (!s.cls.startsWith("book-bossbox") && isBust(s.unit, s.w)) {
+            // Only his portrait: then the page must know where his face is.
+            expect(FACES[s.unit], s.unit).toBeDefined();
+            continue;
+          }
           const { up, left, right } = reach(s.unit);
           const w = s.cls.startsWith("book-bossbox") && BROAD[s.unit] > room.w - 4 ? (room.w + MARGIN.spine) * 2 : s.w;
           const aside = Math.abs(sidestep(w, [left, right]));
@@ -135,6 +141,18 @@ describe("an open book", () => {
         }
       }
     }
+  });
+
+  it("hangs both halves of a boss across the fold at one height, however long its name", () => {
+    each((_, leaves, { room }, where) => {
+      leaves.forEach((leaf, i) => {
+        const [mine] = flat(spotsOf(leaf)).filter((s) => s.cls.startsWith("book-bossbox") && BROAD[s.unit ?? ""] > room.w - 4);
+        if (!mine) return;
+        const [other] = flat(spotsOf(leaves[i ^ 1])).filter((s) => s.cls.startsWith("book-bossbox"));
+        expect(other?.unit, where).toBe(mine.unit);
+        expect(other.y, where).toBe(mine.y);
+      });
+    });
   });
 
   it("has a scene for every book's first page, big enough for any window", () => {

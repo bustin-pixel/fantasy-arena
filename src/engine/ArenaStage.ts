@@ -144,6 +144,8 @@ export class ArenaStage {
   private picSize: ArenaSize | null = null;
   private fit: Fit | null = null;
   private base: HTMLCanvasElement | null = null;
+  /** What is above the window's top edge (`drawLoft`), once somebody asked. */
+  private loft: HTMLCanvasElement | null = null;
   /** The loose pieces, enlarged, when an art pixel is not a whole number of
    *  screen pixels (straight from the PNG they would come out uneven). */
   private big: { cv: HTMLCanvasElement; n: number } | null = null;
@@ -198,6 +200,7 @@ export class ArenaStage {
     const y = Math.round(offsetY + WALL_FOOT_Y * scale - meta.foot * k);
     const more = this.carryOn(bufW, scale, k, x);
     this.fit = { bufW, bufH, scale, k, x, y, more };
+    this.loft = null;
 
     const base = document.createElement("canvas");
     base.width = bufW;
@@ -252,7 +255,8 @@ export class ArenaStage {
       if (flip) c.scale(-1, 1);
       // A pixel over at both ends, so no gap shows where two stretches meet.
       c.beginPath();
-      c.rect(from * k - 1, 0, (to - from) * k + 2, bufH);
+      const over = Math.min(0, y);
+      c.rect(from * k - 1, over, (to - from) * k + 2, bufH - over);
       c.clip();
       c.drawImage(src, 0, 0, sw, sh, 0, y, meta.w * k, meta.h * k);
       c.restore();
@@ -305,6 +309,39 @@ export class ArenaStage {
       c.restore();
       fade(end - 12 * k, bufH, 0.85);
     }
+  }
+
+  /** For a view tilted up: `up` rows of the screen above the window's top edge.
+   *  The wall runs on upward and is lost in the dark, so the room's first row has
+   *  to be plain wall (upright planks, say). */
+  drawLoft(ctx: Ctx, up: number): void {
+    const { meta, img } = this.pic!;
+    const { k, y, bufW } = this.fit!;
+    if (!this.loft || this.loft.height < up) {
+      const h = Math.ceil(Math.max(up, 96 * k));
+      const cv = document.createElement("canvas");
+      cv.width = bufW;
+      cv.height = h;
+      const c = cv.getContext("2d")!;
+      c.fillStyle = DARK;
+      c.fillRect(0, 0, bufW, h);
+      const whole = Number.isInteger(k);
+      const n = whole ? 1 : Math.ceil(k);
+      c.imageSmoothingEnabled = !whole;
+      c.save();
+      c.translate(0, h);
+      this.paint(c, whole ? img : enlarge(img, 0, meta.h, n), meta.w * n, meta.h * n);
+      c.restore();
+      const top = Math.ceil(h + y);
+      if (top > 0) c.drawImage(cv, 0, top + 1, bufW, 1, 0, 0, bufW, top + 1);
+      const g = c.createLinearGradient(0, h, 0, 0);
+      g.addColorStop(0, "rgba(11,9,13,0)");
+      g.addColorStop(1, "rgba(11,9,13,0.92)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, bufW, h);
+      this.loft = cv;
+    }
+    ctx.drawImage(this.loft, 0, -this.loft.height);
   }
 
   private tile(ctx: Ctx, t: ArenaTile | null, x = this.fit!.x): void {
@@ -361,7 +398,7 @@ export class ArenaStage {
   drawCover(ctx: Ctx, dir: GateDir): void {
     const s = this.gates[dir].step;
     const { covers } = this.pic!.meta;
-    if (!covers || s === 0) return;
+    if (!covers || s === 0 || (dir === "n" && this.ruined)) return;
     ctx.save();
     this.tile(ctx, covers[dir]?.[s - 1] ?? null);
     ctx.restore();
@@ -485,6 +522,12 @@ export class ArenaStage {
     return this.fit?.scale ?? 1;
   }
 
+  /** How many of the screen's rows there are above a point of the field. */
+  rowsAbove(y: number): number {
+    const { bufW, bufH, scale } = this.fit!;
+    return fieldTransform(bufW, bufH).offsetY + y * scale;
+  }
+
   /** The foot of the far way, on the field. */
   farFoot(): Vec2 {
     const { meta } = this.pic!;
@@ -600,6 +643,59 @@ export class ArenaStage {
     }
     return out as [number, number, number];
   }
+
+  /** The far gate itself, shut, cut out of the wall: art pixels, with its corner
+   *  from the far way's foot. Null where nothing stands in that way. */
+  farDoor(): { cv: HTMLCanvasElement; x: number; y: number } | null {
+    const { meta, img } = this.pic!;
+    const t = meta.gates?.n?.[STEPS - 1];
+    if (!t || meta.sky || this.grown("n")) return null;
+    const [tx, ty, w, , sx, sy] = t;
+    const rows = meta.foot - ty;
+    const read = (x: number, y: number) => {
+      const cv = document.createElement("canvas");
+      cv.width = w;
+      cv.height = rows;
+      const c = cv.getContext("2d", { willReadFrequently: true })!;
+      c.drawImage(img, x, y, w, rows, 0, 0, w, rows);
+      return c.getImageData(0, 0, w, rows);
+    };
+    const shut = read(tx, ty);
+    const open = read(sx, sy).data;
+    const box = [w, rows, 0, 0];
+    const from = new Int16Array(rows).fill(w);
+    const to = new Int16Array(rows).fill(-1);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (Math.abs(x + tx - meta.w / 2 - meta.nx) > 34 || !open[i + 3]) continue;
+        // Dark behind, something else in front: that was the gate.
+        if (open[i] + open[i + 1] + open[i + 2] > 120) continue;
+        if ([0, 1, 2].reduce((n, j) => n + Math.abs(open[i + j] - shut.data[i + j]), 0) < 40) continue;
+        from[y] = Math.min(from[y], x);
+        to[y] = Math.max(to[y], x);
+      }
+      if (to[y] - from[y] < 8) continue;
+      box[0] = Math.min(box[0], from[y]);
+      box[1] = Math.min(box[1], y);
+      box[2] = Math.max(box[2], to[y]);
+      box[3] = Math.max(box[3], y);
+    }
+    if (box[2] - box[0] < 20 || box[3] - box[1] < 20) return null;
+    const cv = document.createElement("canvas");
+    cv.width = box[2] - box[0] + 1;
+    cv.height = rows - box[1];
+    const c = cv.getContext("2d", { willReadFrequently: true })!;
+    for (let y = box[1]; y < rows; y++) {
+      // Its foot stands in the light: as wide as the rows above it.
+      const r = y > box[3] || to[y] - from[y] < 8 ? box[3] : y;
+      c.drawImage(img, tx + from[r], ty + y, to[r] - from[r] + 1, 1, from[r] - box[0], y - box[1], to[r] - from[r] + 1, 1);
+    }
+    return { cv, x: tx + box[0] - meta.w / 2 - meta.nx, y: ty + box[1] - meta.foot };
+  }
+
+  /** The far way has no arch any more: nothing stands in front of it. */
+  ruined = false;
 
   /** The art-pixel piece in front of the far way when it is wide open: cut out
    *  of whatever stands BEHIND the wall's face (the Bloater, half out). */

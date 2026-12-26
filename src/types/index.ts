@@ -694,7 +694,27 @@ export type EntranceKind =
   | "portal"
   | "shade"
   | "images"
-  | "crash";
+  | "crash"
+  | "chain"
+  | "crate"
+  | "scrap"
+  | "core"
+  | "melt"
+  | "beam"
+  | "smoke"
+  | "pray"
+  | "halves"
+  | "arrows"
+  | "storm"
+  | "wail"
+  | "glide"
+  | "plunge"
+  | "descend"
+  | "rooftop"
+  | "rope"
+  | "kick"
+  | "behind"
+  | "retinue";
 
 /** A monster on its way in: made, but not in the fight until `age` reaches
  *  `ticks`. Its `unit.pos` is where it will stand when it joins. */

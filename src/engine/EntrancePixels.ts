@@ -50,6 +50,42 @@ export function canvas(w: number, h: number): { cv: HTMLCanvasElement; c: Ctx } 
   return { cv, c: cv.getContext("2d")! };
 }
 
+const clumps = new Map<string, HTMLCanvasElement>();
+/** One clump of smoke or mist: three lumps grown together, lit from the upper
+ *  left. `colors`: its edge ("" for none), then from the dark to the light.
+ *  `kind` 0..3 are different ones. Its foot is 3 rows above the picture's. */
+export function clump(r: number, kind: number, colors: readonly string[]): HTMLCanvasElement {
+  const key = [r, kind, colors].join("/");
+  let cv = clumps.get(key);
+  if (cv) return cv;
+  const [w, h] = [r * 4 + 6, r * 2 + 6];
+  const made = canvas(w, h);
+  cv = made.cv;
+  const balls = [0, 1, 2].map((i) => ({
+    x: w / 2 + (i - 1) * r * (0.85 + 0.3 * hash(kind + i)),
+    y: h - 3 - r * (i === 1 ? 0.95 : 0.62),
+    r: r * (i === 1 ? 1 : 0.55 + 0.25 * hash(kind * 3 + i)),
+  }));
+  const inside = (x: number, y: number) => balls.some((b) => ((x - b.x) / 1.15) ** 2 + ((y - b.y) / 0.85) ** 2 <= b.r * b.r);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      if (!inside(x, y)) {
+        if (colors[0] && (inside(x - 1, y) || inside(x + 1, y) || inside(x, y - 1) || inside(x, y + 1))) {
+          made.c.fillStyle = colors[0];
+          made.c.fillRect(x, y, 1, 1);
+        }
+        continue;
+      }
+      // How far to the light it lies on the lump that is nearest the eye there.
+      const near = balls.reduce((a, b) => (Math.hypot(x - a.x, y - a.y) / a.r < Math.hypot(x - b.x, y - b.y) / b.r ? a : b));
+      const l = -((x - near.x) * 0.45 + (y - near.y) * 0.9) / near.r;
+      made.c.fillStyle = colors[l > 0.72 ? 4 : l > 0.3 ? 3 : l > -0.35 ? 2 : 1];
+      made.c.fillRect(x, y, 1, 1);
+    }
+  clumps.set(key, cv);
+  return cv;
+}
+
 /** Work in whole pixels of size `k` round field point `p`. */
 export function inPixels(ctx: Ctx, p: Vec2, k: number, draw: (c: Ctx) => void): void {
   const m = ctx.getTransform();

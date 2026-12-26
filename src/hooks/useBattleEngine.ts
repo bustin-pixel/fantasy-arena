@@ -32,6 +32,7 @@ import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
 import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
 import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
+import { fetchFirst } from "@/assets/imageSprites";
 import { ArenaStage } from "@/engine/ArenaStage";
 import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
 import { getDungeon } from "@/data/dungeons";
@@ -383,6 +384,8 @@ export function useBattleEngine(
     stageRef.current = room ? new ArenaStage(room) : null;
     entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
     if (mode === "depths" || mode === "endless") preloadEntrances();
+    // Anybody may turn into one at any moment, and nobody deploys it.
+    fetchFirst(["sheep"]);
     sfxRef.current = new SfxObserver();
     outroRef.current = null;
     introRef.current = null;
