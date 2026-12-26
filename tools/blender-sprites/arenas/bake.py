@@ -1,9 +1,10 @@
 """-- k/of <job>... : the arenas as the GAME uses them. job = <arena>:<size>:<part>   (bake.sh makes the list, pack.cjs packs the result)
 size: tall (a phone), w1 w2 w3 (wider windows, short to tall). The game draws one art pixel as a whole number of screen pixels, so the field is drawn at three widths instead of being stretched.
 part: base = the shut picture (or, for a solo arena, the only one) and its flames in four phases; n1..n7 w1..w7 e1..e7 = a way opening, with what stands in FRONT of somebody walking through it.
+      leaves = the side ways' cover pieces by themselves, all seven steps of both, cut from pictures that are drawn already (what job() also does; for when only the cutting changed).
       trees = where something GROWS across a way it never opens: every tree there by itself, standing still and shaken three ways (RUSTLE says which rooms and ways).
 out/bake/<arena>_<size>_<part>*.png and .json"""
-import os, sys, json
+import os, re, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from akit import *
 from arenas import ALL
@@ -75,6 +76,33 @@ def depth(sc):
     dp = sc.depth_px[2:-2].copy(); hol = [i for i, p in enumerate(sc.parts) if p["grp"] in getattr(sc, "hollow", ())]
     if hol: dp[np.isin(sc.idx[0][2:-2], hol) & (sc.idx[1][2:-2] == MI["hole"])] = -1e9
     return dp
+# what bars a side way or stands beside it: leaves, posts, walls, ribs, boulders, chains, palings
+BARS = re.compile(r"^(leaf|side|jamb|rib|bd|brch|pale|rail|pre$|pfe)")
+def sides(sc, x0, y0, x1, y1):
+    """-> two masks: what stands in FRONT of somebody walking through a side way (the leaf that swung towards us, the near post and wall), and the far leaf, in front of whoever is behind that one"""
+    dp = depth(sc); own = sc.idx[0][2:-2]; Yy, Xx = np.mgrid[y0:y1, x0:x1] + .5; row = (M(300) + M(372)) / 2 + 5; walk = (F.foot - row) / SE
+    z = dp * SE + (F.foot - Yy) * CE; gy = (F.foot - Yy) * SE - dp * CE; grp = lambda ok: np.isin(own, [i for i, p in enumerate(sc.parts) if ok(p["grp"])])        # how high a pixel is, and how far back it stands
+    up = z > 1.5; return up & (gy < walk - 1) & grp(BARS.match), up & (gy >= walk - 1) & grp(lambda g: g.startswith("leaf"))
+def box_of(d): sd = -1 if d == "w" else 1; cw = 181 + F.dx; a, b = sorted((sd * (cw - 92), sd * min(F.half, cw + 70))); return a, int(M(300)) - 76, b, int(M(372)) + 40
+def unpng(path):
+    """reads back what png() wrote (RGBA, no filters)"""
+    import struct, zlib
+    b = open(path, "rb").read(); p = 8; body = b""
+    while p < len(b):
+        n = struct.unpack(">I", b[p:p + 4])[0]; t = b[p + 4:p + 8]
+        if t == b"IHDR": w, h = struct.unpack(">II", b[p + 8:p + 16])
+        if t == b"IDAT": body += b[p + 8:p + 8 + n]
+        p += 12 + n
+    r = np.frombuffer(zlib.decompress(body), np.uint8).reshape(h, w * 4 + 1); assert not r[:, 0].any(), path; return r[:, 1:].reshape(h, w, 4).copy()
+def cut(img, on): c = img.copy(); c[~on] = 0; return c
+def leaves(nm, name, size):
+    for s in range(1, STEPS + 1):
+        sc = scene(nm, 0, w=s / STEPS, e=s / STEPS); sc.parts = [p for p in sc.parts if BARS.match(p["grp"])]
+        for d in "we":
+            out = os.path.join(D_, f"{name}_{size}_{d}{s}"); b = box_of(d); sc.render(b[0], b[1] - 2, b[2], b[3] + 2); near, far = sides(sc, *b); img = unpng(out + ".png"); old = unpng(out + "_c.png")[..., 3] > 0
+            png(out + "_c.png", cut(img, near | old)); png(out + "_b.png", cut(img, far))
+
+
 def fires(sc):
     """boxes round everything that burns, those that touch made one: columns and rows"""
     B = []
@@ -94,6 +122,7 @@ def job(name, size, part):
     setup(size); F.ways = not name.startswith("solo_"); nm = name.replace("solo_", ""); out = os.path.join(D_, f"{name}_{size}_{part}"); nx = -34 if nm == "deep_forge" else 0; y0_ = -34 if nm == "overgrowth" else 0
     meta = dict(half=F.half, rows=F.rows, foot=F.foot, nx=nx, cw=181 + F.dx, g0=round(M(300)), g1=round(M(372)), y0=y0_, dx=F.dx)
     if part == "trees": im, meta["trees"] = trees(nm, size); png(out + ".png", im)
+    elif part == "leaves": leaves(nm, name, size)
     elif part == "base":
         sc = scene(nm); n = max(1, round(F.rows / 190)); png(out + ".png", np.vstack([shot(sc, -F.half, F.rows * i // n, F.half, F.rows * (i + 1) // n) for i in range(n)])); fl = fires(sc); meta["flames"] = [[b[0] + F.half, b[1], b[2] - b[0], b[3] - b[1]] for b in fl]
         for ph in range(1, 4):
@@ -102,15 +131,15 @@ def job(name, size, part):
     else:
         d, t = part[0], int(part[1:]) / STEPS; cw = 181 + F.dx
         if d == "n": x0, y0, x1, y1 = nx - 72, max(0, F.foot - 92), nx + 72, min(F.foot + 62, F.rows)
-        else: sd = -1 if d == "w" else 1; a, b = sorted((sd * (cw - 92), sd * min(F.half, cw + 70))); x0, y0, x1, y1 = a, int(M(300)) - 76, b, int(M(372)) + 40
+        else: x0, y0, x1, y1 = box_of(d)
         sc = scene(nm, 0, **{d: t}); img = shot(sc, x0, y0, x1, y1); dp = depth(sc); png(out + ".png", img); H, W = dp.shape; Yy, Xx = np.mgrid[y0:y1, x0:x1] + .5; slope = getattr(sc, "slope", 0)
         if d == "n":                                                                        # somebody 20 behind the wall's face
             gy = y0_ + 20; z = -slope * (gy - y0_); row = F.foot - (gy * SE + z * CE); h = row - Yy; dd = np.where(h >= 0, -gy * CE + (z + h / CE) * SE, -(gy + h / SE) * CE + z * SE); cov = (dp > dd + 1.5) & (np.abs(Xx - nx) < 46)
             if nm in LINTEL: a, b = LINTEL[nm]; cov |= (Yy < F.foot - (b + (a - b) * np.clip((F.k - .6) / .4, 0, 1))) & (np.abs(Xx - nx) < 46)
             meta["rise"] = round(float(SE - slope * CE), 4)
         else:
-            row = (M(300) + M(372)) / 2 + 5; gy = (F.foot - row) / SE; h = row - Yy; dd = -gy * CE + np.maximum(h, 0) / CE * SE; cov = (dp > dd + 1.5) & (h > 4)
-        c = img.copy(); c[~cov] = 0; png(out + "_c.png", c); meta["box"] = [x0 + F.half, y0, x1 - x0, y1 - y0]
+            row = (M(300) + M(372)) / 2 + 5; gy = (F.foot - row) / SE; h = row - Yy; dd = -gy * CE + np.maximum(h, 0) / CE * SE; cov = (dp > dd + 1.5) & (h > 4); near, far = sides(sc, x0, y0, x1, y1); cov |= near; png(out + "_b.png", cut(img, far))
+        png(out + "_c.png", cut(img, cov)); meta["box"] = [x0 + F.half, y0, x1 - x0, y1 - y0]
     json.dump(meta, open(out + ".json", "w"))
 
 

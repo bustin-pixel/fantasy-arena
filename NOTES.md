@@ -1272,6 +1272,15 @@ fails to load, the hand-drawn backdrops of `arenaThemes.ts` are used as before).
   pixels where they can be. In a short window the room shrinks with the field, so its
   ways stay where the band walks, and scenery past the picture's ends is carried on
   mirrored: no window has dark bands. `.battle.wide` gives the canvas the whole width.
+- **The side walls are always on the screen** (`pickSize`). A window only a little wider than the
+  field (a big phone, once the tray got small) used to get a wide window's room, whose walls stand
+  farther out than it could show: no walls, no side ways (user, 2026-12-26). `arenaDoors.test.ts` tries
+  every window; `check/edges.cjs` shows one. The user's own phone is 440 wide, about 763 tall.
+- **The doors at the sides stand in the room.** Their two leaves swing towards the fight, so
+  each is a piece of its own (`backs`, `covers`, on the rows `leaf`), and the Renderer sorts them
+  in among the bodies (`ArenaStage.doors`): whoever walks between them goes in front of the
+  farther one and behind the nearer. As plain floor they looked walked over (user, 2026-12-26).
+  `bake.py <room>:<size>:leaves` cuts them again without redrawing a room.
 - **Ways that are trees never open** (user's rule: a whole tree sliding aside looked wrong). Every
   tree there is a piece of its own: still, and in three shaken poses (`trees` in the picture's JSON).
   `engine/Thicket.ts` shakes the ones somebody touches (`ArenaStage.brush`), drops leaves, and draws

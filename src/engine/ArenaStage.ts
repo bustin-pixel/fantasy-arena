@@ -38,6 +38,15 @@ const STEPS = 7;
 const DARK = "#0b090d";
 /** Art pixels per field unit each picture was drawn for. */
 const DENSITY: Record<ArenaSize, number> = { tall: 0.8125, w1: 0.8125, w2: 1, w3: 1.25 };
+/** How far the side walls stand from the room's middle in each, in art pixels, and
+ *  how thick their gateposts are. (`cw` in the picture's JSON; needed here before
+ *  any picture is loaded. `arenaDoors.test.ts` compares them.) */
+export const WALL_AT: Record<ArenaSize, number> = { tall: 181, w1: 181, w2: 226, w3: 286 };
+const POST = 17;
+/** As much of a post may be past the edge as on a narrow phone: field units. */
+const SLIVER = 4;
+/** Half the width of the phones' picture. */
+const TALL_HALF = 215;
 const DIRS: GateDir[] = ["n", "w", "e"];
 
 interface Fit {
@@ -86,6 +95,17 @@ export function pickSize(bufW: number, bufH: number): { size: ArenaSize; k: numb
   // Narrower than the field: the picture is as wide as the field needs, so the
   // side ways stay on the screen whatever the phone.
   if (bufW * 3 < bufH * 2) return { size: "tall", k: scale / DENSITY.tall };
+  const wide = pickWide(scale);
+  if ((WALL_AT[wide.size] + POST) * wide.k <= bufW / 2 + SLIVER * scale) return wide;
+  // A little wider than the field (a big phone): enlarged by whole pixels, a wide
+  // window's room can put its side walls and their ways past the screen's edge.
+  const k = scale / DENSITY.tall;
+  if (TALL_HALF * k >= bufW / 2) return { size: "tall", k };
+  return { size: wide.size, k: scale / DENSITY[wide.size] };
+}
+
+/** The same for a window with room to spare beside the field. */
+function pickWide(scale: number): { size: ArenaSize; k: number } {
   const k = Math.max(1, Math.round(scale));
   const r = scale / k;
   // A short window (a small laptop, a phone on its side): the field is smaller
@@ -336,8 +356,8 @@ export class ArenaStage {
     ctx.restore();
   }
 
-  /** What stands in front of whoever is in this way (its arch, its near post).
-   *  Buffer space; draw it after them. */
+  /** What stands in front of whoever is in the far way: its arch. Buffer space;
+   *  draw it after them. (The side ways: `doors`.) */
   drawCover(ctx: Ctx, dir: GateDir): void {
     const s = this.gates[dir].step;
     const { covers } = this.pic!.meta;
@@ -345,6 +365,24 @@ export class ArenaStage {
     ctx.save();
     this.tile(ctx, covers[dir]?.[s - 1] ?? null);
     ctx.restore();
+  }
+
+  /** The side ways' leaves swing into the room and stand there. They go among the
+   *  bodies by `y`, as if they were somebody: nobody walks over a door. Buffer
+   *  space. */
+  doors(): { y: number; draw: (ctx: Ctx) => void }[] {
+    const { covers, backs, leaf } = this.pic!.meta;
+    const out: { y: number; draw: (ctx: Ctx) => void }[] = [];
+    if (!leaf) return out;
+    for (const d of ["w", "e"] as const) {
+      const s = this.gates[d].step;
+      if (s === 0) continue;
+      [backs, covers].forEach((set, i) => {
+        const t = set?.[d]?.[s - 1];
+        if (t) out.push({ y: this.toField(0, leaf[i]).y - FEET, draw: (ctx) => this.tile(ctx, t) });
+      });
+    }
+    return out;
   }
 
   // -- the ways that are trees --------------------------------------------------

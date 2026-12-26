@@ -1485,9 +1485,11 @@ export function renderBattle(
   } else drawGround(ctx);
 
   const drawList: { y: number; draw: () => void }[] = [];
-  // Whoever is inside a way — coming in, or the band on its way out — is drawn
-  // before what stands in front of that way: its arch, its near post.
+  // Whoever is inside the far way, or among trees — coming in, or the band on its
+  // way out — is drawn before what stands in front of that way. The doors at the
+  // sides stand in the room, so they are sorted in like anybody else.
   const inWay: { y: number; way: GateDir; draw: () => void }[] = [];
+  const apart = (way: GateDir) => way === "n" || !!arena?.grown(way);
   const leaving = extras?.leaving ?? null;
   for (const u of snap.units) {
     const going = arena && leaving && u.team === "player" && u.state !== "dead";
@@ -1498,28 +1500,30 @@ export function renderBattle(
     const look = extras?.facings?.get(u.uid) ?? facingOf(u, posByUid);
     looking.set(u.uid, look);
     const draw = () => drawUnit(ctx, u, look, now, how);
-    if (pass) {
-      inWay.push({ y: u.pos.y, way: pass.dir, draw });
-      arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
-    }
+    if (pass) arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
+    if (pass && apart(pass.dir)) inWay.push({ y: u.pos.y, way: pass.dir, draw });
     else drawList.push({ y: u.pos.y, draw });
   }
   for (const b of coming?.bodies ?? []) {
     const draw = () => b.draw(ctx);
-    if (b.way) inWay.push({ y: b.y, way: b.way, draw });
+    if (b.way && apart(b.way)) inWay.push({ y: b.y, way: b.way, draw });
     else drawList.push({ y: b.y, draw });
+  }
+  // The picture's own pieces are measured in screen pixels.
+  const between = (draw: () => void) => {
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
+    draw();
+    ctx.restore();
+  };
+  for (const door of arena?.doors() ?? []) {
+    drawList.push({ y: door.y, draw: () => between(() => door.draw(ctx)) });
   }
   if (arena && inWay.length > 0) {
     inWay.sort((a, b) => a.y - b.y);
     for (const way of ["n", "w", "e"] as const) {
       const here = inWay.filter((q) => q.way === way);
       if (here.length === 0) continue;
-      const between = (draw: () => void) => {
-        ctx.save();
-        ctx.setTransform(1, 0, 0, 1, shaking ? shake.x * scale : 0, shaking ? shake.y * scale : 0);
-        draw();
-        ctx.restore();
-      };
       const trees = arena.grown(way);
       here.forEach((q, i) => {
         q.draw();

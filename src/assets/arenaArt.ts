@@ -54,7 +54,12 @@ export interface ArenaMeta {
   flames: (ArenaTile | null)[][];
   /** Absent in the arenas that have no ways (solo battles). */
   gates?: Partial<Record<GateDir, (ArenaTile | null)[]>>;
+  /** What stands in front of whoever is in a way; at the sides, the nearer leaf. */
   covers?: Partial<Record<GateDir, (ArenaTile | null)[]>>;
+  /** The farther leaf of a side way: in front of whoever stands behind it. */
+  backs?: Partial<Record<GateDir, (ArenaTile | null)[]>>;
+  /** The rows the side ways' leaves stand on, the farther and the nearer. */
+  leaf?: [number, number];
   /** Ways that never open, because they are trees: one pushes through. */
   trees?: ArenaTree[];
 }
