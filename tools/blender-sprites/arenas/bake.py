@@ -8,11 +8,12 @@ import os, re, sys, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from akit import *
 from arenas import ALL
-from exits import G1
+from exits import G0, G1
 from rooms1 import ALL1
 from rooms2 import ALL2
 from rooms3 import ALL3
-ALL = {**ALL, **ALL1, **ALL2, **ALL3}; STEPS = 7; wall.__defaults__ = tuple(215 if v == 150 else v for v in wall.__defaults__); D_ = os.path.join(keng.OUT, "bake"); os.makedirs(D_, exist_ok=True)
+from rooms4 import ALL4
+ALL = {**ALL, **ALL1, **ALL2, **ALL3, **ALL4}; STEPS = 7; wall.__defaults__ = tuple(215 if v == 150 else v for v in wall.__defaults__); D_ = os.path.join(keng.OUT, "bake"); os.makedirs(D_, exist_ok=True)
 # foot of the far wall, middle, lowest feet, rows, half the width, height of the wall's openings, how far the sides stand out from a phone's
 WIDE = dict(sealed_vault=122, wilds4=122)   # how far right of its middle a far way's pictures reach (else 72): what rolls aside must not be cut off at the edge (check/waycut.cjs)
 SIZE = dict(tall=(136, 380, 661, 760, 215, 1.0, 0), w1=(60, 304, 585, 635, 700, .60, 0), w2=(66, 366, 712, 752, 800, .73, 45), w3=(80, 455, 887, 938, 960, .915, 105))
@@ -24,47 +25,98 @@ RUSTLE = dict(wilds=("nwe", 165, 415), wilds2=("nwe", 165, 415), overgrowth=("we
 
 
 def shake(g, ph):
-    """one tree (its parts, stem first) pushed about: ph 1 leans one way, 2 the other, 3 every layer turned; what it stands on stays put"""
-    V0 = np.vstack([p["V0"] for p in g["parts"]]); z0, h = V0[:, 2].min(), max(np.ptp(V0[:, 2]), 1); s = 1 if h1(g["n"] * 2.7) > .5 else -1; lean = (0, 1, -1, .25)[ph] * s * g["amp"]
+    """one tree (its parts, stem first) pushed about: ph 1 leans one way, 2 the other, 3 every layer turned; what it stands on stays put. Brambles only lean, every cane with its thorns"""
+    V0 = np.vstack([p["V0"] for p in g["parts"]]); z0, h = V0[:, 2].min(), max(np.ptp(V0[:, 2]), 1); s = 1 if h1(g["n"] * 2.7) > .5 else -1; lean = (0, 1, -1, .25)[ph] * s * g["amp"]; cane = 0
     for i, p in enumerate(g["parts"]):
-        V = p["V0"].copy()
+        V = p["V0"].copy(); cane += p["name"] != "th"
+        if g["way"]: i = cane
         if ph:
-            c = V[:, :2].mean(0); a = math.radians((0, 9, -9, 20)[ph] * (1 if i % 2 else -1)) if p["name"] != "stem" else 0; d = V[:, :2] - c; V[:, 0] = c[0] + d[:, 0] * math.cos(a) - d[:, 1] * math.sin(a); V[:, 1] = c[1] + d[:, 0] * math.sin(a) + d[:, 1] * math.cos(a)
+            c = V[:, :2].mean(0); a = math.radians((0, 9, -9, 20)[ph] * (1 if i % 2 else -1)) if p["name"] != "stem" and not g["way"] else 0; d = V[:, :2] - c; V[:, 0] = c[0] + d[:, 0] * math.cos(a) - d[:, 1] * math.sin(a); V[:, 1] = c[1] + d[:, 0] * math.sin(a) + d[:, 1] * math.cos(a)
             u = np.clip((V[:, 2] - z0) / h, 0, 1); V[:, 0] += lean * u ** 1.3 + (0 if p["name"] == "stem" else (1 if (i + ph) % 2 else -1) * .8 * u ** .5); V[:, 2] -= (0, .3, .3, 1.0)[ph] * u
         p["V"] = V
 def trees(nm, size):
     ways, r0, r1 = RUSTLE[nm]; sc = scene(nm); cw = 181 + F.dx; G = {}; stems = 0
     for i, p in enumerate(sc.parts):
         k = p["grp"]; stems += p["name"] == "stem"
-        if not k.startswith("way"): k += f"/{stems}"                                                   # a tree on either side can carry the same number
+        k = k[:-1] if k.startswith("way") else k + f"/{stems}"                                         # a tree on either side can carry the same number; the brambles from both ends are one thicket
         if k.startswith(("pine", "bush")) or (nm == "overgrowth" and k.startswith("way")): p["V0"] = p["V"]; G.setdefault(k, dict(parts=[], ids=[], way=k.startswith("way")))["parts"].append(p); G[k]["ids"].append(i)
     T = []
     for n, (k, g) in enumerate(G.items()):
         V = np.vstack([p["V0"] for p in g["parts"]]); b = g["parts"][0]["V0"]; low = b[b[:, 2] < b[:, 2].min() + 1]; x, y = low[:, :2].mean(0); row = F.foot - (y * SE + V[:, 2].min() * CE)
-        if g["way"]: x, row = V[:, 0].mean(), M(G1 if k[-1] == "1" else 336) + 4                     # brambles across a way: waded through, so they stand in front
+        if g["way"]: x, row = V[:, 0].mean(), M(336)                                                 # brambles run along the whole way: cut into strips below
         north = "n" in ways and abs(x) < 66 and F.foot - 62 < row < F.foot + 3 and V[:, 2].min() < 4; side = abs(abs(x) - cw) < 30 and M(r0) < row < M(r1)
         if north or side: g.update(n=n, amp=2.0 if g["way"] else 3.3 if k.startswith("pine") else 2.4, x=float(x), row=float(row), at="n" if north else "w" if x < 0 else "e"); T.append(g)
-    T.sort(key=lambda g: g["row"]); boxes = dict(n=(-104, max(0, F.foot - 134), 104, F.foot + 6)); a, b = cw - 46, min(F.half, cw + 70); rr = (max(0, int(M(r0)) - 92), int(M(r1)) + 8); boxes["w"], boxes["e"] = (-b, rr[0], -a, rr[1]), (a, rr[0], b, rr[1]); sheet = []; out = []
+    T.sort(key=lambda g: g["row"]); full = sc.parts; sheet = []; out = []; clear = {}; amiss = 0
+
+    def look(parts, box):
+        """a picture of some of the room only, in the shadows of all of it"""
+        cls = type(sc); sc.parts = full; cls.build(sc); shade = sc.stree, sc.btree; sc.parts = parts; cls.build(sc); sc.stree, sc.btree = shade; sc.build = lambda: None
+        try: return shot(sc, *box)
+        finally: del sc.build
+    def tile(img, on, box):
+        if not on.any(): return None
+        ys, xs = np.nonzero(on); a, b, c, e = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1; q = img[b:e, a:c].copy(); q[~on[b:e, a:c]] = 0; sheet.append(q); return [int(a + box[0] + F.half), int(b + box[1]), int(c - a), int(e - b), len(sheet) - 1]
     for d in ways:
-        x0, y0, x1, y1 = boxes[d]; mine = [g for g in T if g["at"] == d]; own = np.full(len(sc.parts), -1)
-        for j, g in enumerate(mine): own[g["ids"]] = j
-        pic, who = [], []
-        for ph in range(4):
-            [shake(g, ph) for g in mine]; pic.append(shot(sc, x0, y0, x1, y1)); o = sc.idx[0][2:-2]; who.append(np.where(o >= 0, own[np.maximum(o, 0)], -1))
-        [shake(g, 0) for g in mine]; still = who[0]
-        for j, g in enumerate(mine):
-            def tile(img, on):
-                if not on.any(): return None
-                ys, xs = np.nonzero(on); a, b, c, e = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1; q = img[b:e, a:c].copy(); q[~on[b:e, a:c]] = 0; sheet.append(q); return [int(a + x0 + F.half), int(b + y0), int(c - a), int(e - b), len(sheet) - 1]
-            body = [tile(pic[ph], (who[ph] == j) & ~((still != j) & (still > j))) for ph in range(4)]      # its own pixels, but never over a tree that stands in front of it
-            fill = [tile(pic[ph], (still == j) & (who[ph] < 0)) for ph in range(1, 4)]                      # what shows where it was
-            if body[0]: out.append(dict(x=round(g["x"] + F.half, 1), row=round(g["row"], 1), at=d, body=body, fill=fill))
-    W = max(q.shape[1] for q in sheet); H = sum(q.shape[0] for q in sheet); im = np.zeros((H, W, 4), sheet[0].dtype); y = 0; ys = []
+        # Every tree is a picture of its own, WHOLE, with the black line round it: that line lies on what is behind the tree, so it stood still while the leaves moved (the user, 2026-12-27).
+        mine = [g for g in T if g["at"] == d]; gone = {i for g in mine for i in g["ids"]}; room = [p for i, p in enumerate(full) if i not in gone]; stood = np.zeros((F.rows, 2 * F.half), bool); stand = []
+        for g in mine:
+            body = []; g["still"] = None; deep = []
+            for ph in range(4):
+                shake(g, ph); V = np.vstack([p["V"] for p in g["parts"]]); c, r = V[:, 0], F.foot - (V[:, 1] * SE + V[:, 2] * CE)
+                box = max(-F.half, math.floor(c.min()) - 4), max(0, math.floor(r.min()) - 4), min(F.half, math.ceil(c.max()) + 4), min(F.rows, math.ceil(r.max()) + 4)
+                if box[2] - box[0] < 2 or box[3] - box[1] < 2: body.append(None); continue
+                img = look(room + g["parts"], box); n = len(room); own = sc.idx[0] >= n; dp = sc.depth_px; ring = np.zeros_like(own); inks = np.array([p["ink"] for p in sc.parts])[np.maximum(sc.idx[0], 0)]
+                for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                    sh = lambda A, f: np.pad(A, 1, constant_values=f)[1 + dy:A.shape[0] + 1 + dy, 1 + dx:A.shape[1] + 1 + dx]
+                    ring |= sh(own & inks, False) & (sh(dp, -1e9) > dp + .3)
+                on = (own | (ring & sc.ink_px))[2:-2]; body.append((img, on, box))
+                if g["way"] or ph == 0 and on.any():
+                    near = np.where(own, dp, -1e9)
+                    for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): near = np.maximum(near, np.where(own, -1e9, sh(np.where(own, dp, -1e9), -1e9)))
+                    deep.append(near[2:-2])
+                    if ph == 0: q = stood[box[1]:box[3], box[0] + F.half:box[2] + F.half]; q |= on; g["still"] = deep[0]
+            shake(g, 0)
+            if g["still"] is not None: g.update(body=body, deep=deep); stand.append(g)
+        # Brambles run ALONG a way, from tree to tree, and somebody wades through the middle of them: strips, each with its own place on the floor. As one piece they
+        # were painted over the tree they grow behind as soon as anybody came (the user, 2026-12-27). A tree further off that bulges out over a strip keeps hiding it.
+        for g in [g for g in stand if g["way"]]:
+            stand.remove(g); wood = [t for t in stand if not t["way"]]; e = [M(r) for r in range(G0 - 12, G1 + 21, 8)]; e[0], e[-1] = -1e9, 1e9
+            floor = [F.foot - ((F.foot - np.arange(b[1], b[3])[:, None] - .5) * SE - z * CE) * SE for (_, _, b), z in zip(g["body"], g["deep"])]
+            for lo, hi in zip(e, e[1:]):
+                strip = [(im, on & (f >= lo) & (f < hi), b) for (im, on, b), f in zip(g["body"], floor)]; has = [ph for ph in range(4) if strip[ph][1].any()]
+                if not has: continue
+                on = strip[has[0]][1]; row = float(floor[has[0]][on].mean()); x = float(np.nonzero(on)[1].mean() + strip[has[0]][2][0]) + .5
+                for (im, on, b), z in zip(strip, g["deep"]):
+                    for t in wood:
+                        if t["row"] >= row: continue
+                        c = t["body"][0][2]; x0, y0, x1, y1 = max(b[0], c[0]), max(b[1], c[1]), min(b[2], c[2]), min(b[3], c[3])
+                        if x0 >= x1 or y0 >= y1: continue
+                        mine_ = np.s_[y0 - b[1]:y1 - b[1], x0 - b[0]:x1 - b[0]]; his = np.s_[y0 - c[1]:y1 - c[1], x0 - c[0]:x1 - c[0]]; on[mine_] &= ~(t["body"][0][1][his] & (t["still"][his] > z[mine_]))
+                if any(on.any() for _, on, _ in strip): stand.append(dict(way=True, x=x, row=row, at=d, body=strip, still=g["deep"][0], of=d))
+        # who is drawn first: by how deep they stand where they overlap, not by the row
+        Z = np.full((len(stand), F.rows, 2 * F.half), -1e9)
+        for j, g in enumerate(stand): im, on, b = g["body"][0]; q = Z[j, b[1]:b[3], b[0] + F.half:b[2] + F.half]; q[on] = g["still"][on]
+        over = lambda j, m: int(np.sum((Z[j] > -1e8) & (Z[m] > -1e8) & (Z[j] > Z[m]))) - int(np.sum((Z[j] > -1e8) & (Z[m] > -1e8) & (Z[m] > Z[j])))
+        left = list(range(len(stand))); order = []; far = [[max(0, over(j, m)) if m != j else 0 for m in left] for j in left]
+        while left: j = min(left, key=lambda j: (sum(far[j][m] for m in left), j)); order.append(j); left.remove(j)
+        stand = [stand[j] for j in order]; Z = Z[order]
+        ys, xs = np.nonzero(stood); box = int(xs.min()) - F.half, int(ys.min()), int(xs.max()) + 1 - F.half, int(ys.max()) + 1; img = look(room, box); clear[d] = tile(img, stood[box[1]:box[3], box[0] + F.half:box[2] + F.half], box)     # the room without them, where they stand
+        # put together again it must be the room as it was
+        sc.parts = full; B0 = [g["body"][0][2] for g in stand]; big = min(b[0] for b in B0), min(b[1] for b in B0), max(b[2] for b in B0), max(b[3] for b in B0); was = shot(sc, *big); now = was.copy(); q = now[box[1] - big[1]:box[3] - big[1], box[0] - big[0]:box[2] - big[0]]; ok = stood[box[1]:box[3], box[0] + F.half:box[2] + F.half]; q[ok] = img[ok]
+        # (two that grow into each other: standing still, each leaves the other what is his)
+        for j, g in enumerate(stand):
+            im, on, b = g["body"][0]; win = np.s_[b[1]:b[3], b[0] + F.half:b[2] + F.half]; on = on & ~(Z[:j][(slice(None),) + win] > g["still"] + .01).any(0); g["body"][0] = im, on, b; q = now[b[1] - big[1]:b[3] - big[1], b[0] - big[0]:b[2] - big[0]]; q[on] = im[on]
+            out.append(dict(x=round(g["x"] + F.half, 1), row=round(g["row"], 1), at=d, body=[t and tile(*t) for t in g["body"]]))
+            if "of" in g: out[-1]["as"] = g["of"]
+        amiss += int((now != was).any(-1).sum()); print("way", d, len(mine), "trees,", int((now != was).any(-1).sum()), "of", int(stood.sum()), "pixels not as they were", flush=True)
+    sc.parts = full; W = max(q.shape[1] for q in sheet); H = sum(q.shape[0] for q in sheet); im = np.zeros((H, W, 4), sheet[0].dtype); y = 0; ys = []
     for q in sheet: im[y:y + q.shape[0], :q.shape[1]] = q; ys.append(y); y += q.shape[0]
-    for t in out:
-        for q in t["body"] + t["fill"]:
-            if q: q[4] = ys[q[4]]
-    return im, out
+    for d in {t["as"] for t in out if "as" in t}:                                                       # the strips move as one: as the middle one does
+        S = [i for i, t in enumerate(out) if t.get("as") == d]; lead = min((i for i in S if out[i]["body"][0]), key=lambda i: abs(out[i]["row"] - M(336)))
+        for i in S: out[i]["as"] = lead
+    for q in [q for t in out for q in t["body"]] + list(clear.values()):
+        if q: q[4] = ys[q[4]]
+    return im, out, clear
 
 
 def setup(size): F.foot, F.mid, F.low, F.rows, F.half, F.k, F.dx = SIZE[size]
@@ -122,7 +174,7 @@ def fires(sc):
 def job(name, size, part):
     setup(size); F.ways = not name.startswith("solo_"); nm = name.replace("solo_", ""); out = os.path.join(D_, f"{name}_{size}_{part}"); nx = -34 if nm == "deep_forge" else 0; y0_ = -34 if nm == "overgrowth" else 0
     meta = dict(half=F.half, rows=F.rows, foot=F.foot, nx=nx, cw=181 + F.dx, g0=round(M(300)), g1=round(M(372)), y0=y0_, dx=F.dx)
-    if part == "trees": im, meta["trees"] = trees(nm, size); png(out + ".png", im)
+    if part == "trees": im, meta["trees"], meta["clear"] = trees(nm, size); png(out + ".png", im)
     elif part == "leaves": leaves(nm, name, size)
     elif part == "base":
         sc = scene(nm); n = max(1, round(F.rows / 190)); png(out + ".png", np.vstack([shot(sc, -F.half, F.rows * i // n, F.half, F.rows * (i + 1) // n) for i in range(n)])); fl = fires(sc); meta["flames"] = [[b[0] + F.half, b[1], b[2] - b[0], b[3] - b[1]] for b in fl]
@@ -137,6 +189,10 @@ def job(name, size, part):
         if d == "n":                                                                        # somebody 20 behind the wall's face
             gy = y0_ + 20; z = -slope * (gy - y0_); row = F.foot - (gy * SE + z * CE); h = row - Yy; dd = np.where(h >= 0, -gy * CE + (z + h / CE) * SE, -(gy + h / SE) * CE + z * SE); cov = (dp > dd + 1.5) & (np.abs(Xx - nx) < 46)
             if nm in LINTEL: a, b = LINTEL[nm]; cov |= (Yy < F.foot - (b + (a - b) * np.clip((F.k - .6) / .4, 0, 1))) & (np.abs(Xx - nx) < 46)
+            if nm == "overgrowth":                                                          # the hollow trunk bends back to either side of its opening: whoever was inside stood out on the bark, black
+                bark = [i for i, p in enumerate(sc.parts) if p["grp"] in ("trunk080", "trunk0_80")]; heart = next(p["V"][:, 1].mean() for p in sc.parts if p["grp"] == "trunk080" and p["name"] == "t")
+                roots = [i for i, p in enumerate(sc.parts) if p["grp"].startswith("root")]
+                cov |= (np.isin(sc.idx[0][2:-2], bark) & ((F.foot - Yy) * SE - dp * CE < heart) | np.isin(sc.idx[0][2:-2], roots)) & (h > 0) & (np.abs(Xx - nx) < 46)     # (its front half: through the opening one sees the back one)
             meta["rise"] = round(float(SE - slope * CE), 4)
         else:
             row = (M(300) + M(372)) / 2 + 5; gy = (F.foot - row) / SE; h = row - Yy; dd = -gy * CE + np.maximum(h, 0) / CE * SE; cov = (dp > dd + 1.5) & (h > 4); near, far = sides(sc, x0, y0, x1, y1); cov |= near; png(out + "_b.png", cut(img, far))

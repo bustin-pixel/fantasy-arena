@@ -31,7 +31,8 @@ import { disc, pixelLine } from "@/engine/pixels";
 import { drawArrowMark, drawWardenGround, drawWardenOver, halfShown, observeWarden, wardenClip } from "@/engine/WardenFx";
 import { drawBeamMark, drawPillarMark, drawSeraphGround, drawSeraphOver, flightLift, observeSeraph, seraphClip } from "@/engine/SeraphFx";
 import { drawForgeGround, drawForgeOver, drawVentMark, forgeClip, observeForge } from "@/engine/ForgeFx";
-import { drawRareGround, drawRareOver, inBelly, isRareMove, observeRares, rareClip, rareDead, rareLift, swallowed } from "@/engine/RareFx";
+import { drawRareGround, drawRareOver, inBelly, isRareMove, observeRares, rareClip, rareDead, rareLift, rareRim, swallowed } from "@/engine/RareFx";
+import { armsHold, inItsHand, onTongue, tongueHolds } from "@/engine/rareFx/mimic";
 import { drawGolemGround, drawGolemOver, drawPlateMark, golemClip, observeGolem } from "@/engine/RuneFx";
 import { drawTreantGround, observeTreant, treantClip, type Floor } from "@/engine/TreantFx";
 import { TICK_RATE } from "@/utils/constants";
@@ -54,6 +55,11 @@ export interface BossPose {
   turned?: boolean;
   /** Only the one side of it is there: up to so far past its middle. */
   half?: { side: -1 | 1; past: number };
+  /** Down in something: how high that stands over the floor, in sprite pixels, column by
+   *  column with its middle in the middle. */
+  rim?: readonly number[];
+  /** Head first in somebody's mouth: nothing above this height of the field is seen. */
+  under?: number;
 }
 
 const LEAP_PX = 92;
@@ -144,13 +150,17 @@ const HOLD: Partial<Record<number, { x: number; y: number; over: boolean }>> = {
 const PULL_TICKS = 6;
 /** Who is held, and by whom. */
 const holders = new Map<string, Unit>();
+/** The last of them has fallen, and the ticks stand still: whoever is in the air just then
+ *  is brought down frame by frame (`settleField` in hooks/OutroCinematic). */
+let ended = false;
+const flight = (th: Thrown, frac: number): number => clamp01((th.t + (ended ? 0 : frac)) / th.ticks);
 
 export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
   const mv = u.bossMove;
   const by = holders.get(u.uid);
   if (u.thrown) {
     const dead = u.state === "dead";
-    const lift = tossed(u.thrown, clamp01((u.thrown.t + (dead ? 0 : frac)) / u.thrown.ticks));
+    const lift = tossed(u.thrown, dead ? clamp01(u.thrown.t / u.thrown.ticks) : flight(u.thrown, frac));
     return { clip: null, frame: 0, lift: dead ? lift * Math.max(0, 1 - (deadFor(u, now) / DROP_SEC) ** 2) : lift };
   }
   if (by) return { clip: null, frame: 0, ...(onHook(by) ? { lift: 0 } : held(u, by, frac)) };
@@ -168,7 +178,7 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
   }
   if (isRareMove(u, mv.id)) {
     const [clip, frame] = rareClip(u, mv);
-    return { clip, frame, lift: rareLift(u, mv, mv.t + frac) };
+    return { clip, frame, lift: rareLift(u, mv, mv.t + frac), rim: rareRim(u, mv) };
   }
   const [clip, frame] = CLIPS[mv.id](mv);
   return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : 0, half: halfShown(u, frac) ?? undefined };
@@ -184,15 +194,18 @@ const onHook = (by: Unit): boolean => by.bossMove?.id === "hook_and_drag";
  *  one who hauls. */
 export function heldFacing(u: Unit): number {
   const mv = holders.get(u.uid)?.bossMove;
+  if (mv?.id === "tongue_lash") return dir8Index(mv.from.x - mv.aim.x, mv.from.y - mv.aim.y);
   return mv?.id === "hook_and_drag" ? dir8Index(mv.from.x - mv.aim.x, mv.from.y - mv.aim.y) : 0;
 }
 
 /** Pulled to his hand, and struggling in it. */
-function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turned?: boolean } {
+function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turned?: boolean; under?: number } {
   const mv = by.bossMove!;
   if (mv.id === "in_his_jaws") return inTeeth(u, by, frac, ratio);
   if (mv.id === "hostage") return inHisArm(u, by, frac, ratio);
   if (inBelly(by)) return swallowed(by, ratio, frac);
+  if (tongueHolds(by)) return onTongue(by, frac);
+  if (armsHold(by)) return inItsHand(by, frac, ratio);
   const h = HOLD[dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y)] ?? HOLD[0]!;
   const p = clamp01((mv.t + frac) / PULL_TICKS);
   const kick = p < 1 ? 0 : tremble(mv.t, 3, -1, 2) * 2 + 1;
@@ -209,8 +222,8 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
  *  drawn on its way. Everybody else: as they are. */
 export function onItsWay(u: Unit, frac: number): Unit {
   if (u.thrown && u.state !== "dead") {
-    const { from, to, t, ticks } = u.thrown;
-    const p = clamp01((t + frac) / ticks);
+    const { from, to } = u.thrown;
+    const p = flight(u.thrown, frac);
     return { ...u, pos: { x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p } };
   }
   const by = holders.get(u.uid);
@@ -342,6 +355,7 @@ function aftermath(kind: Aftermath["kind"], x: number, y: number, r: number, at:
 /** Once a frame, before anything is drawn. `px`: sprite pixels to one of the field. */
 export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, frac: number): void {
   ratio = px;
+  ended = !snap.units.some((u) => u.team === "enemy" && u.state !== "dead");
   holders.clear();
   for (const u of snap.units) {
     if (u.state === "dead") continue;

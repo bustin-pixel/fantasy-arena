@@ -18,8 +18,10 @@ import { apexLook } from "@/engine/rareFx/apex";
 import { archmageLook, broken, frozen, stopped } from "@/engine/rareFx/archmage";
 import { automatonLook } from "@/engine/rareFx/automaton";
 import { atFeet, clamp01, seedOf, type Left, type RareLook, type Room, type Scene, type Standing, type Watch } from "@/engine/rareFx/core";
+import { goblinLook } from "@/engine/rareFx/goblin";
 import { heraldLook } from "@/engine/rareFx/herald";
 import { drawJar, lichDead, lichLook, shackle } from "@/engine/rareFx/lich";
+import { mimicLook } from "@/engine/rareFx/mimic";
 import { aloft, penitentLook } from "@/engine/rareFx/penitent";
 import { inSmoke, silencerLook } from "@/engine/rareFx/silencer";
 import { IN_BELLY, slimeLook } from "@/engine/rareFx/slime";
@@ -38,6 +40,9 @@ const LOOKS: Readonly<Record<string, RareLook>> = {
   eclipse_herald: heraldLook,
   penitent: penitentLook,
   silencer: silencerLook,
+  // (Out of the chests of a treasure room: engine/RoomGuests.)
+  mimic: mimicLook,
+  treasure_goblin: goblinLook,
 };
 const lookOf = (u: Unit): RareLook | undefined => (u.rare ? LOOKS[u.defId] : undefined);
 const alive = (u: Unit): boolean => u.state !== "dead";
@@ -51,7 +56,9 @@ export const isRareMove = (u: Unit, id: BossMove["id"]): id is RareMoveId => !!l
 export const rareClip = (u: Unit, mv: BossMove): [clip: string, frame: number] => lookOf(u)!.clip(mv, u);
 export const rareMoveClip = (u: Unit): string | null => (u.bossMove && isRareMove(u, u.bossMove.id) ? rareClip(u, u.bossMove)[0] : null);
 /** Off the floor, in field units. */
-export const rareLift = (u: Unit, mv: BossMove, t: number): number => lookOf(u)!.lift?.(mv, t) ?? 0;
+export const rareLift = (u: Unit, mv: BossMove, t: number): number => lookOf(u)!.lift?.(mv, t, ratio) ?? 0;
+export const rareFaces = (u: Unit): number | null => (u.bossMove && lookOf(u)?.faces?.(u.bossMove)) ?? null;
+export const rareRim = (u: Unit, mv: BossMove): readonly number[] | undefined => lookOf(u)!.rim?.(mv);
 /** How it lies there, if it fell in the middle of a move and that has a picture of it. */
 export const rareDead = (u: Unit, mv: BossMove): [clip: string, frame: number] | null => (u.defId === "lich" ? lichDead(mv) : null);
 /** Not to be seen: up over the room, in the smoke, or only ever a picture. */

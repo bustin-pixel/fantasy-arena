@@ -5,7 +5,7 @@
 // carries a label for screen readers.
 // ============================================================================
 
-import { useLayoutEffect, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { useLayoutEffect, useState, type CSSProperties, type PointerEvent, type ReactNode, type RefObject } from "react";
 import { button, purse, purseWidth, textWidth, type Price } from "./kit";
 import { PixelCanvas } from "./PixelCanvas";
 
@@ -59,14 +59,16 @@ interface TapProps extends Place {
   /** data-key, for the guides; data-spot, for finding it again on screen. */
   dataKey?: string;
   spot?: string;
+  /** For something that can also be picked up and carried (armoury/useCarry). */
+  hold?: { onPointerDown: (e: PointerEvent) => void };
   onTap: () => void;
   children: ReactNode;
 }
-export function Tap({ className, label, title, disabled, pressed, dataKey, spot, onTap, children, ...r }: TapProps) {
+export function Tap({ className, label, title, disabled, pressed, dataKey, spot, hold, onTap, children, ...r }: TapProps) {
   return (
     <button
       type="button" className={`px-tap ${className}`} style={boxStyle(r)} aria-label={label} aria-pressed={pressed}
-      data-key={dataKey} data-spot={spot} title={title} disabled={disabled} onClick={onTap}
+      data-key={dataKey} data-spot={spot} title={title} disabled={disabled} {...hold} onClick={onTap}
     >
       {children}
     </button>

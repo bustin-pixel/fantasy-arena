@@ -392,4 +392,16 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       "Drapes a shroud over the target's cluster: a 2.5s silence and a 30% slow.",
     cooldown: 12,
   },
+  false_bottom: {
+    id: "false_bottom",
+    name: "False Bottom",
+    description: "It was never a chest.",
+    cooldown: 0,
+  },
+  sticky_fingers: {
+    id: "sticky_fingers",
+    name: "Sticky Fingers",
+    description: "What was in the chest is in his sack.",
+    cooldown: 0,
+  },
 };

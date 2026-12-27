@@ -2169,6 +2169,45 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#2a2140",
     accent: "#a78bfa",
   },
+  // What a treasure room may be hiding (data/roomSecrets): in one of its chests…
+  mimic: {
+    id: "mimic",
+    name: "Mimic",
+    rarity: "legendary",
+    role: "Never a Chest",
+    hp: 1060,
+    damage: 32,
+    attackSpeed: 1.1,
+    moveSpeed: 62,
+    range: 58, // those arms
+    ability: "false_bottom",
+    wardedAgainst: ["polymorph", "fear"],
+    traits: [
+      { name: "Tongue Lash", description: "Its tongue shoots out along a line and drags whoever is farthest away into its teeth." },
+      { name: "Snap Shut", description: "Hides under its lid, bursts open and bites everybody round it. After that it hangs open and is hurt more." },
+      { name: "Coin Spit", description: "Spits a fan of sharp gold." },
+      { name: "Spider Crawl", description: "Hard and Elite: scuttles round the room on all fours and jumps the weakest of your units from the other side." },
+      { name: "Too Many Arms", description: "Elite: four more arms grab whoever is near, and it brings them to its mouth one by one. Hurt it enough and it lets go." },
+    ],
+    color: "#6b4a2c",
+    accent: "#c9a24a",
+  },
+  // …or in the best of them.
+  treasure_goblin: {
+    id: "treasure_goblin",
+    name: "Treasure Goblin",
+    rarity: "legendary",
+    role: "Grubbins's Cousin",
+    hp: 200,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 150,
+    range: MELEE,
+    ability: "sticky_fingers",
+    traits: [{ name: "Finders Keepers", description: "Never fights. Bring him down before he is out of the door and everything in his sack is yours." }],
+    color: "#6b7c2b",
+    accent: "#d9ab48",
+  },
   // One of the Archmage's pictures of himself (kits/rares/archmage). It carries his name:
   // nobody is to know which is which.
   archmage_double: {
@@ -2241,11 +2280,16 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "void_imp",
 ]);
 
+/** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
+ *  page in the Compendium and are not counted there. */
+export const ROOM_GUEST_IDS = new Set<string>(["mimic", "treasure_goblin"]);
+
 /** Unit ids that are NOT selectable cards (summoned at runtime only, or
  *  Depths monsters spawned by the WaveController). Deck/hub filtering ONLY —
  *  for "is this a summon?" semantics use SUMMONED_UNIT_IDS. */
 export const NON_DECK_UNITS = new Set<string>([
   ...SUMMONED_UNIT_IDS,
+  ...ROOM_GUEST_IDS,
   // Retired from decks 2026-07-12 (was a purchasable legendary): the Slime
   // now exists only as The Depths' floor-5 rare spawn — the Slime Knight
   // quest catalyst (RARE_SPAWN_QUESTS in data/depths.ts).
@@ -2312,7 +2356,7 @@ export const NON_DECK_UNITS = new Set<string>([
  *  rare-quest catalyst) are never tracked. */
 export const SLAYER_MONSTER_IDS = new Set<string>(
   [...NON_DECK_UNITS].filter(
-    (id) => !SUMMONED_UNIT_IDS.has(id) || id === "skeleton"
+    (id) => (!SUMMONED_UNIT_IDS.has(id) && !ROOM_GUEST_IDS.has(id)) || id === "skeleton"
   )
 );
 

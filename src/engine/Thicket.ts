@@ -9,7 +9,7 @@
 // Presentation only (engine/ArenaStage owns one per room). Everything is in the
 // picture's own pixels: x from its left edge, rows from its top.
 // ============================================================================
-import type { ArenaTile, ArenaTree, GateDir } from "@/assets/arenaArt";
+import type { ArenaMeta, ArenaTile, ArenaTree, GateDir } from "@/assets/arenaArt";
 import { css, hash, type Ctx, type Rgb } from "@/engine/EntrancePixels";
 
 /** How near one has to pass to touch a tree, and how far the touch carries. */
@@ -24,6 +24,8 @@ const MOST_LEAVES = 170;
 
 interface Tree {
   art: ArenaTree;
+  /** The one it moves with: itself, or the strip that leads its brambles. */
+  lead: Tree;
   seed: number;
   heat: number;
   at: number;
@@ -55,17 +57,21 @@ export class Thicket {
   private count = 0;
 
   /** `tones`: the leaf colours of a tree, light to dark. */
-  constructor(art: ArenaTree[], tones: (t: ArenaTree) => Rgb[]) {
-    this.trees = art.map((a, i) => ({
-      art: a,
-      seed: i * 3.7 + 1,
-      heat: 0,
-      at: -9,
-      burstAt: -9,
-      tick: -1,
-      pose: 0,
-      tones: tones(a),
-    }));
+  constructor(art: ArenaTree[], private clear: NonNullable<ArenaMeta["clear"]>, tones: (t: ArenaTree) => Rgb[]) {
+    this.trees = art.map((a, i) => {
+      const t: Omit<Tree, "lead"> = {
+        art: a,
+        seed: i * 3.7 + 1,
+        heat: 0,
+        at: -9,
+        burstAt: -9,
+        tick: -1,
+        pose: 0,
+        tones: tones(a),
+      };
+      return Object.assign(t, { lead: t as Tree });
+    });
+    for (const t of this.trees) if (t.art.as !== undefined) t.lead = this.trees[t.art.as];
   }
 
   /** Is this way trees? */
@@ -79,14 +85,14 @@ export class Thicket {
       const far = Math.hypot(t.art.x - x, (t.art.row - row) * 1.4);
       const f = force * (1 - Math.max(0, far - TOUCH) / CARRY);
       if (f <= 0) continue;
-      const was = this.heat(t, now);
-      if (f >= was) {
-        t.heat = f;
-        t.at = now;
+      const { lead } = t;
+      if (f >= this.heat(lead, now)) {
+        lead.heat = f;
+        lead.at = now;
       }
-      if (f > 0.75 && now - t.burstAt > 0.7) {
-        t.burstAt = now;
-        this.shed(t, now, 13, true);
+      if (f > 0.75 && now - lead.burstAt > 0.7) {
+        lead.burstAt = now;
+        this.shed(lead, now, 13, true);
       }
     }
   }
@@ -95,9 +101,14 @@ export class Thicket {
     return t.heat * Math.max(0, 1 - (now - t.at) / SETTLE);
   }
 
-  /** The room's trees as they are now, over the picture of them standing still. */
+  /** The room's trees as they are now, over the picture of them standing still. A way where
+   *  one of them moves is put together anew: the room without them, then every tree on it.
+   *  ⚠ Their black lines lie on what is behind them. Changing only the trees that move left
+   *  the old lines standing round them (the user, 2026-12-27). */
   draw(now: number, leaves: boolean, tile: (t: ArenaTile | null) => void): void {
+    const stirs = new Set<GateDir>();
     for (const t of this.trees) {
+      if (t.lead !== t) continue;
       const h = this.heat(t, now);
       const tick = Math.floor(now * (h > 0.45 ? 13 : 8) + t.seed);
       if (h <= 0.06) t.pose = 0;
@@ -106,9 +117,10 @@ export class Thicket {
         if (leaves && t.pose && hash(t.seed + tick * 1.3) < 0.25 + h * 0.6) this.shed(t, now, h > 0.45 ? 2 : 1, false);
       }
       t.tick = tick;
-      if (t.pose) tile(t.art.fill[t.pose - 1]);
+      if (t.pose) stirs.add(t.art.at);
     }
-    for (const t of this.trees) if (t.pose) tile(t.art.body[t.pose]);
+    for (const d of stirs) tile(this.clear[d] ?? null);
+    for (const t of this.trees) if (stirs.has(t.art.at)) tile(t.art.body[t.lead.pose]);
     if (!leaves) this.leaves.length = 0;
   }
 
@@ -116,12 +128,14 @@ export class Thicket {
    *  the first of them, behind whoever is at the second. */
   front(dir: GateDir, from: number, to: number, tile: (t: ArenaTile | null) => void): void {
     for (const t of this.trees) {
-      if (t.art.at === dir && t.art.row > from && t.art.row <= to) tile(t.art.body[t.pose]);
+      if (t.art.at === dir && t.art.row > from && t.art.row <= to) tile(t.art.body[t.lead.pose]);
     }
   }
 
   private shed(t: Tree, now: number, n: number, thrown: boolean): void {
-    const [x, y, w, h] = t.art.body[0]!;
+    const still = t.art.body[0];
+    if (!still || !t.tones.length) return;
+    const [x, y, w, h] = still;
     for (let i = 0; i < n && this.leaves.length < MOST_LEAVES; i++) {
       const s = ++this.count * 1.618;
       const v = 0.25 + 0.6 * hash(s);

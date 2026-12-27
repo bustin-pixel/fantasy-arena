@@ -950,6 +950,39 @@ them at all modes"), on top of what each could do before.
   (the Slime's goes by mode as well: on Hard and Elite it was over in a few seconds). Endless is where it was: the same bands
   reach the same waves with the old rares and with the new.
 
+### 4o. Treasure rooms: the mimic, the goblin, and the boss that comes nearer (2026-12-27)
+All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
+- **The boss comes nearer:** `goDeeper(run, sign)` (`data/dungeonRun.ts`) is the only way a run goes on. An ominous SIGN takes one
+  floor off `bossDepth` (whatever was behind it), never below `NEAREST_BOSS` (4) or onto the floor just entered. `bossNearness` gives
+  2, 1 or 0; `engine/ClawMarks.ts` cuts the marks in the room's own floor colour (`WET` lists those that would lie in water or
+  lava), `audio/behindTheGate.ts` has a voice for every boss (a spec fails if a new boss has none).
+- **What a treasure room hides** is settled when it is entered, from the run's seed: `roomSecret` (`data/roomSecrets.ts`). Never
+  both, never in a player's first treasure room, never in the hideout, and never with reduced motion (no chests to tap there).
+- **They come out of the chest:** `MatchController.letOutGuest` puts one unit in the room (`engine/RoomGuests.ts`) and only then does the
+  room run its simulation. `guestNow().fate` is slain / caught / fled; the screen shows it and calls `guestGone()`. The floor is
+  lost only if the whole warband falls (ceremony event `fell`). `state.posts` are the shut chests, which everybody walks round.
+- **The mimic** is a rare in the code (`kits/rares/mimic.ts`, moves through `rareKit`), with a table of its own for life and blows by
+  mode. `unit.rare.suit` says of which metal; it must match the chest it was, so `suitOf` goes by the chest's tier. Tongue, hands and
+  the four extra arms are drawn by `rareFx/mimic.ts` from the points in `tools/blender-sprites/mimic/mimic_points.json`:
+  draw the art again and copy them again.
+  **Too Many Arms:** they come from BEHIND it (the user, 2026-12-27): the upper arm is drawn behind its body, the forearm with whoever
+  it has. `mv.ties` are its four hands from left to right ("" = empty). One after another is `heldBy` it, goes to its mouth
+  (`served`, `inItsHand`), gets one bite and is spat out; `COURSES` is the order. So: as many bites as it caught. `WAKE-AND-MOVES.md` there says what every frame is.
+- **The goblin sits IN the gold:** `rim` in `rareFx/goblin.ts` is the outline of the gold in front of him (it cuts him off), `DEEP` how far
+  he is let down. Both go by the open chest's picture: draw the chests again and look at him again, in gold, arcane and dragon.
+- **The goblin** (`kits/treasureGoblin.ts`) has as many seconds of THIS warband's own blows to live as `GOBLIN_HOLDS` says, or slow and
+  short-armed bands would never get him. He always runs at 1x speed, whatever the player's is.
+- **Loot is paid chest by chest** (`applyChestGrant`, `grantChest`): walk out early and what is still shut stays behind.
+- **The map** makes one of the next three ways `omen-map` (`withMap` in `data/encounters.ts`); the boss waits a floor for it. The
+  hideout is one more room, `arenas/hideout_*`, the same under every dungeon.
+- **One mimic a run** (the user, 2026-12-27): once there was one, `run.mimicMet` keeps treasure ROOMS off the signs, from that room's own exits on
+  (`assignOmens(…, allowTreasureRoom)`); that path is a plain road then. Vaults (a fight with a better chest) wear the same treasure sign and stay.
+- **How rare:** `GOBLIN_CHANCE` 1 in 10, `MIMIC_CHANCE` 20/40/60/80 % by treasure room within the run.
+- **A trap:** the simulation stops at the tick the last enemy dies. Whoever is `thrown` or `heldBy` just then hung in the air for good;
+  `settleField` (hooks/OutroCinematic) now brings them down, and the walk-out clears both.
+- **A trap:** the white hit flash goes through a small canvas (`drawTinted`), which was sized by the unit, not by
+  its picture. A body on a large cell without `battleScale` lost its top with every hit. It now asks `roomOf` (`imageSprites.ts`).
+
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
 directly — no deck bookkeeping, no deployment records (waves rebuild
@@ -1319,7 +1352,8 @@ BlacksmithState: every fold works on `gold`, `soulShards`, `items`,
   skipped with its fee kept, and it never spends more than the preview said.
 - **Commission is RNG-free** (chosen line, flat `COMMISSION_PRICE`, rare 1★,
   base pool only — dungeon-signature lines refused like the shop's pool), so
-  there's no roll-before-fold dance.
+  there's no roll-before-fold dance. Its page tells what you have already (`stock`, 2026-12-27): the number on a
+  pattern counts the plain ones, as he forges them and as two of them merge; the words add the upgraded ones.
 - **Commit-first-then-theater still holds**: the fold lands, then the
   smith's act (`SmithyScene`) plays and one scheduled timeout fires the reveal cues
   at the scene's exported beats (`craftRevealMs` etc.). The SCENE owns
@@ -1413,12 +1447,42 @@ their facts from `meta/unitFacts.ts` (level, stats with gear, skills, the deck b
   not reach there. In a layout effect, never return what `scrollTo` returns: new
   Chromes hand back a promise and React takes it for a clean-up and crashes.
 - One taller than the arch (the Bloater) stands in front of the pedestal.
+- **⚠ React sends a portal's events up through its React parents.** An open book or panel hangs on
+  `<body>`, yet its presses still reached the pager behind it, and a mouse dragged the tabs along under
+  an open book (user, 2026-12-27). `AppShell.onPointerDown` asks `track.contains(e.target)` first;
+  any other handler on the pager has to do the same.
+- **A slot's list** (user, 2026-12-27): what it holds lies on top with REMOVE, every other piece has EQUIP, and a
+  tap on the rest of a row reads it. Taken off, a piece stays on top (`pickOrder`) and the list stays open, so
+  putting it back is the same spot. `pickPlan` wraps the words short beside the button and long below it.
 - The guides need `.detail-role`, `.detail-xp`, `.detail-stats`, `.detail-section`,
   `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
   are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
   `.detail-close` as a direct child of `.detail-modal`.
 - Names are in plain letters, not doubled ones (the user's choice). The pictures
   come from `panels.py`, then `node export_panels.cjs`.
+
+**Picking things up** (2026-12-27) is one hook, `components/armoury/useCarry.ts`: a unit from its card or its
+pedestal, a piece of gear from its list or its slot.
+
+- A mouse picks up as soon as it moves. A finger in a list that scrolls has to rest 220 ms first; one that moves
+  straight away is scrolling or changing the page. A press without movement stays a tap, and nothing can be
+  picked up while a guide talks (`body.guide-on`).
+- ⚠ The list's `touchmove` listener has to be there before the finger lands: iOS ignores one added later, and the page
+  would scroll away under what is carried.
+- What a drop does is a pure rule: `dropInto` in `meta/armoury.ts` (joins, takes a place, or tells which
+  Legendary it has to replace). A card let go anywhere else goes back. Gear: anywhere on the alcove puts it
+  on; a worn piece let go off the alcove comes off.
+- **Off a pedestal** (the user, 2026-12-27) a unit stays in the hand where it was taken, a few rows up and never lower
+  than it stood (`hold` in `Ghost`, from the press point in `useCarry`'s `grip`); only one from a card hangs by its
+  collar. Let go under the pedestals or beside them it leaves the warband (`placeUnder` in `fit.ts`), and a REMOVE
+  tag says so while it is held there. A drag the phone breaks off never takes anybody out.
+- The warband's buttons are **Equip / Remove**, a card's Info / Use. Equip opens the same panel as Info.
+- **No hints about dragging at the foot of the page** (the user, 2026-12-27), neither on a tap nor while something is
+  carried: the lit pedestal and the REMOVE tag say it. The lane there is for what has just happened or was refused,
+  and for "Tap a pedestal" when Use needs a choice.
+- **The unit squirms** (`drawHeld` in `keep/sprites.ts`): its own walk frames for the kicking legs, every row pushed
+  aside by whole pixels, no new pictures. `.keep-held` pulls it out of its box, the box stays behind empty, and
+  `fall` in `KeepArmoury` drops it the last bit onto the pedestal. With less motion it hangs still.
 
 **The open book** is `KeepBook`.
 
@@ -1509,11 +1573,22 @@ plain dark floor while it is asked for again. `arenaThemes.ts` only names the pl
   `WIDE` in `arenas/bake.py` widens the right side per room; `check/waycut.cjs` finds such cuts in every room,
   `check/waysteps.cjs` shows one way step by step.
 - **Ways that are trees never open** (user's rule: a whole tree sliding aside looked wrong). Every
-  tree there is a piece of its own: still, and in three shaken poses (`trees` in the picture's JSON).
+  tree there is a whole picture of its own, black line included: still, and in three shaken poses (`trees` in the
+  picture's JSON). Shaking only the leaves left the line standing (user, 2026-12-27), because it lies on what is
+  behind the tree. So a way in which something moves is put together anew: `clear` (the room without that way's
+  trees), then all of them, far ones first. Standing still nothing is drawn, and the room is the same picture as ever.
   `engine/Thicket.ts` shakes the ones somebody touches (`ArenaStage.brush`), drops leaves, and draws
   those nearer than a walker in front of him. The Wilds' rooms 1 and 2 (all three ways) and the
   Overgrowth's 1 and 3 (the sides) are like that: `RUSTLE` in `arenas/bake.py` and `arenas/pack.cjs`;
   `node trees.cjs <room> <size>` lays the poses over the room.
+- **Whatever the room shows behind a tree must also stand behind it** (`row`), or it jumps in front of it as soon as
+  somebody walks between the two (`Thicket.front` draws the nearer pieces over a walker again). The brambles of the
+  Overgrowth's room 1 did (user, 2026-12-27: "the other trees had the same issue"): they grow from tree to tree, so no
+  one row fits them. They are cut into strips now, each on its own row; `as` names the strip that leads, all of them take
+  its pose, and they only lean. `pack.cjs` puts the rows right for every room and `arenaTrees.test.ts` checks it.
+- **A way inside something big needs all of it as cover.** Whoever stood in the Overgrowth's hollow trunk, already dark,
+  showed as black patches ON the bark above the opening: only a narrow strip covered them. The cover of that way holds the
+  trunk's whole front and the hanging roots (`bake.py`, `nm == "overgrowth"`). Look at the last frames of a way, once all are in.
 - **Arrivals are simulation** (`engine/Arrivals.ts`: seeded, ordered by uid), so they are
   part of the replay. The pictures of them are not (`engine/EntranceFx.ts`). A monster
   still arriving can neither be hit nor act. Every boss and rare enters during the
@@ -1683,7 +1758,7 @@ the screens:
   dungeon are their own places. **One exception, asked for by the user:** a
   guide may name the guides it `follows`, and then runs straight on from them
   even in a place that has had its guide. It gives the first Collection
-  visit its run: Your warband (tap a unit, tap Info) → Unit details (the
+  visit its run: Your warband (tap a unit, tap Equip) → Unit details (the
   panel: tendency, XP, stats, abilities, gear slots) → Gear, when a piece is
   owned (the panel's last card is about gear slots, so the Bag comes next) →
   Warbands and recruits (`roster`: Remove and drag, three warbands, the All

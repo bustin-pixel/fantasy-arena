@@ -23421,5 +23421,1847 @@
         }
       }
     }
+  },
+  "treasure_goblin": {
+    "cell": 96,
+    "anchor": [
+      48,
+      88
+    ],
+    "version": 1798395111,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/treasure_goblin_s.png",
+      "se": "blender/treasure_goblin_se.png",
+      "e": "blender/treasure_goblin_e.png",
+      "ne": "blender/treasure_goblin_ne.png",
+      "n": "blender/treasure_goblin_n.png",
+      "nw": "blender/treasure_goblin_nw.png",
+      "w": "blender/treasure_goblin_w.png",
+      "sw": "blender/treasure_goblin_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/treasure_goblin_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/treasure_goblin_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/treasure_goblin_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/treasure_goblin_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/treasure_goblin_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/treasure_goblin_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/treasure_goblin_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/treasure_goblin_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/treasure_goblin_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/treasure_goblin_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/treasure_goblin_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/treasure_goblin_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/treasure_goblin_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/treasure_goblin_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/treasure_goblin_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/treasure_goblin_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/treasure_goblin_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/treasure_goblin_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/treasure_goblin_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/treasure_goblin_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/treasure_goblin_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/treasure_goblin_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/treasure_goblin_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/treasure_goblin_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/treasure_goblin_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/treasure_goblin_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/treasure_goblin_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/treasure_goblin_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/treasure_goblin_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/treasure_goblin_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/treasure_goblin_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/treasure_goblin_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/treasure_goblin_corpse_s.png",
+      "se": "blender/treasure_goblin_corpse_se.png",
+      "e": "blender/treasure_goblin_corpse_e.png",
+      "ne": "blender/treasure_goblin_corpse_ne.png",
+      "n": "blender/treasure_goblin_corpse_n.png",
+      "nw": "blender/treasure_goblin_corpse_nw.png",
+      "w": "blender/treasure_goblin_corpse_w.png",
+      "sw": "blender/treasure_goblin_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 96,
+      "anchor": [
+        48,
+        88
+      ],
+      "clips": {
+        "pop": {
+          "s": {
+            "file": "blender/treasure_goblin_s_pop.png",
+            "frames": 9
+          }
+        },
+        "cheer": {
+          "s": {
+            "file": "blender/treasure_goblin_s_cheer.png",
+            "frames": 4
+          }
+        }
+      }
+    }
+  },
+  "mimic": {
+    "cell": 144,
+    "anchor": [
+      72,
+      136
+    ],
+    "version": 1798396134,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/mimic_s.png",
+      "se": "blender/mimic_se.png",
+      "e": "blender/mimic_e.png",
+      "ne": "blender/mimic_ne.png",
+      "n": "blender/mimic_n.png",
+      "nw": "blender/mimic_nw.png",
+      "w": "blender/mimic_w.png",
+      "sw": "blender/mimic_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/mimic_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/mimic_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/mimic_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/mimic_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/mimic_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/mimic_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/mimic_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/mimic_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/mimic_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/mimic_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/mimic_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/mimic_corpse_s.png",
+      "se": "blender/mimic_corpse_se.png",
+      "e": "blender/mimic_corpse_e.png",
+      "ne": "blender/mimic_corpse_ne.png",
+      "n": "blender/mimic_corpse_n.png",
+      "nw": "blender/mimic_corpse_nw.png",
+      "w": "blender/mimic_corpse_w.png",
+      "sw": "blender/mimic_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 176,
+      "anchor": [
+        88,
+        168
+      ],
+      "clips": {
+        "wake": {
+          "s": {
+            "file": "blender/mimic_s_wake.png",
+            "frames": 12
+          }
+        },
+        "tongue": {
+          "s": {
+            "file": "blender/mimic_s_tongue.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_se_tongue.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_e_tongue.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_ne_tongue.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_n_tongue.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_nw_tongue.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_w_tongue.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_sw_tongue.png",
+            "frames": 6
+          }
+        },
+        "shut": {
+          "s": {
+            "file": "blender/mimic_s_shut.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_se_shut.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_e_shut.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_ne_shut.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_n_shut.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_nw_shut.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_w_shut.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_sw_shut.png",
+            "frames": 6
+          }
+        },
+        "spit": {
+          "s": {
+            "file": "blender/mimic_s_spit.png",
+            "frames": 4
+          },
+          "se": {
+            "file": "blender/mimic_se_spit.png",
+            "frames": 4
+          },
+          "e": {
+            "file": "blender/mimic_e_spit.png",
+            "frames": 4
+          },
+          "ne": {
+            "file": "blender/mimic_ne_spit.png",
+            "frames": 4
+          },
+          "n": {
+            "file": "blender/mimic_n_spit.png",
+            "frames": 4
+          },
+          "nw": {
+            "file": "blender/mimic_nw_spit.png",
+            "frames": 4
+          },
+          "w": {
+            "file": "blender/mimic_w_spit.png",
+            "frames": 4
+          },
+          "sw": {
+            "file": "blender/mimic_sw_spit.png",
+            "frames": 4
+          }
+        },
+        "crawl": {
+          "s": {
+            "file": "blender/mimic_s_crawl.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/mimic_se_crawl.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/mimic_e_crawl.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/mimic_ne_crawl.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/mimic_n_crawl.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/mimic_nw_crawl.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/mimic_w_crawl.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/mimic_sw_crawl.png",
+            "frames": 8
+          }
+        },
+        "pounce": {
+          "s": {
+            "file": "blender/mimic_s_pounce.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/mimic_se_pounce.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/mimic_e_pounce.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/mimic_ne_pounce.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/mimic_n_pounce.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/mimic_nw_pounce.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/mimic_w_pounce.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/mimic_sw_pounce.png",
+            "frames": 5
+          }
+        },
+        "arms": {
+          "s": {
+            "file": "blender/mimic_s_arms.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_se_arms.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_e_arms.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_ne_arms.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_n_arms.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_nw_arms.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_w_arms.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_sw_arms.png",
+            "frames": 6
+          }
+        }
+      }
+    }
+  },
+  "mimic_gold": {
+    "cell": 144,
+    "anchor": [
+      72,
+      136
+    ],
+    "version": 1798396136,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/mimic_gold_s.png",
+      "se": "blender/mimic_gold_se.png",
+      "e": "blender/mimic_gold_e.png",
+      "ne": "blender/mimic_gold_ne.png",
+      "n": "blender/mimic_gold_n.png",
+      "nw": "blender/mimic_gold_nw.png",
+      "w": "blender/mimic_gold_w.png",
+      "sw": "blender/mimic_gold_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/mimic_gold_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_gold_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_gold_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_gold_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_gold_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_gold_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_gold_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_gold_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/mimic_gold_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_gold_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_gold_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_gold_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_gold_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_gold_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_gold_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_gold_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/mimic_gold_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/mimic_gold_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/mimic_gold_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/mimic_gold_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/mimic_gold_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/mimic_gold_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/mimic_gold_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/mimic_gold_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/mimic_gold_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_gold_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_gold_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_gold_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_gold_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_gold_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_gold_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_gold_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/mimic_gold_corpse_s.png",
+      "se": "blender/mimic_gold_corpse_se.png",
+      "e": "blender/mimic_gold_corpse_e.png",
+      "ne": "blender/mimic_gold_corpse_ne.png",
+      "n": "blender/mimic_gold_corpse_n.png",
+      "nw": "blender/mimic_gold_corpse_nw.png",
+      "w": "blender/mimic_gold_corpse_w.png",
+      "sw": "blender/mimic_gold_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 176,
+      "anchor": [
+        88,
+        168
+      ],
+      "clips": {
+        "wake": {
+          "s": {
+            "file": "blender/mimic_gold_s_wake.png",
+            "frames": 12
+          }
+        },
+        "tongue": {
+          "s": {
+            "file": "blender/mimic_gold_s_tongue.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_tongue.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_tongue.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_tongue.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_tongue.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_tongue.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_tongue.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_tongue.png",
+            "frames": 6
+          }
+        },
+        "shut": {
+          "s": {
+            "file": "blender/mimic_gold_s_shut.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_shut.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_shut.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_shut.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_shut.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_shut.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_shut.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_shut.png",
+            "frames": 6
+          }
+        },
+        "spit": {
+          "s": {
+            "file": "blender/mimic_gold_s_spit.png",
+            "frames": 4
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_spit.png",
+            "frames": 4
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_spit.png",
+            "frames": 4
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_spit.png",
+            "frames": 4
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_spit.png",
+            "frames": 4
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_spit.png",
+            "frames": 4
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_spit.png",
+            "frames": 4
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_spit.png",
+            "frames": 4
+          }
+        },
+        "crawl": {
+          "s": {
+            "file": "blender/mimic_gold_s_crawl.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_crawl.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_crawl.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_crawl.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_crawl.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_crawl.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_crawl.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_crawl.png",
+            "frames": 8
+          }
+        },
+        "pounce": {
+          "s": {
+            "file": "blender/mimic_gold_s_pounce.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_pounce.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_pounce.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_pounce.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_pounce.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_pounce.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_pounce.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_pounce.png",
+            "frames": 5
+          }
+        },
+        "arms": {
+          "s": {
+            "file": "blender/mimic_gold_s_arms.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_gold_se_arms.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_gold_e_arms.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_gold_ne_arms.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_gold_n_arms.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_gold_nw_arms.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_gold_w_arms.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_gold_sw_arms.png",
+            "frames": 6
+          }
+        }
+      }
+    }
+  },
+  "mimic_arcane": {
+    "cell": 144,
+    "anchor": [
+      72,
+      136
+    ],
+    "version": 1798396137,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/mimic_arcane_s.png",
+      "se": "blender/mimic_arcane_se.png",
+      "e": "blender/mimic_arcane_e.png",
+      "ne": "blender/mimic_arcane_ne.png",
+      "n": "blender/mimic_arcane_n.png",
+      "nw": "blender/mimic_arcane_nw.png",
+      "w": "blender/mimic_arcane_w.png",
+      "sw": "blender/mimic_arcane_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/mimic_arcane_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_arcane_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_arcane_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_arcane_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_arcane_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_arcane_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_arcane_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_arcane_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/mimic_arcane_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_arcane_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_arcane_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_arcane_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_arcane_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_arcane_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_arcane_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_arcane_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/mimic_arcane_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/mimic_arcane_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/mimic_arcane_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/mimic_arcane_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/mimic_arcane_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/mimic_arcane_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/mimic_arcane_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/mimic_arcane_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/mimic_arcane_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_arcane_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_arcane_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_arcane_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_arcane_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_arcane_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_arcane_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_arcane_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/mimic_arcane_corpse_s.png",
+      "se": "blender/mimic_arcane_corpse_se.png",
+      "e": "blender/mimic_arcane_corpse_e.png",
+      "ne": "blender/mimic_arcane_corpse_ne.png",
+      "n": "blender/mimic_arcane_corpse_n.png",
+      "nw": "blender/mimic_arcane_corpse_nw.png",
+      "w": "blender/mimic_arcane_corpse_w.png",
+      "sw": "blender/mimic_arcane_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 176,
+      "anchor": [
+        88,
+        168
+      ],
+      "clips": {
+        "wake": {
+          "s": {
+            "file": "blender/mimic_arcane_s_wake.png",
+            "frames": 12
+          }
+        },
+        "tongue": {
+          "s": {
+            "file": "blender/mimic_arcane_s_tongue.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_tongue.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_tongue.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_tongue.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_tongue.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_tongue.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_tongue.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_tongue.png",
+            "frames": 6
+          }
+        },
+        "shut": {
+          "s": {
+            "file": "blender/mimic_arcane_s_shut.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_shut.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_shut.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_shut.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_shut.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_shut.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_shut.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_shut.png",
+            "frames": 6
+          }
+        },
+        "spit": {
+          "s": {
+            "file": "blender/mimic_arcane_s_spit.png",
+            "frames": 4
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_spit.png",
+            "frames": 4
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_spit.png",
+            "frames": 4
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_spit.png",
+            "frames": 4
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_spit.png",
+            "frames": 4
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_spit.png",
+            "frames": 4
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_spit.png",
+            "frames": 4
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_spit.png",
+            "frames": 4
+          }
+        },
+        "crawl": {
+          "s": {
+            "file": "blender/mimic_arcane_s_crawl.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_crawl.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_crawl.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_crawl.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_crawl.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_crawl.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_crawl.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_crawl.png",
+            "frames": 8
+          }
+        },
+        "pounce": {
+          "s": {
+            "file": "blender/mimic_arcane_s_pounce.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_pounce.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_pounce.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_pounce.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_pounce.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_pounce.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_pounce.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_pounce.png",
+            "frames": 5
+          }
+        },
+        "arms": {
+          "s": {
+            "file": "blender/mimic_arcane_s_arms.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_arcane_se_arms.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_arcane_e_arms.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_arcane_ne_arms.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_arcane_n_arms.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_arcane_nw_arms.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_arcane_w_arms.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_arcane_sw_arms.png",
+            "frames": 6
+          }
+        }
+      }
+    }
+  },
+  "mimic_dragon": {
+    "cell": 144,
+    "anchor": [
+      72,
+      136
+    ],
+    "version": 1798396139,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/mimic_dragon_s.png",
+      "se": "blender/mimic_dragon_se.png",
+      "e": "blender/mimic_dragon_e.png",
+      "ne": "blender/mimic_dragon_ne.png",
+      "n": "blender/mimic_dragon_n.png",
+      "nw": "blender/mimic_dragon_nw.png",
+      "w": "blender/mimic_dragon_w.png",
+      "sw": "blender/mimic_dragon_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/mimic_dragon_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_dragon_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_dragon_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_dragon_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_dragon_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_dragon_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_dragon_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_dragon_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/mimic_dragon_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_dragon_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_dragon_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_dragon_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_dragon_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_dragon_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_dragon_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_dragon_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/mimic_dragon_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/mimic_dragon_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/mimic_dragon_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/mimic_dragon_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/mimic_dragon_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/mimic_dragon_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/mimic_dragon_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/mimic_dragon_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/mimic_dragon_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/mimic_dragon_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/mimic_dragon_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/mimic_dragon_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/mimic_dragon_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/mimic_dragon_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/mimic_dragon_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/mimic_dragon_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/mimic_dragon_corpse_s.png",
+      "se": "blender/mimic_dragon_corpse_se.png",
+      "e": "blender/mimic_dragon_corpse_e.png",
+      "ne": "blender/mimic_dragon_corpse_ne.png",
+      "n": "blender/mimic_dragon_corpse_n.png",
+      "nw": "blender/mimic_dragon_corpse_nw.png",
+      "w": "blender/mimic_dragon_corpse_w.png",
+      "sw": "blender/mimic_dragon_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 176,
+      "anchor": [
+        88,
+        168
+      ],
+      "clips": {
+        "wake": {
+          "s": {
+            "file": "blender/mimic_dragon_s_wake.png",
+            "frames": 12
+          }
+        },
+        "tongue": {
+          "s": {
+            "file": "blender/mimic_dragon_s_tongue.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_tongue.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_tongue.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_tongue.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_tongue.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_tongue.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_tongue.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_tongue.png",
+            "frames": 6
+          }
+        },
+        "shut": {
+          "s": {
+            "file": "blender/mimic_dragon_s_shut.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_shut.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_shut.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_shut.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_shut.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_shut.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_shut.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_shut.png",
+            "frames": 6
+          }
+        },
+        "spit": {
+          "s": {
+            "file": "blender/mimic_dragon_s_spit.png",
+            "frames": 4
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_spit.png",
+            "frames": 4
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_spit.png",
+            "frames": 4
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_spit.png",
+            "frames": 4
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_spit.png",
+            "frames": 4
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_spit.png",
+            "frames": 4
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_spit.png",
+            "frames": 4
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_spit.png",
+            "frames": 4
+          }
+        },
+        "crawl": {
+          "s": {
+            "file": "blender/mimic_dragon_s_crawl.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_crawl.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_crawl.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_crawl.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_crawl.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_crawl.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_crawl.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_crawl.png",
+            "frames": 8
+          }
+        },
+        "pounce": {
+          "s": {
+            "file": "blender/mimic_dragon_s_pounce.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_pounce.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_pounce.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_pounce.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_pounce.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_pounce.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_pounce.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_pounce.png",
+            "frames": 5
+          }
+        },
+        "arms": {
+          "s": {
+            "file": "blender/mimic_dragon_s_arms.png",
+            "frames": 6
+          },
+          "se": {
+            "file": "blender/mimic_dragon_se_arms.png",
+            "frames": 6
+          },
+          "e": {
+            "file": "blender/mimic_dragon_e_arms.png",
+            "frames": 6
+          },
+          "ne": {
+            "file": "blender/mimic_dragon_ne_arms.png",
+            "frames": 6
+          },
+          "n": {
+            "file": "blender/mimic_dragon_n_arms.png",
+            "frames": 6
+          },
+          "nw": {
+            "file": "blender/mimic_dragon_nw_arms.png",
+            "frames": 6
+          },
+          "w": {
+            "file": "blender/mimic_dragon_w_arms.png",
+            "frames": 6
+          },
+          "sw": {
+            "file": "blender/mimic_dragon_sw_arms.png",
+            "frames": 6
+          }
+        }
+      }
+    }
   }
 }

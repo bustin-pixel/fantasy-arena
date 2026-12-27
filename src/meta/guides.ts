@@ -222,9 +222,10 @@ const seen = (s: GuideSaveSlice, id: string) => s.guides.seen.includes(id);
 const DUNGEON_BOOK =
   '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"])';
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
-/** Info on the bar under a selected pedestal unit (always its first button). */
-const INFO_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
-/** Info on the bar under a tapped grid card (always its first button). */
+/** Equip on the bar under a selected pedestal unit (always its first button). */
+const EQUIP_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
+/** Info on the bar under a tapped grid card (always its first button;
+ *  on a pedestal the same button is called Equip). */
 const CARD_INFO_BUTTON = ".armoury-card.big .armoury-bar-row > button:first-child";
 /** The first pedestal unit, only while none is selected (no bar is up). */
 const NO_SELECTION_STAND = ".armoury:not(:has(.armoury-bar-anchor)) .armoury-stand";
@@ -504,7 +505,7 @@ export const GUIDES: readonly GuideDef[] = [
     root: PLACES.collection,
     settle: 650,
     intro: "i-warband",
-    // Two taps and out: the Info tap opens the unit's panel, where "Unit
+    // Two taps and out: the Equip tap opens the unit's panel, where "Unit
     // details" takes over (its own place, so it may follow at once).
     steps: () => [
       {
@@ -513,8 +514,8 @@ export const GUIDES: readonly GuideDef[] = [
         tap: true,
       },
       {
-        text: "<b>Info</b> is all I know about it. Tap <b>Info</b>.",
-        anchor: INFO_BUTTON,
+        text: "<b>Equip</b> opens its page: its gear, and all I know about it. Tap <b>Equip</b>.",
+        anchor: EQUIP_BUTTON,
         tap: true,
         settle: 250,
       },
@@ -918,6 +919,7 @@ export const INTROS: readonly IntroDef[] = [
 // Down the dungeon (the between-floor cards)
 // ---------------------------------------------------------------------------
 
+/** (The goblin's map speaks for itself: whoever holds it has just been told.) */
 export type OmenSign = "safe" | "ominous" | "treasure";
 
 export const DELVE = {
@@ -925,6 +927,7 @@ export const DELVE = {
   chest: "delve-chest",
   paths: "delve-paths",
   lair: "delve-lair",
+  hoard: "delve-hoard",
   sign: (o: OmenSign) => `sign-${o}`,
 } as const;
 
@@ -953,7 +956,7 @@ const OMEN_ORDER: readonly OmenSign[] = ["safe", "ominous", "treasure"];
  *  sign shown; later, only a sign the player has not met. Null = no card. */
 export function pathsCard(
   seenIds: readonly string[],
-  onScreen: readonly OmenSign[]
+  onScreen: readonly string[]
 ): { head: string; signs: OmenSign[]; marks: string[] } | null {
   const fresh = OMEN_ORDER.filter(
     (o) => onScreen.includes(o) && !seenIds.includes(DELVE.sign(o))
@@ -973,6 +976,14 @@ export function pathsCard(
 export const firstPathsOwed = (s: GuideSaveSlice): boolean =>
   !seen(s, DELVE.paths);
 
+/** So many battles, and nobody is new to treasure rooms any more, whatever the save says
+ *  (it only began to say so with the mimic). */
+const HOARD_VETERAN = 10;
+/** The first treasure room anybody walks into is what its sign says it is: no mimic, no
+ *  goblin (data/roomSecrets). */
+export const firstHoardOwed = (s: GuideSaveSlice): boolean =>
+  !seen(s, DELVE.hoard) && s.guides.battles < HOARD_VETERAN;
+
 /** A new player's chests always hold a piece of gear until they own one, so
  *  the Bag guide has something to equip (rollChest's forceItem). Stops with
  *  the first piece, or once Gear has been seen (every veteran). */
@@ -984,6 +995,7 @@ const DELVE_IDS: readonly string[] = [
   DELVE.chest,
   DELVE.paths,
   DELVE.lair,
+  DELVE.hoard,
   ...OMEN_ORDER.map(DELVE.sign),
 ];
 

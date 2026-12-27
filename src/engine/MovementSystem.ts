@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { getUnitDef } from "@/data/units";
-import type { FloorMark, Team, Unit } from "@/types";
+import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -49,13 +49,16 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
 /** Resolve overlap between all living units by pushing them apart. A boss
  *  (`UnitDef.immovable`) stays put and the other one gives way all the way;
  *  two of them still split it, or they would stand inside each other. */
-function resolveCollisions(units: Unit[]): void {
+function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
   const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
-  // (Nor does whoever the Bandit King holds in front of him, or sits in the Slime's belly.)
+  // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
+  // hangs in one of the mimic's arms; nor the mimic itself while it sits on somebody.)
   const caged = new Set(
     units.flatMap((u) => {
       const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" || u.bossMove?.id === "swallow" ? u.bossMove.preyUid : undefined);
-      return held && u.state !== "dead" ? [held] : [];
+      if (u.state === "dead") return [];
+      if (u.bossMove?.id === "too_many_arms") return u.bossMove.ties ?? [];
+      return held ? [held] : u.bossMove?.id === "spider_crawl" ? [u.uid] : [];
     })
   );
   for (let i = 0; i < units.length; i++) {
@@ -87,6 +90,21 @@ function resolveCollisions(units: Unit[]): void {
         b.pos.x += nx * bShare;
         b.pos.y += ny * bShare;
       }
+    }
+  }
+  // Whatever stands in the room for good: one goes round it, by whichever side is nearer.
+  for (const p of posts) {
+    for (const u of units) {
+      if (apart(u, caged)) continue;
+      const [dx, dy] = [u.pos.x - p.x, u.pos.y - p.y];
+      const far = p.r + u.radius;
+      const d = Math.hypot(dx, dy);
+      if (d >= far) continue;
+      // (Dead ahead of it, one would only push: off to the side, then.)
+      const [nx, ny] = d < 0.01 ? [1, 0] : [dx / d, dy / d];
+      const side = Math.abs(nx) < 0.25 ? (nx < 0 ? -1.2 : 1.2) : 0;
+      u.pos.x = p.x + nx * far + side;
+      u.pos.y = p.y + ny * far;
     }
   }
   // Keep everyone inside the field.
@@ -142,8 +160,14 @@ export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reac
 const PLANT = 0.3;
 const EDGE = 5;
 
+/** Something nobody walks through: a treasure room's chests, while there is a fight. */
+export interface Post extends Vec2 {
+  r: number;
+}
+
 export interface MovementContext {
   units: Unit[];
+  posts?: readonly Post[];
   unitsByUid: Map<string, Unit>;
   /** Per-team move-speed mods (Endless boons). Identity/undefined = no change. */
   teamMods?: { player: TeamMods; enemy: TeamMods };
@@ -364,5 +388,5 @@ export function stepMovement(ctx: MovementContext): void {
   }
 
   units.forEach((u, i) => (u.stride = { x: u.pos.x - were[i].x, y: u.pos.y - were[i].y }));
-  resolveCollisions(units);
+  resolveCollisions(units, ctx.posts);
 }

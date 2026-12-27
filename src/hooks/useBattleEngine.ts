@@ -25,14 +25,20 @@ import type {
 } from "@/types";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
-import { dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
+import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
 import type { ChestTier } from "@/meta/economy";
-import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
+import { isHoard, type EncounterKind } from "@/data/encounters";
+import type { RoomSecret } from "@/data/roomSecrets";
+import { hoardTiers } from "@/meta/rewards";
+import type { GuestFate } from "@/engine/RoomGuests";
+import type { BossNear } from "@/engine/ClawMarks";
 import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
-import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
-import { bodiesOf, isVaultMage } from "@/assets/bodies";
+import { dungeonRoom, HIDEOUT, soloRoom, type GateDir } from "@/assets/arenaArt";
+import { bodiesOf, guestBodies, isVaultMage } from "@/assets/bodies";
+import { preloadMimic } from "@/engine/rareFx/mimic";
+import { POP_AT } from "@/engine/kits/rares/beats";
 import { fetchFirst } from "@/assets/imageSprites";
 import { allInSight, FirstSight } from "@/hooks/firstSight";
 import { ArenaStage } from "@/engine/ArenaStage";
@@ -43,7 +49,7 @@ import type { TierId } from "@/data/tiers";
 import { generateEnemyDeck } from "@/engine/AIDeck";
 import { getUnitDef, VAULT_MAGE_MOVES } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
-import { DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
+import { FIELD_WIDTH, DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
 import { generateSeed } from "@/utils/rng";
 import { getSettings, lowGraphics } from "@/state/settings";
 import type {
@@ -55,6 +61,11 @@ import { prefersReducedMotion } from "@/utils/motion";
 /** Low graphics: the least time between two paints of the battlefield. A
  *  little under 1000/30 so a 60Hz frame that lands a hair early still counts. */
 const LOW_PAINT_MS = 1000 / 30 - 4;
+
+/** A mimic goes all the way down and lies there, and so does a goblin with his sack
+ *  beside him; one who got away leaves a moment to be cross in. */
+const FALLEN_MS = 1700;
+const GONE_MS = 500;
 
 /** Battle mode. Solo allows client-side fast-forward; PVP is server-paced at 1×
  *  (a real-time match can't let one client run the sim faster than the other).
@@ -118,6 +129,8 @@ export interface BattleUiState {
   /** The commander's equipped battle spell + charge state (one per battle), or
    *  null when no spell is equipped (no HUD button). */
   commanderSpell: { spell: CommanderSpellId; ready: boolean } | null;
+  /** Who is about in this treasure room (data/roomSecrets), or null. */
+  guest: RoomSecret["kind"] | null;
 }
 
 /** Live snapshot of one combatant, for the in-battle stat tooltip. */
@@ -181,6 +194,9 @@ export interface UseBattleEngine {
    *  reveal beat (lid fully open). A treasure room's hoard is stood up by the
    *  init effect above, not from the screen — see the StrictMode note there. */
   openOutroChestAt: (index: number, onReveal: () => void) => void;
+  /** Open the chest that hides something: `onOut` when it comes out, `onOver` once it is
+   *  dealt with and the band is back at the chests. */
+  springOutroChest: (secret: RoomSecret, onOut: () => void, onOver: (fate: GuestFate, at: Vec2) => void) => void;
   /** Current chest world points + open state, for tap hit-testing. */
   outroChestPoints: () => {
     index: number;
@@ -196,7 +212,7 @@ export interface UseBattleEngine {
    *  them in. */
   signSpots: () => SignSpots | null;
   /** Post-victory: fetch the next floor's room so it is there at once. */
-  preloadNextRoom: (nextIsBoss: boolean) => void;
+  preloadNextRoom: (nextIsBoss: boolean, hideoutToo?: boolean) => void;
   /** Descent march-in: scrap the auto-line-up and drop back to manual placement
    *  (clears the fielded warband, returns the hand, re-arms the placement timer). */
   regroup: () => void;
@@ -256,7 +272,12 @@ export function useBattleEngine(
   commanderSpell?: CommanderSpellId | null,
   /** Which way round this descent goes through the dungeon's rooms (any whole
    *  number; presentation only). */
-  roomTurn = 0
+  roomTurn = 0,
+  /** What this treasure room is hiding (data/roomSecrets). Frozen at mount. */
+  secret: RoomSecret | null = null,
+  /** How near the run's boss is: 2 = two floors on, 1 = behind the next gate (the marks
+   *  it has left in the room; engine/ClawMarks). Presentation only. */
+  bossNear: BossNear = 0
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
@@ -278,6 +299,8 @@ export function useBattleEngine(
   // Post-victory walk cinematic. Steps in the rAF loop; the sim tick is a
   // no-op once the match resolves, so the two never fight.
   const outroRef = useRef<OutroCinematic | null>(null);
+  /** Whoever came out of a chest: how long it has been dealt with, and whom to tell. */
+  const guestRef = useRef<{ overFor: number; onOver: (fate: GuestFate, at: Vec2) => void } | null>(null);
   // Floor-ENTRY march-in cinematic (the descent auto-line-up). Kept separate
   // from outroRef so the victory outro and a next-floor walk-in never collide.
   const introRef = useRef<OutroCinematic | null>(null);
@@ -322,6 +345,7 @@ export function useBattleEngine(
       legendarySlotUsed: false,
       mythicSlotUsed: false,
       commanderSpell: null,
+      guest: null,
     };
   });
   const [speed, setSpeedState] = useState<number>(initialSpeed);
@@ -357,6 +381,7 @@ export function useBattleEngine(
         slayerBonuses,
         commanderMods,
         commanderSpell,
+        secret,
       });
     } else {
       const enemyDeck = generateEnemyDeck(seed);
@@ -381,10 +406,11 @@ export function useBattleEngine(
     // first one. Solo battles are fought in the same places without any.
     const theme = themeRef.current;
     const room =
-      mode === "depths" ? dungeonRoom(theme, floor, !!isBoss, roomTurn)
+      mode === "depths" ? (encounter === "hideout" ? HIDEOUT : dungeonRoom(theme, floor, !!isBoss, roomTurn))
       : mode === "endless" ? dungeonRoom(theme, 1, false, 0)
       : soloRoom(theme);
     stageRef.current = room ? new ArenaStage(room) : null;
+    if (stageRef.current && mode === "depths" && !isBoss && encounter !== "hideout") stageRef.current.boss = bossNear;
     entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
     if (mode === "depths" || mode === "endless") preloadEntrances();
     const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : controllerRef.current.enemyDeck;
@@ -393,12 +419,16 @@ export function useBattleEngine(
     // not before the room. (Anybody may turn into a sheep at any moment, and
     // nobody deploys it.)
     const bodies = mode === "depths" ? foes.flatMap((id) => bodiesOf(id, tier === "normal")) : [];
-    const moves = () => fetchFirst([...band, ...foes, ...bodies, "sheep"]);
+    // (And whoever might be sitting in one of the chests.)
+    const guests = secret ? guestBodies(hoardTiers(encounter, tier)) : [];
+    if (secret) preloadMimic();
+    const moves = () => fetchFirst([...band, ...guests, ...foes, ...bodies, "sheep"]);
     // A match against somebody else runs on the server's clock.
     if (mode === "pvp") moves();
     sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
     sfxRef.current = new SfxObserver();
     outroRef.current = null;
+    guestRef.current = null;
     introRef.current = null;
     braceRef.current = null;
     // Treasure room: no fight — stand the hoard up RIGHT HERE, in lockstep with
@@ -406,9 +436,9 @@ export function useBattleEngine(
     // init: StrictMode's double-mount re-ran this effect and nulled outroRef
     // AFTER the one-shot setup, orphaning the chests. Tiers are static, so the
     // reward roll (computeTreasureRewards) lines up chest-for-chest.
-    if (mode === "depths" && encounter === "treasure_room" && controllerRef.current) {
+    if (mode === "depths" && isHoard(encounter) && controllerRef.current) {
       const outro = new OutroCinematic(controllerRef.current.state);
-      outro.gatherAtChests([...TREASURE_ROOM_TIERS], () => {});
+      outro.gatherAtChests(hoardTiers(encounter, tier), () => {});
       outroRef.current = outro;
     }
     // Descent march-in: the controller fielded the warband on the previous
@@ -450,7 +480,9 @@ export function useBattleEngine(
       lastRef.current = now;
       // Nothing moves until there is something to see.
       const dt = sightRef.current?.holds(real) ? 0 : real;
-      accRef.current += dt * speedRef.current;
+      // (The goblin is chased in his own time: at three times the speed there would be
+      // nothing to see.)
+      accRef.current += dt * (c.guestNow()?.kind === "goblin" ? 1 : speedRef.current);
 
       // Fixed-timestep simulation.
       let steps = 0;
@@ -464,12 +496,34 @@ export function useBattleEngine(
       // victory outro, and the floor-entry march-in. At most one is ever active.
       const over = c.phase === "victory" || c.phase === "defeat" || c.phase === "draw";
       overFor = over ? overFor + dt : 0;
-      if (over && !outroRef.current) settleField(c.state, dt, overFor);
+      if (over && (!outroRef.current || outroRef.current.handedOver())) settleField(c.state, dt, overFor);
       // A room won in a dungeon: the summons go before the chest comes.
-      const fading =
+      let fading =
         mode === "depths" && c.phase === "victory" && !outroRef.current
           ? dismissSummons(c.state, overFor)
           : null;
+      // The goblin has seen to his way out beforehand: it opens as he sets off.
+      if (c.guestNow()?.kind === "goblin") {
+        if (!c.state.units.some((u) => u.bossMove?.id === "goblin_pops" && u.bossMove.t < POP_AT[5])) outroRef.current?.clearOut();
+        const goblin = c.state.units.find((u) => u.bossMove?.id === "goblin_runs");
+        if (goblin && goblin.state !== "dead") stageRef.current?.open(goblin.bossMove!.spots!.slice(-1)[0].x > FIELD_WIDTH / 2 ? "e" : "w", now / 1000);
+      }
+      // Whoever came out of a chest is dealt with: seen to its end, and then the band goes
+      // back to the others.
+      const guest = c.guestNow();
+      const waits = guestRef.current;
+      if (guest?.fate && waits && !over) {
+        waits.overFor += dt;
+        settleField(c.state, dt, waits.overFor);
+        fading = dismissSummons(c.state, waits.overFor);
+        if (waits.overFor > (guest.fate === "fled" ? GONE_MS : FALLEN_MS)) {
+          const at = c.state.units.find((u) => u.uid === guest.uid)?.pos ?? CHEST_POINT;
+          guestRef.current = null;
+          c.guestGone();
+          outroRef.current?.takeBack();
+          waits.onOver(guest.fate, { ...at });
+        }
+      }
       outroRef.current?.step(dt);
       introRef.current?.step(dt);
 
@@ -556,6 +610,7 @@ export function useBattleEngine(
           legendarySlotUsed: est?.legendarySlotUsed ?? false,
           mythicSlotUsed: est?.mythicSlotUsed ?? false,
           commanderSpell: c.commanderSpellStatus(),
+          guest: guest && !guest.fate ? guest.kind : null,
         });
       }
 
@@ -723,6 +778,23 @@ export function useBattleEngine(
     outroRef.current?.openChestAt(index, onReveal);
   }, []);
 
+  const springOutroChest = useCallback(
+    (hidden: RoomSecret, onOut: () => void, onOver: (fate: GuestFate, at: Vec2) => void) => {
+      const o = outroRef.current;
+      const c = controllerRef.current;
+      if (!o || !c) return;
+      const chests = o.chests() ?? [];
+      o.springChestAt(hidden.chest, hidden.kind, () => {
+        o.handOver();
+        accRef.current = 0;
+        guestRef.current = { overFor: 0, onOver };
+        c.letOutGuest(chests.map(({ x, y }) => ({ x, y })), chests[hidden.chest].tier);
+        onOut();
+      });
+    },
+    []
+  );
+
   const outroChestPoints = useCallback(() => {
     return outroRef.current?.chestPoints() ?? [];
   }, []);
@@ -761,10 +833,11 @@ export function useBattleEngine(
 
   /** Fetch the next floor's room while the band rests, so it is there at once. */
   const preloadNextRoom = useCallback(
-    (nextIsBoss: boolean) => {
+    (nextIsBoss: boolean, hideoutToo = false) => {
       const cv = canvasRef.current;
       const room = mode === "depths" ? dungeonRoom(themeRef.current, floor + 1, nextIsBoss, roomTurn) : null;
       if (cv && room) ArenaStage.preload(room, cv.width, cv.height);
+      if (cv && hideoutToo) ArenaStage.preload(HIDEOUT, cv.width, cv.height);
     },
     [mode, floor, roomTurn]
   );
@@ -825,6 +898,7 @@ export function useBattleEngine(
     wavesSurvived,
     startOutroChest,
     openOutroChestAt,
+    springOutroChest,
     outroChestPoints,
     startOutroCamp,
     outroWalkOff,

@@ -258,6 +258,17 @@ const blurb = (lineId: string, w: number) => ({
   stats: wrapText(describeItemKey(fresh(lineId)).join(" \u00b7 "), w),
 });
 
+/** How many of a pattern there are already: just as he forges them, and further up. */
+export function stock(items: Record<string, number>, lineId: string): { same: number; better: number } {
+  const same = items[fresh(lineId)] ?? 0;
+  const all = Object.entries(items).reduce((n, [key, k]) => n + (parseItemKey(key)?.lineId === lineId ? k : 0), 0);
+  return { same, better: all - same };
+}
+export const stockWords = ({ same, better }: { same: number; better: number }): string => {
+  if (!same) return better ? `Owned \u00d7${better} \u00b7 ${better > 1 ? "all " : ""}upgraded` : "Not owned yet";
+  return `Owned \u00d7${same}${better ? ` \u00b7 ${better} more upgraded` : ""}`;
+};
+
 /** Where everything in the book goes. The patterns stand under their kinds, or
  *  all together in a window too short for the headings. */
 export function commissionLayout(fit: Fit) {
@@ -268,7 +279,7 @@ export function commissionLayout(fit: Fit) {
   const pitch = Math.min(PATTERN.w + 4, (inner - PATTERN.w) / (per - 1));
   const intro = wrapText(`Any base pattern, forged fresh at ${RARITIES[COMMISSION_QUALITY].label}, one star. Never fails. Relics come only from bosses.`, inner);
   const all = PATTERNS.map((l) => blurb(l, inner - 8));
-  const wordsH = 14 + Math.max(...all.map((b) => b.desc.length + b.stats.length)) * LINE + 5;
+  const wordsH = 14 + LINE + Math.max(...all.map((b) => b.desc.length + b.stats.length)) * LINE + 5;
   const plan = (kinds: { name: string; lines: readonly string[] }[]) => {
     const head = kinds.length > 1 ? 10 : 0;
     let y = 24 + intro.length * LINE + 3;
@@ -277,15 +288,15 @@ export function commissionLayout(fit: Fit) {
       y = at.grid + at.h + 3;
       return at;
     });
-    const buyY = y + wordsH + 4;
+    const buyY = y + wordsH + (head ? 4 : 1);
     return { W, inner, per, pitch, intro, shelves, wordsY: y, wordsH, buyY, h: buyY + 22 + 26 + 8 };
   };
   const roomy = plan(SLOTS.map(([slot, name]) => ({ name, lines: BASE_LINES_BY_SLOT[slot] })));
   return roomy.h <= fit.rows - 4 ? roomy : plan([{ name: "Patterns", lines: PATTERNS }]);
 }
 
-export function CommissionPanel({ pick, qty, max, gold, art, fit, onClose, onPick, onQty, onCommit }: {
-  pick: string | null; qty: number; max: number; gold: number; art: ForgeArt | null; fit: Fit;
+export function CommissionPanel({ pick, qty, max, gold, items, art, fit, onClose, onPick, onQty, onCommit }: {
+  pick: string | null; qty: number; max: number; gold: number; items: Record<string, number>; art: ForgeArt | null; fit: Fit;
   onClose: () => void; onPick: (lineId: string) => void; onQty: (n: number) => void; onCommit: () => void;
 }) {
   const { W, inner, per, pitch, intro, shelves, wordsY, wordsH, buyY, h } = commissionLayout(fit);
@@ -305,8 +316,9 @@ export function CommissionPanel({ pick, qty, max, gold, art, fit, onClose, onPic
         rect(g, PAD, wordsY + 1, inner, wordsH - 2, "1");
         if (pick && words) {
           text(g, ITEM_LINES[pick].name, PAD + 4, wordsY + 4, "D", { face: "bold", shadow: "k" });
-          write(g, words.desc, PAD + 4, wordsY + 15, "B");
-          write(g, words.stats, PAD + 4, wordsY + 15 + words.desc.length * LINE, "l");
+          text(g, stockWords(stock(items, pick)), PAD + 4, wordsY + 15, "H", { shadow: "k" });
+          write(g, words.desc, PAD + 4, wordsY + 15 + LINE, "B");
+          write(g, words.stats, PAD + 4, wordsY + 15 + (1 + words.desc.length) * LINE, "l");
         } else write(g, wrapText("Pick a pattern to see what it does.", inner - 8), PAD + 4, wordsY + 4, "B");
       }}
     >
@@ -317,13 +329,15 @@ export function CommissionPanel({ pick, qty, max, gold, art, fit, onClose, onPic
           {s.lines.map((lineId, i) => (
             <Tap
               key={lineId} className="smith-com-pick" x={Math.floor((i % per) * pitch)} y={Math.floor(i / per) * SHELF} w={PATTERN.w} h={PATTERN.h}
-              label={ITEM_LINES[lineId].name} title={ITEM_LINES[lineId].name} pressed={pick === lineId} onTap={() => onPick(lineId)}
+              label={`${ITEM_LINES[lineId].name}. ${stockWords(stock(items, lineId))}`} title={ITEM_LINES[lineId].name} pressed={pick === lineId} onTap={() => onPick(lineId)}
             >
               <PixelCanvas
-                w={PATTERN.w} h={PATTERN.h} deps={[art, pick === lineId]}
+                w={PATTERN.w} h={PATTERN.h} deps={[art, pick === lineId, items]}
                 draw={(g) => {
                   rarityFrame(g, 0, 0, PATTERN.w, PATTERN.h, COMMISSION_QUALITY);
                   clipped(g, 2, 2, PATTERN.w - 4, PATTERN.h - 4, () => piece(g, art, lineId, PATTERN.w / 2, 29, "small"));
+                  const { same } = stock(items, lineId);
+                  if (same) text(g, `\u00d7${same}`, PATTERN.w - 3, 3, "D", { align: "right", outline: "k" });
                   if (pick !== lineId) return;
                   for (const d of [0, 1]) {
                     rect(g, d, d, PATTERN.w - 2 * d, 1, "F");
@@ -337,7 +351,7 @@ export function CommissionPanel({ pick, qty, max, gold, art, fit, onClose, onPic
           ))}
         </Box>
       ))}
-      {words && <p className="px-sr" role="status">{ITEM_LINES[pick!].name}. {words.desc.join(" ")} {words.stats.join(" ")}</p>}
+      {words && <p className="px-sr" role="status">{ITEM_LINES[pick!].name}. {stockWords(stock(items, pick!))}. {words.desc.join(" ")} {words.stats.join(" ")}</p>}
       <Small x={PAD - 1} y={buyY} w={52} label="CLOSE" say="Close" onTap={onClose} />
       <Box className="smith-com-qty" x={W - PAD + 1 - 106} y={buyY} w={106} h={19}>
         <Small x={0} y={0} w={20} label={"\u2212"} say="One fewer" disabled={qty <= 1} onTap={() => onQty(qty - 1)} />

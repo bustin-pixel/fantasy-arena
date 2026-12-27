@@ -10,17 +10,19 @@ import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { FIELD_WIDTH, PLAYER_ZONE, fieldTransform } from "@/utils/constants";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
-import { bigSpriteHeight, dir8Index, moveHeight } from "@/assets/imageSprites";
+import { bigSpriteHeight, dir8Index, moveHeight, roomOf } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
 import { armOver } from "@/engine/BanditFx";
+import { drawClawMarks } from "@/engine/ClawMarks";
 import { bossPose, drawBossGround, drawBossOver, heldFacing, holderOf, observeBossMoves, onItsWay } from "@/engine/BossFx";
 import { outOfSight } from "@/engine/DireAlphaFx";
 import { PIECE_DOWN } from "@/engine/kits/runeGolemBeats";
 import { drawPiece, drawWard, PIECE_TOP } from "@/engine/RuneFx";
 import { drawSinger, flightLooks, SINGER_TOP } from "@/engine/SeraphFx";
-import { drawSoulJar, prayedFor, rareHides, rareMoveClip, rareStanding, rareTint } from "@/engine/RareFx";
+import { drawSoulJar, prayedFor, rareFaces, rareHides, rareMoveClip, rareStanding, rareTint } from "@/engine/RareFx";
+import { slips } from "@/engine/rareFx/goblin";
 import { JAR_DOWN, JAR_TOP } from "@/engine/rareFx/lich";
 import { drawGrowth, growthTop } from "@/engine/TreantFx";
 import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
@@ -202,6 +204,8 @@ function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   if (kept !== undefined) return kept;
   // A boss looks where its big move goes, and whoever runs from one, where it runs.
   const mv = u.bossMove;
+  const own = rareFaces(u);
+  if (own !== null) return own;
   if (mv?.id === "last_flight") return dir8Index(flightLooks(mv).x, flightLooks(mv).y);
   if (mv) return mv.untouchable ? looking.get(u.uid) ?? DIR_S : dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y);
   if (u.thrown) return dir8Index(u.thrown.from.x - u.thrown.to.x, u.thrown.from.y - u.thrown.to.y);
@@ -788,6 +792,25 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     ctx.rect(side < 0 ? u.pos.x - 300 : u.pos.x - past, feet - 400, 300 + past, 500);
     ctx.clip();
   }
+  // Head first in the mimic's mouth.
+  if (pose?.under !== undefined) {
+    ctx.beginPath();
+    ctx.rect(u.pos.x - 120, pose.under, 240, 400);
+    ctx.clip();
+  }
+  // Down in the gold of the chest it is climbing out of.
+  if (pose?.rim) {
+    const { rim } = pose;
+    const x = (i: number) => u.pos.x + (i - rim.length / 2) / pixelRatio;
+    ctx.beginPath();
+    ctx.moveTo(x(0), feet - 400);
+    rim.forEach((high, i) => {
+      ctx.lineTo(x(i), feet - high / pixelRatio);
+      ctx.lineTo(x(i + 1), feet - high / pixelRatio);
+    });
+    ctx.lineTo(x(rim.length), feet - 400);
+    ctx.clip();
+  }
   // Entrance and spell tints first, the white hit flash on top (it must
   // always read).
   const tints: SummonTint[] = [...sf.tints, ...sp.tints];
@@ -795,8 +818,13 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   if (mo.white > 0) tints.push({ color: "#ffffff", a: mo.white });
   if (pass && pass.dark > 0) tints.push({ color: "#0b090d", a: pass.dark });
   const body = (sprite: (c: Ctx) => void) => {
-    if (tints.length > 0 && !stealthed) drawTinted(ctx, u.pos.x, u.pos.y, 52 * wide, 72 * wide + lift, 38 * wide, tints, sprite);
-    else sprite(ctx);
+    if (tints.length === 0 || stealthed) return sprite(ctx);
+    // All of the picture has to fit, or the top of it is missing for as long as it is washed.
+    const own = roomOf(artOf(u));
+    const side = Math.max(52 * wide, own ? own.side / pixelRatio : 0);
+    const up = Math.max(72 * wide, own ? own.up / pixelRatio - SPRITE_FEET : 0);
+    const down = Math.max(38 * wide, own ? own.down / pixelRatio + SPRITE_FEET : 0);
+    drawTinted(ctx, u.pos.x, u.pos.y, side, up + lift, down, tints, sprite);
   };
   body((c) => drawUnitSprite(c, u, u.pos.x, u.pos.y, opts));
   // With somebody in his arm: the arm and the blade once more, over them.
@@ -866,12 +894,14 @@ export interface FloorChest {
    *  has been tapped (see drawChest's `ambientMs`). Only the legendary tier
    *  reads it; the outro advances it every frame. */
   clock: number;
+  /** Open, and there is nothing left in it. */
+  empty?: boolean;
 }
 
 /** The chest, its foot on the world anchor (c.x, c.y). It carries its own light
  *  and shadow. */
 function drawFloorChest(ctx: Ctx, c: FloorChest): void {
-  const pic = chestPicture(`${c.x}:${c.y}`, c.tier, c.opening ? c.t : 0, c.clock);
+  const pic = chestPicture(`${c.x}:${c.y}`, c.tier, c.opening ? c.t : 0, c.clock, c.empty);
   // Null while its strip is still on its way.
   if (pic) inSpritePixels(ctx, inPixels, c.x, c.y, (g) => g.drawImage(pic, -CHEST_X, -CHEST_FOOT, CHEST_CELL, CHEST_CELL));
 }
@@ -1101,6 +1131,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   ctx.translate(offsetX, offsetY);
   ctx.scale(scale, scale);
 
+  // What the boss has done to it, on its way past.
+  if (arena) drawClawMarks(ctx, inPixels, arena);
+
   // The holes, puddles and rubble the monsters' entrances leave on the floor.
   if (coming) for (const draw of coming.ground) draw(ctx);
 
@@ -1155,9 +1188,11 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   const apart = (way: GateDir) => way === "n" || !!arena?.grown(way);
   const leaving = extras?.leaving ?? null;
   for (const it of snap.units) {
-    const u = onItsWay(it, tickFrac);
+    // The treasure goblin gets away through a side way, too.
+    const out = arena ? slips(it, arena, tickFrac) : null;
+    const u = out ? { ...it, pos: out.pos } : onItsWay(it, tickFrac);
     const going = arena && leaving && u.team === "player" && u.state !== "dead";
-    const pass = going ? arena.passing(leaving, u.pos) : null;
+    const pass = going ? arena.passing(leaving, u.pos) : out ? arena!.passing(out.dir, u.pos) : null;
     // No health bars from the moment they set off, nor on whoever fades away.
     const fade = extras?.fading?.get(u.uid);
     const how = pass ?? (going || fade !== undefined ? { dir: leaving ?? "n", dark: 0, alpha: fade ?? 1 } : null);

@@ -6,23 +6,25 @@
 // row.
 // ============================================================================
 
-import { useEffect, useMemo, useRef, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { ITEM_SLOTS, parseItemKey } from "@/data/items";
 import { RARITIES, RARITY_ORDER } from "@/data/rarities";
 import { MAX_DECK } from "@/utils/constants";
 import { fetchFirst } from "@/assets/imageSprites";
+import { playSfx } from "@/audio/sfx";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { usePedestalDrag } from "@/components/armoury/usePedestalDrag";
+import { onlyTarget } from "@/meta/armoury";
+import { useCarry, type Carry } from "@/components/armoury/useCarry";
 import { button, clipped, ellipse, icon, ICONS, plate, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePanelsAhead, useRoom } from "./art";
 import { useClock, useMotion } from "./clock";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, sidestep, STAGE, type PageFit } from "./fit";
-import { Lane, Purses, usePage, useReveal } from "./parts";
-import { drawUnit, reachOf } from "./sprites";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, sidestep, STAGE, type PageFit } from "./fit";
+import { KeepScale, Lane, Purses, usePage, useReveal } from "./parts";
+import { drawHeld, drawUnit, GRIP, heightOf, reachOf, SWING } from "./sprites";
 import { ART, chip, chipWidth, fitted, gearMarks, glow, goldPrice, knob, stud, studWidth, pedestalName } from "./ui";
 
 export interface BarButton {
@@ -73,7 +75,11 @@ interface Props {
   dragEnabled: boolean;
   onTapUnit: (id: string) => void;
   onTapEmpty: () => void;
+  /** Carried from one pedestal to another, and from the cards to a pedestal. */
   onSwap: (from: number, to: number) => void;
+  onDropCard: (id: string, on: number) => void;
+  /** Carried off the pedestals and let go. */
+  onTakeOut: (id: string) => void;
   onOpenBag: () => void;
   scope: "owned" | "all";
   rarity: Rarity | null;
@@ -86,11 +92,31 @@ interface Props {
   onBackground: (e: MouseEvent) => void;
 }
 
-/** Middle of the i-th pedestal's top, in the middle 195; the row they stand on. */
-const PED = (i: number) => 26 + i * 48;
+/** The row they stand on. */
 const FEET = 94;
-/** The plate under them: warbands and the bag, then the filters. */
-const PLATE = 141;
+/** The part of a pedestal and whoever stands there that can be pressed. */
+const STAND = { y: 34, w: 46, h: 80 };
+
+/** A unit in the hand: off its pedestal `from`, or (-1) out of its card. */
+interface Lifted {
+  id: string;
+  from: number;
+}
+type Grab = Carry<Lifted>["grab"];
+/** Who has just been let go, when (seconds, the menus' clock), and from how many rows up. */
+interface Landed {
+  id: string;
+  at: number;
+  high: number;
+}
+const LANDING = 0.34;
+/** Rows it is above its pedestal, or its box, at the time `t`: down, and one small hop. */
+function fall(landed: Landed, t: number): number {
+  const a = t - landed.at;
+  if (a >= LANDING) return 0;
+  if (a < 0.14) return Math.round(landed.high * (1 - (Math.max(0, a) / 0.14) ** 2));
+  return a < 0.2 ? 0 : Math.round(3 * Math.sin(((a - 0.2) / 0.14) * Math.PI));
+}
 
 export function KeepArmoury(p: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -100,21 +126,52 @@ export function KeepArmoury(p: Props) {
   const at = armouryLayout(page, p.cards.length);
   const onPedestal = p.selected && p.deck.includes(p.selected) ? p.selected : null;
 
+  const stageRef = useRef<HTMLElement>(null);
+  const carry = useCarry<Lifted>({
+    enabled: p.dragEnabled,
+    over: (x, y, { from }) => {
+      const r = stageRef.current?.getBoundingClientRect();
+      if (!r) return null;
+      const q = STAGE / r.height;
+      const place = placeUnder((x - r.left) * q - mid, (y - r.top) * q, from, p.deck.length);
+      return place === null ? null : String(place);
+    },
+    onPick: () => playSfx("uiSelect"),
+    onDrop: ({ id, from }, to) => {
+      if (to === OFF) p.onTakeOut(id);
+      else if (to === null) playSfx("uiClose"); // back to where it was
+      else if (from < 0) p.onDropCard(id, Number(to));
+      else p.onSwap(from, Number(to));
+      setLanded({ id, at: performance.now() / 1000, high: to === OFF || (to === null && from < 0) ? 8 : from < 0 ? 11 : 5 });
+    },
+  });
+  // Let go, it drops the last bit onto its pedestal, or into its box.
+  const [landed, setLanded] = useState<Landed | null>(null);
+  useEffect(() => {
+    if (!landed) return;
+    const t = window.setTimeout(() => setLanded(null), LANDING * 1000 + 100);
+    return () => clearTimeout(t);
+  }, [landed]);
+  const { held } = carry;
+  const off = carry.to === OFF;
+  const to = carry.to === null || off ? -1 : Number(carry.to);
+
   // The chosen card's bar may open under the tab bar: bring it into view.
-  const chosen = p.cards.findIndex((c) => c.id === p.selected);
+  const chosen = held ? -1 : p.cards.findIndex((c) => c.id === p.selected);
   const spot = chosen < 0 ? null : at.at(chosen).y;
-  useReveal(rootRef, spot !== null ? [STAGE + spot - 12, STAGE + spot + CARD.h + 47] : p.placing && !at.pinned ? [0, STAGE] : null, at.pinned ? STAGE : 0);
+  useReveal(rootRef, spot !== null ? [STAGE + spot - 12, STAGE + spot + CARD.h + 47] : (p.placing || held) && !at.pinned ? [0, STAGE] : null, at.pinned ? STAGE : 0);
 
   return (
     <div className="screen px-screen keep-page armoury" ref={rootRef} onClick={p.onBackground}>
       <h1 className="px-sr">Collection</h1>
       <LowerWall page={page} from={at.pinned ? STAGE : 0} />
-      <Stage {...p} page={page} pinned={at.pinned} selected={onPedestal} />
-      <div className="keep-under" style={{ height: `calc(${at.under} * var(--u))` }}>
+      <Stage {...p} page={page} pinned={at.pinned} selected={onPedestal} stageRef={stageRef} grab={carry.grab} held={held} to={to} landed={landed} />
+      <div className="keep-under" ref={carry.list} style={{ height: `calc(${at.under} * var(--u))` }}>
         {p.cards.map((c, i) => (
           <Card
             key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} onTap={p.onTapCard}
-            bar={p.selected === c.id && p.bar ? <Bar {...p.bar} cx={CARD.w >> 1} y={CARD.h + 9} lo={2 - at.at(i).x} hi={view - 2 - at.at(i).x} /> : undefined}
+            grab={c.owned ? carry.grab : undefined} away={held?.id === c.id} landed={landed?.id === c.id ? landed : null}
+            bar={p.selected === c.id && p.bar && !held ? <Bar {...p.bar} cx={CARD.w >> 1} y={CARD.h + 9} lo={2 - at.at(i).x} hi={view - 2 - at.at(i).x} /> : undefined}
           />
         ))}
         {p.cards.length === 0 && (
@@ -128,6 +185,7 @@ export function KeepArmoury(p: Props) {
         )}
       </div>
       <Lane cols={cols} view={view} warn={p.notice?.warn}>{p.notice?.text ?? p.tip}</Lane>
+      {held && <Ghost key={held.id} lifted={held} carry={carry} off={off} />}
     </div>
   );
 }
@@ -154,39 +212,24 @@ function LowerWall({ page: { cols, tall, mid }, from }: { page: PageFit; from: n
 
 // --- the pedestals ----------------------------------------------------------
 
-function Stage(p: Props & { page: PageFit; pinned: boolean }) {
-  const { deck, placing, selected, page: { cols, view, mid } } = p;
-  const stageRef = useRef<HTMLElement>(null);
-  const ghostRef = useRef<HTMLDivElement>(null);
-  const unitsPerPx = () => STAGE / (stageRef.current?.getBoundingClientRect().height || STAGE);
-
-  const { dragFrom, over, handlers, justDropped } = usePedestalDrag({
-    enabled: p.dragEnabled,
-    placeGhost: (x, y) => {
-      if (ghostRef.current) ghostRef.current.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-    },
-    targetAt: (x, y, from) => {
-      const r = stageRef.current?.getBoundingClientRect();
-      if (!r) return -1;
-      const q = unitsPerPx();
-      const [sx, sy] = [(x - r.left) * q - mid, (y - r.top) * q];
-      if (sy < 25 || sy > 138) return -1;
-      const near = deck.findIndex((_, i) => i !== from && Math.abs(sx - PED(i)) < 24);
-      return near;
-    },
-    onSwap: p.onSwap,
-  });
-  const dragging = dragFrom !== null;
-  const legal = (id: string) => !!placing && (!p.onlyTarget || p.onlyTarget === id);
+function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<HTMLElement>; grab: Grab; held: Lifted | null; to: number; landed: Landed | null }) {
+  const { deck, stageRef, held, to, landed, selected, page: { cols, view, mid } } = p;
+  const dragging = !!held;
+  // A card in the hand is one waiting for a pedestal, too.
+  const placing = held ? (held.from < 0 ? held.id : null) : p.placing;
+  const only = held && placing ? onlyTarget(deck, placing) : p.onlyTarget;
+  const legal = (id: string) => !!placing && (!only || only === id);
 
   return (
     <section ref={stageRef} style={{ height: `calc(${STAGE} * var(--u))` }} className={`keep-stage${p.pinned ? " pinned" : ""}${dragging ? " dragging" : ""}`} aria-label="Warband">
       <Hall
         cols={cols} mid={mid} deck={deck}
-        lit={deck.map((id, i) => id === selected || legal(id) || over === i || p.flash === id)}
+        lit={deck.map((id, i) => (held ? to === i && (!placing || legal(id)) : id === selected || legal(id) || p.flash === id))}
         grey={deck.map((id) => !!placing && !legal(id))}
-        lifted={selected ? deck.indexOf(selected) : -1}
-        away={dragFrom ?? -1}
+        lifted={held ? (placing && !legal(deck[to]) ? -1 : to) : selected ? deck.indexOf(selected) : -1}
+        away={held ? held.from : -1}
+        calls={held && placing && !only ? deck.length : -1} here={!!held && to === deck.length}
+        landed={landed}
       />
       <Purses left={0} right={view - 4} gold={p.gold} shards={p.shards} />
       <Names cols={cols} mid={mid} deck={deck} loadouts={p.loadouts} />
@@ -197,12 +240,10 @@ function Stage(p: Props & { page: PageFit; pinned: boolean }) {
         return (
           <div key={i} className="keep-slot">
             <button
-              type="button" className="px-tap armoury-stand" style={boxStyle({ x: x - 23, y: 34, w: 46, h: 80 })} aria-pressed={selected === id}
+              type="button" className="px-tap armoury-stand" style={boxStyle({ x: x - (STAND.w >> 1), ...STAND })} aria-pressed={selected === id}
               aria-label={placing ? `Put ${getUnitDef(placing).name} in place of ${getUnitDef(id).name}` : `Select ${getUnitDef(id).name}`}
-              {...handlers(i)}
-              onClick={() => {
-                if (!justDropped()) p.onTapUnit(id);
-              }}
+              {...p.grab({ id, from: i })}
+              onClick={() => p.onTapUnit(id)}
             />
             <Box className="armoury-plaque" x={x - 23} y={113} w={46} h={28}>
               {ITEM_SLOTS.map((slot, n) => {
@@ -218,14 +259,18 @@ function Stage(p: Props & { page: PageFit; pinned: boolean }) {
         );
       })}
       <Plate {...p} />
-      {dragging && deck[dragFrom] && <Ghost id={deck[dragFrom]} refTo={ghostRef} />}
-      {dragging && <span className="px-sr" role="status">Drop on another pedestal to swap</span>}
+      {dragging && <span className="px-sr" role="status">Drop on a pedestal</span>}
     </section>
   );
 }
 
 /** The hall and the four who stand in it, breathing. */
-function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number; away: number }) {
+function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }: {
+  cols: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number;
+  /** Whose unit is in the hand; the free place that waits for the one that is, and it is over it. */
+  away: number; calls: number; here: boolean;
+  landed: Landed | null;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("hall", cols);
   const epoch = useSpriteEpoch();
@@ -233,7 +278,7 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid:
   const who = deck.join();
   useEffect(() => fetchFirst(who ? who.split(",") : []), [who]);
   useClock(
-    ref, life ? FPS : 0,
+    ref, life ? (landed ? FPS * 3 : FPS) : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
@@ -242,6 +287,10 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid:
         const x = mid + PED(i);
         const id = deck[i];
         if (!id) {
+          if (i === calls) {
+            if (here) ellipse(g, x, FEET - 1, 15, 4, "E", 2);
+            ring(g, x, FEET - 1, 17, 5, here ? "F" : "E", !here);
+          }
           rect(g, x - 5, FEET - 9, 11, 5, "k");
           rect(g, x - 2, FEET - 12, 5, 11, "k");
           rect(g, x - 4, FEET - 8, 9, 3, "x");
@@ -251,12 +300,24 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away }: { cols: number; mid:
           continue;
         }
         ellipse(g, x, FEET - 1, 12, 3, "K", 2);
-        if (i !== away) drawUnit(g, id, x, FEET - (i === lifted ? 3 : 0), t, { lag: i * 3, lit: lit[i], grey: grey[i] });
+        const up = i === lifted ? 3 : life && landed && id === landed.id ? fall(landed, t) : 0;
+        if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i], grey: grey[i] });
       }
     },
-    [art, cols, mid, who, lit.join(), grey.join(), lifted, away, epoch, weather]
+    [art, cols, mid, who, lit.join(), grey.join(), lifted, away, calls, here, landed, life, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
+}
+
+/** The edge of a pedestal's top, lit: here is room. */
+function ring(g: Ctx, cx: number, cy: number, rx: number, ry: number, c: Ink, dashed: boolean): void {
+  const inside = (i: number, j: number) => (i * i) / (rx * rx) + (j * j) / (ry * ry) <= 1.02;
+  for (let j = -ry; j <= ry; j++) {
+    for (let i = -rx; i <= rx; i++) {
+      if (!inside(i, j) || (inside(i - 1, j) && inside(i + 1, j) && inside(i, j - 1) && inside(i, j + 1))) continue;
+      if (!dashed || ((i + rx) >> 1) % 2 === 0) rect(g, cx + i, cy + j, 1, 1, c);
+    }
+  }
 }
 
 /** Who stands there, on one line or two, and what each of them wears. */
@@ -282,19 +343,71 @@ function Names({ cols, mid, deck, loadouts }: { cols: number; mid: number; deck:
   );
 }
 
-/** The one being carried, under the pointer. */
-function Ghost({ id, refTo }: { id: string; refTo: React.RefObject<HTMLDivElement> }) {
+/** Rows of its picture over its head, for what it waves about, and under its feet. */
+const OVER = 25;
+const UNDER = 14;
+/** The one in the hand: pulled up out of its box, a size bigger, it kicks and squirms,
+ *  and swings behind as it is carried about. Off a pedestal it stays in the hand just the
+ *  way it was taken: hung up by the collar like the others, it dropped half its height
+ *  first, which felt wrong for a swap with its neighbour (the user, 2026-12-27). */
+function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Carry<Lifted>; off: boolean }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const k = useContext(KeepScale);
+  const epoch = useSpriteEpoch();
+  const { life } = useMotion();
+  // Bigger by whole screen pixels, so its own stay square.
+  const dpr = window.devicePixelRatio || 1;
+  const u = Math.max(k, Math.round(k * dpr * 1.25) / dpr);
+  const up = heightOf(id) || 50;
+  const half = Math.max(...(reachOf(id) ?? [24, 24])) + SWING + 6;
+  const [w, h] = [half * 2, OVER + up + UNDER];
+  // Its middle and its feet from the hand, in its own rows, and how far under the top of
+  // its head the hand is. Taken once, when it is picked up.
+  const [hold] = useState(() => {
+    const { grip, touch } = carry;
+    const at = carry.at.current ?? { x: 0, y: 0 };
+    const box = grip?.box ?? new DOMRect(at.x, at.y);
+    const [mx, my] = [box.left + box.width / 2, box.bottom - (from < 0 ? CARD_FOOT : STAND.y + STAND.h - FEET) * k];
+    let x = 0;
+    let y = touch ? -5 : up - GRIP; // over a finger, which would hide it; by the collar with a mouse
+    let by = GRIP;
+    if (from >= 0 && grip) {
+      x = Math.round((mx - grip.x) / u);
+      y = Math.round((my - grip.y - (touch ? 8 : 4) * k) / u);
+      by = Math.max(GRIP, Math.min(Math.round(up * 0.6), up - y));
+    }
+    // It starts just where it stood.
+    const s = k / u;
+    return { x, y, by, start: { "--fx": `${mx - at.x - x * u * s}px`, "--fy": `${my - at.y - y * u * s}px`, "--fs": s } };
+  });
+  const tag = textWidth("REMOVE", "bold") + 10;
+  const swing = useRef({ x: NaN, lean: 0 });
+  useClock(
+    ref, life ? 24 : 0,
+    (t) => {
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      const s = swing.current;
+      const x = carry.at.current?.x ?? 0;
+      const went = Number.isNaN(s.x) ? 0 : (x - s.x) / u;
+      s.x = x;
+      s.lean += (Math.max(-15, Math.min(15, went * 2)) - s.lean) * 0.3;
+      g.clearRect(0, 0, w, h);
+      ellipse(g, half - Math.round(s.lean * 0.6), h - 5, 11, 3, "K", 2);
+      drawHeld(g, id, half, OVER + hold.by, t, life ? s.lean : 0, !life, hold.by);
+    },
+    [id, w, h, life, epoch]
+  );
   return (
-    <div className="keep-ghost" ref={refTo} aria-hidden>
-      <Box x={-40} y={-58} w={80} h={82}>
-        <PixelCanvas
-          w={80} h={82} deps={[id]}
-          draw={(g) => {
-            ellipse(g, 40, 76, 11, 3, "K", 2);
-            drawUnit(g, id, 40, 74, 0, { lit: true });
-          }}
-        />
-      </Box>
+    <div className="keep-ghost" ref={carry.ghost} aria-hidden>
+      <div className={`keep-held${from < 0 ? "" : " stood"}`} style={{ ...hold.start, "--u": `${u}px` } as CSSProperties}>
+        <Box x={hold.x - half} y={hold.y - OVER - up} w={w} h={h}><canvas ref={ref} width={w} height={h} className="px-canvas" /></Box>
+        {off && (
+          <Box className="keep-pop" x={hold.x - (tag >> 1)} y={hold.y + 3} w={tag} h={13}>
+            <PixelCanvas w={tag} h={13} deps={[tag]} draw={(g) => button(g, 0, 0, tag, 12, "REMOVE", "iron")} />
+          </Box>
+        )}
+      </div>
     </div>
   );
 }
@@ -365,7 +478,7 @@ function Plate(p: Props & { page: PageFit }) {
 }
 const QUALITY: Record<Rarity, Ink> = { rare: "u", epic: "v", legendary: "H" };
 
-// --- Info / Use / Remove ----------------------------------------------------
+// --- Info / Use, Equip / Remove ---------------------------------------------
 
 const KIND = { plain: "iron", gold: "gold", off: "off" } as const;
 /** The bar under a chosen unit, the same on a pedestal and under a card. */
@@ -421,9 +534,14 @@ interface CardProps extends CardView {
   placing: boolean;
   flash: boolean;
   onTap: (id: string) => void;
+  /** One you own can be picked up; `away`: it is in the hand, and its box is empty. */
+  grab?: Grab;
+  away: boolean;
+  /** Just let go: it drops back in. */
+  landed: Landed | null;
   bar?: ReactNode;
 }
-function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, onTap, bar }: CardProps) {
+function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, onTap, grab, away, landed, bar }: CardProps) {
   const def = getUnitDef(id);
   const ref = useRef<HTMLCanvasElement>(null);
   const epoch = useSpriteEpoch();
@@ -470,34 +588,55 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, owned, level, worn, price, affordable, selected, placing]);
 
-  // Painted once: only the warband on its pedestals breathes.
+  // Painted once: only the warband on its pedestals breathes. (Except while somebody
+  // is pulled out of it, or drops back in.)
+  const left = useRef(0);
+  const { life } = useMotion();
+  const drops = life ? landed : null;
   useClock(
-    ref, 0,
+    ref, away ? 20 : drops ? 30 : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
       g.clearRect(0, 0, cw, ch);
       g.drawImage(under, 0, 0);
+      if (away) {
+        left.current ||= t;
+        g.drawImage(above, 0, 0);
+        burst(g, cx, foot - 26, t - left.current);
+        return;
+      }
+      left.current = 0;
       const x = cx + sidestep(box.w, reachOf(id) ?? [0, 0]);
-      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot, t, { grey: !owned }));
+      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (drops ? fall(drops, t) : 0), drops ? 0 : t, { grey: !owned }));
       g.drawImage(above, 0, 0);
     },
-    [under, above, epoch]
+    [under, above, epoch, away, drops]
   );
 
   return (
     <div
-      className={`px-box armoury-card${owned ? "" : " locked"}${selected ? " big" : ""}${placing ? " placing" : ""}${flash ? " just" : ""}`}
+      className={`px-box armoury-card${owned ? "" : " locked"}${selected ? " big" : ""}${placing ? " placing" : ""}${flash ? " just" : ""}${away ? " away" : ""}`}
       // For the Legendaries guide, which starts when one of these is tapped.
       data-rarity={def.rarity} style={boxStyle({ x, y, ...CARD })}
     >
-      <button type="button" className="px-tap" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} onClick={() => onTap(id)}>
+      <button type="button" className="px-tap" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} {...grab?.({ id, from: -1 }, true)} onClick={() => onTap(id)}>
         <Box className="px-label" x={-PAD.x} y={-PAD.top} w={cw} h={ch}><canvas ref={ref} width={cw} height={ch} className="px-canvas" aria-hidden /></Box>
       </button>
       {!owned && price === null && <span className="lock-only" hidden />}
       {bar}
     </div>
   );
+}
+/** Out of its box with a jerk: strokes fly from where it stood, `a` seconds ago. */
+function burst(g: Ctx, x: number, y: number, a: number): void {
+  if (a > 0.3) return;
+  const far = 13 + a * 62;
+  const long = Math.max(1, Math.round(7 - a * 22));
+  for (let i = 0; i < 12; i++) {
+    const [c, s] = [Math.cos((i / 12) * Math.PI * 2 + 0.26), Math.sin((i / 12) * Math.PI * 2 + 0.26)];
+    for (let r = 0; r < long; r++) rect(g, Math.round(x + c * (far + r)), Math.round(y + s * (far + r) * 1.15), 1, 1, r < 2 ? "F" : "H");
+  }
 }
 const cardLabel = (name: string, owned: boolean, level: number, price: number | null): string =>
   owned ? `${name}, level ${level}` : `${name}, locked${price === null ? "" : `, ${price.toLocaleString("en-US")} gold`}`;

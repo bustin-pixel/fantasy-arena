@@ -35,6 +35,7 @@ import { RNG } from "@/utils/rng";
 import {
   BOSS_REPLAY_CHEST_CHANCE,
   bumpChestTier,
+  CHEST_TIER_ORDER,
   CHEST_GOLD_RANGE,
   CHEST_UNIT_CHANCE,
   DUPLICATE_GOLD,
@@ -236,6 +237,32 @@ const STARMETAL_SALT = 0x57a2;
  *  one drop-time seed (distinct from 0x5eed / 0xb055 and each other). */
 const TREASURE_SALT_A = 0x77a1;
 const TREASURE_SALT_B = 0x77b2;
+/** The treasure goblin's sack. */
+const SACK_SALT = 0x77c3;
+/** So much better than the best chest of the room he sat in. */
+const SACK_BUMP = 2;
+
+/** The three chests that stand in a room of them: a treasure room's, or the goblin's own
+ *  a step better each; and better again on Hard and Elite. What is drawn and what is
+ *  paid both come from here. */
+export function hoardTiers(kind: EncounterKind, tier: TierId = "normal"): ChestTier[] {
+  const more = TIER_REWARDS[tier].chestBump + (kind === "hideout" ? 1 : 0);
+  return TREASURE_ROOM_TIERS.map((t) => bumpChestTier(t, more));
+}
+
+/** What the goblin was carrying. */
+export function sackChest(
+  chestSeed: number,
+  tier: TierId,
+  unlockedUnits: readonly string[]
+): ChestResult {
+  const best = hoardTiers("treasure_room", tier).reduce((a, b) =>
+    CHEST_TIER_ORDER.indexOf(b) > CHEST_TIER_ORDER.indexOf(a) ? b : a
+  );
+  const seed = (chestSeed ^ SACK_SALT) >>> 0;
+  const t = bumpChestTier(best, SACK_BUMP);
+  return { tier: t, seed, contents: rollChest(seed, t, unlockedUnits, {}) };
+}
 
 /** The boss chest tier a dungeon pays at a difficulty tier: the chain grade
  *  (bossChestTierFor) bumped up the ladder by the tier's chestBump, clamped at
@@ -549,8 +576,13 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
 
 /** A no-combat treasure room's payout: three INDEPENDENT chests (a hoard) plus a
  *  reduced XP token — combat stays the real XP path. Pure + seeded like
- *  computeBattleRewards; the caller folds the contents + records the clear. */
+ *  computeBattleRewards; the caller records the clear, and folds each chest as it is
+ *  opened (battleGrant.applyChestGrant). */
 export function computeTreasureRewards(input: {
+  /** A treasure room, or the goblin's hideout. */
+  kind?: EncounterKind;
+  /** The chest that is none: the one the mimic is. */
+  mimic?: number;
   floor: number;
   highestClearedFloor: number;
   chestSeed: number;
@@ -567,19 +599,24 @@ export function computeTreasureRewards(input: {
     unlockedUnits,
     itemPity = 0,
     tier = "normal",
+    kind = "treasure_room",
+    mimic,
   } = input;
   const tr = TIER_REWARDS[tier];
   const salts = [0, TREASURE_SALT_A, TREASURE_SALT_B];
-  const chests: ChestResult[] = TREASURE_ROOM_TIERS.map((chestTier, i) => {
+  // Pity insurance rides the first real chest only.
+  const insured = mimic === 0 ? 1 : 0;
+  const chests: ChestResult[] = hoardTiers(kind, tier).map((chestTier, i) => {
     const seed = (chestSeed ^ salts[i]) >>> 0;
-    const bumped = bumpChestTier(chestTier, tr.chestBump);
     return {
-      tier: bumped,
+      tier: chestTier,
       seed,
-      contents: rollChest(seed, bumped, unlockedUnits, {
-        // Pity insurance rides the first chest only.
-        forceItem: i === 0 && itemPity >= ITEM_PITY_THRESHOLD,
-      }),
+      contents:
+        i === mimic
+          ? []
+          : rollChest(seed, chestTier, unlockedUnits, {
+              forceItem: i === insured && itemPity >= ITEM_PITY_THRESHOLD,
+            }),
     };
   });
   const xp = Math.round(

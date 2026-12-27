@@ -249,11 +249,11 @@ describe("which guide starts", () => {
     expect(nextGuide(after, here, new Set())?.id).toBe("gear"); // next visit
   });
 
-  it("Your warband ends on the Info tap, and the unit's panel takes over", () => {
+  it("Your warband ends on the Equip tap, and the unit's panel takes over", () => {
     const steps = GUIDE_BY_ID.warband.steps(played(1));
     expect(steps).toHaveLength(2);
     expect(steps.every((x) => x.tap)).toBe(true);
-    expect(steps[1].text).toContain("Info");
+    expect(steps[1].text).toContain("Equip"); // what the button says
     // The panel is its own place, so its guide may start in the same visit.
     const after = withGuidesSeen(played(1), ["warband"]);
     const open = only(GUIDE_BY_ID.warband.root, GUIDE_BY_ID.unit.root);

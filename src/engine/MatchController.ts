@@ -45,9 +45,10 @@ import {
   type SimState,
 } from "./CombatSystem";
 import { getKit } from "./kits/UnitKit";
+import { letOut, type GuestFate } from "./RoomGuests";
 import { WaveController } from "./WaveController";
 import { EndlessController, type EndlessStatus } from "./EndlessController";
-import { isMelee, getUnitDef } from "@/data/units";
+import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
 import { getDungeon } from "@/data/dungeons";
 import {
@@ -65,8 +66,10 @@ import {
   ENDLESS_PLAYER_ACTIVE,
   ENDLESS_WAVE_TIME_SEC,
 } from "@/data/endless";
-import type { EncounterKind } from "@/data/encounters";
+import { isHoard, type EncounterKind } from "@/data/encounters";
+import type { RoomSecret } from "@/data/roomSecrets";
 import type { TierId } from "@/data/tiers";
+import type { ChestTier } from "@/meta/economy";
 
 /** Match ruleset. Arena is the symmetric 2-concurrent card battle; Depths is the
  *  PvE descent (WaveController trickles a floor's horde in). Endless is the
@@ -136,6 +139,8 @@ export interface MatchOptions {
    *  none. A match input like commanderMods; the actual cast is a logged
    *  player input (castCommanderSpell), one charge per battle. */
   commanderSpell?: CommanderSpellId | null;
+  /** What a treasure room is hiding (data/roomSecrets); null: three honest chests. */
+  secret?: RoomSecret | null;
 }
 
 /** The match clock for a mode. Endless resets its clock per wave (a stalemate
@@ -161,7 +166,7 @@ export function battleEnemyLedger(
   const seen = new Set<string>();
   const slain: string[] = [];
   for (const u of units) {
-    if (u.team !== "enemy" || u.growth) continue;
+    if (u.team !== "enemy" || u.growth || ROOM_GUEST_IDS.has(u.defId)) continue;
     seen.add(u.defId);
     if (u.state === "dead" && !units.some((o) => o.state !== "dead" && o.warden?.other === u.uid)) slain.push(u.defId);
   }
@@ -214,8 +219,15 @@ export class MatchController {
   readonly mode: MatchMode;
   /** This match's encounter flavor (depths only; "normal" elsewhere). */
   readonly encounter: EncounterKind;
-  /** Peaceful treasure-room floor: warband fielded, sim frozen, no resolution. */
+  /** Peaceful treasure-room floor: warband fielded, sim frozen, no resolution… */
   private isTreasureRoom = false;
+  /** …until one of its chests turns out to be hiding something. */
+  private readonly secret: RoomSecret | null;
+  private readonly room: { dungeonId: string; floor: number; tier: TierId };
+  private guest: { kind: RoomSecret["kind"]; uid: string; fate: GuestFate | null } | null = null;
+  /** The tap that let it out, and where everybody stood by then: an input, like a
+   *  deployment. */
+  private sprung: { chest: Vec2; band: { uid: string; pos: Vec2 }[] } | null = null;
   /** Player unit levels by defId (missing = 1). */
   private unitLevels: Record<string, number>;
   /** Arena mirror: AI units fight at the player's average deck level, so the
@@ -257,6 +269,8 @@ export class MatchController {
     this.seed = seed;
     this.mode = opts.mode ?? "arena";
     this.encounter = opts.encounter ?? "normal";
+    this.secret = opts.secret ?? null;
+    this.room = { dungeonId: opts.dungeonId ?? "depths", floor: opts.floor ?? 1, tier: opts.tier ?? "normal" };
     this.playerDeck = playerDeck;
     this.enemyDeck = enemyDeck;
     this.unitLevels = opts.unitLevels ?? {};
@@ -333,7 +347,7 @@ export class MatchController {
         player: DEPTHS_PLAYER_ACTIVE,
         enemy: DEPTHS_ENEMY_ACTIVE,
       };
-      if (this.encounter === "treasure_room") {
+      if (isHoard(this.encounter)) {
         // A peaceful loot floor: no horde. Field the whole warband now and
         // freeze the sim — BattleScreen drives the chest cinematic, and tick()
         // is a no-op, so nothing ever resolves this to a "victory". If a
@@ -865,11 +879,66 @@ export class MatchController {
     this.braceTicks = 0;
   }
 
+  /** The chest that hides something has been tapped: out with it. `chests` are the three
+   *  feet, `made` what the tapped one is made of. */
+  letOutGuest(chests: readonly Vec2[], made: ChestTier): void {
+    const { secret, state } = this;
+    if (!this.isTreasureRoom || !secret || this.sprung) return;
+    const chest = chests[secret.chest];
+    this.sprung = {
+      chest: { ...chest },
+      band: state.units.map((u) => ({ uid: u.uid, pos: { ...u.pos } })),
+    };
+    // They go round the chests, but not round the one that has got up.
+    state.posts = chests
+      .filter((_, i) => i !== secret.chest || secret.kind === "goblin")
+      .map((c) => ({ x: c.x, y: c.y - 32, r: 9 }));
+    state.clockTicks = secToTicks(matchClockSec(this.mode));
+    if (secret.kind === "mimic") state.castGraceTicks = secToTicks(OPENING_CAST_GRACE_SEC);
+    const { dungeonId, floor, tier } = this.room;
+    const unit = letOut(state, secret, { dungeon: getDungeon(dungeonId), floor, tier, chest, made });
+    this.guest = { kind: secret.kind, uid: unit.uid, fate: null };
+  }
+
+  /** Who is about in this treasure room, and what has become of it. */
+  guestNow(): { kind: RoomSecret["kind"]; uid: string; fate: GuestFate | null } | null {
+    return this.guest;
+  }
+
+  /** The scene has seen its end: the room is quiet again. */
+  guestGone(): void {
+    if (this.guest?.fate) this.guest = null;
+    this.state.posts = undefined;
+  }
+
+  /** One tick with somebody about. It never ends the floor unless the warband is beaten:
+   *  after that the other chests can still be opened. */
+  private tickGuest(): void {
+    const { guest, state } = this;
+    if (!guest || guest.fate || state.phase !== "battle") return;
+    state.playerReserves = 0;
+    state.enemyReserves = 0;
+    stepSimulation(state);
+    if ((state.phase as MatchPhase) !== "victory") return;
+    state.phase = "battle";
+    const unit = state.units.find((u) => u.uid === guest.uid);
+    // (Out of time, and it has not got the better of them.)
+    if (unit && unit.state !== "dead") {
+      unit.hp = 0;
+      unit.state = "dead";
+    }
+    guest.fate = guest.kind === "mimic" ? "slain" : unit?.eaten ? "fled" : "caught";
+  }
+
   /** Advance one simulation tick (after deployment phase begins). */
   tick(): void {
     // Treasure room: no combat. The warband is already fielded and the outro
-    // cinematic (client-side) owns the scene — never step or resolve the sim.
-    if (this.isTreasureRoom) return;
+    // cinematic (client-side) owns the scene — never step or resolve the sim,
+    // unless something has come out of a chest.
+    if (this.isTreasureRoom) {
+      this.tickGuest();
+      return;
+    }
     if (this.state.phase === "deployment") {
       // Descent march-in: the warband is fielded on its marks but the floor is
       // frozen until the walk-in cinematic lands them and releases the hold.

@@ -1,0 +1,7 @@
+// what could twinkle: the eyes (how many bright pixels, and where), the red of the mouth and the teeth, frame by frame in idle and walk: node steady.cjs <folder> <id>
+const { decode } = require("../sheets/briefs/png.cjs"), path = require("path"), [, , dir, id] = process.argv; let bad = 0;
+for (const an of ["idle", "walk"]) for (const d of ["s", "se", "e", "ne", "n", "nw", "w", "sw"]) { const a = decode(path.join(dir, `${id}_${d}_${an}.png`)), c = a.h, E = [], J = [], R = [], T = [];
+  for (let f = 0; f < 8; f++) { let e = 0, ex = 0, ey = 0, r = 0, t = 0; for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) { const p = (y * a.w + f * c + x) * 4; if (!a.data[p + 3]) continue; const h = a.data.subarray(p, p + 3).toString("hex"); if (h === "f4ffd6") { e++; ex += x; ey += y; } if (["2b0c15", "551520", "862632"].includes(h)) r++; if (["efe3b8", "cdbb86"].includes(h)) t++; } E.push(e); J.push(e ? (ex / e).toFixed(1) + "," + (ey / e).toFixed(1) : "-"); R.push(r); T.push(t); }
+  const eye = new Set(E).size === 1, pop = [R, T].some((v) => v.some((n, f) => { const l = v[(f + 7) % 8], q = v[(f + 1) % 8]; return (n === 0 && l > 1 && q > 1) || (n > 1 && l === 0 && q === 0); }));
+  if (!eye || pop) bad++; if (!eye || pop || process.argv[4]) console.log(id, an, d, eye ? "" : "EYES CHANGE", pop ? "POP" : "", "eyes", E.join(" "), "at", J.join(" "), "| red", R.join(" "), "| teeth", T.join(" ")); }
+console.log(id, "views where something comes or goes:", bad);

@@ -104,8 +104,8 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
       { kind: "continueDeeper" },
       { kind: "revealDismissed" },
       { kind: "campSettled" },
-      { kind: "exitChosen", dir: "left", encounter: "cursed" },
-      { kind: "walkedOff", encounter: "cursed" },
+      { kind: "exitChosen", dir: "left", way: { kind: "cursed", omen: "ominous" } },
+      { kind: "walkedOff", way: { kind: "cursed", omen: "ominous" } },
     ]);
     expect(stage).toBe("walkout");
     expect(effects).toEqual(["startChest", "startCamp", "walkOff", "handOff"]);
@@ -131,19 +131,19 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
   it("the chosen arrow's encounter rides through to the handoff", () => {
     const chosen = ceremonyStep(
       "choice",
-      { kind: "exitChosen", dir: "right", encounter: "treasure_vault" },
+      { kind: "exitChosen", dir: "right", way: { kind: "treasure_vault", omen: "treasure" } },
       ctx()
     );
     expect(chosen.effects).toEqual([
-      { kind: "walkOff", dir: "right", encounter: "treasure_vault" },
+      { kind: "walkOff", dir: "right", way: { kind: "treasure_vault", omen: "treasure" } },
     ]);
     const done = ceremonyStep(
       "walkout",
-      { kind: "walkedOff", encounter: "treasure_vault" },
+      { kind: "walkedOff", way: { kind: "treasure_vault", omen: "treasure" } },
       ctx()
     );
     expect(done.effects).toEqual([
-      { kind: "handOff", encounter: "treasure_vault" },
+      { kind: "handOff", way: { kind: "treasure_vault", omen: "treasure" } },
     ]);
   });
 
@@ -154,7 +154,7 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
       ctx({ reducedMotion: true })
     );
     expect(step.stage).toBe("walkout");
-    expect(step.effects).toEqual([{ kind: "handOff", encounter: "normal" }]);
+    expect(step.effects).toEqual([{ kind: "handOff", way: { kind: "normal", omen: "safe" } }]);
   });
 });
 
@@ -219,7 +219,7 @@ describe("stray events can't corrupt the flow", () => {
   it("an exit can only be chosen at the choice stage", () => {
     const step = ceremonyStep(
       "camp",
-      { kind: "exitChosen", dir: "left", encounter: "normal" },
+      { kind: "exitChosen", dir: "left", way: { kind: "normal", omen: "safe" } },
       ctx()
     );
     expect(step.stage).toBe("camp");
@@ -230,9 +230,22 @@ describe("stray events can't corrupt the flow", () => {
     // Pinning current behavior, not endorsing it: BattleScreen's aliveRef is
     // what actually stops a second handoff, and App unmounts on the first.
     const { effects } = run("walkout", ctx(), [
-      { kind: "walkedOff", encounter: "normal" },
-      { kind: "walkedOff", encounter: "normal" },
+      { kind: "walkedOff", way: { kind: "normal", omen: "safe" } },
+      { kind: "walkedOff", way: { kind: "normal", omen: "safe" } },
     ]);
     expect(effects).toEqual(["handOff", "handOff"]);
+  });
+});
+
+describe("a warband that falls to a mimic", () => {
+  it("goes from the chests to the result, once the last of them is down", () => {
+    const step = ceremonyStep("chest", { kind: "fell" }, ctx({ isTreasureRoom: true }));
+    expect(step).toEqual({ stage: "result", effects: [{ kind: "showResult", delayMs: LAST_DOWN_MS }] });
+  });
+
+  it("means nothing at any other time", () => {
+    for (const stage of ["idle", "camp", "choice", "walkout", "result"] as const) {
+      expect(ceremonyStep(stage, { kind: "fell" }, ctx({ isTreasureRoom: true }))).toEqual({ stage, effects: [] });
+    }
   });
 });

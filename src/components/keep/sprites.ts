@@ -3,7 +3,7 @@
 // pixel to one of ours, breathing on the shared clock.
 // ============================================================================
 
-import { getStance } from "@/assets/imageSprites";
+import { getPixelFrame, getStance, hasStance } from "@/assets/imageSprites";
 import type { Ctx } from "@/components/pixel/kit";
 
 /** A sheet turned to stone: the padlocked, and those who can't take a place. */
@@ -69,6 +69,38 @@ export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number,
   g.drawImage(src, f.sx, 0, f.cell, f.cell, X, Y, f.cell, f.cell);
   return true;
 }
+
+let limp: HTMLCanvasElement | null = null;
+/** In the hand at (x, y), which has it `grip` rows under the top of its head (by the
+ *  collar): its legs kick (its own walk, in a hurry), and it wriggles, more and more
+ *  away from the hand. `lean`: columns its feet trail behind as it is carried about;
+ *  `still`: it hangs there quietly. Each row of it is pushed
+ *  aside by whole pixels, so none is ever torn or blurred. */
+export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, lean = 0, still = false, grip = GRIP): boolean {
+  const f = (!still && hasStance(id) && getPixelFrame(id, 0, "walk", (t * 2.1) % 1)) || getStance(id, 0);
+  if (!f) return false;
+  const tall = Math.max(1, heightOf(id));
+  const pad = SWING + 1;
+  limp ??= document.createElement("canvas");
+  limp.width = f.cell + 2;
+  limp.height = f.cell + 2;
+  const c = limp.getContext("2d")!;
+  const edge = shape(f.img, f.sx, f.cell, "#ffd978");
+  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) c.drawImage(edge, dx, dy);
+  c.drawImage(f.img, f.sx, 0, f.cell, f.cell, 1, 1, f.cell, f.cell);
+  const collar = f.ay - tall + grip;
+  for (let j = 0; j < limp.height; j++) {
+    const down = (j - 1 - collar) / tall;
+    const push = down < 0 ? -down * 0.6 : down;
+    const kick = still ? 0 : Math.sin(t * 15 - down * 2.6) * 4.6 * push + Math.sin(t * 6.3) * 2.2 * down;
+    const aside = Math.max(-pad, Math.min(pad, Math.round(kick - lean * down * Math.abs(down))));
+    g.drawImage(limp, 0, j, limp.width, 1, Math.round(x) - f.ax - 1 + aside, Math.round(y) - collar - 1 + j, limp.width, 1);
+  }
+  return true;
+}
+/** Rows under the top of its head to its collar, and the farthest a row swings. */
+export const GRIP = 9;
+export const SWING = 17;
 
 /** Only the shape of it, in one colour: a creature not met yet. */
 export function shadowOf(g: Ctx, id: string, x: number, foot: number, colour: string): boolean {

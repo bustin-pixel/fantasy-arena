@@ -33,7 +33,8 @@ import type { Unit, Vec2 } from "@/types";
 import { FIELD_HEIGHT, FIELD_WIDTH, TICK_MS } from "@/utils/constants";
 import type { ChestTier } from "@/meta/economy";
 import type { FloorChest } from "@/engine/Renderer";
-import { OPEN_AT } from "@/assets/chestPixels";
+import { stepThrown } from "@/engine/BossMoves";
+import { OPEN_AT, RATTLE_MS } from "@/assets/chestPixels";
 import { dir8Index } from "@/assets/imageSprites";
 
 /** Presentational stroll speed (field px/s) — unhurried victors. */
@@ -105,6 +106,8 @@ export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): v
   scene.projectiles.length = 0;
   for (const u of scene.units) {
     if (u.state === "dead") continue;
+    // Whoever is in the air comes down.
+    if (u.thrown) stepThrown(u, ticks);
     if (u.animState === "attacking" && sinceMs < LAST_SWING_MS && u.attackCooldown > ticks) {
       u.attackCooldown -= ticks;
       u.animTime += dtMs / 1000;
@@ -158,6 +161,12 @@ interface ChestState {
   ambient: number;
   revealed: boolean;
   onReveal: (() => void) | null;
+  /** This one hides something (data/roomSecrets): it is let out so many ms after the
+   *  tap. A mimic's chest is no longer there then: that WAS the mimic. */
+  springs?: { at: number; vanishes: boolean };
+  gone?: boolean;
+  /** Somebody made off with what was in it. */
+  empty?: boolean;
 }
 function makeChestState(point: Vec2, tier: ChestTier): ChestState {
   return {
@@ -237,16 +246,18 @@ export class OutroCinematic {
       return makeChestState({ x, y }, tier);
     });
     this.facePoint = CHEST_POINT;
-    this.begin(
-      this.arcBefore({ x: CHEST_POINT.x, y: CHEST_POINT.y + 20 }, 60),
-      onSettled
-    );
+    this.begin(this.beforeHoard(), onSettled);
   }
 
   /** From here on it is the warband's scene: no summon walks along, and none
    *  that fell is picked back up. */
   private bandOnly(): void {
     dismissSummons(this.scene, Infinity);
+    // Whoever was in the air or in somebody's grip as it ended is on the floor by now.
+    for (const u of this.units) {
+      if (u.thrown && u.state !== "dead") u.pos = { ...u.thrown.to };
+      u.thrown = u.heldBy = undefined;
+    }
     this.units = warband(this.scene.units);
   }
 
@@ -295,12 +306,51 @@ export class OutroCinematic {
     c.onReveal = onReveal;
   }
 
-  /** Chest world points + open state, for tap hit-testing. */
+  /** The same for the chest that hides something: `onOut` fires when it is to be let
+   *  out — a mimic at the end of the rattle, the goblin once the lid is up. */
+  springChestAt(index: number, kind: "mimic" | "goblin", onOut: () => void): void {
+    const c = this.chestList[index];
+    if (!c || c.opened) return;
+    this.openChestAt(index, onOut);
+    c.springs = kind === "mimic" ? { at: RATTLE_MS, vanishes: true } : { at: OPEN_AT, vanishes: false };
+  }
+
+  /** The goblin has climbed out with what was in his. */
+  clearOut(): void {
+    for (const c of this.chestList) if (c.springs && !c.springs.vanishes) c.empty = true;
+  }
+
+  /** The warband has something to fight or to chase: from here on the simulation moves
+   *  it, and this scene only keeps the chests. */
+  handOver(): void {
+    this.onDone = null;
+    this.targets.clear();
+    this.headings.clear();
+    this.away = true;
+  }
+  handedOver(): boolean {
+    return this.away;
+  }
+  private away = false;
+
+  /** Over: whoever fell is picked up, and they gather at the hoard again. */
+  takeBack(): void {
+    this.away = false;
+    this.reviveAndClear();
+    this.facePoint = CHEST_POINT;
+    this.begin(this.beforeHoard(), () => {});
+  }
+  private beforeHoard(): Vec2[] {
+    return this.arcBefore({ x: CHEST_POINT.x, y: CHEST_POINT.y + 20 }, 60);
+  }
+
+  /** Chest world points + open state, for tap hit-testing. (None can be opened while
+   *  there is a fight.) */
   chestPoints(): { index: number; point: Vec2; opened: boolean }[] {
     return this.chestList.map((c, index) => ({
       index,
       point: c.point,
-      opened: c.opened,
+      opened: c.opened || this.away,
     }));
   }
 
@@ -314,13 +364,14 @@ export class OutroCinematic {
    *  units. An array so a treasure room fields three. */
   chests(): FloorChest[] | null {
     if (this.chestList.length === 0) return null;
-    return this.chestList.map((c) => ({
+    return this.chestList.filter((c) => !c.gone).map((c) => ({
       x: c.point.x,
       y: c.point.y,
       tier: c.tier,
       t: c.opened ? c.clock : 0,
       opening: c.opened,
       clock: c.ambient,
+      empty: c.empty,
     }));
   }
 
@@ -513,8 +564,9 @@ export class OutroCinematic {
       c.ambient += dtMs; // always — an unopened legendary chest still glows
       if (!c.opened) continue;
       c.clock += dtMs;
-      if (!c.revealed && c.clock >= OPEN_AT) {
+      if (!c.revealed && c.clock >= (c.springs?.at ?? OPEN_AT)) {
         c.revealed = true;
+        c.gone = c.springs?.vanishes;
         const cb = c.onReveal;
         c.onReveal = null;
         cb?.();

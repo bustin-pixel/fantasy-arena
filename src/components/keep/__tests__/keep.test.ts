@@ -8,7 +8,7 @@ import { buildBooks } from "@/components/compendium/books";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { DEFAULT_SAVE } from "@/state/persistence";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, libraryLayout, sidestep, STAGE, TABS, W } from "../fit";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, libraryLayout, OFF, PED, placeUnder, PLATE, sidestep, STAGE, TABS, W } from "../fit";
 import { hasMark } from "../marks";
 import { ARCHIVIST, MIST, PINNED, ROOMS, SIDE, TOMES, WING } from "../sheets";
 import { fitted, pedestalName } from "../ui";
@@ -31,6 +31,28 @@ describe("the window", () => {
       if ((w <= 440 && h > w) || k < 1.6) continue;
       expect(Math.abs(k * dpr - Math.round(k * dpr)), name).toBeLessThan(1e-6);
     }
+  });
+});
+
+describe("a unit let go in the Collection", () => {
+  it("leaves the warband under the pedestals or beside them, if it stood on one", () => {
+    for (const [x, y] of [[PED(1), PLATE + 1], [PED(0) - 31, 80], [PED(3) + 31, 80]] as const) {
+      expect(placeUnder(x, y, 1, 4)).toBe(OFF);
+      expect(placeUnder(x, y, -1, 4)).toBeNull(); // one from its card just goes back
+    }
+  });
+
+  it("goes back after a slip, over the wall above, and on its own or a free pedestal", () => {
+    expect(placeUnder(PED(1) + 20, 70, 1, 4)).toBeNull();
+    expect(placeUnder(PED(1), PLATE, 1, 4)).toBeNull();
+    expect(placeUnder(PED(2), 5, 1, 4)).toBeNull();
+    expect(placeUnder(PED(3), 70, 1, 3)).toBeNull();
+  });
+
+  it("swaps with whoever stands there; a newcomer takes the next free pedestal", () => {
+    expect(placeUnder(PED(2) + 10, 70, 0, 4)).toBe(2);
+    expect(placeUnder(PED(0), 70, -1, 2)).toBe(0);
+    expect(placeUnder(PED(3), 70, -1, 2)).toBe(2);
   });
 });
 

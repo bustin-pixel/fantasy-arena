@@ -138,6 +138,7 @@ describe("no ordinary monster is ever promoted to a rare — EVERY dungeon", () 
     rare_spawn: 1,
     treasure_vault: 1,
     treasure_room: 1,
+    hideout: 1,
   } satisfies Record<EncounterKind, 1>) as EncounterKind[];
 
   it("pins the old elite's identity (the Depths' priciest fodder)", () => {
@@ -355,7 +356,8 @@ describe("the rare quarry is never telegraphed", () => {
   }
 
   it("has no rare omen to render at all — there is nothing to give it away", () => {
-    expect(Object.keys(OMEN_META).sort()).toEqual(["ominous", "safe", "treasure"]);
+    // (The goblin's map is honest: withMap puts it over a way of its own.)
+    expect(Object.keys(OMEN_META).sort()).toEqual(["map", "ominous", "safe", "treasure"]);
   });
 
   it("hides behind ALL THREE omens, not just the ominous one", () => {

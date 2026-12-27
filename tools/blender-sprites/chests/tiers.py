@@ -22,6 +22,7 @@ ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 TIERS = ["wooden", "silver", "gold", "arcane", "dragon", "legendary"]
 TIER = ARGV[ARGV.index("--tier") + 1]
 QUICK = "--quick" in ARGV
+EMPTY = "--empty" in ARGV       # open, with nothing in it: out/tier_<tier>_empty.png, 8 cells (the treasure goblin was here)
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 T0 = time.time()
 CELL, BOT, K, PX = 80, 71, 4, 40.0
@@ -138,6 +139,7 @@ def build():
         vv, vf = ball(0, 0, HB + LH + 0.03, X(5.6), 0.10, Z(3.4))
         add(([(x, y, max(z, HB + LH - 0.012)) for x, y, z in vv], vf), "g_red", True, "velvet", True)
     # the loot
+    if EMPTY: return
     c = "scoin" if TIER == "silver" else "coin"
     add(ball(0, 0.0, HB - 0.10, X(17.5), 0.215, 0.135), c, name="coins", smooth=True)
     G = {"wooden": [(6, "g_red")], "silver": [(-7, "g_blue"), (8, "coin")], "gold": [(-8, "g_grn"), (1, "g_red"), (9, "g_blue")],
@@ -439,7 +441,9 @@ RUNE = [1, 1, 2, 3, 3, 3, 2, 1]; LOOK = ["c", "c", "l", "l", "c", "r", "h", "x"]
 alive = TIER in ("arcane", "dragon", "legendary")
 P_ = lambda i: dict(rune=RUNE[i], eye=LOOK[i], star=STARS[i])
 HOT = dict(rune=4, eye="c", star=2)
-if QUICK:
+if EMPTY:
+    fr = [render(106, 0, 0, 0, dict(rune=max(1, RUNE[i] - 1), eye=LOOK[i], star=0)) for i in range(8)] if alive else [render(106)] * 8
+elif QUICK:
     fr = [render(ph=P_(3)), render(lid_deg=60, glow=1, ph=HOT), render(lid_deg=106, glow=1, ph=HOT)]
 else:
     fr = [render(ph=P_(i)) for i in range(8)] if alive else [render()] * 8
@@ -447,6 +451,6 @@ else:
     fr += [render(106 * back(i / 9), 0, 0, min(1, i / 4), HOT) for i in range(1, 10)]
     fr += [render(106, 0, 0, 1, dict(rune=max(2, RUNE[i]), eye=LOOK[i], star=STARS[i])) for i in range(8)] if alive else [fr[-1]] * 8
 os.makedirs(OUT, exist_ok=True)
-png(os.path.join(OUT, f"tier_{TIER}{'_quick' if QUICK else ''}.png"), np.concatenate(fr, axis=1))
+png(os.path.join(OUT, f"tier_{TIER}{'_empty' if EMPTY else '_quick' if QUICK else ''}.png"), np.concatenate(fr, axis=1))
 box_ = lambda f: "%dx%d top %d bottom %d" % (np.ptp(np.nonzero(f[:, :, 3])[1]) + 1, np.ptp(np.nonzero(f[:, :, 3])[0]) + 1, np.nonzero(f[:, :, 3])[0].min(), np.nonzero(f[:, :, 3])[0].max())
 print(f"[tiers] {TIER}: shut {box_(fr[0])}; open {box_(fr[-1])}; {len({tuple(p) for f in fr for p in f[f[:, :, 3] > 0][:, :3].tolist()})} colours, {time.time() - T0:.0f}s", flush=True)

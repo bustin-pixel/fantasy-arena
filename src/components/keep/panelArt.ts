@@ -215,34 +215,56 @@ export function drawSkill(g: Ctx, w: number, s: SkillFact, { L, meta, apart, h }
 
 // --- a slot's list ----------------------------------------------------------
 
-/** Columns of a row before its words, and after them for View. */
+/** Columns of a row before its words, and after them for its button: a piece that is
+ *  worn has Remove, any other Equip. */
 const ROW_X = 40;
-const ROW_END = 40;
+const ROW_END = { equip: 44, remove: 53 };
+export const PICK_BUTTON = { equip: { x: 41, w: 38 }, remove: { x: 48, w: 45 }, y: 4, h: 16 };
 export interface PickPlan {
   key: ItemKey;
   name: Starred;
   effects: string[];
   h: number;
 }
-export function pickPlan(key: ItemKey, w: number): PickPlan {
+export function pickPlan(key: ItemKey, w: number, worn = false): PickPlan {
   const p = parseItemKey(key)!;
-  const name = starred(p.line.name, p.star, w - ROW_X - 4);
+  // The button stands beside the name too.
+  const name = starred(p.line.name, p.star, w - ROW_X - (worn ? ROW_END.remove : ROW_END.equip));
   const all = describeItemKey(key);
-  const room = w - ROW_X - ROW_END;
+  // Beside the button (and the "Equipped" under it) lines are shorter than below it.
+  const clear = worn ? 34 : PICK_BUTTON.y + PICK_BUTTON.h;
+  const room = (i: number) => w - ROW_X - (effectRow(name, i) < clear ? (worn ? ROW_END.remove : ROW_END.equip) : 5);
+  const flow = (parts: string[]): string[] => {
+    const L: string[] = [];
+    for (const part of parts) {
+      let line = "";
+      for (const word of part.split(" ")) {
+        const more = line ? `${line} ${word}` : word;
+        if (line && textWidth(more, "narrow") > room(L.length)) {
+          L.push(line);
+          line = word;
+        } else line = more;
+      }
+      L.push(line);
+    }
+    return L;
+  };
   // An effect to a line; a piece with many has them run on.
-  const apart = all.flatMap((e) => wrapText(e, room, "narrow"));
-  const effects = apart.length + name.L.length <= 4 ? apart : wrapText(all.join(" \u00b7 "), room, "narrow");
-  return { key, name, effects, h: Math.max(40, 5 + name.L.length * LINE + effects.length * 8 + 2) };
+  const apart = flow(all);
+  const effects = apart.length + name.L.length <= 4 ? apart : flow([all.join(" \u00b7 ")]);
+  return { key, name, effects, h: Math.max(40, effectRow(name, effects.length) + 2) };
 }
+/** The row of the picture its i-th line of effects starts on. */
+export const effectRow = (name: Starred, i: number): number => 5 + name.L.length * LINE + i * 8;
 export function drawPick(g: Ctx, art: Pieces | null, w: number, { key, name, effects, h }: PickPlan, worn: boolean): void {
   const p = parseItemKey(key)!;
   plate(g, 0, 0, w, h, worn ? "m" : "1", worn ? "M" : "3", "K");
   boxed(g, art, key, 2, 2, 34, 36, 30, "small");
   drawStarred(g, name, ROW_X, 4, RARITY_INK[p.quality].c);
-  lines(g, effects, ROW_X, 5 + name.L.length * LINE, "C", "narrow", 8);
+  lines(g, effects, ROW_X, effectRow(name, 0), "C", "narrow", 8);
   if (!worn) return;
-  icon(g, MARK.check, w - 22, 11);
-  text(g, "Equipped", w - 4, 21, "l", { face: "narrow", align: "right" });
+  text(g, "Equipped", w - 5, 27, "l", { face: "narrow", align: "right" });
+  icon(g, MARK.check, w - 14 - textWidth("Equipped", "narrow"), 26);
 }
 
 // --- edges of a list that goes on -------------------------------------------

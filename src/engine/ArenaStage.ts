@@ -23,6 +23,7 @@ import {
   type ArenaTree,
   type GateDir,
 } from "@/assets/arenaArt";
+import type { BossNear } from "@/engine/ClawMarks";
 import { lit, type Rgb } from "@/engine/EntrancePixels";
 import { Thicket } from "@/engine/Thicket";
 import { FIELD_WIDTH, fieldTransform } from "@/utils/constants";
@@ -161,6 +162,9 @@ export class ArenaStage {
   private shownAt: number | null = null;
   private darkAt: number | null = null;
 
+  /** How near the boss of this run is: what it has done to the floor (ClawMarks). */
+  boss: BossNear = 0;
+
   constructor(readonly room: string) {}
 
   /** Start loading this room for a window this size, without drawing it. */
@@ -185,7 +189,7 @@ export class ArenaStage {
         this.pic = got;
         this.picSize = size;
         this.fit = null;
-        this.thicket = got.meta.trees ? new Thicket(got.meta.trees, (t) => leafTones(got.img, t)) : null;
+        this.thicket = got.meta.trees ? new Thicket(got.meta.trees, got.meta.clear ?? {}, (t) => leafTones(got.img, t)) : null;
       }
     }
     if (!this.pic) return false;
@@ -733,7 +737,8 @@ function enlarge(img: HTMLImageElement, sy: number, h: number, n: number): HTMLC
 
 /** The colours of a tree's leaves, light to dark. */
 function leafTones(img: HTMLImageElement, tree: ArenaTree): Rgb[] {
-  const [, , w, h, sx, sy] = tree.body[0]!;
+  if (!tree.body[0]) return []; // (a strip of brambles that is hidden while they stand still)
+  const [, , w, h, sx, sy] = tree.body[0];
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
@@ -741,7 +746,8 @@ function leafTones(img: HTMLImageElement, tree: ArenaTree): Rgb[] {
   c.drawImage(img, sx, sy, w, h, 0, 0, w, h);
   const d = c.getImageData(0, 0, w, h).data;
   const seen: Rgb[] = [];
-  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127) seen.push([d[i], d[i + 1], d[i + 2]]);
+  // (The black line round it is no leaf.)
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 127 && d[i] + d[i + 1] + d[i + 2] > 36) seen.push([d[i], d[i + 1], d[i + 2]]);
   seen.sort((a, b) => b[0] + b[1] + b[2] - a[0] - a[1] - a[2]);
   // A shade lighter than on the tree, or nobody sees them fall in front of it.
   return [0.01, 0.06, 0.25].map((q) => lit(seen[Math.floor(seen.length * q)] ?? [70, 100, 70], 1.35));

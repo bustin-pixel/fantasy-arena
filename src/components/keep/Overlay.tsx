@@ -53,11 +53,14 @@ interface ScrollProps extends Place {
   className?: string;
   /** Columns from the right edge to the bar. */
   bar?: number;
+  /** What scrolls, for whoever has to hold it still. */
+  inner?: RefObject<HTMLDivElement>;
   children: ReactNode;
 }
-export function Scroll({ x, y, w, h, tall, from, show, className = "", bar = 1, children }: ScrollProps) {
+export function Scroll({ x, y, w, h, tall, from, show, className = "", bar = 1, inner: held, children }: ScrollProps) {
   const outer = useRef<HTMLDivElement>(null);
-  const inner = useRef<HTMLDivElement>(null);
+  const own = useRef<HTMLDivElement>(null);
+  const inner = held ?? own;
   const thumb = useRef<HTMLDivElement>(null);
   const more = tall > h;
   const size = Math.max(8, Math.round(((h - 6) * h) / Math.max(tall, 1)));

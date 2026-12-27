@@ -43,6 +43,7 @@ export const PLAIN: Record<Omen, { say: string; kind: ButtonKind }> = {
   safe: { say: "SAFE", kind: "iron" },
   ominous: { say: "OMINOUS", kind: "ember" },
   treasure: { say: "TREASURE", kind: "gold" },
+  map: { say: "THE MAP", kind: "gold" },
 };
 export const PLAIN_SIZE = { w: 64, h: 20 };
 /** How long the chosen sign stands lit before the way opens. */
