@@ -36,6 +36,9 @@ Options (after `--`):
   --dirs se,ne     only these directions        --anims idle,walk
   --quick          stills only                  --ss 4   rays per pixel, each way
   --no-gif         skip the gifs                --out <dir>   --elev 30
+  --scale 1.5      the same figure rendered larger (the rare as the dungeon meets him: cell 120, ground point (60, 112),
+                   into out_big/); what is stamped or counted in whole pixels has its own larger version (SC below).
+                   Without it nothing here is any different.      --cell 176   another cell for it
 (--dirs, --anims and --quick skip the gifs and some reports.)
 
 Model axes: X = side, -Y = front, Z = up; the staff is in the RIGHT hand (-X).
@@ -62,7 +65,8 @@ def arg(name, default=None):
 
 UNIT = "lich"
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
+SC = float(arg("--scale", 1))                # 1: the Lich as he was approved; 1.5: the rare, half again as big
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out" if SC == 1 else "out_big")))
 PIX = os.path.abspath(os.path.join(HERE, "..", "..", "..", "public", "sprites", "pixel"))
 GAME = os.path.join(PIX, "blender")          # the reworked roster, as the game has it
 GIF_ALL = os.path.abspath(os.path.join(HERE, "..", "sheets", "gif-all.cjs"))
@@ -71,10 +75,10 @@ os.makedirs(VIEWS, exist_ok=True)
 QUICK = "--quick" in ARGV
 
 # ------------------------------------------------------- the sprite contract --
-CELL = 80
+CELL = 80 if SC == 1 else int(arg("--cell", 8 * math.ceil(80 * SC / 8)))
 FRAMES = 8
-AX = 40.0                 # the figure's centre line: between pixel columns 39 and 40
-BOT_ROW = 72              # the feet (outline row)
+AX = CELL / 2.0           # the figure's centre line: between pixel columns 39 and 40
+BOT_ROW = CELL - 8        # the feet (outline row)
 BOT_F = BOT_ROW + 0.35    # no vertex goes below this: a rounded foot still fills the row above the outline
 MARGIN = 3                # px that must stay clear at the left, right and top
 K = int(arg("--ss", 4))
@@ -91,6 +95,11 @@ VIEW = np.array([0.0, -math.cos(ELEV), math.sin(ELEV)])   # towards the camera
 # The camera never moves; the figure turns under it, so light is screen-locked:
 KEY = np.array([-0.50, -0.45, 0.74]); KEY /= np.linalg.norm(KEY)   # key: upper left, a little in front
 RIM = np.array([0.80, 0.52, 0.30]); RIM /= np.linalg.norm(RIM)     # back-light: from behind, on the right
+
+
+def spx(v):
+    """A count of whole pixels at this scale (halves go outwards: 1 -> 2, 2 -> 3 at 1.5)."""
+    return v if SC == 1 else int(math.copysign(math.floor(abs(v) * SC + 0.5), v))
 
 
 def hex_rgb(h):
@@ -672,7 +681,7 @@ NV_ALL = _off
 
 # the projection. The scale is a hair (3%) over the Necromancer's own fitted 40.87, FIXED (the family's body
 # size is not fitted to this unit); the origin row AY is seated per view in the render loop.
-S_PX, AY = 42.0, 66.0
+S_PX, AY = 42.0 * SC, 66.0
 PXZ = 1.0 / (S_PX * math.cos(ELEV))               # one sprite pixel of height, in model units
 
 
@@ -733,11 +742,11 @@ def lerp(a, b, t):
 
 # ---- the cast: frame         0     1      2      3      4      5      6     7
 # the staff rises and tips back (1, 2), is thrust forward as the curse goes (3), held (4, 5), and comes home
-A_BZ = [0, -1, 1, 2, 2, 1, 0, 0]                       # px
+A_BZ = [spx(v) for v in (0, -1, 1, 2, 2, 1, 0, 0)]     # px
 A_PITCH = [0, 6, -3, -8, -6, -2, 2, 0]
 A_YAW = [0, 8, 2, -7, -6, -3, 1, 0]
 A_ROLL = [0, -3, 1, 3, 3, 1, -1, 0]
-A_HUP = [0, 0, -1, 0, 0, 0, 1, 0]
+A_HUP = [0, 0, -1, 0, 0, 0, 1, 0]      # px (one at any size: a nod)
 A_G = [None, (-0.440, -0.030, 0.570), (-0.470, -0.080, 0.770), (-0.450, -0.110, 0.860), (-0.455, -0.105, 0.845),
        (-0.480, -0.060, 0.745), (-0.500, 0.000, 0.585), None]
 A_A = [None, (-0.02, 0.12, 1.0), (-0.07, -0.02, 1.0), (-0.12, -0.16, 1.0), (-0.11, -0.14, 1.0), (-0.07, -0.05, 1.0),
@@ -748,7 +757,7 @@ A_FLARE = [0, -0.03, 0.03, 0.13, 0.10, 0.05, -0.02, 0]
 A_MLIFT = [0, -0.2, 0.4, 1.0, 0.8, 0.4, -0.1, 0]
 A_PULSE = [1, 1, 2, 3, 2, 2, 1, 1]                     # the crystal: 1 its one-ring glow, 2 two rings, 3 white-hot
 A_BURST = [0, 0, 0, 1.0, 0.0, 0.0, 0, 0]
-A_BURST_R = [0, 0, 0, 9.0, 10.5, 12.5, 0, 0]        # the burst's radius, then the ring of motes it leaves
+A_BURST_R = [v * SC for v in (0, 0, 0, 9.0, 10.5, 12.5, 0, 0)]        # the burst's radius, then the ring of motes it leaves
 A_SPARKS = [0, 0, 0, 0, 1.0, 2.0, 0, 0]
 A_GLOW = [0.0, 0.0, 0.55, 1.0, 0.80, 0.50, 0.0, 0.0]
 A_EYES = [0, 0, 1, 2, 2, 1, 0, 0]
@@ -756,6 +765,8 @@ A_EYES = [0, 0, 1, 2, 2, 1, 0, 0]
 # the old sprite's walk: long strides of bare bone out of the open robe, the cloak swinging behind
 W_STEP, W_Y, W_LIFT = 0.165, -0.105, 0.075
 W_BOB = [-1, -2, -1, 0, -1, -2, -1, 0]                 # px: sinks onto each step, rises over it
+if SC != 1:
+    W_BOB = [-2, -3, -1, 0, -2, -3, -1, 0]             # ... and larger: half again, still in whole pixels
 
 
 def channels(anim, f, view_deg):
@@ -765,10 +776,12 @@ def channels(anim, f, view_deg):
     if anim == "idle":
         up = [0, 0, 1, 1, 1, 1, 0, 0][f]                       # the shoulders rise a pixel (habit: nothing breathes in there)
         head = [0, 0, 0, 1, 1, 1, 1, 0][f]                     # ... and the skull follows a frame late
+        if SC != 1:                                            # larger: two pixels, one at a time
+            up, head = [0, 1, 1, 2, 2, 1, 1, 0][f], [0, 0, 1, 1, 2, 2, 1, 1][f]
         C.update(b=(0, 0, px_up(up)), h_up=head - up,
                  sway=(0.022 * math.sin(ph - 0.8), 0.010 * math.sin(ph - 1.6)), flut=(0.014, ph),
                  cape=(0.018 * math.sin(ph - 1.2), 0.0, 0.013, ph - 0.6),
-                 m_flut=(0.006, ph - 0.7), lh=LH_REST + (0, 0, 0.5 * PXZ * math.sin(ph - 1.5)),
+                 m_flut=(0.006, ph - 0.7), lh=LH_REST + (0, 0, 0.5 * SC * PXZ * math.sin(ph - 1.5)),
                  pulse=[1, 1, 1, 1, 2, 2, 2, 2][f])
     elif anim == "walk":
         bob = W_BOB[f]
@@ -813,7 +826,7 @@ def channels(anim, f, view_deg):
         ph = 2 * math.pi * i / FRAMES
         C.update(skull=[0, 0, 0.05, 0.42, 0.82, 1.0, 1.0][i], skull_up=[0, 0, 0, 0, 0, 0.035, 0][i],
                  collapse=[0, 0, 0.22, 0.55, 0.86, 1.05, 1.0][i], fall=[0, 0.04, 0.28, 0.62, 0.93, 1.0, 1.0][i],
-                 b=(0, 0.02 if i == 1 else 0.0, px_up([0, 1, 0, 0, 0, 0, 0][i])),
+                 b=(0, 0.02 if i == 1 else 0.0, px_up([0, spx(1), 0, 0, 0, 0, 0][i])),
                  pitch=[0, -11, 7, 10, 6, 0, 0][i], roll=[0, 3, -4, -3, 0, 0, 0][i],
                  h_pitch=[0, -15, 9, 0, 0, 0, 0][i], h_free=True,
                  lh=LH_REST + [(0, 0, 0), (0.11, 0.14, 0.04), (0.05, 0.04, 0.02), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)][i],
@@ -1076,9 +1089,11 @@ def pose(anim, f, view_deg):
                 W[sl, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)
             WA_PRESS.append((view_deg, int(f), p["name"], round((lo - m) * S_PX, 2)))
     _b = PARTS[PN["belt"]]
-    return dict(W=W, C=C, view=view_deg, belt_top=float(project(W[_b["off"]:_b["off"] + len(_b["V"])])[:, 1].min()),
+    return dict(W=W, C=C, view=view_deg, stands=anim == "idle", strides=anim == "walk" or C.get("clip") == "walk_attack", belt_top=float(project(W[_b["off"]:_b["off"] + len(_b["V"])])[:, 1].min()),
                 face=xform(HW, FACE_C), eyes=[xform(HW, EYE_L), xform(HW, EYE_R), xform(HW, HC + (0.0, -0.160, -0.075))], jewel=xform(HW, JEWEL),
                 head_c=xform(HW, HC), head_fwd=HW[:3, :3] @ np.array([0, -1.0, 0]), head_up=HW[:3, :3] @ np.array([0, 0, 1.0]),
+                hands={n_: xform(ROOT @ M[n_], np.zeros(3)) for n_ in ("hand_r", "hand_l")},
+                toes={n_: xform(ROOT @ M[n_], np.array([0.0, -0.118, 0.050])) for n_ in ("foot_l", "foot_r")},
                 gem=xform(ROOT, gem_c), body_fwd=(ROOT @ B)[:3, :3] @ np.array([0, -1.0, 0]))
 
 
@@ -1240,6 +1255,7 @@ for _far, _near, _g in (("cape", "mantle", 0.014), ("cape", "collar", 0.02), ("c
 GAP[_gi("skirt"), _gi("arm_l")] = GAP[_gi("skirt"), _gi("arm_r")] = 0.035
 GAP[_gi("torso"), _gi("arm_l")] = GAP[_gi("torso"), _gi("arm_r")] = 0.035
 GAP[_gi("collar"), _gi("head")] = GAP[_gi("collar"), _gi("crown")] = 0.030
+RIGID = [_gi(n_) for n_ in ("head", "crown", "rib", "torso", "amulet", "collar")]
 A_CUT, A_HYST, T_HYST = 0.50, 0.08, 0.07
 CAST_ON = "--no-cast" not in ARGV
 G_GEM, G_STAFF, G_FIN = _gi("gem"), _gi("staff"), _gi("finial")
@@ -1257,13 +1273,13 @@ def fx_layer(P):
         ax, ay = project(P["head_c"] + (0, 0, 0.10 + rise))
         cx, by = float(round(ax)), float(round(ay)) + 1.0
         ph = rise * 20.0
-        Ht = size * (10.0 + 1.0 * math.sin(ph))
-        W0 = size ** 0.7 * 4.1
+        Ht = size * (10.0 + 1.0 * math.sin(ph)) * SC
+        W0 = size ** 0.7 * 4.1 * SC
         hgt = by - yc
         t = np.clip(hgt / Ht, 0, 1)
         wdt = W0 * (1 - t) ** 0.72 * (1 + 0.20 * np.sin(t * 5.0 + ph))
         wdt = np.where(hgt < 0, np.sqrt(np.maximum(W0 ** 2 - (hgt * 1.3) ** 2, 0)), wdt)
-        cen = cx + 1.05 * size * np.sin(t * 4.4 - ph) * t
+        cen = cx + 1.05 * size * np.sin(t * 4.4 - ph) * t * SC
         F = 1 - np.abs(xc - cen) / np.maximum(wdt, 1e-6)
         ok = (hgt < Ht) & (wdt > 0.3)
         out[ok & (F > 0)] = 1
@@ -1287,6 +1303,10 @@ def fx_layer(P):
             a = 0.39 + k * 2 * math.pi / 8
             sx, sy = int(round(bx_ + rad * math.cos(a))), int(round(by_ - 1 - rad * math.sin(a) * 0.92 - (2 if late else 0)))
             shape = ((0, 0, 2), (0, -1, 1)) if late else ((0, 0, 3), (1, 0, 2), (-1, 0, 2), (0, 1, 2), (0, -1, 2))
+            if SC != 1:      # larger: a cross with a square heart, then a longer dash
+                shape = (((0, 0, 2), (0, 1, 2), (0, -1, 1), (0, -2, 1)) if late else
+                         ((0, 0, 3), (1, 0, 3), (0, 1, 3), (1, 1, 3), (0, -1, 2), (1, -1, 2), (0, 2, 2), (1, 2, 2),
+                          (-1, 0, 2), (-1, 1, 2), (2, 0, 2), (2, 1, 2)))
             for dx_, dy_, tone_ in shape:
                 x_, y_ = sx + dx_, sy + dy_
                 if 5 <= x_ < CELL - 5 and 5 <= y_ < CELL - 5 and 5 <= sy - 1:
@@ -1314,9 +1334,75 @@ FACES = {
                       "...",
                       ".T."]),
 }
+if SC != 1:      # the same face with half again as many pixels to it: sockets of four, a fire of two in each
+    FACES = {
+        "front": (-6, -2, ["SS........SS",
+                           "SFSS....SSFS",
+                           "SEFS....SFES",
+                           "SEES....SEES",
+                           ".SS......SS.",
+                           ".....NN.....",
+                           ".....NN.....",
+                           "............",
+                           "..T.T..T.T..",
+                           "..T.T..T.T.."]),
+        "three": (-6, -2, ["SS.....SS",
+                           "SFSS..SSF",
+                           "SEFS..SFE",
+                           "SEES..SEE",
+                           ".SS....SS",
+                           "......N..",
+                           "......NN.",
+                           ".........",
+                           "..T.T..T.",
+                           "..T.T..T."]),
+        "side": (-5, -2, ["SS...",
+                          "SFSS.",
+                          "SEFS.",
+                          "SEES.",
+                          ".SS..",
+                          "....N",
+                          "....N",
+                          ".....",
+                          ".T.T.",
+                          ".T.T."]),
+    }
 FACE_OF = {0: ("front", False), 45: ("three", False), 90: ("side", False), 270: ("side", True), 315: ("three", True)}
 JEWEL_VIEWS = (0, 45, 315)
 SIDE_BACK = (90, 135, 180, 225, 270)
+
+
+def bone_lines(img, solid, reg, g, P):
+    """At the larger size there is room for the fingers and the toes. Like the face they are stamps on a whole-pixel place
+    (the middle of the fist, the tip of the foot), one pattern per view, so they never crawl."""
+    dark = REG_COL[RI["hand"], 0]
+
+    def dot(x_, y_, region, group):
+        if 0 <= x_ < CELL and 0 <= y_ < CELL and solid[y_, x_] and reg[y_, x_] == RI[region] and g[y_, x_] == _gi(group) and img[y_, x_] != C_OUT:
+            img[y_, x_] = dark
+
+    if P["C"]["collapse"] > 0.3:
+        return
+    away = 1 if P["view"] in (45, 90, 135, 180, 225) else -1       # the side of the fist its knuckles are on
+    x0, y0 = (int(math.floor(v_)) for v_ in project(P["hands"]["hand_r"]))
+    for dy_ in (-2, 0, 2):
+        for k_ in range(3):
+            dot(x0 + away * k_, y0 + dy_, "hand", "hand_r")
+    if not P["C"].get("open_l"):
+        x0, y0 = (int(math.floor(v_)) for v_ in project(P["hands"]["hand_l"]))
+        for dx_ in (-2, 0, 2):
+            for k_ in range(3):
+                dot(x0 + dx_, y0 + 1 + k_, "hand", "hand_l")
+    if P["view"] in (0, 45, 90, 270, 315):
+        for n_ in ("foot_l", "foot_r"):
+            R_ = rot("z", P["view"])                                # (the toe-out is too small to show)
+            fx_ = np.array([S_PX * (R_ @ np.array([0.0, 1.0, 0.0]))[0], -S_PX * float((R_ @ np.array([0.0, 1.0, 0.0])) @ UPV)])      # back along the foot
+            sx_ = np.array([S_PX * (R_ @ np.array([1.0, 0.0, 0.0]))[0], -S_PX * float((R_ @ np.array([1.0, 0.0, 0.0])) @ UPV)])      # across it
+            x0, y0 = (int(math.floor(v_)) for v_ in project(P["toes"][n_]))
+            for side_ in (-0.020, 0.020) if P["view"] % 90 == 0 else (-0.032, 0.032):
+                for k_ in range(4):
+                    q_ = fx_ * (0.012 + 0.016 * k_) + sx_ * side_
+                    dot(x0 + int(round(float(q_[0]))), y0 + int(round(float(q_[1]))), "foot", n_)
 
 
 def view_side(v):
@@ -1337,11 +1423,17 @@ def shade(B, P, state=None):
         cnt = B["counts"] * REG_W
         keep = (pr >= 0) & (np.take_along_axis(cnt, np.maximum(pr, 0)[..., None], -1)[..., 0] >= 0.80 * cnt.max(-1)) & (cnt.max(-1) > 0)
         reg = np.where(keep, pr, reg)
+        if SC != 1:      # what moves in whole pixels (the head always, his chest while he stands) is read afresh: then it is the
+            # still's own picture in every frame. Held to the last frame's, which stands a pixel off, its tones would swim.
+            fresh = np.isin(B["grp"], RIGID if P["stands"] else RIGID[:2]) & (not C["h_free"])
+            solid = np.where(fresh, cov >= A_CUT, solid)
+            reg = np.where(fresh, B["reg"], reg)
     # no orphan pixels, no pinholes
     for _ in range(2):
         nb = sum(shifted(solid, dy, dx, False).astype(int) for dy, dx in N4)
         solid = (solid & (nb >= 1)) | (~solid & (nb == 4) & (cov > 0.2))
     solid &= reg >= 0
+    covered = solid
     g = B["grp"]
     # trim that only a scrap of would show past an arm or the cloak's edge is left out of the views it does not belong
     # to: decided once per VIEW, never per frame (the belt's gold from the side and behind; the ribs and the stone in profile)
@@ -1352,7 +1444,7 @@ def shade(B, P, state=None):
     r = np.maximum(reg, 0)
     gem_px = solid & (reg == RI["gem"]) & (g == G_GEM)          # the staff's crystal (not the stone at his throat)
     if C["dead"]:
-        r = np.where(gem_px, RI["gem_dead"], r)
+        r = np.where(gem_px if SC == 1 else reg == RI["gem"], RI["gem_dead"], r)
 
     # ---- tone: three hard steps of N.L, cast shadow forces the dark one
     v = B["nrm"] @ KEY
@@ -1364,7 +1456,7 @@ def shade(B, P, state=None):
         same = prev["solid"] & (prev["reg"] == reg)
         keep = same & (((pt == 0) & (lit < t0 + T_HYST)) | ((pt == 1) & (lit > t0 - T_HYST) & (lit < t1 + T_HYST))
                        | ((pt == 2) & (lit > t1 - T_HYST)))
-        tone = np.where(keep, pt, tone)
+        tone = np.where(keep & ~fresh if SC != 1 else keep, pt, tone)
     # the crystal lights what faces it while the curse goes
     glow = np.zeros(solid.shape, dtype=bool)
     if C["glow"] > 0:
@@ -1420,7 +1512,12 @@ def shade(B, P, state=None):
         legs = solid & ~line & ((reg == RI["leg"]) | (reg == RI["foot"]))
         b2 = legs & shifted(legs, -1, 0, False) & shifted(legs, 0, -1, False) & shifted(legs, -1, -1, False)      # 2 x 2 blocks
         b2 = b2 | shifted(b2, 1, 0, False) | shifted(b2, 0, 1, False) | shifted(b2, 1, 1, False)
-        img[legs & ~clumps(b2, 6)] = C_OUT
+        if SC == 1:
+            img[legs & ~clumps(b2, 6)] = C_OUT
+        else:       # larger: what is too small to be a foot is not there at all (black, it stood out of the robe as lumps)
+            scrap = solid & ((reg == RI["leg"]) | (reg == RI["foot"])) & ~grow(clumps(b2, 8 if P["strides"] else 20), N8)      # (a foot that stands still may not peep out for one frame)
+            img[scrap] = -1
+            solid = solid & ~scrap
 
     # ---- stamps: the skull's face and the stone on the crown's brow
     skull_px = solid & (reg == RI["skull"])
@@ -1452,16 +1549,23 @@ def shade(B, P, state=None):
     elif C["collapse"] >= 0.5 and P["head_fwd"] @ VIEW > 0.05:      # the fallen skull: two empty sockets, where they really are
         for e3 in P["eyes"]:
             ex, ey = project(e3)
-            for dx_ in (0, 1):
-                for dy_ in (0, 1) if e3 is not P["eyes"][2] else (0,):
+            wide_ = (0, 1) if SC == 1 or e3 is P["eyes"][2] else (-1, 0, 1, 2)
+            for dx_ in wide_:
+                for dy_ in wide_ if e3 is not P["eyes"][2] else (0,) if SC == 1 else (0, 1):
+                    if len(wide_) == 4 and dx_ in (-1, 2) and dy_ in (-1, 2):      # larger: four across, its corners off
+                        continue
                     x_, y_ = int(math.floor(ex - 0.5)) + dx_, int(math.floor(ey - 0.5)) + dy_
                     if 0 <= x_ < CELL and 0 <= y_ < CELL and skull_px[y_, x_]:
                         img[y_, x_] = C_SOCKET
     if C["collapse"] < 0.5 and view in JEWEL_VIEWS:
         jx, jy = project(P["jewel"])
         x_, y_ = int(math.floor(jx)), int(math.floor(jy))
-        if 0 <= x_ < CELL and 0 <= y_ < CELL and solid[y_, x_] and reg[y_, x_] == RI["gold"]:
-            img[y_, x_] = C_EYE
+        for dx_, dy_ in ((0, 0),) if SC == 1 else ((0, 0), (-1, 0), (0, 1), (-1, 1)):
+            if 0 <= x_ + dx_ < CELL and 0 <= y_ + dy_ < CELL and solid[y_ + dy_, x_ + dx_] and reg[y_ + dy_, x_ + dx_] == RI["gold"]:
+                img[y_ + dy_, x_ + dx_] = C_EYE if not dy_ else C_FX["outer"]
+
+    if SC != 1:
+        bone_lines(img, solid & ~line, reg, g, P)
 
     # ---- the cast's effects, behind the figure; the crystal's hard halo; then the outline over everything
     fl = fx_layer(P)
@@ -1470,6 +1574,10 @@ def shade(B, P, state=None):
     alive = not C["dead"] and C["pulse"] >= 1
     halo = ~solid & grow(gem_px) if alive else np.zeros_like(solid)
     halo2 = (~solid & ~ringm & grow(halo)) if (alive and C["pulse"] >= 2) else np.zeros_like(solid)
+    if SC != 1 and alive:       # larger: the glow is a ring wider
+        halo2 = ~solid & ~ringm & grow(halo)
+        if C["pulse"] >= 2:
+            halo, halo2 = halo | halo2, ~solid & ~ringm & ~halo2 & ~halo & grow(halo | halo2)
     for k, name in ((1, "outer"), (2, "mid"), (3, "core")):
         img[fl == k] = C_FX[name]
     img[halo2 & (fl == 0)] = C_FX["halo2"] if C["pulse"] < 3 else C_FX["halo"]
@@ -1482,7 +1590,7 @@ def shade(B, P, state=None):
     ref = np.concatenate([B["nrm"] * B["cov"][..., None], B["cov"][..., None],
                           (reg.astype(float) / NREG * (B["cov"] > 0))[..., None], fl[..., None] / 3.0,
                           (halo | halo2)[..., None] * 1.0, np.full(solid.shape + (1,), C["glow"] + C["eyes"] + C["pulse"])], -1)
-    return img, dict(solid=solid, reg=np.where(solid, reg, -1), tone=tone, line=line), ref
+    return img, dict(solid=covered, reg=np.where(covered, reg, -1), tone=tone, line=line), ref
 
 # ---------------------------------------------------------------- image i/o ---
 def load_rgba(path):
@@ -1641,7 +1749,7 @@ for dname, _ in DIRS:
     if "death" in done_anims:
         save_rgba(os.path.join(OUT, f"{UNIT}_corpse_{dname}.png"), to_rgba(cells[(dname, "death", FRAMES - 1)]))
     for a in done_anims:   # review sheets: 2 rows of 4, 4x, on dark
-        fr = [to_rgba(cells[(dname, a, f)])[4:78, 4:76] for f in range(FRAMES)]
+        fr = [to_rgba(cells[(dname, a, f)])[4:CELL - 2, 4:CELL - 4] for f in range(FRAMES)]
         sheet_ = np.concatenate([np.concatenate([big(flat(c, BG_DARK), 4) for c in fr[:4]], 1),
                                  np.concatenate([big(flat(c, BG_DARK), 4) for c in fr[4:]], 1)], 0)
         save_rgba(os.path.join(VIEWS, f"{a}_{dname}.png"), sheet_)
@@ -1661,7 +1769,7 @@ if all(have(d) for d, _ in ALL_DIRS):      # the eight stills in compass order, 
     if all((d, "death", FRAMES - 1) in cells for d in COMPASS):
         co = {d: to_rgba(cells[(d, "death", FRAMES - 1)]) for d in COMPASS}
         save_rgba(os.path.join(OUT, "corpses.png"),
-                  np.concatenate([np.concatenate([big(flat(co[d][30:78], BG_DARK), 4) for d in COMPASS[r:r + 4]], 1) for r in (0, 4)], 0))
+                  np.concatenate([np.concatenate([big(flat(co[d][int(30 * SC):CELL - 2], BG_DARK), 4) for d in COMPASS[r:r + 4]], 1) for r in (0, 4)], 0))
 
 if all((d, a, FRAMES - 1) in cells for d in ("s", "se", "e", "n", "w") for a in ("attack", "walk_attack")):
     # the cast directly above the walking cast, 3x on dark: s, se, e, n, w
@@ -1669,6 +1777,9 @@ if all((d, a, FRAMES - 1) in cells for d in ("s", "se", "e", "n", "w") for a in 
               np.concatenate([big(flat(np.concatenate([to_rgba(cells[(d, a, f)]) for f in range(FRAMES)], 1), BG_DARK), 3)
                               for d in ("s", "se", "e", "n", "w") for a in ("attack", "walk_attack")], 0))
 
+if SC != 1:      # the larger one is only his pictures: the comparisons and the gifs below are the approved one's
+    print(f"[lich] scale {SC}: cell {CELL}, ground point ({int(AX)}, {BOT_ROW}), done in {time.time() - T0:.0f}s -> {OUT}")
+    sys.exit(0)
 if have("se") and have("ne"):              # the old pixel Lich beside the new one: se, ne; 4x on sand and on dark
     cur = {d: load_rgba(os.path.join(PIX, f"{UNIT}_{d}.png")) for d in ("se", "ne")}
     new = {d: to_rgba(cells[(d, "idle", 0)]) for d in ("se", "ne")}

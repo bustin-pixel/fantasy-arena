@@ -144,6 +144,8 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   healer: { up: 32 },
   priest: { up: 30 },
   seraph: { up: 26 },
+  penitent: { up: 58 },
+  silencer: { up: 55 },
   assassin: { up: 34 },
   outlaw: { up: 35 },
   rogue: { up: 34 },
@@ -152,17 +154,21 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   // Monsters.
   grizzly: { up: 23 },
   razorback: { up: 16 },
-  apex_beast: { up: 22 },
+  slime: { up: 38, x: -1 },
+  lich: { up: 58 },
+  apex_beast: { up: 28 },
   dire_alpha: { up: 41 },
   abomination: { up: 82, x: 5 },
   rune_golem: { up: 86 },
   thornbeast: { up: 14 },
   spore_pod: { up: 16 },
   dryad: { up: 38 },
-  wildheart: { up: 49 },
+  wildheart: { up: 68 },
   elder_treant: { up: 47 },
   arcane_wisp: { up: 24, x: 2 },
+  ancient_automaton: { up: 67 },
   forge_golem: { up: 68 },
+  eclipse_herald: { up: 71 },
   eclipse_warden: { up: 88 },
   fallen_seraph: { up: 82 },
   bandit_king: { up: 91, x: 1 },
@@ -174,7 +180,11 @@ const HEAD = 9;
 /** Its face, `size` square, for a small frame: in the middle where `FACES` says
  *  it is, else the top of the sprite, centred on the head. `more` columns either
  *  side of the square show the shoulders too. */
-export function drawFace(g: Ctx, id: string, x: number, y: number, size: number, more = 0): boolean {
+/** Too broad a face for any small square: its little one's, which is the same. */
+const LENDS: Record<string, string> = { slime: "slime_clone" };
+
+export function drawFace(g: Ctx, who: string, x: number, y: number, size: number, more = 0): boolean {
+  const id = LENDS[who] ?? who;
   const f = getStance(id, 0);
   if (!f) return false;
   const face = FACES[id];

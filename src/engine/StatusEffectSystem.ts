@@ -125,8 +125,14 @@ export function isStealthed(unit: Unit): boolean {
   return hasEffect(unit, "stealth");
 }
 
+/** Held by the feet: it stands where it is, and fights on. */
+export function isSnared(unit: Unit): boolean {
+  return hasEffect(unit, "snare");
+}
+
 /** Movement multiplier from slow (and future haste). */
 export function moveSpeedMultiplier(unit: Unit): number {
+  if (isSnared(unit)) return 0;
   let mult = 1;
   const slow = getEffect(unit, "slow");
   if (slow?.magnitude) mult *= 1 - slow.magnitude;

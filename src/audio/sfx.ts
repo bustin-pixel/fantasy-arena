@@ -16,7 +16,8 @@
 // about any of this.
 // ============================================================================
 
-import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, Unit, VfxLook } from "@/types";
+import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, RareMoveId, Unit, VfxLook } from "@/types";
+import { rareBeats, rareHeard, type MoveBeats } from "@/audio/rareBeats";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { CHAIN_LANDS, CORE_IN, CRATE_LANDS, MELT_OUT, MELT_ROARS, MELT_TEARS, PARTS, SCRAP_LANDS, SCRAP_STIRS } from "@/engine/EntranceForge";
 import { ARROW_HITS, BEAM_FULL, BLOOMS, SUN_LIT, TOUCH, WARDEN_UP, WRAITH_UP } from "@/engine/EntranceSpire";
@@ -27,9 +28,12 @@ import { PASSES, RIPS, ROARS } from "@/engine/EntranceStreak";
 import { CAGE_SHUTS, SOW_BURSTS, SQUEEZE_EVERY } from "@/engine/kits/elderTreantBeats";
 import { CALL_HOME, CALL_LIFTS, PLATE_BURSTS, SLAM_FALLS } from "@/engine/kits/runeGolemBeats";
 import { BLAST_AT, BREATH_BLOWS, BREATH_ENDS, HEAT_RISES, VENTS_OPEN } from "@/engine/kits/forgeGolemBeats";
+import { ARROW_EVERY, ARROW_LANDS, ARROWS_LEAVE, eclipseNow, HALVES_PART, LIGHT_ARRIVES, LIGHT_LEAVES, SKY_SPLITS } from "@/engine/kits/eclipseWardenBeats";
+import { ALOFT, BEAM_STOPS, CHOIR_CALLS, CRASHES, flownAt, LANE_COUNT, OVER_MIDDLE, PILLAR_STRIKES, PRAYER_HEARD, PRAYER_KNEELS, SINGS_AT, SONG_ENDS, WINGS_BEAT } from "@/engine/kits/fallenSeraphBeats";
+import { BAG_LANDS, BAG_THROWN, FIRST_GULP, GRABS, GULP_EVERY, GULPS, HOLDS, KNIFE_FLIGHT, KNIVES_FLY, LINES_LIT, SHOVES, WHISTLES } from "@/engine/kits/banditKingBeats";
 import { brambleStep } from "@/engine/Brambles";
 import { DARK_GOES, FAST_GOES, FAST_HALTS, FAST_PASSES, FAST_SKIDS, JAWS_SPRINGS, LANE_LIT, LANES, passAt, SHAKE_EVERY } from "@/engine/kits/direAlphaBeats";
-import { TICK_MS } from "@/utils/constants";
+import { secToTicks, TICK_MS } from "@/utils/constants";
 import {
   getAudioContext,
   getNoiseBuffer,
@@ -192,7 +196,14 @@ export type SfxKey =
   | "woodGroan" | "rootsCreep" | "rootsShoot" | "cageTight" | "cageBreaks" | "sprouting" | "treeFalls" | "brambles"
   // the Rune Golem: his lines of runes, his plates, his ward
   | "grateGlows" | "fireRoars" | "grateShuts" | "ventsCrack" | "lavaSpouts" | "heatRises" | "heatHiss" | "meltBlows" | "steamOut"
+  | "lightDrawn" | "lightLoosed" | "arrowFalls" | "sunRises" | "floorParts" | "halfLights" | "halfBurns" | "himParts" | "himInTwo" | "lightFlows" | "bothInOne"
   | "runesLight" | "runesBlast" | "plateCracks" | "plateBursts" | "pieceBreaks" | "wardTurns" | "piecesCalled" | "plateMended"
+  // Seraphiel: his beam, his prayer, his choir, his last flight
+  | "beamCalled" | "beamStops" | "goldenPillar" | "prayerBegins" | "prayerFills" | "prayerCracks" | "prayerHeard" | "prayerBreaks"
+  | "choirCalled" | "gravesOpen" | "deadSong" | "voiceStops" | "nothingBites" | "takesWing" | "laneLights" | "fireLane" | "divesDown" | "angelFalls"
+  // the Bandit King: his knives, his whistle, his bottle, his gold, whoever he holds
+  | "knivesDrawn" | "knivesFly" | "knivesStick" | "kingWhistles" | "corkPops" | "bottleKnocked" | "bottleBreaks"
+  | "bagThrown" | "goldLands" | "posterUp" | "posterTorn" | "kingSeizes" | "kingLaughs" | "bladeNearer" | "kingGrunts"
   // Dungeon Atlas map-room ambience (noise-based — no square leads, no drones)
   | "mapRustle" | "torchCrackle" | "mapWhisper";
 
@@ -238,6 +249,32 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   sword(r) { ring(r, 0, [2000, 3050, 4600], 0.16, 0.1); burst(r, 0, 0.04, 0.22, "highpass", 4000, 7000); },
   // deep quake (A)
   slam(r) { blip(r, 0, 90, 28, 0.3, "triangle", 0.55); burst(r, 0.01, 0.3, 0.3, "lowpass", 600, 110); },
+  // five knives out of the belt, one after the other
+  knivesDrawn(r) { [0, 0.055, 0.11, 0.165, 0.22].forEach((at, i) => { burst(r, at, 0.035, 0.15, "highpass", 4600 + i * 500, 7600); ring(r, at + 0.01, [3300 + i * 420], 0.13, 0.055); }); },
+  // …and through the air all at once
+  knivesFly(r) { burst(r, 0, 0.24, 0.3, "bandpass", 1200, 4600); [0, 0.02, 0.045].forEach((at, i) => blip(r, at, 2300 - i * 240, 3400 - i * 300, 0.14, "sine", 0.05, 0.01)); burst(r, 0, 0.05, 0.2, "highpass", 5000, 7600); },
+  // into the wood: thunk, and the steel sings on
+  knivesStick(r) { [0, 0.03, 0.05, 0.09, 0.12].forEach((at, i) => { blip(r, at, 250 - i * 14, 110, 0.07, "triangle", 0.26); burst(r, at, 0.03, 0.2, "bandpass", 1300 + i * 160, 700); }); ring(r, 0.03, [1870, 2440], 0.34, 0.05); },
+  // two fingers in his mouth
+  kingWhistles(r) { blip(r, 0, 1500, 2350, 0.11, "sine", 0.24, 0.02); blip(r, 0.1, 2350, 2250, 0.2, "sine", 0.28, 0.01); blip(r, 0.34, 1700, 2700, 0.12, "sine", 0.25, 0.02); blip(r, 0.45, 2700, 1900, 0.3, "sine", 0.25, 0.01); burst(r, 0, 0.7, 0.035, "highpass", 3200, 4200); },
+  // the cork
+  corkPops(r) { blip(r, 0, 260, 760, 0.06, "sine", 0.3, 0.005); burst(r, 0, 0.03, 0.16, "bandpass", 1300, 2300); ring(r, 0.13, [1960, 3120], 0.16, 0.035); },
+  // struck with it at his lips
+  bottleKnocked(r) { ring(r, 0, [1760, 2630], 0.18, 0.13); burst(r, 0.02, 0.16, 0.3, "bandpass", 1100, 500); },
+  // on the floor, in pieces
+  bottleBreaks(r) { burst(r, 0, 0.09, 0.32, "highpass", 3000, 5600); [2950, 2300, 3600, 1900, 2700].forEach((f, i) => ring(r, 0.02 + i * 0.045, [f, f * 1.41], 0.13, 0.06 - i * 0.007)); burst(r, 0.04, 0.3, 0.2, "lowpass", 1500, 300); blip(r, 0, 190, 80, 0.1, "triangle", 0.2); },
+  bagThrown(r) { burst(r, 0, 0.26, 0.55, "bandpass", 500, 1500); [0.05, 0.13, 0.2].forEach((at, i) => ring(r, at, [2600 + i * 380], 0.08, 0.1)); },
+  // a sack full of it
+  goldLands(r) { blip(r, 0, 165, 58, 0.16, "triangle", 0.42); burst(r, 0, 0.1, 0.24, "lowpass", 900, 260); for (let i = 0; i < 12; i++) ring(r, 0.03 + i * 0.042 + (i % 3) * 0.011, [2300 + ((i * 733) % 2300)], 0.1, 0.06 - i * 0.003); },
+  // paper, shaken open
+  posterUp(r) { burst(r, 0, 0.05, 0.5, "bandpass", 2300, 3600); burst(r, 0.07, 0.13, 0.36, "bandpass", 3300, 1500); blip(r, 0.02, 240, 130, 0.06, "triangle", 0.28); },
+  posterTorn(r) { for (let i = 0; i < 7; i++) burst(r, i * 0.034, 0.035, 0.4 + 0.05 * (i % 3), "bandpass", 1700 + i * 330, 2600 + i * 330); },
+  // he is there, and has it
+  kingSeizes(r) { blip(r, 0, 150, 64, 0.16, "triangle", 0.42); burst(r, 0, 0.12, 0.24, "lowpass", 1100, 300); burst(r, 0.12, 0.24, 0.14, "highpass", 4200, 7200); ring(r, 0.2, [2480, 3700], 0.42, 0.06); },
+  kingLaughs(r) { [1.25, 1.1, 1.18, 1, 1.06, 0.88].forEach((f, i) => { blip(r, i * 0.135, 128 * f, 104 * f, 0.1, "triangle", 0.3, 0.02); burst(r, i * 0.135, 0.07, 0.2, "bandpass", 640 * f, 480 * f); }); },
+  // (Quicker and higher the nearer it is.)
+  bladeNearer(r) { ring(r, 0, [2100, 3180], 0.26, 0.055); blip(r, 0, 118, 82, 0.1, "triangle", 0.26); },
+  kingGrunts(r) { blip(r, 0, 175, 78, 0.24, "triangle", 0.38, 0.02); burst(r, 0, 0.18, 0.17, "bandpass", 620, 300); blip(r, 0.02, 262, 120, 0.18, "sine", 0.12, 0.02); },
   // whisper shink (A)
   dagger(r) { burst(r, 0, 0.04, 0.26, "highpass", 5500, 8500); ring(r, 0.01, [6200], 0.05, 0.03); },
   // longbow twang + arrow whistle (A)
@@ -353,6 +390,63 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   meltBlows(r) { blip(r, 0, 190, 48, 0.36, "triangle", 0.5); burst(r, 0, 0.12, 0.34, "highpass", 1600, 700); burst(r, 0.01, 1.25, 0.4, "lowpass", 1500, 190); burst(r, 0.1, 1.1, 0.14, "bandpass", 520, 1700); [0.3, 0.42, 0.5, 0.64, 0.75, 0.9, 1.05, 1.2].forEach((at, i) => { burst(r, at, 0.045, 0.14 - i * 0.012, "bandpass", 1300 + ((i * 5) % 4) * 300, 700); if (i % 2) blip(r, at, 250 - i * 12, 130, 0.06, "triangle", 0.1); }); },
   // All the heat goes up in steam, and the iron ticks as it cools.
   steamOut(r) { burst(r, 0, 1.35, 0.13, "highpass", 3600, 1300); burst(r, 0.04, 0.9, 0.08, "bandpass", 1500, 600); blip(r, 0.02, 230, 120, 0.5, "triangle", 0.12, 0.05); [0.55, 0.78, 0.94, 1.18, 1.32].forEach((at, i) => ring(r, at, [1240 - (i % 3) * 150], 0.09, 0.05 - i * 0.006)); },
+  // The Eclipse Warden. The string creaks back, and light runs together on it …
+  lightDrawn(r) { [0, 0.09, 0.19, 0.3].forEach((at, i) => burst(r, at, 0.035, 0.2, "bandpass", 700 + i * 170, 420)); [392, 494, 587, 740, 880].forEach((f, i) => { blip(r, 0.16 + i * 0.13, f, f * 1.015, 0.42, "sine", 0.1 + i * 0.014, 0.06); blip(r, 0.16 + i * 0.13, f * 2, f * 2.02, 0.2, "sine", 0.035, 0.02); }); },
+  // … three go up …
+  lightLoosed(r) { [0, 0.05, 0.1].forEach((at, i) => { blip(r, at, 330 - i * 20, 150, 0.09, "triangle", 0.26); burst(r, at, 0.32, 0.12, "bandpass", 1300 + i * 260, 4300); }); blip(r, 0.02, 740, 1760, 0.4, "sine", 0.05, 0.03); },
+  // … and each comes down: a breath of warning, the blow, and the shaft of it ringing.
+  arrowFalls(r) { blip(r, 0, 2100, 620, 0.16, "sine", 0.06, 0.03); burst(r, 0, 0.16, 0.12, "bandpass", 3600, 1400); blip(r, 0.15, 178, 58, 0.2, "triangle", 0.42); burst(r, 0.15, 0.2, 0.28, "lowpass", 1700, 260); ring(r, 0.16, [830, 1245, 1890], 0.34, 0.06); [0.3, 0.38, 0.47].forEach((at, i) => burst(r, at, 0.03, 0.06, "highpass", 2300 - i * 260, 1500)); },
+  // He holds up his staff, and light comes down out of the roof and stays …
+  beamCalled(r) { [587, 880, 1175].forEach((f, i) => blip(r, i * 0.05, f, f * 1.01, 1.5 - i * 0.05, "sine", 0.11 - i * 0.025, 0.3)); burst(r, 0.12, 0.3, 0.2, "bandpass", 4200, 1300); burst(r, 0.4, 1.1, 0.1, "bandpass", 1500, 2600); blip(r, 0.4, 210, 130, 0.16, "triangle", 0.2); },
+  // … it has found its spot: the chord goes out, and one bell counts, faster and faster.
+  beamStops(r) { burst(r, 0, 0.2, 0.15, "bandpass", 2400, 800); [0, 0.36, 0.64, 0.84, 0.97, 1.06].forEach((at, i) => ring(r, at, [784 + i * 26, 1568 + i * 52], 0.26, 0.1 + i * 0.014)); blip(r, 0.1, 220, 440, 1.05, "sine", 0.09, 0.8); },
+  // The pillar of golden fire.
+  goldenPillar(r) { blip(r, 0, 168, 46, 0.36, "triangle", 0.55); burst(r, 0, 0.62, 0.42, "lowpass", 2600, 260); burst(r, 0.02, 0.5, 0.2, "bandpass", 700, 2600); ring(r, 0.02, [587, 880, 1175, 1760], 0.7, 0.12); [0.3, 0.41, 0.55, 0.68, 0.84].forEach((at, i) => burst(r, at, 0.03, 0.08, "highpass", 3100 - i * 220, 1800)); },
+  // On his knees: two voices, low and still.
+  prayerBegins(r) { blip(r, 0, 150, 70, 0.16, "triangle", 0.26); burst(r, 0, 0.18, 0.12, "lowpass", 900, 300); [[294, 0.1], [440, 0.2]].forEach(([f, at]) => blip(r, at, f, f, 1.3, "sine", 0.11, 0.4)); },
+  // The ring fills: a bell for every part of it, each a little higher.
+  prayerFills(r) { ring(r, 0, [523, 1046, 1569], 0.5, 0.11); blip(r, 0, 262, 264, 0.42, "sine", 0.08, 0.05); },
+  // It gives where they hit him.
+  prayerCracks(r) { burst(r, 0, 0.03, 0.24, "highpass", 3300, 1900); ring(r, 0, [2350, 3140], 0.12, 0.07); [0.05, 0.09].forEach((at, i) => burst(r, at, 0.025, 0.12, "highpass", 2700 - i * 500, 1500)); },
+  // He is heard …
+  prayerHeard(r) { [523, 659, 784, 1046].forEach((f, i) => blip(r, i * 0.05, f, f * 1.01, 0.95, "sine", 0.12 - i * 0.015, 0.05)); ring(r, 0.2, [1568, 2093], 0.7, 0.06); burst(r, 0, 0.7, 0.13, "bandpass", 900, 4200); },
+  // … or it flies to pieces, and the notes with it.
+  prayerBreaks(r) { blip(r, 0, 210, 62, 0.22, "triangle", 0.42); burst(r, 0, 0.07, 0.34, "highpass", 2600, 1200); [2640, 2100, 3300, 1760, 2350].forEach((f, i) => ring(r, 0.02 + i * 0.05, [f, f * 1.34], 0.2, 0.08 - i * 0.008)); [[523, 262], [659, 311]].forEach(([a, b]) => blip(r, 0.03, a, b, 0.5, "sine", 0.1, 0.02)); [0.32, 0.43, 0.56].forEach((at, i) => burst(r, at, 0.03, 0.09 - i * 0.02, "highpass", 3000, 1900)); },
+  // Light runs out over the floor from him …
+  choirCalled(r) { [220, 262].forEach((f, i) => blip(r, i * 0.15, f, f * 1.5, 1 - i * 0.15, "sine", 0.13, 0.4)); for (let i = 0; i < 9; i++) burst(r, 0.12 + i * 0.09, 0.03, 0.06 + i * 0.013, "bandpass", 1500 + i * 210, 1100); },
+  // … the floor splits, and stones slide off somebody.
+  gravesOpen(r) { blip(r, 0, 150, 60, 0.2, "triangle", 0.38); burst(r, 0, 0.05, 0.28, "highpass", 1900, 800); [0.12, 0.24, 0.33, 0.47, 0.62, 0.8].forEach((at, i) => burst(r, at, 0.09, 0.17 - i * 0.015, "bandpass", 800 + (i % 3) * 260, 330)); burst(r, 0.1, 0.9, 0.1, "lowpass", 900, 300); },
+  // One of the dead, on an "ah": two throats that do not quite agree.
+  deadSong(r) { [[440, 0], [444.5, 0], [523, 0.95], [528, 0.95]].forEach(([f, at]) => { blip(r, at, f * 0.985, f, 1.02, "sine", 0.075, 0.2); blip(r, at, f * 1.97, f * 2, 0.9, "sine", 0.022, 0.24); }); [0, 0.95].forEach((at) => burst(r, at + 0.05, 0.85, 0.035, "bandpass", 1050, 900)); },
+  // Its breath goes, and the thread to him snaps.
+  voiceStops(r) { blip(r, 0, 494, 185, 0.32, "sine", 0.17, 0.02); blip(r, 0, 503, 175, 0.3, "sine", 0.09, 0.02); burst(r, 0, 0.26, 0.15, "bandpass", 1500, 500); burst(r, 0.03, 0.03, 0.2, "highpass", 3400, 2200); [0.2, 0.28, 0.37].forEach((at, i) => burst(r, at, 0.05, 0.12, "bandpass", 900 - i * 160, 420)); },
+  // Whatever hits him now slides off.
+  nothingBites(r) { ring(r, 0, [1318, 1976, 2637], 0.3, 0.11); burst(r, 0, 0.09, 0.07, "bandpass", 3200, 2200); },
+  // Great wings, once down, hard.
+  takesWing(r) { burst(r, 0, 0.3, 0.36, "bandpass", 1100, 260); blip(r, 0, 135, 58, 0.24, "triangle", 0.34); [0.34, 0.6, 0.86].forEach((at, i) => { burst(r, at, 0.17, 0.2 - i * 0.04, "bandpass", 900, 300); }); burst(r, 0.05, 0.6, 0.1, "lowpass", 1500, 400); },
+  // The next way he will come.
+  laneLights(r) { [659, 988].forEach((f, i) => blip(r, i * 0.09, f, f * 1.01, 0.42, "sine", 0.19 - i * 0.05, 0.03)); burst(r, 0, 0.3, 0.08, "bandpass", 1500, 2900); },
+  // Past overhead, and everything under him burns.
+  fireLane(r) { burst(r, 0, 0.95, 0.5, "bandpass", 480, 1700); burst(r, 0.1, 1.05, 0.46, "lowpass", 1500, 380); [0.12, 0.42, 0.72].forEach((at) => burst(r, at, 0.15, 0.28, "bandpass", 850, 280)); for (let i = 0; i < 7; i++) burst(r, 0.2 + i * 0.13, 0.025, 0.12, "highpass", 2700 + (i % 3) * 400, 1700); },
+  divesDown(r) { burst(r, 0, 0.36, 0.24, "bandpass", 3000, 700); blip(r, 0, 990, 260, 0.36, "sine", 0.09, 0.05); },
+  // Down he comes, out of tune.
+  angelFalls(r) { burst(r, 0, 0.7, 0.36, "lowpass", 1700, 200); ring(r, 0.02, [392, 554, 831], 0.8, 0.12); [0.14, 0.23, 0.31, 0.44, 0.58, 0.77].forEach((at, i) => burst(r, at, 0.05, 0.16 - i * 0.02, "bandpass", 1300 - i * 120, 500)); },
+  // A light one and a dark one, a half step apart, till they rub against each other …
+  sunRises(r) { [[220, 0], [233, 0.12], [330, 0.3], [349, 0.42]].forEach(([f, at]) => blip(r, at, f, f * 1.01, 1.05 - at, "sine", 0.16, 0.3)); burst(r, 0.2, 0.85, 0.12, "bandpass", 420, 1500); },
+  // … and the floor goes in two between them, from the far wall to the near one.
+  floorParts(r) { blip(r, 0, 172, 56, 0.24, "triangle", 0.42); burst(r, 0, 0.06, 0.26, "highpass", 2400, 1000); for (let i = 0; i < 8; i++) burst(r, 0.03 + i * 0.035, 0.04, 0.17 - i * 0.012, "bandpass", 1900 - i * 130, 600); [523, 784].forEach((f) => blip(r, 0.05, f, f * 1.01, 0.5, "sine", 0.05, 0.02)); [196, 233].forEach((f) => blip(r, 0.05, f, f * 0.98, 0.5, "sine", 0.08, 0.02)); },
+  // This half next (higher for the gold one, lower for the violet): three calls, each nearer.
+  halfLights(r) { [0, 0.62, 1.12].forEach((at, i) => { blip(r, at, 392, 523, 0.3, "sine", 0.18 + i * 0.03, 0.03); blip(r, at + 0.02, 784, 1046, 0.22, "sine", 0.05, 0.03); }); burst(r, 0.1, 1.35, 0.09, "bandpass", 480, 1700); },
+  // It burns, and flares each time it bites.
+  halfBurns(r) { blip(r, 0, 210, 96, 0.22, "triangle", 0.32); burst(r, 0, 0.34, 0.36, "bandpass", 620, 2100); burst(r, 0.12, 1.62, 0.24, "lowpass", 1250, 520); [0.45, 0.9, 1.35].forEach((at) => burst(r, at, 0.24, 0.12, "bandpass", 900, 2300)); for (let i = 0; i < 9; i++) burst(r, 0.2 + i * 0.17, 0.022, 0.07, "highpass", 2600 + (i % 3) * 500, 1700); },
+  // A line of light down the middle of him …
+  himParts(r) { blip(r, 0, 294, 588, 0.95, "sine", 0.1, 0.25); blip(r, 0, 277, 392, 0.95, "sine", 0.07, 0.25); for (let i = 0; i < 9; i++) burst(r, 0.1 + i * 0.095, 0.05, 0.06 + i * 0.012, "highpass", 2200 + i * 210, 1500); },
+  // … and he is two: the one note goes up, the other goes down.
+  himInTwo(r) { burst(r, 0, 0.07, 0.3, "highpass", 2700, 1100); blip(r, 0, 184, 60, 0.24, "triangle", 0.42); ring(r, 0.01, [740, 1110, 1660], 0.4, 0.09); blip(r, 0.04, 440, 880, 0.55, "sine", 0.1, 0.03); blip(r, 0.04, 440, 220, 0.6, "sine", 0.13, 0.03); burst(r, 0.05, 0.5, 0.12, "bandpass", 700, 2600); },
+  // What was in the other comes over, mote by mote …
+  lightFlows(r) { [523, 587, 698, 784, 880, 1047, 1175, 1397].forEach((f, i) => blip(r, i * 0.11, f, f * 1.02, 0.24, "sine", 0.1 + i * 0.006, 0.03)); burst(r, 0, 1, 0.11, "bandpass", 900, 3200); },
+  // … and both are in him.
+  bothInOne(r) { blip(r, 0, 180, 62, 0.28, "triangle", 0.44); burst(r, 0, 0.4, 0.26, "lowpass", 1700, 300); [[220, 0.13], [330, 0.1], [440, 0.09], [554, 0.07], [880, 0.05]].forEach(([f, v]) => blip(r, 0.02, f, f * 1.005, 1.05, "sine", v, 0.04)); ring(r, 0.03, [1108, 1660, 2217], 0.5, 0.06); burst(r, 0.05, 0.6, 0.1, "bandpass", 900, 3400); },
   // chest lid: latch click + stick-slip hinge squeaks (reward ceremony)
   chestCreak(r) { blip(r, 0, 950, 1400, 0.035, "square", 0.11); [0.07, 0.17, 0.28].forEach((at, i) => blip(r, at, 330 - i * 45, 235 - i * 45, 0.1, "sawtooth", 0.06, 0.025)); burst(r, 0.06, 0.28, 0.045, "bandpass", 950, 480); },
   // chest reveal: lid thump + rising sparkle + coin jingle
@@ -518,7 +612,8 @@ const DEATH_SOUND: Record<string, SfxKey> = {
   skeleton: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
   bloater: "slimeSquish", bloatling: "slimeSquish",
   slime_knight: "slimeSquish", slime_squire: "slimeSquish",
-  root_cage: "cageBreaks", sapling: "treeFalls", rune_plate: "pieceBreaks",
+  soul_jar: "bottleBreaks", archmage_double: "frostShatter",
+  root_cage: "cageBreaks", sapling: "treeFalls", rune_plate: "pieceBreaks", choir_singer: "voiceStops",
 };
 
 /** Units whose mid-battle arrival is a summon poof, not a deploy thud. */
@@ -564,7 +659,7 @@ const BEATS: Partial<Record<EntranceKind, Beats>> = {
 
 /** What a boss's big move sounds like, by the tick of it. Where it strikes there is
  *  a vfx, and that has its own (LANDS_LIKE). */
-const MOVE_BEATS: Record<BossMoveId, readonly (readonly [tick: number, sound: SfxKey])[]> = {
+const MOVE_BEATS: Record<Exclude<BossMoveId, RareMoveId>, MoveBeats> = {
   belly_flop: [[0, "roar"], [22, "leap"]],
   feast: [[0, "slimeSquish"], [40, "leap"], [49, "chomp"], [53, "chomp"], [57, "gulp"]],
   bursting: [[0, "swell"]],
@@ -587,6 +682,32 @@ const MOVE_BEATS: Record<BossMoveId, readonly (readonly [tick: number, sound: Sf
   meltdown: [[0, "roar"]],
   boils_over: [[BLAST_AT, "meltBlows"], [BLAST_AT + 34, "steamOut"]],
   cools_off: [[0, "steamOut"]],
+  // (Each arrow is heard three ticks before it is down.)
+  three_arrows: [[1, "lightDrawn"], [ARROWS_LEAVE, "lightLoosed"], ...[0, 1, 2].map((i) => [ARROW_LANDS + ARROW_EVERY * i - 3, "arrowFalls"] as const)],
+  // (The halves are heard as they light and burn: see the floor in two halves.)
+  eclipse: [[1, "sunRises"], [SKY_SPLITS, "floorParts"]],
+  two_wardens: [[1, "himParts"], [HALVES_PART, "himInTwo"]],
+  last_light: [[LIGHT_LEAVES, "lightFlows"], [LIGHT_ARRIVES, "bothInOne"]],
+  judgement: [[2, "beamCalled"], [BEAM_STOPS, "beamStops"], [PILLAR_STRIKES, "goldenPillar"]],
+  // (How full the ring is, and how cracked, is heard as it happens: see the big moves.)
+  prayer: [[2, "prayerBegins"], [PRAYER_HEARD, "prayerHeard"]],
+  prayer_breaks: [[0, "prayerBreaks"]],
+  choir: [[2, "choirCalled"], [CHOIR_CALLS, "gravesOpen"]],
+  last_flight: [
+    [WINGS_BEAT, "takesWing"],
+    [ALOFT, "laneLights"],
+    ...Array.from({ length: LANE_COUNT }, (_, i) => [[flownAt(i), "fireLane"], ...(i < LANE_COUNT - 1 ? [[flownAt(i) + 2, "laneLights"]] : [])] as [number, SfxKey][]).flat(),
+    [OVER_MIDDLE - 1, "divesDown"],
+    [CRASHES, "slam"],
+    [CRASHES + 1, "angelFalls"],
+  ],
+  fan_of_knives: [[LINES_LIT, "knivesDrawn"], [KNIVES_FLY, "knivesFly"], [KNIVES_FLY + KNIFE_FLIGHT, "knivesStick"]],
+  call_guards: [[WHISTLES - 2, "kingWhistles"]],
+  drinks: [[SHOVES, "slam"], [12, "corkPops"], ...Array.from({ length: GULPS }, (_, i) => [FIRST_GULP + GULP_EVERY * i, "gulp"] as const)],
+  bottle_drops: [[0, "bottleKnocked"], [1, "kingGrunts"], [9, "bottleBreaks"]],
+  // (What the price does, and whoever he holds, is heard as it happens.)
+  price: [[4, "coinTick"], [BAG_THROWN, "bagThrown"], [BAG_LANDS, "goldLands"], [BAG_LANDS + 3, "kingLaughs"]],
+  hostage: [[1, "snarl"], [GRABS, "rushBy"]],
   into_the_dark: [[0, "snarl"], [DARK_GOES, "rushBy"], ...LANES.flatMap((at) => [[at + 2, "snarl"], [at + LANE_LIT, "rushBy"], [at + LANE_LIT + 2, "clawRip"]] as const)],
   too_fast: [[2, "roar"], [FAST_GOES, "rushBy"], ...Array.from({ length: FAST_PASSES }, (_, i) => [[passAt(i), "rushBy"], [passAt(i) + 2, "clawRip"]] as const).flat(), [FAST_SKIDS + 2, "clawRip"], [FAST_HALTS + 2, "roar"]],
 };
@@ -595,11 +716,20 @@ const LANDS_LIKE: Partial<Record<VfxLook, SfxKey>> = { belly_flop: "slimeSquish"
 /** In the Dire Alpha's teeth: the bite is 1, every shake after it one more. */
 const jawBeat = (mv: BossMove): number => (mv.caughtAt === undefined || mv.over ? 0 : 1 + Math.floor((mv.t - mv.caughtAt) / SHAKE_EVERY));
 
+/** The Bandit King with somebody in his arm: caught is 1, then the blade, five times,
+ *  closer and closer together; let go is 9. */
+const NEARER = [0.3, 0.55, 0.74, 0.87, 0.96];
+const holdBeat = (mv: BossMove): number =>
+  mv.id !== "hostage" || mv.caughtAt === undefined ? 0 : mv.over ? 9 : 1 + NEARER.filter((p) => mv.t - mv.caughtAt! >= p * HOLDS).length;
+
 /** The brambles: odd while the floor they will take is lit, even once they have it. */
 const brambleBeat = (b: Brambles): number => {
   const { step, lit } = brambleStep(b);
   return step * 2 + (lit ? 1 : 0);
 };
+
+/** One of the choir: a verse every two seconds, till the floor takes it back. */
+const songBeat = (t: number): number => (t < SINGS_AT ? 0 : t >= SONG_ENDS ? 99 : 1 + Math.floor((t - SINGS_AT) / secToTicks(2)));
 
 /** Currently a harmless sheep (mirrors the renderer's polymorph check). */
 const sheeped = (u: Unit): boolean =>
@@ -671,11 +801,19 @@ export class SfxObserver {
   /** How many of its sounds each arrival has made. */
   private entrances = new Map<string, number>();
   /** The big move each boss is in, how far, and how many of its sounds are out. */
-  private moves = new Map<string, { id: BossMoveId; t: number; done: number; shakes: number; heat: number; hitAt: number | undefined }>();
+  private moves = new Map<string, { id: BossMoveId; t: number; done: number; shakes: number; heat: number; hitAt: number | undefined; full: number; cracks: number; held: number }>();
   /** How often each cage has drawn tight, and how far each boss's brambles are. */
   private grown = new Map<string, number>();
+  /** How far each eclipse was when it was last heard. */
+  private skies = new Map<string, number>();
   /** What each ward was up against when it was last heard. */
   private wards = new Map<string, string>();
+  /** Who has the Bandit King's price on their head. */
+  private priced = new Map<string, string>();
+  /** Seraphiel, guarded: how lately a blow has slid off him. */
+  private told = new Map<string, number>();
+  /** What has happened in the middle of the rares' moves. */
+  private rares = new Map<string, Map<string, number>>();
   private projectiles = new Set<string>();
   private vfx = new Set<string>();
   private texts = new Set<string>();
@@ -703,7 +841,7 @@ export class SfxObserver {
       if (!memo) {
         if (!first && u.state !== "dead") {
           if (ROARS_ON_SPAWN.has(u.defId)) play("roar", r);
-          else if (u.entered || u.growth) {
+          else if (u.entered || u.growth || u.warden?.half) {
             // Voiced when its entrance began, or by the move that grew it (below).
           }
           else if (snap.phase === "battle" && SUMMONED.has(u.defId)) play("summon", r);
@@ -713,7 +851,8 @@ export class SfxObserver {
         if (u.state === "dead" && memo.state !== "dead") {
           // (Nobody cut it down: it goes back where it came from.)
           // The pieces of a plate go home without a sound of their own.
-          if (!u.eaten || u.growth?.kind !== "plate") play(u.eaten && u.growth?.kind === "cage" ? "rootsCreep" : DEATH_SOUND[u.defId] ?? "death", r);
+          // (And the choir has been heard going down already.)
+          if (!u.eaten || (u.growth?.kind !== "plate" && u.growth?.kind !== "singer")) play(u.eaten && u.growth?.kind === "cage" ? "rootsCreep" : DEATH_SOUND[u.defId] ?? "death", r);
         }
         // Melee swing: the first blow of a short-range unit that has come walking
         // (ranged/caster attacks are voiced by their projectile instead).
@@ -742,10 +881,15 @@ export class SfxObserver {
     // --- what a boss has grown ------------------------------------------------
     for (const u of snap.units) {
       if (u.state === "dead") continue;
-      const beat = u.brambles ? brambleBeat(u.brambles) : u.growth?.kind === "cage" ? Math.floor(u.growth.t / SQUEEZE_EVERY) : 0;
+      const beat = u.brambles ? brambleBeat(u.brambles) : u.growth?.kind === "cage" ? Math.floor(u.growth.t / SQUEEZE_EVERY) : u.growth?.kind === "singer" ? songBeat(u.growth.t) : 0;
       const was = this.grown.get(u.uid) ?? 0;
       if (beat <= was) continue;
       this.grown.set(u.uid, beat);
+      if (u.growth?.kind === "singer") {
+        // (The two of them a third apart.)
+        if (!first) play(beat === 99 ? "gravesOpen" : "deadSong", beat === 99 ? 0.85 : u.pos.x < (byUid.get(u.growth.by)?.pos.x ?? 0) ? 0.84 : 1);
+        continue;
+      }
       if (!first) play(!u.brambles ? "cageTight" : beat % 2 ? "rootsCreep" : "brambles");
     }
 
@@ -756,6 +900,42 @@ export class SfxObserver {
       if (!first && u.state !== "dead") play("wardTurns", u.ward.against === "magic" ? 1 : 0.8);
     }
 
+    // --- what does not get through to Seraphiel ---------------------------------
+    for (const u of snap.units) {
+      if (!u.seraph) continue;
+      if (!first && u.seraph.told > (this.told.get(u.uid) ?? 0)) play("nothingBites");
+      this.told.set(u.uid, u.seraph.told);
+    }
+
+    // --- the Bandit King's price ------------------------------------------------
+    for (const u of snap.units) {
+      if (!u.king) continue;
+      const on = u.state === "dead" ? undefined : u.king.bounty?.uid;
+      const was = this.priced.get(u.uid);
+      if (on === was) continue;
+      if (on) this.priced.set(u.uid, on);
+      else this.priced.delete(u.uid);
+      if (!first) play(on ? "posterUp" : "posterTorn");
+    }
+
+    // --- the floor in two halves ----------------------------------------------
+    for (const u of snap.units) {
+      const now = u.warden?.sky && u.state !== "dead" ? eclipseNow(u.warden.sky) : null;
+      const beat = now ? now.turn * 2 + (now.burning ? 2 : 1) : 0;
+      const was = this.skies.get(u.uid) ?? 0;
+      this.skies.set(u.uid, beat);
+      if (beat > was && !first) play(now!.burning ? "halfBurns" : "halfLights", now!.side === "left" ? 1.12 : 0.84);
+    }
+
+    // --- what happens in the middle of a rare's -------------------------------
+    for (const u of snap.units) {
+      if (!u.rare) continue;
+      const was = this.rares.get(u.uid);
+      const now = rareHeard(u);
+      this.rares.set(u.uid, new Map(now.map(([what, n]) => [what, n])));
+      if (was && !first) for (const [what, n, sound, pitch] of now) if (n > (was.get(what) ?? 0)) play(sound, pitch);
+    }
+
     // --- bosses' big moves --------------------------------------------------
     for (const u of snap.units) {
       const mv = u.state === "dead" ? undefined : u.bossMove;
@@ -764,16 +944,32 @@ export class SfxObserver {
         continue;
       }
       let m = this.moves.get(u.uid);
-      if (!m || m.id !== mv.id || mv.t < m.t) this.moves.set(u.uid, (m = { id: mv.id, t: 0, done: 0, shakes: 0, heat: 0, hitAt: undefined }));
+      if (!m || m.id !== mv.id || mv.t < m.t) this.moves.set(u.uid, (m = { id: mv.id, t: 0, done: 0, shakes: 0, heat: 0, hitAt: undefined, full: 0, cracks: 0, held: 0 }));
       const shakes = jawBeat(mv);
       if (shakes > m.shakes) play((m.shakes = shakes) === 1 ? "chomp" : "worry", rateFor(u.defId));
       const heat = mv.heat === undefined || mv.t < HEAT_RISES ? 0 : Math.ceil(mv.heat * 5);
       if (heat > m.heat) play("heatRises", 0.8 + heat * 0.06);
       m.heat = heat;
-      if (mv.hitAt !== m.hitAt) play("heatHiss");
+      if (mv.hitAt !== m.hitAt && !u.rare) play("heatHiss");
       m.hitAt = mv.hitAt;
+      const held = holdBeat(mv);
+      if (held > m.held) play(held === 1 ? "kingSeizes" : held < 9 ? "bladeNearer" : mv.over!.how === "hurt" ? "kingGrunts" : "clawRip", held === 1 || held === 9 ? 1 : 0.86 + held * 0.06);
+      m.held = held;
+      if (mv.id === "drinks") {
+        const spilt = Math.floor(mv.cracks! * 6);
+        if (spilt > m.cracks && spilt < 6) play("bottleKnocked", 1.1 - spilt * 0.05);
+        m.cracks = spilt;
+      }
+      if (mv.id === "prayer") {
+        const full = Math.floor((6 * (mv.t - PRAYER_KNEELS)) / (PRAYER_HEARD - PRAYER_KNEELS));
+        if (full > m.full && full < 6) play("prayerFills", 0.84 + full * 0.08);
+        m.full = full;
+        const cracks = Math.floor(mv.cracks! * 5);
+        if (cracks > m.cracks && cracks < 5) play("prayerCracks", 1.1 - cracks * 0.06);
+        m.cracks = cracks;
+      }
       m.t = mv.t;
-      const beats = MOVE_BEATS[mv.id];
+      const beats = rareBeats(mv) ?? MOVE_BEATS[mv.id as Exclude<BossMoveId, RareMoveId>];
       if (m.done < beats.length && mv.t >= beats[m.done][0]) play(beats[m.done++][1], rateFor(u.defId));
     }
 

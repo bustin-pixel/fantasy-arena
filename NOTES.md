@@ -707,7 +707,7 @@ mystery into a fair warning — that is a presentation fix, not a balance one.
 ### 4m. Boss moves (2026-12-26) — announced first, more of them on Hard and Elite
 Until now a tier only raised monster levels. A boss now also has big moves: one in every
 mode, a second on Hard, a third on Elite (approved list in `progress.md`; the Bloater, the
-Abomination, the Dire Alpha, the Elder Treant, the Rune Golem and the Forge Golem are built). `engine/BossMoves.ts` is the shared part, the kit does the move itself.
+Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, the Eclipse Warden, Seraphiel and the Bandit King: all nine are built). `engine/BossMoves.ts` is the shared part, the kit does the move itself.
 - **How one starts:** the kit's `fireAbility` puts a `BossMove` on the unit and returns true. From
   then on `stepBossMove` owns the boss's whole turn (called before the stun gate) and calls the
   kit's `stepMove` once a tick, until `ticks` run out. A stun, fear or sheep before `stopBefore`
@@ -838,6 +838,51 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem and the Forge Gole
   99 → 97. Nine of the ten cool him in time in 80 to 100 % of fights, in 2.5 to 8 s; `ref` (Knight, Fire
   Mage, Berserker, Cleric: slow, no frost) in 50 to 64 %, and falls furthest: Hard 88 → 65, Elite 65 → 53, 93 → 73.
   Endless as far as before (median wave 14 / 13 / 19, before 14 / 12 / 19).
+- **Eclipse Warden** (`kits/eclipseWarden.ts`; timings in `eclipseWardenBeats.ts`). *Three Arrows*, about every 10 s: up to
+  three marks 60 wide under the band, 1.4 s of warning, then one arrow every 0.35 s, 3 / 3.2 / 3 times his blow. *Eclipse* (Hard,
+  Elite), 6 s in and 8 s after the last: the floor in two halves (`unit.warden.sky`, read with `eclipseNow`), the
+  fuller one lit for 2.3 s (the next ones 1.5 s) and then burning for 1.8 s, 0.9 / 0.6 of his blow every 0.45 s; 2 turns, on Elite 3. He goes on
+  shooting while it lasts. The mark is the odd one out: `kind: "half"` has no middle, only `but`, the box that is safe. About
+  three in four are over the line when it starts to burn, slow and healing ones least. *Two Wardens* (Elite, once, at half his life):
+  he cannot be hurt while he parts, then he is the golden one (the arrows) and `dusk_warden` the violet one (the eclipse), each with 0.26 of his
+  life and 0.48 of his blow. When one falls the other takes in his light (`last_light`): 1.15 of the blow, 1.35 the speed, both moves.
+  A Warden is no kill in the ledger while the other one stands (`battleEnemyLedger`).
+- **He keeps his head on the screen:** `UnitDef.headroom` (114) is how near the far wall a unit goes. He keeps his distance, and
+  used to back up until a 1080p screen cut his head off, bow, black sun and all.
+- **His looks:** `engine/WardenFx.ts`; his other bodies are `eclipse_warden_light`, `_dark` and `_both` (`dusk_warden` has no
+  pictures of its own). While the two slide apart each is cut off at the line between them (`BossPose.half`). The suits are
+  only palettes: `tools/blender-sprites/boss_moves/warden_suits.py`; "both" shades every frame in the two of them and puts them together down his middle.
+- **His win tests**, boss floor of the Eclipse Spire, 40 fights, ten warbands, mean, before → after: Normal Lv18 58 → 67,
+  Lv21 63 → 75. Hard Lv30 one legendary 73 → 85, two 90 → 95. Elite Lv30 two 67 → 68, three 73 → 79. A little easier than he was, most
+  of all for bands with one tank (Elite, three legendaries: `oneK` 8 → 55): he used to do nothing but shoot, faster and faster, and every
+  move costs him shots. Down most: four mages on Elite with two legendaries, 93 → 63. Endless exactly as before (median wave 14 / 13 / 19).
+- **Seraphiel** (`kits/fallenSeraph.ts`, no longer the playable Seraph's kit, whose bubbles and one Resurrection he still
+  uses: `seraphTurn`; timings in `fallenSeraphBeats.ts`). *Judgement*: a beam on whoever has most of the band round it
+  (never the same twice running), 1.3 s with it, then it stops and 1.2 s later a pillar 58 wide from the middle strikes there, 4.6 / 3.6 / 3.6 times
+  his blow. A mark with `follows` is one the others keep away from and the one in it cannot shake off. *Prayer*: at 7 s and then every 14 s, once he is below
+  85 % of his life: 2.6 s for the ring to fill, then 15 % of its life to each of his side; a tenth of his own life lost in that time (bubble
+  counted) breaks it and he reels for 1.7 s. *Choir* (Hard, Elite; at 70 and at 30 %): two `choir_singer` (`unit.growth`), a tenth of his life each and
+  never more than ten blows, sing for 10 s; while one sings nothing hurts him. They die for good, a silence or a stun shuts one up while it lasts.
+  *Last Flight* (Elite, once, at half): `untouchable` for 7.5 s, four lanes 42 wide from the middle, each lit 1.3 s ahead (`kind: "light"`), 2.2 times his
+  blow, then down in the middle, 3 times and a 0.6 s stun inside 88, and he is dazed for 2.2 s.
+- **His looks:** `engine/SeraphFx.ts`; poses `boss_moves/seraph_moves.py`. The singers are the Grave Chorister's body (`OTHER_BODIES`). In the air he is
+  drawn higher than he stands (`flightLift`), lower near the far wall or a computer's screen cuts his halo off.
+- **His win tests**, boss floor of the Fallen Cathedral, 40 fights, ten warbands, mean, before → after: Normal Lv19 60 → 65, Lv20 61 → 66, Lv22 with one
+  legendary 95 → 99. Hard Lv30 one legendary 89 → 90, two 95 → 96. Elite Lv30 two 75 → 72, three 84 → 82. Up most: four stunners on Normal, 70 → 88 (his moves
+  can be stopped). Down most: `ref` on Elite, 57 → 35. Endless as before (median wave 14 / 13 / 21).
+- **The Bandit King** (`kits/banditKing.ts`, timings in `banditKingBeats.ts`; Smoke Bomb stays). His two moves for every mode come in turn, knives first.
+  *Fan of Knives*: five lines 0.31 rad apart, lit 1 s, then a knife 11 wide along each, 2 / 1.8 / 1.8 times his blow and his poison. *Call the Guards*: below 90 % of
+  his life he whistles; two real `den_bruiser` (`unit.guards`, 0.12 of his life each) run to a post in front of him (`unit.post`) and shove everybody inside 124 out to 165.
+  Behind them he drinks six gulps of 4 % each; 8 % of his life lost while he does (`mv.cracks`), a stun, or both guards down ends it. *Price on a Head* (Hard, Elite; at 14 s, then
+  18 s after the last one is off): on whoever has hurt him the most, two real `cutpurse` (`unit.hunter`, 0.06 of his life) off the roof; he and his side go for the marked one until both are
+  down or 16 s are over. *Hostage* (Elite, once, below 45 %): he rushes whoever is closest and holds it (`unit.heldBy`) for 5 s; half of what hits him hits it instead;
+  4 % of his life lost, or a stun, makes him let go, else he cuts it (1.5 times his blow). Either way it is `thrown` clear, from the height of his arm (`thrown.high`).
+- **His looks:** `engine/BanditFx.ts`; poses `boss_moves/bandit_moves.py`. Whoever he holds stands between two pictures of him: the hold, and `hold_over` (only the arm and the
+  blade), drawn right after the hostage (`arms` in the Renderer). The hostage's health bar hangs under it, over it is his face. The poster shows the unit's own face (`drawFace`).
+  His `headroom` is 148, where he comes to stand on his way in.
+- **His win tests**, boss floor of the Rogue's Den, 40 fights, ten warbands, mean, before → after: Normal Lv19 39 → 46, Lv20 43 → 49, Lv22 with one legendary 89 → 92. Hard Lv30
+  one legendary 76 → 75, two 89 → 86. Elite Lv30 two 59 → 58, three 70 → 69. The fights last 6 to 21 s longer. Up most: one tank (`oneB` on Elite 0 → 23). Down most: `ref`,
+  Hard with two legendaries 63 → 35. 22 to 35 % of the hostages die, 16 to 35 % of the marked ones. Endless about as before (median wave 14 / 13 / 19 → 14 / 13 / 21).
 - **The Abomination's looks:** `assets/bodies.ts` says whose strips a unit is drawn from (`bodyOf`) and what else has
   to be fetched with it (`OTHER_BODIES`: read by the loading plan and, on Hard and Elite, by the battle).
   The hook, its chain and the threads are not in his pictures: `engine/AbominationFx.ts` draws them.
@@ -862,6 +907,48 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem and the Forge Gole
   <id> <folder>` installs them, `check/bossfilm.cjs` films one move frame by frame in about 13 s
   (`DUN= MOVE=belly_flop|… TIER= LV= GEAR= SEED=`), `check/play_tier.cjs` plays the real game in a
   mode (`TIER=Hard`), against much weaker monsters than the real Hard and Elite, so that it gets to the end.
+
+### 4n. The rares (2026-12-27) — half again as big, 33 big moves, in every mode
+The nine rare encounters were a slightly stronger monster that lived 8 to 21 seconds. The user picked
+new moves for each from a list ("I want them to be strong and hard to kill. They should be able to use
+them at all modes"), on top of what each could do before.
+- **What makes a rare:** `sendAsRare(unit, tier)` (`kits/rares/index.ts`), called by WaveController and
+  EndlessController. It stamps `unit.rare` and gives it the extra life in the `LIFE` table. Nothing goes
+  by the id alone: an Archmage in a warband, and the Slime's or Lich's kin elsewhere, have none of it.
+  The Archmage is the one rare that is also a playable unit, so ask `isVaultMage(u)` (`assets/bodies.ts`).
+- **`rareKit(base, moves, more, ends)`** (`kits/rares/moves.ts`) puts moves on top of a kit. They are
+  `BossMove`s and go through the same machine as a boss's (marks, "Stopped!", units stepping clear); they
+  take turns, each with its own wait (`every`), and a breath of 2.8 / 2.4 / 2.1 s lies between two.
+  `urgent` ones wait for neither. All numbers that differ by mode are triples (Normal, Hard, Elite) and
+  count in the rare's own blows. When things happen is in `beats.ts`, on its own, for the same reason as the
+  bosses' beats: sounds and pictures read it without pulling in the registry.
+- **Who does what** (`kits/rares/<rare>.ts` says it in full at its top):
+  *Slime* Swallow, Big Bounce, Pull Together. *Lich* Ring of the Dead (roots everybody, five skeletons in a circle),
+  Grave Hands, Soul Jar (once: 0.4 of his life in a jar, 6 s to break it, or he stands up with a third).
+  *Apex Beast* Blood Rage (at half and at a fifth of its life; twice as fast, takes 40 % less), Quake, Three Swipes.
+  *Wildheart* Open Heart (takes half, mends), Bramble Wave (one gap), Sapping Roots. *Archmage* three wisps, Gravity Well,
+  Time Stop, Meteor Rain, Four of Him. *Automaton* Sweeping Beam, Overclock (then it stands hot for 2.6 s and takes half as much
+  again), Rocket Fist. *Eclipse Herald* Sun and Moon, Trading Places, Dark Moon (no healing), Ring of Twilight.
+  *Penitent* calls a Zealot and a Chorister, Ash Feathers, Last Rites, Chains of Guilt, The Fall.
+  *Silencer* Red Thread, Smoke Bomb, Shadow Doubles, Hush.
+- **New small parts others can use:** the status `snare` (feet held, hands free), `ctx.callIn` (a monster comes in by
+  its own way), `ctx.revive`, `ctx.devour`, `unit.comesHome`, `unit.pictureOf`; and `heal` does nothing under `rare.moon`.
+- **Two old faults put right for the rares only:** the Silencer's Killing Spree never filled up in a dungeon,
+  whatever his panel said (monsters are not deployed, and only deploying armed it); and the Eclipse Herald set his
+  blow back to his level 1 figure at every change of face.
+- **How they are drawn:** `engine/RareFx.ts` joins one file per rare in `engine/rareFx/` (`clip` which picture of a move,
+  `lift`, `watch` what is left behind once, `ground` / `standing` / `over`). `observe`-style effects are keyed, so a
+  frame that is skipped loses nothing. Size: `battleScale` in `data/units.ts` is what the *old* art is enlarged by until
+  its own is installed; the new art is drawn at the larger size and carries `authoredScale`, so its pixels are
+  as big as everybody's. `bigness(u)` is the one place that answers "how big". Other bodies: `slime_grown`,
+  `apex_beast_rage`, `archmage_rare`, `soul_jar` (`OTHER_BODIES`). Where a hand, an eye or a wrist is in a move (`THROWN`, `KICKS`, …)
+  comes from the `<rare>_points.json` the drawing script writes next to its clips (`boss_moves/out_rare/`): redraw a clip and copy them again. A rare's bar goes up with it when a move makes it taller
+  (`moveHeight`). The Dark Moon hangs over that bar, and beside the Herald's head where the screen ends too soon (`moonAt`).
+  The mirror image an Archmage of the vault makes is as big as he is (`asBig`).
+- **Tuning:** ten bands of four, monsters at their level, before and after. The aim was a fight of about 25 s that a good
+  band wins and a thin one can lose; bands with a single tank lose most, on Normal above all. `LIFE` is the first thing to turn
+  (the Slime's goes by mode as well: on Hard and Elite it was over in a few seconds). Endless is where it was: the same bands
+  reach the same waves with the old rares and with the new.
 
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`

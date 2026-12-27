@@ -407,6 +407,7 @@ def noise3(P, cell):
 _DIR = tuple((-VIEW).tolist())
 _KEY = tuple(KEY.tolist())
 DECALS = [None]      # fn(part names, rest points, region, attr) -> region
+FLOOR = [None]       # fn(part names, world points) -> which of them are seen (what is stuck in the ground is not)
 
 
 def cast(W, hide=()):
@@ -446,6 +447,9 @@ def cast(W, hide=()):
     tt = (AY - (y0 + (jj + 0.5) / K)) / S_PX
     org = np.stack([((x0 + (ii + 0.5) / K) - AX) / S_PX, UPV[1] * tt + VIEW[1] * 6.0, UPV[2] * tt + VIEW[2] * 6.0], 1)
     loc = org - VIEW * dist[hi][:, None]
+    if FLOOR[0] is not None:
+        seen = FLOOR[0](TP_NAME[TPART[tid]], loc)
+        hi, tid, loc = hi[seen], tid[seen], loc[seen]
     tri = TRIS[tid]
     P0, P1, P2 = W[tri[:, 0]], W[tri[:, 1]], W[tri[:, 2]]
     gn = np.cross(P1 - P0, P2 - P0)
@@ -537,6 +541,7 @@ def shade(B, P, state=None, stamps=None, fx=None):
     """Buffers of one frame -> (index image (-1 = transparent), state).
     P["lights"]: (world point, strength, reach): what faces a light goes up a tone (two when close).
     P["halo"]: palette indices of the hard glow around regions of kind "emit": (first ring, second ring or None).
+    P["halo_w"]: how many pixels wide the first ring is when there is a second (1 unless said).
     stamps(img, solid, reg, B, P): eyes and the like, drawn before the outline. fx(img, solid, ringm, B, P): on top."""
     prev = state
     cov, reg = B["cov"], B["reg"].copy()
@@ -629,12 +634,14 @@ def shade(B, P, state=None, stamps=None, fx=None):
     img[ringm] = C_OUT
     halo = P.get("halo")
     if halo is not None and em.any():
-        em1 = grow(em, N8) if halo[1] is not None else grow(em)
+        em1 = em
+        for _ in range(P.get("halo_w", 1) - 1 if halo[1] is not None else 0):
+            em1 = grow(em1)
         dark_ = grow(solid & ~em)
-        h1 = ~solid & grow(em)
+        h1 = ~solid & grow(em1) & (grow(em) | ~ringm | ~dark_)
         img[h1] = halo[0]
         if halo[1] is not None:
-            h2 = ~solid & ~h1 & grow(grow(em, N8)) & (~ringm | ~dark_)
+            h2 = ~solid & ~h1 & grow(grow(em1, N8)) & (~ringm | ~dark_)
             img[h2] = halo[1]
         over = solid & ~em & grow(em) & ~FLAT[r]              # ... and where it stands in front of the body
         img[over & (B["dep"] - 0.02 > 0) & line] = halo[0]

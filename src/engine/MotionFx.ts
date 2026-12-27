@@ -15,6 +15,7 @@
 // clock everything else in the renderer animates on.
 // ============================================================================
 
+import { bigness } from "@/assets/bodies";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
@@ -226,9 +227,9 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
       tracks.set(u.uid, t);
       // Units with an entrance of their own (engine/SummonFx: skeletons rising,
       // imps through a rift, ...) arrive that way instead; what a boss grows comes
-      // up as engine/TreantFx draws it.
+      // up as engine/TreantFx draws it, and the second Warden steps out of the first.
       const seenIn = entrances && u.entered;
-      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !u.growth && !entranceOf(u, snap.phase)) {
+      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !u.growth && !u.warden?.half && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.
@@ -365,7 +366,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
   return out;
 }
 
-const isBig = (u: Unit): boolean => (getUnitDef(u.defId).battleScale ?? 1) > 1;
+const isBig = (u: Unit): boolean => bigness(u) > 1;
 const isFirm = (u: Unit): boolean => getUnitDef(u.defId).immovable === true;
 const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
 

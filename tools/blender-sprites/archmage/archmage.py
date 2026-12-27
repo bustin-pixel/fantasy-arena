@@ -50,6 +50,8 @@ Options (after `--`):
   --dirs se,ne     only these directions        --anims idle,walk
   --quick          stills only                  --ss 4   rays per pixel, each way
   --no-gif         skip preview.gif             --blend  also save out/archmage.blend
+  --big 1.5        the rare one, the Archmage of the Sealed Vault: the same model rendered that much larger (cell 120, ground point (60, 112);
+                   --cell to change it), as archmage_rare_* into out_big/; what is stamped or counted in whole pixels has its own larger version (SC below).
   --no-cast        no cast shadows on cloth     --out <dir>   --elev 30   --scale <px/unit>
   --tweak "270:gy=-0.3;bk=0,-0.1,0/225:fall=0.7,-0.7"   try-out: override VIEW_TWEAK / FALL_D entries of a view
   --wa-bob -1,-2,-1,0,-1,-2,-1,0   --wa-step 0.055   --wa-lift 0.035   --wa-trail 0.3   --wa-sway 1.0   try-out: the walking cast
@@ -71,7 +73,7 @@ from mathutils.bvhtree import BVHTree
 
 T0 = time.time()
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-UNIT = "archmage"
+BASE = "archmage"
 
 
 def arg(name, default=None):
@@ -79,17 +81,19 @@ def arg(name, default=None):
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
+SC = float(arg("--big", 1))                  # 1: the Archmage as he was approved; 1.5: the rare, half again as big
+UNIT = BASE if SC == 1 else BASE + "_rare"
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out" if SC == 1 else "out_big")))
 PIX = os.path.abspath(os.path.join(HERE, "..", "..", "..", "public", "sprites", "pixel"))
 VIEWS = os.path.join(OUT, "_views")
 os.makedirs(VIEWS, exist_ok=True)
 QUICK = "--quick" in ARGV
 
 # ------------------------------------------------------- the sprite contract --
-CELL = 80
+CELL = 80 if SC == 1 else int(arg("--cell", 8 * math.ceil(80 * SC / 8)))
 FRAMES = 8
-AX = 40.0                 # the figure's centre line: between pixel columns 39 and 40
-TOP_ROW, BOT_ROW = int(arg("--top", 22)), 72  # the hat's tip and the feet (outline rows); the base sprite's are 24 and 72
+AX = CELL / 2.0           # the figure's centre line: between pixel columns 39 and 40
+TOP_ROW, BOT_ROW = int(arg("--top", 22)), CELL - 8  # the hat's tip and the feet (outline rows); the base sprite's are 24 and 72
 K = int(arg("--ss", 4))
 ELEV = math.radians(float(arg("--elev", 30)))  # measured off the roster (halo, hat brims): 20-30 deg
 # All eight directions are rendered for real: a mirror image would put the staff in his LEFT hand.
@@ -106,6 +110,11 @@ VIEW = np.array([0.0, -math.cos(ELEV), math.sin(ELEV)])   # towards the camera
 # The camera never moves; the figure turns under it, so light is screen-locked:
 KEY = np.array([-0.50, -0.45, 0.74]); KEY /= np.linalg.norm(KEY)   # key: upper left, a little in front
 RIM = np.array([0.80, 0.52, 0.30]); RIM /= np.linalg.norm(RIM)     # back-light: from behind, on the right
+
+
+def spx(v):
+    """A count of whole pixels at this scale (halves go outwards: 1 -> 2, 2 -> 3 at 1.5)."""
+    return v if SC == 1 else int(math.copysign(math.floor(abs(v) * SC + 0.5), v))
 
 
 def hex_rgb(h):
@@ -173,6 +182,9 @@ REGIONS = [
     ("gem", "crystal", 2.2, -0.60, 0.80, False),
     ("belt", "wood", 1.1, 0.00, 0.62, False),
 ]
+if SC != 1:      # larger there is room for the folds of the robe: a line of the cloth's own shadow tone down each valley
+    RAMPS["crease"] = (BLUE[0], BLUE[0], BLUE[2], BLUE[3])
+    REGIONS.append(("crease", "crease", 1.25, ROBE_T0, 9.0, True))
 RI = {r[0]: i for i, r in enumerate(REGIONS)}
 NREG = len(REGIONS)
 REG_W = np.array([r[2] for r in REGIONS])
@@ -651,6 +663,12 @@ def decals(pidx, rest, attr, reg):
     if "--marks" in ARGV:
         for zc in (0.300, 0.215, 0.130):
             reg[front & (np.abs(x) < 0.013) & (np.abs(z - zc) < 0.013)] = RI["trim"]
+    if SC != 1:      # the skirt's valleys, from the knee down, each its own length
+        a_ = np.arctan2(x, -y)
+        k_ = np.round((7 * a_ + 0.6 - math.pi) / (2 * math.pi))
+        off_ = np.abs((7 * a_ + 0.6 - math.pi) / (2 * math.pi) - k_) * 2 * math.pi / 7
+        top_ = 0.46 + 0.13 * np.sin(k_ * 2.4 + 1.0)
+        reg[sk & (reg == RI["robe"]) & (off_ < 0.034 * np.clip((attr - top_) / 0.16, 0.0, 1.0)) & (attr <= 0.90)] = RI["crease"]
     # gold hem
     reg[sk & (reg != RI["inside"]) & (attr > 0.900)] = RI["trim"]
     # the mantle: a gold edge, and a four-pointed star embroidered on the back with two small ones under it
@@ -738,13 +756,15 @@ VIEW_TWEAK = {0: dict(h_yaw=0.0, reach=1.0, gy=0.0, raise_=0.85, bk=(-0.10, -0.1
               # sw: the staff stands out to the picture's left, a little forward, so that hand and shaft show; the book
               #     floats out to the right, clear of the robe.
               315: dict(h_yaw=18.0, reach=1.04, gy=-0.10, raise_=0.50, thrust=(0.5, 0.5), bk=(0.10, 0.04, 0.08), byaw=15.0, bk_land=(0.0, 0.15))}
+if SC != 1:      # larger, a crumb of the far hand would peep out past the staff in the side view
+    VIEW_TWEAK[90]["lh"] = (0.0, 0.180, 0.0)
 # death: the way his head goes (body frame). Chosen per view so that he lies ACROSS the picture, where a
 # fallen figure reads: seen from the side, never down the length of the robe. The left views fall away from the
 # staff: sw back and to his left, w straight back (both to the picture's right), nw forward and to his left (to
 # the picture's left, on his face: the other way the hat, which droops to his left, lies end-on to the camera).
 FALL_D = {0: (1.0, 0.0), 45: (-0.7071, 0.7071), 90: (0.0, 1.0), 135: (0.7071, 0.7071), 180: (1.0, 0.0),
           225: (0.7071, -0.7071), 270: (0.0, 1.0), 315: (0.7071, 0.7071)}
-CORPSE_BACK = 5.0          # px the body lies behind the ground row, so the fallen staff lies clear in front of it
+CORPSE_BACK = 5.0 * SC     # px the body lies behind the ground row, so the fallen staff lies clear in front of it
 for _tw in (arg("--tweak") or "").split("/"):      # try-out only: --tweak "270:gy=-0.3;bk=-0.1,-0.3,0/225:fall=-0.7071,0.7071"
     if _tw:
         _deg, _kv = _tw.split(":")
@@ -804,13 +824,16 @@ A_LEAF = [0, 0, 0.28, 0.50, 0.74, 1.0, 0, 0]
 A_FLARE = [0, -0.03, 0.03, 0.11, 0.09, 0.04, -0.02, 0]
 A_MLIFT = [0, -0.2, 0.4, 1.0, 0.8, 0.4, -0.1, 0]
 A_BURST = [0, 0, 0, 1.0, 0.0, 0.0, 0, 0]
-A_BURST_R = [0, 0, 0, 9.5, 11.0, 13.0, 0, 0]        # the burst's radius, then the ring of motes it leaves
+A_BURST_R = [v * SC for v in (0, 0, 0, 9.5, 11.0, 13.0, 0, 0)]        # the burst's radius, then the ring of motes it leaves
 A_SPARKS = [0, 0, 0, 0, 1.0, 2.0, 0, 0]
 A_GLOW = [0.18, 0.12, 0.55, 1.0, 0.80, 0.50, 0.28, 0.18]
 A_EYES = [0, 0, 1, 2, 2, 1, 0, 0]
 A_PULSE = [0, 0, 1, 2, 2, 1, 0, 0]
 
 W_BOB = [-1, -2, -1, 0, -1, -2, -1, 0]                 # px: sinks onto each step, rises over it
+if SC != 1:                                            # larger: half again, still in whole pixels
+    W_BOB = [-2, -3, -1, 0, -2, -3, -1, 0]
+    A_BZ, A_HUP = [spx(v) for v in A_BZ], [spx(v) for v in A_HUP]
 
 # ---- THE WALKING CAST (walk_attack). The game draws this strip in place of the attack while he casts and MOVES, at
 # the same frame index, and may swap between the two at any frame. So from the hips up it IS the attack, frame for
@@ -846,15 +869,23 @@ def channels(anim, f, view_deg):
         up = [0, 0, 1, 1, 1, 1, 0, 0][f]                       # breathes in: the shoulders rise a pixel
         hat = [0, 0, 0, 1, 1, 1, 1, 0][f]                      # ... and the hat follows a frame late
         bkb = [0, 0, 0, 0, 1, 1, 1, 0][f]                      # the book floats on its own slow beat
-        C.update(b=(0, 0, px_up(up)), h_up=hat - up, h_pitch=1.0 * math.sin(ph - 1.2),
+        cb = [0, 1, 1, 1, 0, 0, 0, 0][f]
+        if SC != 1:                                            # larger: two pixels, one at a time
+            up, hat = [0, 1, 1, 2, 2, 1, 1, 0][f], [0, 0, 1, 1, 2, 2, 1, 1][f]
+            bkb, cb = [0, 0, 0, 1, 2, 2, 1, 1][f], [0, 1, 2, 2, 1, 1, 0, 0][f]
+        C.update(b=(0, 0, px_up(up)), h_up=hat - up, h_pitch=1.0 * math.sin((ph if SC == 1 else 0.0) - 1.2),
                  sway=(0.016 * math.sin(ph - 0.8), 0.008 * math.sin(ph - 1.6)), flut=(0.009, ph),
                  m_flut=(0.004, ph - 0.7), beard=(0.007 * math.sin(ph - 2.0), 0.0),
                  lh=LH_REST + (0, 0, px_up(bkb)), bk=(0, 0, px_up(bkb)), leaf=ease((f - 1.5) / 5.0), bk_motes=f,
-                 c_bob=[0, 1, 1, 1, 0, 0, 0, 0][f], pulse=[0, 0, 1, 2, 1, 0, 0, 0][f])
+                 rigid=SC != 1,                                    # (larger: head and hat go up and down as one picture)
+                 c_bob=cb, pulse=([0, 0, 1, 2, 1, 0, 0, 0] if SC == 1 else [0, 0, 1, 2, 2, 1, 0, 0])[f])
     elif anim == "walk":
         bob = W_BOB[f]
         lag = W_BOB[(f - 1) % FRAMES]
         bkb = [0, -1, -1, -1, 0, 0, 0, 0][f]
+        cb = [0, 0, 1, 1, 0, 0, 1, 1][f]
+        if SC != 1:
+            bkb, cb = [0, -1, -2, -2, -1, 0, 0, 0][f], [0, 1, 2, 1, 0, 1, 2, 1][f]
         # left foot lands at 0, right at 4; a planted foot slides back, a free one swings through
         fl = (0.095, -0.105 * c - 0.05, 0.045 * max(0.0, -s), 8.0)
         fr = (-0.095, 0.105 * c - 0.05, 0.045 * max(0.0, s), -8.0)
@@ -875,7 +906,7 @@ def channels(anim, f, view_deg):
                  m_lag=(-0.009 * math.sin(ph - 0.9), 0.012 + 0.007 * math.cos(2 * ph - 0.9)), m_flut=(0.006, 2 * ph - 0.6),
                  m_lift=0.25 + 0.25 * math.cos(2 * ph - 1.4),
                  beard=(0.012 * math.sin(ph - 1.0), 0.010 * math.cos(2 * ph - 0.8)),
-                 bk=(0.0, 0.015 * c, px_up(bkb)), feet=(fl, fr), c_bob=[0, 0, 1, 1, 0, 0, 1, 1][f])
+                 bk=(0.0, 0.015 * c, px_up(bkb)), feet=(fl, fr), c_bob=cb)
     elif anim == "attack":
         i = int(f) % FRAMES
         if i == 0:
@@ -916,7 +947,7 @@ def channels(anim, f, view_deg):
         fall = [0, 0, 0.10, 0.42, 0.84, 1.03, 1.0, 1.0][i]
         lie = ease(fall)
         C.update(fall=fall, sink=[0, 0.1, 0.75, 1, 1, 1, 1, 1][i],
-                 b=(0.0, [0, 0.03, 0.02, 0, 0, 0, 0, 0][i], px_up([0, 1, 0, 0, 0, 0, 0, 0][i])),
+                 b=(0.0, [0, 0.03, 0.02, 0, 0, 0, 0, 0][i], px_up(spx([0, 1, 0, 0, 0, 0, 0, 0][i]))),
                  pitch=[0, -10, 4, 0, 0, 0, 0, 0][i] - HUNCH * lie, roll=[0, 3, -4, -3, 0, 0, 0, 0][i],
                  h_pitch=[0, -14, 6, 4, 0, 0, 0, 0][i],
                  limp=[0, 0.3, 0.7, 1, 1, 1, 1, 1][i], topple=[0, 0.04, 0.28, 0.62, 0.93, 1.0, 1.0, 1.0][i],
@@ -944,7 +975,7 @@ def pose(anim, f, view_deg):
     bz = C["b"][2] - 0.170 * ease(sink)                 # the knees go: the body drops inside the robe
     B = (T((C["b"][0], C["b"][1], bz)) @ T((0, 0, Z_WAIST)) @ R4(ypr(C["yaw"], C["pitch"] + HUNCH, C["roll"]))
          @ T((0, 0, -Z_WAIST)))
-    H = (B @ T(NECK + (0, 0, px_up(C["h_up"])))
+    H = ((B @ T(NECK + (0, 0, px_up(C["h_up"]))) if not C.get("rigid") else T((0, 0, px_up(C["h_up"]))) @ B @ T(NECK))
          @ R4(ypr(C["h_yaw"] + tw["h_yaw"] * (1.0 - min(abs(C["fall"]), 1.0)), C["h_pitch"] - HUNCH, C["h_roll"])) @ T(-NECK))
     # the hat is big and sits loose: when he nods it does not tip all the way with him (nor bare the back of his head)
     nod = 0.65 * (max(C["h_pitch"], 0.0) + max(C["pitch"], 0.0)) * (1.0 - min(C["fall"], 1.0))
@@ -961,7 +992,7 @@ def pose(anim, f, view_deg):
         t = ease(C["topple"])
         G = lerp(G, Ri @ np.array([side * 0.02 + tw.get("lie_x", 0.0), -0.27, 0.050]), t) + (0, 0, 0.10 * math.sin(math.pi * t) * (1 - t))
         A = unitv(lerp(A, Ri @ unitv((side * 0.93, 0.26, 0.045)), t ** 1.5) + (0, 0, 0.35 * math.sin(math.pi * t)))
-    lh = xform(B, C["lh"] + np.array(tw["bk"]))
+    lh = xform(B, C["lh"] + np.array(tw["bk"]) + np.array(tw.get("lh", (0.0, 0.0, 0.0))))
     if C["limp"] > 0:
         Gh = lerp(Gh, xform(B, RH_LIMP), ease(C["limp"]))
         lh = lerp(lh, xform(B, LH_LIMP), ease(C["limp"]))
@@ -1122,7 +1153,7 @@ def _fit():
         e_ = float((W @ UPV).max() - (W @ UPV).min())
         if e_ > ext:
             ext, top = e_, float((W @ UPV).max())
-    S_PX = float(arg("--scale", (BOT_ROW - 0.1 - (TOP_ROW + 1 + 0.35)) / ext))
+    S_PX = float(arg("--scale", (72 - 0.1 - (TOP_ROW + 1 + 0.35)) / ext)) * SC
     AY = TOP_ROW + 1 + 0.35 + S_PX * top
     PXZ = 1.0 / (S_PX * math.cos(ELEV))
 
@@ -1252,6 +1283,27 @@ def grow(m, nb=N4):
     return out
 
 
+def crumbs(m, solid, n):
+    """The bits of m, joined over the corners, that are smaller than n pixels and touch no outline."""
+    out, seen = np.zeros_like(m), np.zeros_like(m)
+    for y0_, x0_ in zip(*np.nonzero(m)):
+        if seen[y0_, x0_]:
+            continue
+        bit, todo = [], [(y0_, x0_)]
+        seen[y0_, x0_] = True
+        while todo:
+            y_, x_ = todo.pop()
+            bit.append((y_, x_))
+            for dy, dx in N8:
+                b_ = (y_ + dy, x_ + dx)
+                if m[b_] and not seen[b_]:
+                    seen[b_] = True
+                    todo.append(b_)
+        if len(bit) < n and all(solid[y_ + dy, x_ + dx] for y_, x_ in bit for dy, dx in N8):
+            for b_ in bit:
+                out[b_] = True
+    return out
+
 
 LINE_GAP = 0.055
 # GAP[far, near]: how much nearer the neighbour must be for the far pixel to
@@ -1302,7 +1354,7 @@ def fx_layer(P):
         th = np.arctan2(dy, dx)
         R = C["burst_r"]
         star = R * np.maximum(0.46 + 0.54 * np.abs(np.cos(2 * th)) ** 7, 0.46 + 0.26 * np.abs(np.sin(2 * th)) ** 7)
-        glow[np.abs(r - 0.80 * R) < 0.75] = C_FX["blue"]
+        glow[np.abs(r - 0.80 * R) < 0.75 * SC] = C_FX["blue"]
         glow[r < star] = C_FX["gold"]
         glow[r < star * 0.60] = C_FX["core"]
     if C["sparks"] > 0:      # what the burst leaves: motes flung outwards, each a small hard cross, then a dash
@@ -1312,9 +1364,13 @@ def fx_layer(P):
             if late and k % 2:
                 continue
             a = 0.39 + k * 2 * math.pi / 8
-            sx, sy = int(math.floor(cx + rad * math.cos(a))), int(math.floor(cy - rad * math.sin(a) * 0.92 - (2 if late else 0)))
+            sx, sy = int(math.floor(cx + rad * math.cos(a))), int(math.floor(cy - rad * math.sin(a) * 0.92 - (spx(2) if late else 0)))
             hot = C_FX["gold"] if k % 4 < 2 else C_FX["blue"]
             shape = ((0, 0, hot), (0, -1, hot)) if late else ((0, 0, C_FX["core"]), (1, 0, hot), (-1, 0, hot), (0, 1, hot), (0, -1, hot))
+            if SC != 1:      # larger: a cross with a square heart, then a longer dash
+                shape = (((0, 0, hot), (0, 1, hot), (0, -1, hot)) if late else
+                         tuple((x_, y_, C_FX["core"]) for x_ in (0, 1) for y_ in (0, 1))
+                         + tuple((x_, y_, hot) for x_, y_ in ((-1, 0), (-1, 1), (2, 0), (2, 1), (0, -1), (1, -1), (0, 2), (1, 2))))
             for dx_, dy_, col in shape:
                 x_, y_ = sx + dx_, sy + dy_
                 if 3 <= x_ < CELL - 3 and 3 <= y_ < CELL - 3:
@@ -1328,11 +1384,17 @@ def fx_layer(P):
                4: [(-4, -4, "gold"), (0, -7, "gold"), (3, -4, "blue"), (-2, -9, "blue"), (4, -8, "gold")],
                5: [(-5, -7, "gold2"), (1, -10, "blue"), (4, -7, "halo")]}.get(f, [])
         for dx_, dy_, nm in pts:
-            put(glow if f in (3, 4) and nm != "blue" else plain, tx + dx_, ty + dy_, C_FX[nm])
+            for k_ in (0,) if SC == 1 else (0, 1):               # larger: each rune is two pixels tall
+                put(glow if f in (3, 4) and nm != "blue" else plain, tx + spx(dx_), ty + spx(dy_) + k_, C_FX[nm])
     if C["bk_motes"] >= 0:   # idle: two motes of the grimoire's light drift up off the pages, one after the other
         for k, nm in ((0, "blue"), (4, "gold")):
             g = (C["bk_motes"] + k) % FRAMES
-            if g < 6:
+            if SC != 1 and g < 6:                                # larger: a mote and its tail, higher up
+                x_, y_ = tx + (-3 if k else 2) + [0, 0, 1, 1, 0, 0][g], ty - 2 - [0, 1, 3, 4, 6, 7][g]
+                put(plain, x_, y_, C_FX[nm] if g < 5 else C_FX["halo"])
+                if g < 5:
+                    put(plain, x_, y_ + 1, C_FX[nm])
+            elif g < 6:
                 put(plain, tx + (-2 if k else 1) + [0, 0, 1, 1, 0, 0][g], ty - 1 - g, C_FX[nm] if g < 5 else C_FX["halo"])
     return glow, plain
 
@@ -1351,6 +1413,10 @@ def shade(B, P, state=None):
         cnt = B["counts"] * REG_W
         keep = (pr >= 0) & (np.take_along_axis(cnt, np.maximum(pr, 0)[..., None], -1)[..., 0] >= 0.80 * cnt.max(-1)) & (cnt.max(-1) > 0)
         reg = np.where(keep, pr, reg)
+        fresh = np.isin(B["grp"], (G_HEAD, _gi("hat"), _gi("crown"))) & bool(C.get("rigid"))
+        if fresh.any():      # what moves in whole pixels is read afresh: then it is the still's own picture in every frame, the
+            # stars on the hat and all. Held to the last frame's, which stands a pixel off, its tones would swim.
+            solid, reg = np.where(fresh, cov >= A_CUT, solid), np.where(fresh, B["reg"], reg)
     # no orphan pixels, no pinholes
     for _ in range(2):
         nb = sum(shifted(solid, dy, dx, False).astype(int) for dy, dx in N4)
@@ -1369,7 +1435,7 @@ def shade(B, P, state=None):
         same = prev["solid"] & (prev["reg"] == reg)
         keep = same & (((pt == 0) & (lit < t0 + T_HYST)) | ((pt == 1) & (lit > t0 - T_HYST) & (lit < t1 + T_HYST))
                        | ((pt == 2) & (lit > t1 - T_HYST)))
-        tone = np.where(keep, pt, tone)
+        tone = np.where(keep & ~fresh, pt, tone)
     # the crystal lights what faces it
     glow = np.zeros(solid.shape, dtype=bool)
     if C["glow"] > 0:
@@ -1397,7 +1463,7 @@ def shade(B, P, state=None):
         tone = np.where(lone, votes.argmax(-1), tone)
 
     # cloth has a fourth, deepest tone: in cast shadow where it also turns from the key, and where it faces right away
-    dthr = T_DEEP if prev is None else np.where(prev["deep"], T_DEEP + T_HYST, T_DEEP - T_HYST)
+    dthr = T_DEEP if prev is None else np.where(fresh, T_DEEP, np.where(prev["deep"], T_DEEP + T_HYST, T_DEEP - T_HYST))
     deep = solid & REG_RIM[r] & ((v < dthr) | ((B["shad"] > 0.5) & (v < dthr + 0.70) & CAST_ON))
     deep &= sum(shifted(deep, dy, dx, False).astype(int) for dy, dx in N4) >= 1
 
@@ -1427,11 +1493,13 @@ def shade(B, P, state=None):
 
     # ---- overlap lines: where another part stands clearly in front, the farther pixel is line
     line = np.zeros(solid.shape, dtype=bool)
-    hold = 1.0 if prev is None else np.where(prev["line"], 0.6, 1.0)
+    hold = 1.0 if prev is None else np.where(prev["line"] & ~fresh, 0.6, 1.0)
     for dy, dx in N4:
         ng, nd, ns = shifted(g, dy, dx, 0), shifted(B["dep"], dy, dx, 99.0), shifted(solid, dy, dx, False)
         line |= solid & ns & (ng != g) & (B["dep"] - nd > GAP[g, ng] * hold)
     line &= ~FLAT[r]
+    if SC != 1:                  # a crumb of line where a sleeve's top just breaks through the mantle is no line
+        line &= ~crumbs(line, solid, 4)
     img[line] = C_OUT
 
     # ---- stamps: the eyes under the brim (a rigid pair on one pixel row)
@@ -1450,6 +1518,8 @@ def shade(B, P, state=None):
             if 1 < ix < CELL - 1 and 1 < iy < CELL - 1 and solid[iy, ix] and reg[iy, ix] == RI["skin"] and g[iy, ix] == G_HEAD \
                     and kd < B["dep"][iy, ix] + 0.035:
                 img[iy, ix] = C_OUT if C["eyes"] == 0 else (C_FX["blue"] if C["eyes"] == 1 else C_FX["core"])
+                if SC != 1 and reg[iy + 1, ix] == RI["skin"]:       # larger: an eye is two pixels tall
+                    img[iy + 1, ix] = img[iy, ix]
 
     # ---- the light, behind the figure; its hard halo; then the outline over everything
     fl, plain = fx_layer(P)
@@ -1465,26 +1535,33 @@ def shade(B, P, state=None):
     if lit_c:
         cring = ringm & grow(cry)
         img[cring] = C_FX["halo"]
-        if C["pulse"] >= 1:
+        if C["pulse"] >= 1 or SC != 1:           # (larger: the glow is a ring wider)
             c2 = ~solid & ~ringm & grow(cring) & (img < 0)
             img[c2] = C_FX["halo2"]
+            if C["pulse"] >= 1 and SC != 1:
+                img[c2] = C_FX["halo"]
+                img[~solid & ~ringm & grow(c2) & (img < 0)] = C_FX["halo2"]
         if C["pulse"] >= 2 and cry.any():        # ... and throws a four-pointed glint
             ys_, xs_ = np.nonzero(cry)
             my, mx = int(round(ys_.mean())), int(round(xs_.mean()))
             for dy, dx, n_ in ((-1, 0, my - ys_.min()), (1, 0, ys_.max() - my), (0, -1, mx - xs_.min()), (0, 1, xs_.max() - mx)):
-                for k in (2, 3):
+                for k in (2, 3) if SC == 1 else (2, 3, 4):
                     y_, x_ = my + dy * (n_ + k), mx + dx * (n_ + k)
                     if 1 <= y_ < CELL - 1 and 1 <= x_ < CELL - 1 and not solid[y_, x_] and (k == 2 or not ringm[y_, x_]):
-                        img[y_, x_] = C_FX["blue"] if k == 2 else C_FX["halo"]
+                        img[y_, x_] = C_FX["blue"] if k == 2 or k == 3 and SC != 1 else C_FX["halo"]
     # the motes that circle him: a gold point in a cross of blue, in front of him or behind
     for m in P["motes"]:
         mx, my = (int(math.floor(v)) for v in project(m))
         kd = 6.0 - m @ VIEW
-        for dy, dx, col in ((0, 0, C_FX["gold"]), (-1, 0, C_FX["halo"]), (1, 0, C_FX["halo"]), (0, -1, C_FX["halo"]), (0, 1, C_FX["halo"])):
+        cross = ((0, 0, C_FX["gold"]), (-1, 0, C_FX["halo"]), (1, 0, C_FX["halo"]), (0, -1, C_FX["halo"]), (0, 1, C_FX["halo"]))
+        if SC != 1:          # larger: a square heart of four
+            cross = tuple((y_, x_, C_FX["gold"]) for y_ in (0, 1) for x_ in (0, 1)) + tuple(
+                (y_, x_, C_FX["halo"]) for y_, x_ in ((-1, 0), (-1, 1), (2, 0), (2, 1), (0, -1), (1, -1), (0, 2), (1, 2)))
+        for dy, dx, col in cross:
             y_, x_ = my + dy, mx + dx
             if 2 <= y_ < CELL - 2 and 2 <= x_ < CELL - 2 and ((not solid[y_, x_] and not ringm[y_, x_]) or kd < B["dep"][y_, x_]
-                                                                or (ringm[y_, x_] and (dy, dx) == (0, 0))):
-                if (dy, dx) == (0, 0) or img[y_, x_] < 0 or (solid[y_, x_] and kd < B["dep"][y_, x_]):
+                                                                or (ringm[y_, x_] and col == C_FX["gold"])):
+                if col == C_FX["gold"] or img[y_, x_] < 0 or (solid[y_, x_] and kd < B["dep"][y_, x_]):
                     img[y_, x_] = col
     img[:1, :] = -1
     img[-1:, :] = -1
@@ -1579,6 +1656,8 @@ for dname, deg in DIRS:
     # different depths from view to view, so the origin row is re-seated per view
     AY = -1e5
     AY = AY_VIEW[dname] = BOT_ROW - 0.1 + S_PX * float((pose("idle", 0, deg)["W"] @ UPV).min())
+    if SC != 1:              # larger, a stirring hem would leave the ground row for a frame: seated a little deeper, what goes below it is flattened
+        AY = AY_VIEW[dname] = AY + 0.4
     for anim in (["idle"] if QUICK else ANIMS):
         loop = anim in ("idle", "walk") and not QUICK
         fs = [0] if QUICK else list(range(FRAMES))
@@ -1589,15 +1668,20 @@ for dname, deg in DIRS:
             if arg("--dump") == f"{dname}:{anim}:{f}":
                 Bd = bufs[f][0]
                 print("groups:", {i: g_ for i, g_ in enumerate(GROUPS)})
-                for y_ in range(20, 73):
-                    print("%2d " % y_ + "".join("." if Bd["cov"][y_, x_] <= 0 else "0123456789abcdefghijklmnop"[Bd["grp"][y_, x_]] for x_ in range(8, 72))
-                          + "  " + "".join("." if Bd["cov"][y_, x_] <= 0 else REGIONS[Bd["reg"][y_, x_]][0][0] for x_ in range(8, 72)))
+                for y_ in range(20, 73) if SC == 1 else range(CELL):
+                    print("%2d " % y_ + "".join("." if Bd["cov"][y_, x_] <= 0 else "0123456789abcdefghijklmnop"[Bd["grp"][y_, x_]] for x_ in (range(8, 72) if SC == 1 else range(CELL)))
+                          + "  " + "".join("." if Bd["cov"][y_, x_] <= 0 else REGIONS[Bd["reg"][y_, x_]][0][0] for x_ in (range(8, 72) if SC == 1 else range(CELL))))
         state = None
         for _pass in range(2 if loop else 1):      # a loop's first frame is seeded by its last
             for f in fs:
                 if anim == "walk_attack":
                     state = wa_seed(dname, f, state, bufs[f][1])
                 img, state, ref = shade(bufs[f][0], bufs[f][1], state)
+                if SC != 1:          # larger, the still is the still: the cast starts from it and ends on it, and he falls from it
+                    if anim == "idle" and f == 0:
+                        first_ = (img, state, ref)
+                    elif (anim, f) in (("attack", 0), ("attack", 7), ("death", 0)) and (dname, "idle", 0) in cells:
+                        img, state, ref = first_
                 bootpx[(dname, anim, f)] = int((state["solid"] & np.isin(bufs[f][0]["grp"], G_LOWER[1:])).sum())
                 if anim in ("attack", "walk_attack"):
                     up_ = state["solid"] & ~np.isin(bufs[f][0]["grp"], G_LOWER)      # what is not robe or boot
@@ -1623,7 +1707,7 @@ RENDER_S = time.time() - T0
 used = sorted({PAL[i] for v in cells.values() for i in np.unique(v[v >= 0])})
 print(f"[{UNIT}] colours used: {len(used)} (limit 32): {' '.join(used)}")
 print(f"[{UNIT}] of those new to the roster by design: {sorted(set(used) & NEW_COLOURS)}")
-if not PARTIAL:      # the roster's master palette = the union of every still's colours
+if not PARTIAL and SC == 1:      # the roster's master palette = the union of every still's colours
     master = set()
     n_st = 0
     for fn_ in sorted(os.listdir(PIX)):
@@ -1638,7 +1722,7 @@ if not PARTIAL:      # the roster's master palette = the union of every still's 
     alphas = sorted({int(a_) for v_ in cells.values() for a_ in np.unique(to_rgba(v_)[..., 3])})
     print(f"[{UNIT}] alpha values in the cells: {alphas}")
 for d_ in ("se", "ne"):
-    if (d_, "idle", 0) in cells:
+    if (d_, "idle", 0) in cells and os.path.exists(os.path.join(PIX, f"{UNIT}_{d_}.png")):      # (the old picture: archived since)
         cur_ = load_rgba(os.path.join(PIX, f"{UNIT}_{d_}.png"))
         cy_, cx_ = np.nonzero(cur_[..., 3] > 0)
         ny_, nx_ = np.nonzero(cells[(d_, "idle", 0)] >= 0)
@@ -1728,7 +1812,7 @@ def flicker(dname, anim):
     return ch / len(pairs), un / len(pairs)
 
 
-if not QUICK and ("se", "idle", 0) in cells:      # where does the idle change without cause? (red, over frame 0)
+if not QUICK and SC == 1 and ("se", "idle", 0) in cells:      # where does the idle change without cause? (red, over frame 0)
     mark = np.zeros((CELL, CELL), dtype=bool)
     for a in range(FRAMES):
         b = (a + 1) % FRAMES
@@ -1741,14 +1825,15 @@ if not QUICK and ("se", "idle", 0) in cells:      # where does the idle change w
 for dname, _ in DIRS:      # the same for the walking cast, per view: per step, the pixels that changed over a still picture
     if (dname, "walk_attack", 0) in cells:
         tiles = []
-        for a in range(FRAMES):
+        for a in range(FRAMES) if SC == 1 else ():
             b = (a + 1) % FRAMES
             d = cells[(dname, "walk_attack", a)] != cells[(dname, "walk_attack", b)]
             still = np.abs(refs[(dname, "walk_attack", a)] - refs[(dname, "walk_attack", b)]).max(-1) < 0.012
             dbg = to_rgba(cells[(dname, "walk_attack", b)])
             dbg[d & ~grow(~still, N8)] = (255, 0, 0, 255)
             tiles.append(big(flat(dbg[4:78, 4:76], BG_DARK), 4))
-        save_rgba(os.path.join(VIEWS, f"flicker_walk_attack_{dname}.png"),
+        if tiles:
+            save_rgba(os.path.join(VIEWS, f"flicker_walk_attack_{dname}.png"),
                   np.concatenate([np.concatenate(tiles[:4], 1), np.concatenate(tiles[4:], 1)], 0))
 if not QUICK:
     for anim in ANIMS:
@@ -1769,16 +1854,19 @@ for dname, _ in DIRS:
                       np.concatenate([fn(to_rgba(cells[(dname, a, f)])) for f in range(FRAMES)], 1))
         if "death" in done_anims:
             save_rgba(os.path.join(OUT, f"{UNIT}_corpse_{dn}.png"), fn(to_rgba(cells[(dname, "death", FRAMES - 1)])))
-    for a in done_anims:   # review sheets: 2 rows of 4, 4x, on dark (the whole cell for the big moves)
+    for a in done_anims if SC == 1 else ():   # review sheets: 2 rows of 4, 4x, on dark (the whole cell for the big moves)
         wide = a in ("attack", "death", "walk_attack")
         fr = [to_rgba(cells[(dname, a, f)])[(0 if wide else 12):78, (0 if wide else 6):(80 if wide else 74)] for f in range(FRAMES)]
         sheet = np.concatenate([np.concatenate([big(flat(c, BG_DARK if k == 0 or not wide else BG_SAND), 4) for c in fr[k:k + 4]], 1)
                                 for k in (0, 4)], 0)
         save_rgba(os.path.join(VIEWS, f"{a}_{dname}.png"), sheet)
 
+if SC != 1:      # the larger one is only his pictures: the comparisons and the gifs below are the approved one's
+    print(f"[{UNIT}] scale {SC}: cell {CELL}, ground point ({int(AX)}, {BOT_ROW}), done in {time.time() - T0:.0f}s -> {OUT}")
+    sys.exit(0)
 have = lambda d: (d, "idle", 0) in cells
 still = lambda d: to_rgba(cells[(d, "idle", 0)])
-if have("se") and have("ne"):
+if have("se") and have("ne") and os.path.exists(os.path.join(PIX, f"{UNIT}_se.png")):
     cur = {d: load_rgba(os.path.join(PIX, f"{UNIT}_{d}.png")) for d in ("se", "ne")}
     row = [cur["se"], still("se"), cur["ne"], still("ne")]
     crop = lambda c: c[14:78, 8:72]
@@ -1858,7 +1946,8 @@ if not PARTIAL and "--no-gif" not in ARGV:
     os.makedirs(curdir, exist_ok=True)
     for d in ("se", "ne"):
         for a in ("walk", "attack"):
-            save_rgba(os.path.join(curdir, f"{UNIT}_{d}_{a}.png"), load_rgba(os.path.join(PIX, f"{UNIT}_{d}_{a}.png")))
+            if os.path.exists(os.path.join(PIX, f"{UNIT}_{d}_{a}.png")):
+                save_rgba(os.path.join(curdir, f"{UNIT}_{d}_{a}.png"), load_rgba(os.path.join(PIX, f"{UNIT}_{d}_{a}.png")))
     jobs = [["node", os.path.join(HERE, "gif.cjs"), os.path.join(OUT, "preview.gif"), f"--cell={CELL}", "--scale=3",
              "--bg=" + BG_DARK, curdir, OUT],
             ["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "all.gif"), f"--unit={UNIT}",

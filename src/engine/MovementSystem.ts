@@ -23,6 +23,8 @@ import type { TeamMods } from "./CombatSystem";
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
 // crowd don't get shoved a sub-pixel amount every tick (which looked like jitter).
 const COLLISION_SLOP = 1.5;
+/** A rare is half again as tall: its head is not to be up in the wall. */
+const RARE_HEADROOM = 104;
 
 /** Count how many enemies are already in melee contact with `target`. */
 function meleeAttackerCount(
@@ -49,7 +51,13 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
  *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[]): void {
   const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
-  const caged = new Set(units.flatMap((u) => (u.growth?.holds && u.state !== "dead" ? [u.growth.holds] : [])));
+  // (Nor does whoever the Bandit King holds in front of him, or sits in the Slime's belly.)
+  const caged = new Set(
+    units.flatMap((u) => {
+      const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" || u.bossMove?.id === "swallow" ? u.bossMove.preyUid : undefined);
+      return held && u.state !== "dead" ? [held] : [];
+    })
+  );
   for (let i = 0; i < units.length; i++) {
     const a = units[i];
     if (apart(a, caged)) continue;
@@ -84,7 +92,7 @@ function resolveCollisions(units: Unit[]): void {
   // Keep everyone inside the field.
   for (const u of units) {
     u.pos.x = clamp(u.pos.x, u.radius, FIELD_WIDTH - u.radius);
-    u.pos.y = clamp(u.pos.y, u.radius, FIELD_HEIGHT - u.radius);
+    u.pos.y = clamp(u.pos.y, Math.max(u.radius, getUnitDef(u.defId).headroom ?? 0, u.rare ? RARE_HEADROOM : 0), FIELD_HEIGHT - u.radius);
   }
 }
 
@@ -230,6 +238,16 @@ export function stepMovement(ctx: MovementContext): void {
       continue;
     }
 
+    // --- To its post, and back to it when it is pushed off -----------------
+    if (unit.post) {
+      const step = Math.min(dist(unit.pos, unit.post), speed);
+      const v = dir(unit.pos, unit.post);
+      unit.pos.x += v.x * step;
+      unit.pos.y += v.y * step;
+      if (Math.abs(v.x) > 0.2) unit.facing = v.x >= 0 ? 1 : -1;
+      continue;
+    }
+
     // --- Fear: flee from the source of terror -----------------------------
     const fearEffect = unit.effects.find((e) => e.type === "fear");
     if (fearEffect) {
@@ -282,7 +300,7 @@ export function stepMovement(ctx: MovementContext): void {
         const margin = unit.radius + 36; // how close to an edge counts as "near"
         const nearLeft = unit.pos.x < margin;
         const nearRight = unit.pos.x > FIELD_WIDTH - margin;
-        const nearTop = unit.pos.y < margin;
+        const nearTop = unit.pos.y < margin + (getUnitDef(unit.defId).headroom ?? 0);
         const nearBottom = unit.pos.y > FIELD_HEIGHT - margin;
 
         // Perpendicular to the threat direction (two candidate slide axes).

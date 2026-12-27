@@ -5,7 +5,10 @@ the ray caster, the outline and the export steps are that builder's (by way of .
 the marks, the death and the entrance pictures are new. Nothing here writes outside this folder.
 
   blender -b --factory-startup -P tools/blender-sprites/ancient_automaton/ancient_automaton.py --
-    [--quick | --dirs se,ne | --anims attack | --enter | --ss 3 | --no-gif | --margins | --out DIR]
+    [--quick | --dirs se,ne | --anims attack | --enter | --ss 3 | --no-gif | --margins | --out DIR | --grow 1.5 [--cell 120]]
+
+  --grow 1.5 is him as the dungeon meets him since 2026-12-27: the same model rendered half again as large (-> out_big/). What is laid
+  out in whole pixels grows with him: the light in the gaps, the gold on the edges, the eyes, how far a plate drifts.
 
 WHO IT IS
   Helm, breastplate, two pauldrons, two gauntlets, a chevron waist and two greaves: nine plates of old bronze, carved in flat facets
@@ -40,14 +43,17 @@ def arg(name, default=None):
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 UNIT = "ancient_automaton"
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
+GROW = float(arg("--grow", 1.0))
+BIG = GROW != 1.0
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out_big" if BIG else "out")))
 VIEWS = os.path.join(OUT, "_views")
 os.makedirs(VIEWS, exist_ok=True)
 QUICK = "--quick" in ARGV
 TAG = f"[{UNIT}]"
 
 # ------------------------------------------------------- the sprite contract --
-CELL, AX, BOT_ROW = 80, 40.0, 72     # foot anchor (cell / 2, cell - 8)
+CELL = int(arg("--cell", 8 * math.ceil(10 * GROW)))
+AX, BOT_ROW = CELL / 2.0, CELL - 8   # foot anchor
 FRAMES = 8
 K = int(arg("--ss", 4))              # rays per pixel, each way
 ELEV = math.radians(30.0)
@@ -113,7 +119,7 @@ SHADE = 0.30               # how much darker a cast shadow makes the light on a 
 
 # ----------------------------------------------------------------- geometry ---
 U = 1.0 / 40.0             # one unit of the drawing board, in model units: the plates are drawn a little larger than life ...
-S_PX = 40.0 * float(arg("--scale", 0.945))      # ... and scaled to the height the brief asks for
+S_PX = 40.0 * float(arg("--scale", 0.945)) * GROW      # ... and scaled to the height the brief asks for
 PX = 1.0 / S_PX            # one sprite pixel, in model units
 AY = 66.0
 PXZ = 1.0 / (S_PX * math.cos(ELEV))               # one sprite pixel of height, in model units
@@ -381,10 +387,11 @@ def base_pose():
     return dict(drift={}, mats={}, eye=2, core=2, tn=2, tw=2, ta=2, size=0.0, only=None, noro=set(), rim={}, fall=0.0, trail=None, free=None, extra=[])
 
 
-def drift(C, names, dx=0, dy=0, dz=0):
+def drift(C, names, dx=0, dy=0, dz=0, k=GROW):
+    """By so many pixels (of the small picture; k=1: of this one)."""
     for n_ in names:
         a = C["drift"].get(n_, (0, 0, 0))
-        C["drift"][n_] = (a[0] + dx, a[1] + dy, a[2] + dz)
+        C["drift"][n_] = (a[0] + dx * k, a[1] + dy * k, a[2] + dz * k)
 
 
 # ---- the walk: the left greave lands on frame 0, the right on 4; everything above follows a little late, by whole pixels
@@ -392,6 +399,10 @@ DUTY, STRIDE = 0.625, 11.0
 BOB = [-1, -1, 0, 0, -1, -1, 0, 0]
 SWAY = [0, 1, 1, 0, 0, -1, -1, 0]
 SWING = [4, 3, 0, -3, -4, -3, 0, 3]
+
+
+if BIG:                                  # the same walk in its own pixels: there is room for the steps in between
+    BOB, SWAY, SWING = [-1, -2, -1, 0, -1, -2, -1, 0], [0, 1, 2, 1, 0, -1, -2, -1], [6, 4, 0, -4, -6, -4, 0, 4]
 
 
 def foot_path(p):
@@ -485,7 +496,35 @@ def fall_to(Ms, Mh, c, t):
     return T(p) @ R4(rot_between(Ms[:3, :3], Mh[:3, :3], t)) @ T(-np.asarray(c))
 
 
+def channels_big(anim, f):
+    """Idle and walk in the pixels of the larger picture."""
+    C = base_pose()
+    if anim == "idle":
+        way = [0, 0, 1, 2, 2, 2, 1, 0][f]    # up and out in one line, and held there: seen from no side does a plate jog for one picture
+        drift(C, ("B", "SR", "SL"), dz=way, k=1)
+        for n_, s_ in (("R", -1), ("L", 1)):
+            drift(C, ("S" + n_, "A" + n_, "N" + n_), dx=s_ * way, k=1)
+            drift(C, ("A" + n_, "N" + n_), dz=-way, k=1)
+        drift(C, ("H",), dz=[0, 0, 1, 2, 3, 3, 2, 1][f], k=1)
+        C["size"] = [0.0, 0.0, 0.5, 1.0, 1.0, 1.0, 0.5, 0.0][f]
+        return C
+    at = lambda T_, d: T_[(f - d) % 8]
+    for n_, p in (("GL", f / FRAMES), ("GR", f / FRAMES + 0.5)):
+        y, z = foot_path(p)
+        drift(C, (n_,), dy=y - HANG[n_][0][1], dz=z)
+    drift(C, ("W",), dx=at(SWAY, 0), dz=at(BOB, 0), k=1)
+    drift(C, ("B", "SR", "SL"), dx=at(SWAY, 1), dz=at(BOB, 1), k=1)
+    drift(C, ("SR", "SL"), dz=[1, 2, 1, 0, 1, 2, 1, 0][f], k=1)
+    drift(C, ("H",), dx=at(SWAY, 2), dz=at(BOB, 2), k=1)
+    for n_, s_ in (("R", 1), ("L", -1)):
+        drift(C, ("A" + n_, "N" + n_), dx=at(SWAY, 1), dy=-s_ * at(SWING, 1), dz=at(BOB, 2), k=1)
+        drift(C, ("S" + n_,), dy=-s_ * at(SWING, 1) / 4.0, k=1)
+    return C
+
+
 def channels(anim, f, deg):
+    if BIG and anim in ("idle", "walk"):
+        return channels_big(anim, f)
     C = base_pose()
     if anim == "idle":           # like breathing: apart and together again, the core swelling with them; the helm a little late, the fists sinking
         drift(C, ("B",), dz=[0, 0, 1, 1, 1, 1, 0, 0][f])
@@ -565,7 +604,7 @@ def pose(anim, f, deg, C=None):
             Mw[r_] = T((0, 0, 0.5)) @ TINY
             continue
         L_ = max(float(np.linalg.norm(q - p)), 1e-4)
-        Mw[r_] = T(p) @ R4(frame3(q - p, (0.0, -1.0, 0.0))[:, [2, 1, 0]] * (1, -1, 1)) @ np.diag([PX, PX, L_, 1.0])
+        Mw[r_] = T(p) @ R4(frame3(q - p, (0.0, -1.0, 0.0))[:, [2, 1, 0]] * (1, -1, 1)) @ np.diag([PX * GROW, PX * GROW, L_, 1.0])
     W = np.zeros((NV_ALL, 3))
     for p in PARTS:
         ok = p["m"] in RODS or shown(p["m"])
@@ -676,7 +715,7 @@ def stroke(names, kind, xz, front=True):
 
 line_ = lambda a, b, n=12: [(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(n + 1)]
 for _s in (-1, 1):
-    stroke("mask", "eye", line_((_s * 1.7, 4.9), (_s * 3.9, 6.1)))
+    stroke("mask", "eye", line_((_s * 1.7, 4.9), (_s * 3.9, 6.1)) if not BIG else line_((_s * 1.6, 4.85), (_s * 4.1, 6.2)))
     stroke(["pec0", "pec1"], "gold", line_((_s * 4.4, 0.4), (_s * 11.4, 2.4)))
     stroke(["scap0", "scap1"], "gold", line_((_s * 3.0, 0.4), (_s * 11.4, 2.4)), front=False)
     stroke(["chev0", "chev1"], "gold", line_((_s * 5.2, -2.6), (_s * 0.4, -5.6)))
@@ -703,11 +742,13 @@ def diamond(M, at, w, h):
     ex = project(xform(M, at + (w * U, 0, 0))) - c
     ez = project(xform(M, at + (0, 0, h * U))) - c
     det = ex[0] * ez[1] - ex[1] * ez[0]
-    if abs(det) < 1.2:                    # seen from its edge: a sliver of light
-        ex, det = np.array([1.05 if ex[0] >= 0 else -1.05, 0.0]), (1.05 if ex[0] >= 0 else -1.05) * ez[1]
+    if abs(det) < 1.2 * GROW * GROW:      # seen from its edge: a sliver of light
+        e_ = 1.05 * GROW * (1 if ex[0] >= 0 else -1)
+        ex, det = np.array([e_, 0.0]), e_ * ez[1]
     out = []
-    for y in range(int(c[1]) - 9, int(c[1]) + 10):
-        for x in range(int(c[0]) - 9, int(c[0]) + 10):
+    n_ = int(9 * GROW)
+    for y in range(int(c[1]) - n_, int(c[1]) + n_ + 1):
+        for x in range(int(c[0]) - n_, int(c[0]) + n_ + 1):
             dx, dy = x + 0.5 - c[0], y + 0.5 - c[1]
             a, b = (dx * ez[1] - dy * ez[0]) / det, (dy * ex[0] - dx * ex[1]) / det
             r = abs(a) + abs(b)
@@ -731,6 +772,19 @@ def draw_core(img, M, C, ok, at=CORE_AT, w=3.7, h=6.4):
         img[y, x] = lv[0] if r < (0.50 if C["core"] < 3 else 0.8) else lv[1]
 
 
+def draw_eye(img, px, ok, lvl):
+    """A slanted eye of the larger picture, two rows high: white hot towards the nose, gold outwards."""
+    lv = GLOW[lvl]
+    cols = {}
+    for x, y in px:
+        cols.setdefault(x, []).append(y)
+    for i, (x, ys) in enumerate(cols.items()):            # from the nose outwards
+        y = max(ys)
+        for q in ([y, y + 1] if ok(x, y + 1) else [y, y - 1]) if len(cols) > 2 else sorted({v for y_ in ys for v in (y_, y_ - 1)}):
+            if ok(x, q):
+                img[q, x] = lv[0] if lvl == 3 or 2 * i < len(cols) else lv[1]
+
+
 def draw_marks(img, B, P):
     C = P["C"]
     inb = lambda x, y: 0 < x < CELL - 1 and 0 < y < CELL - 1
@@ -745,6 +799,14 @@ def draw_marks(img, B, P):
             if on[i] and on[i + 1]:
                 px += [v for v in thin(q[i], q[i + 1]) if v not in px]
         px = [(x, y) for x, y in px if inb(x, y) and B["solid"][y, x] and B["part"][y, x] in mk["parts"]]
+        if BIG:                              # a line and a half wide: the groove's lower edge lies in the shade; the eyes two rows high
+            ok_ = lambda x, y: inb(x, y) and B["solid"][y, x] and B["part"][y, x] in mk["parts"]
+            if mk["kind"] == "eye":
+                draw_eye(img, px, ok_, C["eye"])
+                continue
+            for x, y in px:
+                if (x, y + 1) not in px and ok_(x, y + 1) and img[y + 1, x] != C_LINE:
+                    img[y + 1, x] = C_G[1]
         if mk["kind"] == "gold":
             for x, y in px:
                 img[y, x] = C_G[2]
@@ -813,8 +875,16 @@ def shade(B, P):
     img[solid] = REG_COL[reg[solid], tone[solid]]
     old = (reg == RI["bronze"]) & solid & (pi != ALLM.index("H")) & (tone <= 1) & (B["who"] > 0.90) & (B["hb"] < 0.34)          # verdigris in the deepest corners
     old &= sum(shifted(old, dy, dx, False).astype(int) for dy, dx in N8) >= 2          # a patch or nothing: no single specks
+    if BIG:                                # ... and here a patch is more than two or three pixels in a row
+        core_ = old & shifted(old, 1, 0, False) & shifted(old, 0, 1, False) & shifted(old, 1, 1, False)
+        core_ &= ~((pi == ALLM.index("B")) & (np.abs(B["side"]) < 5.0 * U))          # (not where the swelling core would cover and bare it)
+        old &= core_ | shifted(core_, -1, 0, False) | shifted(core_, 0, -1, False) | shifted(core_, -1, -1, False)
     img[old] = np.where(tone[old] == 1, C_V[1], C_V[0])
     img[seam] = C_SEAM
+    if BIG:                                # the lit edges are a pixel and a half: a second one inside the first, half as bright
+        in_ = (shifted(hi, 1, 0, False) & (shifted(pi, 1, 0, -1) == pi)) | (shifted(hi, 0, 1, False) & (shifted(pi, 0, 1, -1) == pi))
+        in_ &= notl & solid & ~line & ~hi & ~lo & ~seam
+        img[in_] = np.where(lit[in_] > 0.10, C_G[2], C_G[1])
     img[hi] = np.where(lit[hi] > 0.10, C_G[3], C_G[2])
     img[lo] = np.where(lit[lo] > 0.45, C_G[2], C_G[1])
     img[line] = C_LINE
@@ -826,7 +896,7 @@ def shade(B, P):
     for r_, lv in lvl.items():             # the light in the gaps: a heart and a body
         me = pi == ALLM.index(r_)
         img[me] = GLOW[lv][1]
-        img[me & ~shifted(me, 0, 1, False)] = GLOW[lv][0]
+        img[me & ~shifted(me, 0, 2 if BIG else 1, False)] = GLOW[lv][0]
         img[warm & notl & (shifted(me, 1, 0, False) | shifted(me, -1, 0, False))] = L_DIM if lv >= 2 else C_SEAM
     draw_marks(img, B, P)
     ringm = ~solid & grow(solid)
@@ -874,8 +944,9 @@ def draw_free(img, P, solid):
         elif kind == "thread":
             p, q = (np.floor(project(xform(M, np.array(v_, dtype=float) * U))) for v_ in a[:2])
             for i, (x, y) in enumerate(thin(p, q)):
-                if not solid[y, x]:
-                    img[y, x] = L_HEART if i < 2 else L_BODY if i < 0.7 * abs(q[1] - p[1]) else L_DIM
+                for x_ in (x - 1, x) if BIG else (x,):
+                    if not solid[y, x_]:
+                        img[y, x_] = L_HEART if i < 2 * GROW else L_BODY if i < 0.7 * abs(q[1] - p[1]) else L_DIM
 
 
 # ------------------------------------------------------------ the ray caster --
@@ -970,7 +1041,7 @@ def cast(W):
     hit_ = key >= 0
     return dict(cov=put(cov, 0.0, np.float64), part=put(np.where(hit_, key // NREG, -1), -1, np.int64), reg=put(np.where(hit_, key % NREG, -1), -1, np.int64),
                 nrm=put(nrm, 0.0, np.float64, (3,)), dep=put(np.where(hit_, mean(dist[hi]), 99.0), 99.0, np.float64), shad=put(mean(shadow.astype(float)), 0.0, np.float64),
-                hb=put(mean(hgt), 0.5, np.float64), who=put(_h3(rp, 0.080, (np.maximum(key, 0) // NREG)[..., None]), 0.0, np.float64))
+                side=put(rp[..., 0], 0.0, np.float64), hb=put(mean(hgt), 0.5, np.float64), who=put(_h3(rp, 0.080, (np.maximum(key, 0) // NREG)[..., None]), 0.0, np.float64))
 
 
 # -------------------------------------------------------------------- render --
@@ -1051,8 +1122,11 @@ def flying(row, f):
     return shade(cast(P["W"]), P)
 
 
+PC = 8 * int(round(6 * GROW))             # the cell of a flying part
+
+
 def parts_strip():
-    out = np.full((48 * 8, 48 * 4), -1, dtype=np.int64)
+    out = np.full((PC * 8, PC * 4), -1, dtype=np.int64)
     for r, row in enumerate(PART_ROWS):
         ims = [flying(row, f) for f in range(4)]
         for f, im in enumerate(ims):
@@ -1060,9 +1134,9 @@ def parts_strip():
             mx, my = int(xs.min() + xs.max() + 1) // 2, int(ys.min() + ys.max() + 1) // 2
             if f == 3:
                 PART_MID[row] = (mx - int(AX), my - BOT_ROW, int(np.ptp(xs)) + 1, int(np.ptp(ys)) + 1)
-            big_ = np.full((CELL + 96, CELL + 96), -1, dtype=np.int64)
-            big_[48:48 + CELL, 48:48 + CELL] = im
-            out[r * 48:r * 48 + 48, f * 48:f * 48 + 48] = big_[48 + my - 24:48 + my + 24, 48 + mx - 24:48 + mx + 24]
+            big_ = np.full((CELL + 2 * PC, CELL + 2 * PC), -1, dtype=np.int64)
+            big_[PC:PC + CELL, PC:PC + CELL] = im
+            out[r * PC:r * PC + PC, f * PC:f * PC + PC] = big_[PC // 2 + my:PC // 2 + my + PC, PC // 2 + mx:PC // 2 + mx + PC]
     return out
 
 
@@ -1087,13 +1161,13 @@ for dname, deg in DIRS:
         for r, (dx, dy, w, h) in PART_MID.items():
             print(f"{TAG} part {r:>5}: middle in the s still at ({dx:+d}, {dy:+d}) from the ground point, {w} x {h} px")
         # the proof that the numbers are right: the parts laid at their middles make the still again
-        again = np.full((CELL + 96, CELL + 96), -1, dtype=np.int64)
+        again = np.full((CELL + 2 * PC, CELL + 2 * PC), -1, dtype=np.int64)
         for r in ("GR", "GL", "W", "B", "core", "armR", "armL", "H"):
-            t_ = strip[PART_ROWS.index(r) * 48:PART_ROWS.index(r) * 48 + 48, 144:192]
-            x0, y0 = 48 + int(AX) + PART_MID[r][0] - 24, 48 + BOT_ROW + PART_MID[r][1] - 24
-            sub = again[y0:y0 + 48, x0:x0 + 48]
+            t_ = strip[PART_ROWS.index(r) * PC:PART_ROWS.index(r) * PC + PC, 3 * PC:4 * PC]
+            x0, y0 = PC // 2 + int(AX) + PART_MID[r][0], PC // 2 + BOT_ROW + PART_MID[r][1]
+            sub = again[y0:y0 + PC, x0:x0 + PC]
             sub[t_ >= 0] = t_[t_ >= 0]
-        again = again[48:48 + CELL, 48:48 + CELL]
+        again = again[PC:PC + CELL, PC:PC + CELL]
         print(f"{TAG} the eight parts laid at their middles differ from the s still in {int((again != still).sum())} px of {int((still >= 0).sum())} (the spine, the lit eyes and the glow are not in the parts)")
         LAID = np.concatenate([still, again, np.where(again != still, C_G[3], -1)], 1)
     print(f"{TAG} {dname} done ({time.time() - T0:.0f}s)", flush=True)
@@ -1210,7 +1284,7 @@ if ("s", "core", 13) in cells:
     save_rgba(os.path.join(OUT, "enter", f"{UNIT}_parts.png"), to_rgba(strip))
     save_rgba(os.path.join(OUT, "core_contact_3x.png"), big(rows_of([cellimg(("s", "core", f), FLOORS[(f // 7) % 2]) for f in range(CORE_N_F)], 7), 3))
     save_rgba(os.path.join(VIEWS, "parts_laid.png"), big(flat(to_rgba(LAID), FLOORS[0]), 5))
-    save_rgba(os.path.join(OUT, "parts_contact_3x.png"), big(rows_of([flat(to_rgba(strip[r * 48:r * 48 + 48, f * 48:f * 48 + 48]), FLOORS[(r + f) % 2]) for r in range(8) for f in range(4)], 8), 3))
+    save_rgba(os.path.join(OUT, "parts_contact_3x.png"), big(rows_of([flat(to_rgba(strip[r * PC:r * PC + PC, f * PC:f * PC + PC]), FLOORS[(r + f) % 2]) for r in range(8) for f in range(4)], 8), 3))
 if not PARTIAL and "--no-gif" not in ARGV:
     res = subprocess.run(["node", os.path.abspath(os.path.join(HERE, "..", "sheets", "gif-all.cjs")), os.path.join(OUT, "all.gif"), f"--unit={UNIT}", f"--cell={CELL}", "--scale=3",
                           "--bg=" + FLOORS[0], "--dirs=" + ",".join(COMPASS), OUT], capture_output=True, text=True, timeout=300)

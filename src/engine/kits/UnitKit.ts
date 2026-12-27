@@ -22,10 +22,8 @@ import type { BossMove, Projectile, Unit } from "@/types";
 import type { AbilityContext } from "../AbilitySystem";
 import { abominationKit } from "./abomination";
 import { aegisKnightKit } from "./aegisKnight";
-import { ancientAutomatonKit } from "./ancientAutomaton";
-import { apexBeastKit } from "./apexBeast";
 import { arcaneMageKit } from "./arcaneMage";
-import { archMageKit, mirrorImageKit } from "./archMage";
+import { mirrorImageKit } from "./archMage";
 import { archerKit } from "./archer";
 import { assassinKit } from "./assassin";
 import { banditKingKit } from "./banditKing";
@@ -36,10 +34,11 @@ import { bonecallerKit } from "./bonecaller";
 import { clericKit } from "./cleric";
 import { direAlphaKit } from "./direAlpha";
 import { druidKit } from "./druid";
-import { eclipseHeraldKit } from "./eclipseHerald";
+import { eclipseWardenKit } from "./eclipseWarden";
 import { elderTreantKit, rootCageKit, saplingKit } from "./elderTreant";
 import { electricMageKit } from "./electricMage";
 import { engineerKit } from "./engineer";
+import { choirSingerKit, fallenSeraphKit } from "./fallenSeraph";
 import { fireMageKit } from "./fireMage";
 import { forgeGolemKit } from "./forgeGolem";
 import { holyKnightKit } from "./holyKnight";
@@ -57,12 +56,20 @@ import { rangerKit } from "./ranger";
 import { rogueKit } from "./rogue";
 import { runeGolemKit, runePlateKit } from "./runeGolem";
 import { seraphKit } from "./seraph";
-import { slimeKit, slimeCloneKit } from "./slime";
+import { slimeCloneKit } from "./slime";
+import { rareSlimeKit } from "./rares/slime";
+import { rareLichKit } from "./rares/lich";
+import { rareApexKit } from "./rares/apexBeast";
+import { rareWildheartKit } from "./rares/wildheart";
+import { archmageDoubleKit, rareArchmageKit } from "./rares/archmage";
+import { rareAutomatonKit } from "./rares/automaton";
+import { rareHeraldKit } from "./rares/herald";
+import { rarePenitentKit } from "./rares/penitent";
+import { rareSilencerKit } from "./rares/silencer";
 import { slimeKnightKit, slimeBlobKit } from "./slimeKnight";
 import { tricksterKit } from "./trickster";
 import { warlockKit } from "./warlock";
 import { warriorKit } from "./warrior";
-import { wildheartKit } from "./wildheart";
 import { zombieShamblerKit } from "./zombieShambler";
 
 /** The context every kit hook receives (the engine's AbilityContext). For the
@@ -185,11 +192,13 @@ export type UnitKitRegistry = Record<string /* defId */, UnitKit>;
 export const UNIT_KITS: UnitKitRegistry = {
   abomination: abominationKit, // Bonefields boss: Putrid Spew, Rot Aura, and its big moves
   aegis_knight: aegisKnightKit,
-  ancient_automaton: ancientAutomatonKit, // Deep Forge catalyst: Sentry Protocol + Fortress Core (bespoke)
-  apex_beast: apexBeastKit, // The Wilds catalyst: Pounce + Apex Frenzy (bespoke)
+  // (The nine rares: what they always did, and their big moves on top — see kits/rares.)
+  ancient_automaton: rareAutomatonKit, // Deep Forge catalyst: Sentry Protocol + Fortress Core (bespoke)
+  apex_beast: rareApexKit, // The Wilds catalyst: Pounce + Apex Frenzy (bespoke)
   arcane_mage: arcaneMageKit,
   archer: archerKit,
-  archmage: archMageKit, // Sealed Vault catalyst + playable legendary: Grand Grimoire + Blink
+  archmage_double: archmageDoubleKit, // one of the rare Archmage's pictures of himself
+  archmage: rareArchmageKit, // Sealed Vault catalyst + playable legendary: Grand Grimoire + Blink
   assassin: assassinKit,
   bandit_king: banditKingKit, // Rogue's Den boss: Fan of Knives + Smoke Bomb (bespoke)
   berserker: berserkerKit,
@@ -199,12 +208,14 @@ export const UNIT_KITS: UnitKitRegistry = {
   bonecaller: bonecallerKit, // Bonefields: Raise Dead (skeletons)
   dire_alpha: direAlphaKit, // The Wilds boss: Call of the Wild + Savage Bite (bespoke)
   dryad: clericKit, // The Overgrowth: Mend (grove healer, reused)
-  eclipse_herald: eclipseHeraldKit, // Eclipse Spire catalyst: Umbral Veil + Duality (bespoke)
-  eclipse_warden: mysticArcherKit, // Eclipse Spire boss: Light/Dark + Momentum (reused)
+  eclipse_herald: rareHeraldKit, // Eclipse Spire catalyst: Umbral Veil + Duality (bespoke)
+  dusk_warden: eclipseWardenKit, // …and his violet half, on Elite
+  eclipse_warden: eclipseWardenKit, // Eclipse Spire boss: Three Arrows, the eclipse, two of him
   elder_treant: elderTreantKit, // The Overgrowth boss: Regrowth, and his big moves
   electric_mage: electricMageKit,
   engineer: engineerKit,
-  fallen_seraph: seraphKit, // Fallen Cathedral boss: Sanctuary + Divine Light (reused)
+  choir_singer: choirSingerKit, // Seraphiel's, on Hard and Elite
+  fallen_seraph: fallenSeraphKit, // Fallen Cathedral boss: Judgement, his choir, his last flight
   fire_mage: fireMageKit,
   forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
   healer: clericKit,
@@ -212,7 +223,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   hunter: hunterKit,
   ice_mage: iceMageKit,
   knight: knightKit,
-  lich: necromancerKit, // Bonefields catalyst: raise + Curse + Terrify (reused)
+  lich: rareLichKit, // Bonefields catalyst: raise + Curse + Terrify (reused)
   mage: mageKit,
   mirror_image: mirrorImageKit, // the Archmage's illusion double (timed dissolve)
   mystic_archer: mysticArcherKit,
@@ -220,7 +231,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   ogre: ogreKit,
   orc: orcKit,
   outlaw: outlawKit,
-  penitent: priestKit, // Fallen Cathedral catalyst: Flash Heal + Renew — heals its wave (reused)
+  penitent: rarePenitentKit, // Fallen Cathedral catalyst: Flash Heal + Renew — heals its wave (reused)
   priest: priestKit,
   ranger: rangerKit,
   rogue: rogueKit,
@@ -229,8 +240,8 @@ export const UNIT_KITS: UnitKitRegistry = {
   rune_plate: runePlateKit, // a piece of one, on Elite
   sapling: saplingKit, // the Elder Treant's, on Hard and Elite
   seraph: seraphKit,
-  silencer: outlawKit, // Rogue's Den catalyst: dodge + stealth + Killing Spree (reused)
-  slime: slimeKit,
+  silencer: rareSilencerKit, // Rogue's Den catalyst: dodge + stealth + Killing Spree (reused)
+  slime: rareSlimeKit,
   slime_clone: slimeCloneKit,
   slime_knight: slimeKnightKit,
   slime_squire: slimeBlobKit,
@@ -238,7 +249,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   trickster: tricksterKit,
   warlock: warlockKit, // rare pact summoner: two void imps per cast
   warrior: warriorKit,
-  wildheart: wildheartKit, // The Overgrowth catalyst: Verdant Pulse + Thorned Hide + Final Bloom (bespoke)
+  wildheart: rareWildheartKit, // The Overgrowth catalyst: Verdant Pulse + Thorned Hide + Final Bloom (bespoke)
   zombie_shambler: zombieShamblerKit,
 };
 

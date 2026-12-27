@@ -65,7 +65,8 @@ export const platesSeen = (u: Unit): number => (u.plates === undefined ? 3 : Mat
 
 // --- his runes, in the ward's colour -------------------------------------------------
 
-const RECOLOUR: Record<string, Rgb> = {
+type Inks = Readonly<Record<string, Rgb>>;
+const RECOLOUR: Inks = {
   "56,189,248": [248, 136, 58],
   "31,111,159": [168, 78, 26],
   "23,50,77": [77, 36, 16],
@@ -77,13 +78,19 @@ const RECOLOUR: Record<string, Rgb> = {
 /** The cells last drawn that way: there are hundreds, and a fight needs a few. */
 const KEEP = 72;
 const burning = new Map<string, HTMLCanvasElement>();
-const strips = new WeakMap<HTMLImageElement, number>();
+const strips = new WeakMap<object, number>();
 let named = 0;
+const nameOf = (o: object): number => {
+  if (!strips.has(o)) strips.set(o, named++);
+  return strips.get(o)!;
+};
 
-/** The same picture with every rune in it orange. */
-export function inOrange(f: PixelFrame): PixelFrame {
-  if (!strips.has(f.img)) strips.set(f.img, named++);
-  const key = `${strips.get(f.img)}:${f.sx}`;
+/** The same picture with every rune in it orange. (Nothing but the runes is that blue.) */
+export const inOrange = (f: PixelFrame): PixelFrame => repainted(f, RECOLOUR, (r, _g, b) => b - r >= 38);
+/** The same picture with some of its colours changed: only those `maybe` lets through are
+ *  looked up. */
+export function repainted(f: PixelFrame, inks: Inks, maybe: (r: number, g: number, b: number) => boolean = () => true): PixelFrame {
+  const key = `${nameOf(inks)}:${nameOf(f.img)}:${f.sx}`;
   let cv = burning.get(key);
   if (cv) burning.delete(key);
   else {
@@ -93,9 +100,8 @@ export function inOrange(f: PixelFrame): PixelFrame {
     const px = made.c.getImageData(0, 0, f.cell, f.cell);
     const d = px.data;
     for (let i = 0; i < d.length; i += 4) {
-      // (Nothing but the runes is that blue.)
-      if (d[i + 3] === 0 || d[i + 2] - d[i] < 38) continue;
-      const to = RECOLOUR[`${d[i]},${d[i + 1]},${d[i + 2]}`];
+      if (d[i + 3] === 0 || !maybe(d[i], d[i + 1], d[i + 2])) continue;
+      const to = inks[`${d[i]},${d[i + 1]},${d[i + 2]}`];
       if (to) [d[i], d[i + 1], d[i + 2]] = to;
     }
     made.c.putImageData(px, 0, 0);

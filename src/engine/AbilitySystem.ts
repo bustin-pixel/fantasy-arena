@@ -15,6 +15,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import type { RNG } from "@/utils/rng";
+import type { CalledIn } from "./Arrivals";
 import { applyEffect, isStealthed, makeEffect } from "./StatusEffectSystem";
 
 export interface AbilityContext {
@@ -37,13 +38,18 @@ export interface AbilityContext {
   /** Spawn a fresh unit into the live sim (e.g. summoner's wolves). An optional
    *  `init` stamps deterministic starting state on the newly-created unit before
    *  it enters play — the Slime Knight seeds each split blob's homeAnchor/rebornStage
-   *  and the reincarnated knight's reduced HP this way. Keep `init` pure (no RNG). */
+   *  and the reincarnated knight's reduced HP this way. Keep `init` pure (no RNG).
+   *  `sure`: it comes however many there are on that side already. */
   spawnUnit: (
     defId: string,
     team: Unit["team"],
     pos: { x: number; y: number },
-    init?: (u: Unit) => void
+    init?: (u: Unit) => void,
+    sure?: boolean
   ) => void;
+  /** Call one of its own in from outside: it makes an entrance like any other monster
+   *  (engine/Arrivals) and is in the fight in `ticks`. */
+  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void) => void;
   /** Lay a ground trap into the sim (Hunter's Scatter Trap). The generic trigger
    *  (stun on step-on) stays in CombatSystem; the kit just places them. */
   spawnTrap: (trap: Trap) => void;

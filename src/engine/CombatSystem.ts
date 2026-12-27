@@ -58,6 +58,7 @@ import {
   runSwingEffects,
 } from "./items/swingEffects";
 import { marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, threatTo, wayRound } from "./BossMoves";
+import { callIn } from "./Arrivals";
 import { follows, stepMovement } from "./MovementSystem";
 import { updateTarget } from "./TargetingSystem";
 import {
@@ -235,6 +236,8 @@ export interface SimState {
     /** Creator's uid, stamped on the spawn as `spawnedBy` (presentation only). */
     from?: string;
     init?: (u: Unit) => void;
+    /** However many there are already. */
+    sure?: boolean;
   }[];
   /** Monsters still on their way in — not in the fight, not targetable. Filled
    *  by the wave directors, stepped by engine/Arrivals. */
@@ -808,6 +811,8 @@ function makeHealer(
   // number so the Renderer can give it a soft glow); the heal itself is identical.
   return function heal(target: Unit, amount: number, tick = false): void {
     if (target.state === "dead" || amount <= 0) return;
+    // Under the Eclipse Herald's black moon nothing heals (kits/rares/herald).
+    if (state.units.some((u) => u.rare?.moon && u.team !== target.team && u.state !== "dead")) return;
     const kit = getKit(target.defId);
     // [seam] kit incoming-heal modifier (Druid bear form 1.5x). Identity while
     // un-migrated.
@@ -1095,7 +1100,7 @@ function stepKillingSpree(
 // ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
 // summons (the Slime Knight's blobs) before the win/loss check runs.
-const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate"]);
+const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"]);
 function flushSpawns(
   state: SimState,
   byUid: Map<string, Unit>,
@@ -1111,7 +1116,7 @@ function flushSpawns(
       (u) => u.team === spawn.team && u.state !== "dead"
     ).length;
     // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
-    if (teamCount >= cap && !BOSS_PARTS.has(spawn.defId)) continue;
+    if (teamCount >= cap && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1175,6 +1180,13 @@ export function stepSimulation(state: SimState): void {
   // ever invoked from a guarded call site, so it costs nothing while no unit is
   // migrated (the registry is empty).
   let eating = false;
+  const callFor =
+    (caller: Unit): KitCtx["callIn"] =>
+    (defId, who, ticks, init) => {
+      const u = createUnit(defId, caller.team, { x: 0, y: 0 }, caller.level);
+      init(u);
+      callIn(state, u, who, ticks);
+    };
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
     return {
@@ -1190,7 +1202,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init) =>
+      spawnUnit: (defId, team, pos, init, sure) =>
         (damageContext ? state.damageSpawns : pendingSpawns).push({
           defId,
           team,
@@ -1200,7 +1212,9 @@ export function stepSimulation(state: SimState): void {
           sigilPct: subject.itemMods?.summonStatPct,
           from: subject.uid,
           init,
+          sure,
         }),
+      callIn: callFor(subject),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1448,6 +1462,12 @@ export function stepSimulation(state: SimState): void {
       continue;
     }
 
+    // Whoever has a post goes there first, and holds it.
+    if (unit.post && dist(unit.pos, unit.post) > 8) {
+      transitionTo(unit, "moving");
+      continue;
+    }
+
     const enemies = alive.filter((e) => e.team !== unit.team);
     updateTarget(unit, byUid, enemies);
 
@@ -1506,7 +1526,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init) =>
+      spawnUnit: (defId, team, pos, init, sure) =>
         pendingSpawns.push({
           defId,
           team,
@@ -1516,7 +1536,9 @@ export function stepSimulation(state: SimState): void {
           sigilPct: unit.itemMods?.summonStatPct,
           from: unit.uid,
           init,
+          sure,
         }),
+      callIn: callFor(unit),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1646,8 +1668,8 @@ export function stepSimulation(state: SimState): void {
     const ahead = { x: unit.pos.x + v.x * 8, y: unit.pos.y + v.y * 8 };
     const barred = marks.length > 0 && stepsInto(unit.team, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
     if (d > reach) {
-      transitionTo(unit, barred ? "idle" : "moving");
-    } else if (unit.attackCooldown > 0 && !barred && follows(unit, target, state.units, d, reach)) {
+      transitionTo(unit, barred || unit.post ? "idle" : "moving");
+    } else if (unit.attackCooldown > 0 && !barred && !unit.post && follows(unit, target, state.units, d, reach)) {
       transitionTo(unit, "moving");
     } else {
       // In range: attack if off cooldown.

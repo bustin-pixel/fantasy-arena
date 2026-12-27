@@ -547,6 +547,24 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 54,
     range: MELEE,
     ability: "slime_split",
+    traits: [
+      {
+        name: "Swallow",
+        description:
+          "It throws itself at whoever is closest and shuts over them. In its belly acid eats at them until it is hurt enough, or stunned, and spits them out.",
+      },
+      {
+        name: "Big Bounce",
+        description:
+          "It squashes flat and leaps three times. A shadow on the floor shows where each one lands.",
+      },
+      {
+        name: "Pull Together",
+        description:
+          "It calls its small slimes home. Each one that gets there heals it and makes it bigger for good. Cut them down on the way.",
+      },
+    ],
+    battleScale: 1.8, // the rare of its dungeon: over everybody but the boss
     color: "#16a34a",
     accent: "#86efac",
   },
@@ -946,6 +964,7 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     wardedAgainst: ["polymorph"],
     tags: ["undead"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#2a2140", // black-violet bone
     accent: "#a78bfa",
     traits: [
@@ -960,6 +979,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Terrify",
         description: "Wails to send nearby enemies fleeing in fear.",
+      },
+      {
+        name: "Ring of the Dead",
+        description:
+          "He snares the whole warband, and five skeletons rise in a circle round it.",
+      },
+      {
+        name: "Grave Hands",
+        description:
+          "Circles light up on the floor, and dead hands hold whoever is still standing in one.",
+      },
+      {
+        name: "Soul Jar",
+        description:
+          "Once, he falls and hides his soul in a jar on the floor. Smash it in time, or he stands up again with a third of his life.",
       },
     ],
   },
@@ -1067,6 +1101,24 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "apex_predator",
     wardedAgainst: ["polymorph"],
+    traits: [
+      {
+        name: "Blood Rage",
+        description:
+          "At half life its eyes burn red. For a few seconds it hits twice as fast and takes less damage, until a stun ends it.",
+      },
+      {
+        name: "Quake",
+        description:
+          "It rears up and slams the floor. Everybody in the circle is thrown back and dazed.",
+      },
+      {
+        name: "Three Swipes",
+        description:
+          "Left, right, then straight ahead. Each lights up before it comes.",
+      },
+    ],
+    battleScale: 1.27, // the rare of its dungeon: over everybody but the boss
     color: "#6b4a2a", // great brown bear
     accent: "#f5e0b8",
   },
@@ -1335,6 +1387,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "verdant_pulse",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#6b5327", // radiant heartwood
     accent: "#facc15", // golden sap-glow
     traits: [
@@ -1346,6 +1399,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Final Bloom",
         description: "When it falls, two dryads bud from the corpse.",
+      },
+      {
+        name: "Open Heart",
+        description:
+          "Its chest opens. It heals fast and takes half damage while it stands there.",
+      },
+      {
+        name: "Bramble Wave",
+        description:
+          "A wall of thorns rolls down the whole floor, with one gap in it.",
+      },
+      {
+        name: "Sapping Roots",
+        description:
+          "Roots drink from two of your units and heal it, until it is hurt enough to let go.",
       },
     ],
   },
@@ -1410,6 +1478,7 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Eclipse Warden",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    headroom: 114,
     rarity: "epic",
     role: "Warden of Dusk",
     hp: 680,
@@ -1417,7 +1486,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.2,
     moveSpeed: 55,
     range: FIELD_WIDTH * 0.34,
-    ability: "momentum",
+    ability: "three_arrows", // and on Hard and Elite two more moves (kits/eclipseWarden)
     school: "magic",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3730a3", // deep indigo
@@ -1432,7 +1501,41 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Momentum",
         description: "Every form shift makes it permanently faster.",
       },
+      {
+        name: "Eclipse",
+        only: "Hard",
+        description:
+          "On Hard and Elite the floor turns half gold, half violet. One half lights up and burns, then the other. Your units run across by themselves.",
+      },
+      {
+        name: "Two Wardens",
+        only: "Elite",
+        description:
+          "On Elite, once, at half his life, he comes apart into a golden and a violet Warden, each with a life of his own. When one falls, the other takes in his light: faster, and hits harder.",
+      },
     ],
+  },
+  // The violet one of the Two Wardens, on Elite (kits/eclipseWarden): his numbers are
+  // the Eclipse Warden's, and his life a share of it. Never in a deck.
+  dusk_warden: {
+    id: "dusk_warden",
+    name: "Eclipse Warden",
+    battleScale: 2.1,
+    immovable: true,
+    headroom: 114,
+    rarity: "epic",
+    role: "Summoned",
+    hp: 200,
+    damage: 13,
+    attackSpeed: 1.2,
+    moveSpeed: 55,
+    range: FIELD_WIDTH * 0.34,
+    ability: "three_arrows", // once both lights are in him
+    school: "magic",
+    wardedAgainst: ["polymorph", "fear"],
+    traits: [{ name: "The Violet Half", description: "Calls the eclipse. When the golden one falls, he takes in his light: faster, and hits harder." }],
+    color: "#2e1065",
+    accent: "#a78bfa",
   },
   // Eclipse Herald — the rare Spire catalyst (the fusion quest's spawn). A herald
   // of twin light that looses arcane volleys and blinks from melee (reuses the
@@ -1450,6 +1553,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "umbral_veil",
     school: "magic",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#0ea5e9", // dawn-blue
     accent: "#fde68a",
     traits: [
@@ -1457,6 +1561,26 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Duality",
         description:
           "Every 6s it turns from Radiant (mending itself) to Umbral (+30% attack damage) and back.",
+      },
+      {
+        name: "Sun and Moon",
+        description:
+          "A golden and a violet disc fly out along two lit lines, and come back.",
+      },
+      {
+        name: "Trading Places",
+        description:
+          "Two of your units swap places.",
+      },
+      {
+        name: "Dark Moon",
+        description:
+          "A black moon hangs over him for a few seconds. While it does, nobody in your warband can be healed. A stun brings it down early.",
+      },
+      {
+        name: "Ring of Twilight",
+        description:
+          "Two rings roll out from him: the golden one burns, the violet one slows.",
       },
     ],
   },
@@ -1568,6 +1692,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "sentry_protocol",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#78350f", // ancient bronze
     accent: "#fde68a", // gold filigree
     traits: [
@@ -1579,6 +1704,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Relic",
         description: "A construct from a forgotten age, built to outlast armies.",
+      },
+      {
+        name: "Sweeping Beam",
+        description:
+          "Its eye fills with light, and a beam sweeps slowly from one side of the room to the other.",
+      },
+      {
+        name: "Overclock",
+        description:
+          "It spins through the room three times, both fists out. Then it overheats, stands still and takes extra damage.",
+      },
+      {
+        name: "Rocket Fist",
+        description:
+          "Its fist flies at whoever stands farthest away and knocks them down.",
       },
     ],
   },
@@ -1643,6 +1783,7 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Seraphiel the Forsworn",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    headroom: 114,
     rarity: "epic",
     role: "Fallen Radiance",
     hp: 640,
@@ -1650,9 +1791,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.2,
     moveSpeed: 50,
     range: FIELD_WIDTH * 0.3,
-    ability: "divine_light",
-    // No "resurrection" here: the kit's rez only targets fallen deckable
-    // HEROES, and the boss's wave-mates are monsters — it can never fire.
+    ability: "judgement", // and on Hard and Elite two more moves (kits/fallenSeraph)
     abilities: ["sanctuary"],
     school: "magic",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
@@ -1660,14 +1799,26 @@ export const UNITS: Record<string, UnitDef> = {
     accent: "#e8b04b", // tarnished halo gold
     traits: [
       {
-        name: "Sanctuary",
+        name: "Prayer",
         description:
-          "Wraps itself in absorb bubbles and mends its wounds with Divine Light — outlast the halo or be outlasted.",
+          "Kneels to mend himself and his own, and a golden ring round him slowly fills. Hit him hard enough before it is full and it shatters: he staggers and heals nothing.",
       },
       {
         name: "Burned Wings",
         description:
           "What it once shielded armies with, it now spends only on itself.",
+      },
+      {
+        name: "Choir",
+        only: "Hard",
+        description:
+          "On Hard and Elite two dead choristers climb out of the floor beside him. While either of them sings, nothing can hurt him. Your units go and silence both.",
+      },
+      {
+        name: "Last Flight",
+        only: "Elite",
+        description:
+          "On Elite, once, at half his life, he flies up out of reach and pours burning light down lanes that light up first. Then he crashes down in the middle and lies there dazed for a moment.",
       },
     ],
   },
@@ -1688,6 +1839,7 @@ export const UNITS: Record<string, UnitDef> = {
     abilities: ["renew"],
     school: "magic",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#cfc6b8", // ash-dusted alabaster
     accent: "#9db8ff", // cold votive light
     traits: [
@@ -1699,6 +1851,31 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Seeking Rest",
         description: "It does not flee the blade. It is waiting for the right one.",
+      },
+      {
+        name: "Call the Fallen",
+        description:
+          "He cries out, and others from the cathedral come to him.",
+      },
+      {
+        name: "Ash Feathers",
+        description:
+          "A fan of feathers sticks in the floor, then flies back through whoever is in the way.",
+      },
+      {
+        name: "Last Rites",
+        description:
+          "He kneels over two of the fallen. If nobody stuns him, they stand up with half their life.",
+      },
+      {
+        name: "Chains of Guilt",
+        description:
+          "He chains two of your units to himself, until he is hurt enough to let go.",
+      },
+      {
+        name: "The Fall",
+        description:
+          "He rises out of reach. Watch for his shadow: that is where he comes down.",
       },
     ],
   },
@@ -1762,14 +1939,16 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#5b4632", // scarred hide vest
     accent: "#c98a3d", // brass knuckles
   },
-  // The Bandit King — the Den boss. A crowned cutthroat who fights dirty: a
-  // poisoned Fan of Knives and a Smoke Bomb that cloaks him and stabs your
-  // weakest as he's chipped down (kits/banditKing).
+  // The Bandit King — the Den boss. A crowned cutthroat who fights dirty: knives,
+  // smoke, and two big guards to drink behind; a price on a head and a hostage on
+  // the harder tiers (kits/banditKing).
   bandit_king: {
     id: "bandit_king",
     name: "The Bandit King",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    // (Where he comes to stand on his way in: any higher and a computer's screen cuts his crown.)
+    headroom: 148,
     rarity: "epic",
     role: "Crowned Cutthroat",
     hp: 780,
@@ -1777,7 +1956,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.4,
     moveSpeed: 62,
     range: MELEE,
-    ability: "fan_of_knives",
+    ability: "fan_of_knives", // and his guards, and on Hard and Elite two more moves (kits/banditKing)
     tendency: "executioner",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#4a2c3a", // wine-stained leathers
@@ -1787,6 +1966,23 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Smoke Bomb",
         description:
           "At 60% and 30% HP he vanishes in smoke for 1.2s — breaking your target lock — and buries a parting knife in the nearest foe.",
+      },
+      {
+        name: "Call the Guards",
+        description:
+          "He whistles, and two Den Bruisers kick the door in, run to his side and shove everybody back. Behind them he drinks and his wounds close, until both guards are down, he is hurt enough to spill it or a stun knocks the bottle out of his hand.",
+      },
+      {
+        name: "Price on a Head",
+        only: "Hard",
+        description:
+          "On Hard and Elite he throws down a bag of gold, and a wanted poster hangs over whoever has hurt him the most. Two Cutpurses jump off the roof, and everybody goes for that one until your units cut the two down.",
+      },
+      {
+        name: "Hostage",
+        only: "Elite",
+        description:
+          "On Elite, once, when he is badly hurt, he grabs whoever is closest and holds a blade to its throat. Half of what hits him hurts the hostage instead, until he is stunned or hurt enough to let go.",
       },
     ],
   },
@@ -1807,6 +2003,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "killing_spree",
     tendency: "faithbane", // silences the prayers first
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#1c1a22", // featureless black mask
     accent: "#b91c1c", // a single red thread
     traits: [
@@ -1819,6 +2016,26 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Killing Spree",
         description:
           "Builds toward an untouchable rampage, teleporting blade-first between victims.",
+      },
+      {
+        name: "Red Thread",
+        description:
+          "A red thread runs to one of your units. A moment later he stands behind it for one deadly stab, unless he is stunned or hurt enough first.",
+      },
+      {
+        name: "Smoke Bomb",
+        description:
+          "Smoke fills part of the room. Nobody can aim at him in there, and he strikes out of it from another side each time.",
+      },
+      {
+        name: "Shadow Doubles",
+        description:
+          "Three shadows stand up behind your units, and each stabs once.",
+      },
+      {
+        name: "Hush",
+        description:
+          "A black knife at your healer or a mage, who then cannot cast for a few seconds.",
       },
     ],
   },
@@ -1914,6 +2131,63 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#5b4327",
     accent: "#6fcf3f",
   },
+  // One of Seraphiel's dead choir, on Hard and Elite (kits/fallenSeraph).
+  choir_singer: {
+    id: "choir_singer",
+    name: "Dead Chorister",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    tags: ["undead"],
+    traits: [{ name: "Sings for Him", description: "Nothing can hurt Seraphiel while it sings. A stun or a silence shuts it up for a moment, a few good blows for good." }],
+    color: "#8b93a7",
+    accent: "#fcd34d",
+  },
+  // The jar with the Lich's soul in it (kits/rares/lich).
+  soul_jar: {
+    id: "soul_jar",
+    name: "Soul Jar",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    tags: ["undead"],
+    traits: [{ name: "His Soul", description: "Smash it before the Lich stands up again, and he is gone for good." }],
+    color: "#2a2140",
+    accent: "#a78bfa",
+  },
+  // One of the Archmage's pictures of himself (kits/rares/archmage). It carries his name:
+  // nobody is to know which is which.
+  archmage_double: {
+    id: "archmage_double",
+    name: "Archmage",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 6,
+    attackSpeed: 2.0,
+    moveSpeed: 52,
+    range: FIELD_WIDTH * 0.34,
+    ability: "lifesteal", // passive filler — never casts
+    school: "magic",
+    wardedAgainst: ["polymorph"],
+    traits: [{ name: "Not Him", description: "A picture of the Archmage. It breaks at the first touch." }],
+    color: "#1e3a8a",
+    accent: "#fcd34d",
+  },
   // A piece of the Rune Golem's armour on the floor, on Elite (kits/runeGolem).
   rune_plate: {
     id: "rune_plate",
@@ -1936,6 +2210,10 @@ export const UNITS: Record<string, UnitDef> = {
 
 export const UNIT_IDS = Object.keys(UNITS);
 
+/** What the Archmage of the Sealed Vault can do that the one in a warband cannot
+ *  (kits/rares/archmage). Shown when he is tapped in the fight. */
+export const VAULT_MAGE_MOVES = ["Call Wisps", "Gravity Well", "Time Stop", "Meteor Rain", "Four of Him"] as const;
+
 /** Units that only ever enter play as another unit's summon (Druid wolf,
  *  Necromancer skeletons, slime splits, Engineer turret, Hunter boar).
  *  This is the POLYMORPH-IMMUNITY set — sheep the master, not the minion.
@@ -1953,6 +2231,10 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "root_cage",
   "sapling",
   "rune_plate",
+  "dusk_warden",
+  "choir_singer",
+  "soul_jar",
+  "archmage_double",
   "mirror_image",
   // The Warlock's pact imps. Deliberately its OWN def, not the Sealed Vault's
   // "imp": that monster must stay polymorph-fair (this set grants immunity).

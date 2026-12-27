@@ -203,30 +203,30 @@ export function wake(t: number, tone: Rgb, seed: number): { under: (c: Ctx) => v
       c.fillStyle = css(EARTH_DK);
       for (let i = 0; i < 44; i++) {
         const a = (TAU * i) / 44 + hash(seed + i) * 0.1;
-        const r = (36 + 9 * hash(seed + i * 2.3)) * (0.6 + 0.4 * up);
+        const r = (46 + 11 * hash(seed + i * 2.3)) * (0.6 + 0.4 * up);
         c.fillStyle = css(lit(i % 3 ? EARTH : tone, 0.7 + 0.5 * hash(i)));
         const s = i % 4 ? 2 : 3;
-        c.fillRect(Math.round(Math.cos(a) * r), Math.round(-8 + Math.sin(a) * r * 0.4), s, s - 1);
+        c.fillRect(Math.round(Math.cos(a) * r), Math.round(-10 + Math.sin(a) * r * 0.4), s, s - 1);
       }
-      cry(c, t, BELLOWS, 950, -4, 110, lit(tone, 2.2));
+      cry(c, t, BELLOWS, 950, -5, 140, lit(tone, 2.2));
     },
     body: (c) => {
-      shadow(c, 0, -5, 34 * up, 11 * up);
+      shadow(c, 0, -6, 43 * up, 14 * up);
       if (up < 1) {
         // Pushed up from below: what is still under is not drawn yet.
         c.save();
         c.beginPath();
-        c.rect(-80, -120, 160, 122);
+        c.rect(-102, -153, 204, 155);
         c.clip();
-        cell(c, "apex_beast_s_wake", 0, 0, shiver(t), Math.round(44 * (1 - up)));
+        cell(c, "apex_beast_s_wake", 0, 0, shiver(t), Math.round(56 * (1 - up)));
         c.restore();
-      } else cell(c, "apex_beast_s_wake", f, 0, 0, f === 8 ? 9 : f === 9 || f === 10 ? 7 : 0);
-      grit(c, t, { at: 60, n: 18, colors: bits, vx: 70, vy: 90, seed, spread: 30, lie: 500 });
-      grit(c, t, { at: 330, n: 14, colors: bits, vx: 60, vy: 80, seed: seed + 3, spread: 30, lie: 500 });
-      grit(c, t, { at: STANDS - 200, y: -26, n: 12, colors: bits, vx: 50, vy: 40, seed: seed + 6, spread: 22, lie: 300 });
+      } else cell(c, "apex_beast_s_wake", f, 0, 0, f === 8 ? 12 : f === 9 || f === 10 ? 9 : 0);
+      grit(c, t, { at: 60, n: 18, colors: bits, vx: 70, vy: 90, seed, spread: 38, lie: 500 });
+      grit(c, t, { at: 330, n: 14, colors: bits, vx: 60, vy: 80, seed: seed + 3, spread: 38, lie: 500 });
+      grit(c, t, { at: STANDS - 200, y: -33, n: 12, colors: bits, vx: 50, vy: 40, seed: seed + 6, spread: 28, lie: 300 });
       for (let i = 0; i < 4; i++)
-        grit(c, t, { at: SHEDS + i * 110, y: -34, n: 13, colors: bits, vx: 110, vy: 70, seed: seed + 11 + i, spread: 20, lie: 420 });
-      dust(c, t, { at: 80, n: 12, r: 42, color: lit(tone, 1.4), seed });
+        grit(c, t, { at: SHEDS + i * 110, y: -43, n: 13, colors: bits, vx: 110, vy: 70, seed: seed + 11 + i, spread: 25, lie: 420 });
+      dust(c, t, { at: 80, n: 12, r: 53, color: lit(tone, 1.4), seed });
     },
     shake: {
       x: t > BELLOWS && t < BELLOWS + 360 ? shiver(t) : 0,

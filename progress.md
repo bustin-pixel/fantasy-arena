@@ -527,13 +527,33 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   plates now crack for a second before they burst. The Forge Golem has his: Furnace Breath, Molten Floor, Meltdown
   (NOTES §4m).
   The user approved a list for all nine bosses and says when the next one starts, after choosing its
-  moves from a few options; the other three are listed under "Boss moves still to build".
+  moves from a few options. With the Bandit King (below) all nine have theirs.
 - **Pictures stored at under half the size (built 2026-12-26, PR #84):** same pixels, checked one by
   one in two ways. The finished game is 51 MB instead of 86, and a first visit on a phone fetches 10 MB instead
   of 24. New art gets it by itself; a test fails if it does not.
 - **Melee units no longer stutter (built 2026-12-26, PR #84):** behind a target that backs
   away they walked a step, stopped, walked a step. They now swing, walk up, plant their feet and
   swing again; about a tenth of the stutters are left. Both sides, monsters and bosses too.
+
+- **Boss moves, the seventh boss (built 2026-12-27, not merged yet):** the Eclipse Warden has his: Three Arrows, Eclipse (the
+  floor in a gold and a violet half that burn in turn), Two Wardens (he splits; when one falls the other takes in his light
+  and is half gold, half violet). NOTES §4m. Same day: the fallen angel's page in the Compendium was four pixels
+  too tall on the very smallest screens; fixed.
+
+- **Boss moves, the eighth boss (built 2026-12-27, not merged yet):** Seraphiel has his: Judgement (a beam follows one unit, then
+  a pillar of golden fire strikes where it stopped), a prayer that can be broken, Choir (two dead singers nothing gets past while they sing), Last
+  Flight (he pours fire down in lanes from the air and crashes in the middle). NOTES §4m.
+
+- **Boss moves, the ninth and last boss (built 2026-12-27, not merged yet):** the Bandit King has his: Call the Guards (two
+  bruisers run in and he drinks himself well behind them, until they fall or the bottle is knocked out of his hand), Price on a Head
+  (a wanted poster over one unit, two cutpurses off the roof), Hostage (he holds whoever is closest in front of him as a shield). His
+  Fan of Knives now lights up five lines first. NOTES §4m.
+
+- **The nine rares (built 2026-12-27, not merged yet):** redrawn half again as big (the Slime a little more, the Apex Beast
+  as big as a boss) and with 33 big moves the user picked, three to five each, in every mode and on top of what each did before. A fight
+  with one lasts about 25 to 35 seconds instead of 12 to 20. NOTES §4n. Two old faults put right for them: the Silencer's Killing
+  Spree never filled up in a dungeon, and the Eclipse Herald's blows ignored his level. Same day: the Bandit King's gold
+  chains run up under his fur.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
@@ -548,14 +568,10 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   monsters (two bosses among them). The winrate sweep of that is still owed; it
   is the user's call, so do not run one unprompted.
 
-### Boss moves still to build (list approved 2026-12-26, one boss at a time)
-Every mode / plus on Hard / plus on Elite. Endless bosses get only the first.
-- **Eclipse Warden:** three arrows of light on three marked spots / the floor splits into light and
-  dark and one half burns / at half health splits into a light and a dark self.
-- **Seraphiel:** a beam follows one unit, then strikes everyone near / two choristers protect him
-  while they sing / starts golden and healing; at half health his wings burn and a harder fight begins.
-- **Bandit King:** rolls in powder kegs with lit fuses / calls two guards and drinks to heal behind
-  them / steals one unit's ability until he is hurt enough.
+### Boss moves: all nine bosses have theirs (list approved 2026-12-26, finished 2026-12-27)
+Every mode has one, Hard a second, Elite a third. Endless bosses get only the first.
+Thought up for the Bandit King and not picked: powder kegs with lit fuses, stealing a unit's ability,
+snares, archers on the beams, three kings of whom one is real, oil and fire, lights out.
 
 ### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
 A grimdark remake of the whole interface: home, menus, backgrounds and arenas.

@@ -11,14 +11,16 @@ const DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"];
 const text = fs.readFileSync(file, "utf8"), man = JSON.parse(text);
 if (!man[id] || !clips.length) throw new Error("which unit, and which clips?");
 let cell = 0;
-const sets = Object.fromEntries(clips.map((clip) => [clip, Object.fromEntries(DIRS.map((d) => {
+// All eight, or the front alone: a move he always faces us for.
+const dirsOf = (clip) => (fs.existsSync(path.join(dir, `${id}_n_${clip}.png`)) ? DIRS : ["s"]);
+const sets = Object.fromEntries(clips.map((clip) => [clip, Object.fromEntries(dirsOf(clip).map((d) => {
   const name = `${id}_${d}_${clip}.png`, b = fs.readFileSync(path.join(dir, name));
   const w = b.readUInt32BE(16), h = b.readUInt32BE(20);
   if ((cell && h !== cell) || w % h) throw new Error(`${name} is ${w}x${h}`);
   cell = h;
   return [d, { file: "blender/" + name, frames: w / h }];
 }))]));
-for (const clip of clips) for (const d of DIRS) put(path.join(dir, `${id}_${d}_${clip}.png`), path.join(out, `${id}_${d}_${clip}.png`));
+for (const clip of clips) for (const d of dirsOf(clip)) put(path.join(dir, `${id}_${d}_${clip}.png`), path.join(out, `${id}_${d}_${clip}.png`));
 man[id] = { ...man[id], version: Math.floor(Date.now() / 1000), moves: { cell, anchor: [cell / 2, cell - Number(process.env.FOOT ?? 48)], clips: sets } };
 fs.writeFileSync(file, JSON.stringify(man, null, /^\{\r?\n(\s+)/.exec(text)?.[1] ?? 0) + (text.endsWith("\n") ? "\n" : ""));
 console.log(`${id}: ${clips.map((c) => `${c} ${sets[c].s.frames}`).join(", ")} frames, cell ${cell}`);

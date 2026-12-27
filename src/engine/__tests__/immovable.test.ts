@@ -81,3 +81,21 @@ describe("bosses cannot be pushed", () => {
     still(104);
   });
 });
+
+describe("one that keeps its distance", () => {
+  it("does not back its head off the top of the screen", () => {
+    const s = battleState(4);
+    const boss = makeDummy(place(s, "eclipse_warden", "enemy", 240, 200));
+    boss.abilityCooldown = 9999;
+    boss.moveSpeed = getUnitDef(boss.defId).moveSpeed;
+    const foe = makeDummy(place(s, "warrior", "player", 240, 260));
+    foe.moveSpeed = 90;
+    let least = 999;
+    for (let i = 0; i < 400; i++) {
+      stepSimulation(s);
+      least = Math.min(least, boss.pos.y);
+    }
+    expect(least).toBeGreaterThanOrEqual(getUnitDef("eclipse_warden").headroom!);
+    expect(least).toBeLessThan(180); // (he did back away)
+  });
+});

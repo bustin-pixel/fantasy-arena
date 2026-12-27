@@ -223,17 +223,17 @@ export function plunge(t: number, tone: Rgb, seed: number): Stand {
   return {
     shake: { x: 0, y: hit > 0 && hit < 200 ? 2 * shiver(t) - 1 : 0 },
     under: (c) => {
-      if (hit < 0) shadow(c, 0, -1, 5 + 14 * u, 1.8 + 3.6 * u);
+      if (hit < 0) shadow(c, 0, -1, 7.5 + 21 * u, 2.7 + 5.4 * u);
       else {
         // Scorched where it struck; the edge glows a while.
         const cool = clamp01(hit / 3200);
-        for (let i = 0; i < 120; i++) {
+        for (let i = 0; i < 270; i++) {
           const a = TAU * hash(seed + i * 1.1);
-          const r = 34 * Math.sqrt(hash(seed + i * 2.3)) * Math.min(1, hit / 90);
-          c.fillStyle = r > 24 && hash(i) > cool ? css(EMBER[hash(i * 3) > cool ? 1 : 2]) : css(lit(tone, 0.42));
+          const r = 51 * Math.sqrt(hash(seed + i * 2.3)) * Math.min(1, hit / 90);
+          c.fillStyle = r > 36 && hash(i) > cool ? css(EMBER[hash(i * 3) > cool ? 1 : 2]) : css(lit(tone, 0.42));
           c.fillRect(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.42), 2, 1);
         }
-        shadow(c, 0, -1, f < 11 ? 24 : 15, f < 11 ? 7 : 5);
+        shadow(c, 0, -1, f < 11 ? 36 : 22, f < 11 ? 10 : 7);
       }
     },
     body: (c) => {
@@ -245,13 +245,13 @@ export function plunge(t: number, tone: Rgb, seed: number): Stand {
         if (s <= 0 || s >= 1) continue;
         const at = off(v);
         const k = s < 0.25 ? 0 : s < 0.5 ? 1 : s < 0.8 ? 2 : 3;
-        const size = Math.max(1, Math.round(4 * (1 - s)));
+        const size = Math.max(1, Math.round(6 * (1 - s)));
         c.fillStyle = css(EMBER[k]);
-        c.fillRect(Math.round(at.x + (hash(seed + i * 5) - 0.5) * 22 * (0.5 + s)), Math.round(at.y - 26 + (hash(seed + i * 7) - 0.5) * 20), size, size);
+        c.fillRect(Math.round(at.x + (hash(seed + i * 5) - 0.5) * 33 * (0.5 + s)), Math.round(at.y - 39 + (hash(seed + i * 7) - 0.5) * 30), size, size);
       }
       if (t > FALLS_AT) cell(c, "penitent_s_fall", f, 0, Math.round(p.x), Math.round(p.y));
-      dust(c, t, { at: PLUNGED, n: 13, r: 48, color: lit(tone, 1.5), seed, life: 700 });
-      grit(c, t, { at: PLUNGED, n: 16, colors: [EMBER[1], EMBER[2], CHAR[1]], vx: 120, vy: 120, seed, spread: 18, lie: 420 });
+      dust(c, t, { at: PLUNGED, n: 20, r: 72, color: lit(tone, 1.5), seed, life: 700 });
+      grit(c, t, { at: PLUNGED, n: 16, colors: [EMBER[1], EMBER[2], CHAR[1]], vx: 180, vy: 180, seed, spread: 27, lie: 420 });
       for (let i = 0; i < 20; i++) {
         const v = 0.3 + 0.7 * hash(seed + i * 2.1);
         const born = FALLS_AT + (PLUNGED - FALLS_AT) * v;
@@ -259,17 +259,17 @@ export function plunge(t: number, tone: Rgb, seed: number): Stand {
         const s = (t - born) / (1500 + 1300 * hash(seed + i * 3.1));
         if (s <= 0 || s >= 1) continue;
         const rock = Math.sin(s * 11 + i);
-        const y = at.y * 0.55 - 20 + (22 - at.y * 0.55) * s;
-        feather(c, at.x * 0.8 + (hash(seed + i) - 0.5) * 70 + 7 * rock, Math.min(3, y), rock, CHAR[i % 2], EMBER[s < 0.5 ? 1 : s < 0.8 ? 2 : 3]);
+        const y = at.y * 0.55 - 30 + (33 - at.y * 0.55) * s;
+        feather(c, at.x * 0.8 + (hash(seed + i) - 0.5) * 105 + 10 * rock, Math.min(3, y), rock, CHAR[i % 2], EMBER[s < 0.5 ? 1 : s < 0.8 ? 2 : 3]);
       }
       // The halo comes back, cold.
       const h = t - HALO_LIT;
       if (h > 0 && h < 420)
         for (let i = 0; i < 16; i++) {
           const a = (TAU * i) / 16;
-          const r = 8 + 14 * ease(h / 420);
+          const r = 12 + 21 * ease(h / 420);
           c.fillStyle = css(COLD[h < 200 ? 0 : 1]);
-          c.fillRect(Math.round(Math.cos(a) * r), Math.round(-54 + Math.sin(a) * r * 0.5), 1, 1);
+          c.fillRect(Math.round(Math.cos(a) * r), Math.round(-80 + Math.sin(a) * r * 0.5), 1, 1);
         }
     },
   };

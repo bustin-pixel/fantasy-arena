@@ -1,17 +1,44 @@
 // Units that are drawn from other strips than those under their own id.
 
 import type { Unit } from "@/types";
+import { getUnitDef } from "@/data/units";
 
 /** Everything else a unit may turn into in a fight, for whoever loads pictures. */
 export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
   abomination: ["abomination_sewn1", "abomination_sewn2", "sewn_limb_arm", "sewn_limb_hook", "sewn_limb_head", "sewn_limb_leg"],
+  eclipse_warden: ["eclipse_warden_light", "eclipse_warden_dark", "eclipse_warden_both"],
+  // (The dead who sing for him.)
+  fallen_seraph: ["grave_chorister"],
   rune_golem: ["rune_golem_plates2", "rune_golem_plates1", "rune_golem_plates0"],
+  slime: ["slime_grown"],
+  lich: ["soul_jar"],
+  apex_beast: ["apex_beast_rage"],
+  // (The vault's own, and never the one in a warband.)
+  archmage: ["archmage_rare"],
 };
+/** The bosses change on Hard and Elite only, but for the Rune Golem, who loses his plates on
+ *  every tier; the rares have all their moves on every one. */
+const HARD_ONLY = new Set(["abomination", "eclipse_warden", "fallen_seraph"]);
+export const bodiesOf = (id: string, easy: boolean): readonly string[] => (easy && HARD_ONLY.has(id) ? [] : OTHER_BODIES[id] ?? []);
+
+/** The Sealed Vault's Archmage, or one of the pictures of him: bigger than the one that
+ *  fights in a warband. */
+export const isVaultMage = (u: Unit): boolean => u.defId === "archmage_double" || !!u.asBig || (u.defId === "archmage" && !!u.rare);
+/** How many times the usual size it is on the field (1 for ordinary units). */
+export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : getUnitDef(u.defId).battleScale ?? 1);
 
 /** Whose strips its body is on: the Abomination wears what it has sewn on, and each
- *  of its pieces is a picture of its own. The Rune Golem goes without the plates that
- *  have burst (one that is put together again counts once it is most of one). */
+ *  of its pieces is a picture of its own. The Eclipse Warden comes apart into a golden and
+ *  a violet one, and the last of the two is half the one, half the other. The Rune Golem
+ *  goes without the plates that have burst (one that is put together again counts once it
+ *  is most of one). The rares: the Slime swells with what it has taken in, the Apex Beast
+ *  has red eyes while it rages (its moves are drawn once, as it is), and the vault has an
+ *  Archmage of its own. */
 export function bodyOf(unit: Unit): string {
+  if (unit.warden?.half) return `eclipse_warden_${unit.warden.half}`;
+  if (isVaultMage(unit)) return "archmage_rare";
+  if ((unit.rare?.grown ?? 0) >= 2) return "slime_grown";
+  if (unit.rare?.rage && !unit.bossMove) return "apex_beast_rage";
   if (unit.limb) return `sewn_limb_${unit.limb}`;
   if (unit.defId === "rune_golem" && unit.plates !== undefined && unit.plates < 2.5) return `rune_golem_plates${Math.round(unit.plates)}`;
   return unit.defId === "abomination" && unit.bossStacks > 0 ? `abomination_sewn${Math.min(2, unit.bossStacks)}` : unit.defId;

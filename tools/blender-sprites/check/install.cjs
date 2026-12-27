@@ -5,6 +5,7 @@
 // the pictures; a cell of 160 or more is a boss, painted at battlefield size). Other units' rows are left exactly as they were.
 // <id>_<dir>_attack_slash.png in all eight views: a second attack, taken in turn with the first (`attack_alts`).
 // --stands: it never walks or strikes (the sheep), so only its idle and its death are taken.
+// --big=1.5: painted at that many times the usual size (the rares), whatever its cell. --south: seen from the front only (the soul jar).
 // --crawls: it walks but never strikes (the Abomination's pieces). --below=<rows>: the rows under its ground point (8).
 const fs = require("fs"), path = require("path"), { put } = require("./squeeze.cjs");
 const args = process.argv.slice(2), dry = args.includes("--dry"), walks = args.includes("--walk-attack");
@@ -12,10 +13,11 @@ const [id, dir] = args.filter((a) => !a.startsWith("--"));
 const root = path.join(__dirname, "../../..");
 const out = path.join(root, "public/sprites/pixel/blender"), fx = path.join(root, "public/arenas/fx");
 const file = path.join(root, "public/sprites/pixel/manifest.json");
-const DIRS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"], stands = args.includes("--stands"), crawls = args.includes("--crawls");
+const DIRS = args.includes("--south") ? ["s"] : ["s", "se", "e", "ne", "n", "nw", "w", "sw"], stands = args.includes("--stands"), crawls = args.includes("--crawls");
 const below = +(args.find((a) => a.startsWith("--below=")) ?? "=8").split("=")[1];
+const big = +(args.find((a) => a.startsWith("--big=")) ?? "=0").split("=")[1];
 const alt = !stands && DIRS.every((d) => fs.existsSync(path.join(dir, `${id}_${d}_attack_slash.png`)));
-const ANIMS = stands ? ["idle", "death"] : crawls ? ["idle", "walk", "death"] : ["idle", "walk", "attack", ...(alt ? ["attack_slash"] : []), "death", ...(walks ? ["walk_attack"] : [])];
+const ANIMS = args.includes("--south") ? ["idle"] : stands ? ["idle", "death"] : crawls ? ["idle", "walk", "death"] : ["idle", "walk", "attack", ...(alt ? ["attack_slash"] : []), "death", ...(walks ? ["walk_attack"] : [])];
 const text = fs.readFileSync(file, "utf8"), man = JSON.parse(text);
 const size = (f) => { const b = fs.readFileSync(f); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 const names = DIRS.flatMap((d) => [`${id}_${d}.png`, `${id}_corpse_${d}.png`, ...ANIMS.map((a) => `${id}_${d}_${a}.png`)]);
@@ -28,9 +30,9 @@ for (const n of names) {
 }
 const b = (n) => "blender/" + n;
 const row = {
-  ...(stands ? { walk: {}, attack: {} } : crawls ? { attack: {} } : {}),
-  cell, anchor: [cell / 2, cell - below], ...(cell >= 160 ? { authoredScale: 2 } : {}), version: Math.floor(Date.now() / 1000), keep: 8,
-  dirs: ["s", "se", "e", "ne", "n", "sw", "w", "nw"], mirrored: ["sw", "w", "nw"],
+  ...(stands ? { walk: {}, attack: {}, ...(DIRS.length > 1 ? {} : { death: {} }) } : crawls ? { attack: {} } : {}),
+  cell, anchor: [cell / 2, cell - below], ...(big || cell >= 160 ? { authoredScale: big || 2 } : {}), version: Math.floor(Date.now() / 1000), keep: 8,
+  dirs: DIRS.length > 1 ? ["s", "se", "e", "ne", "n", "sw", "w", "nw"] : DIRS, mirrored: DIRS.length > 1 ? ["sw", "w", "nw"] : [],
   still: Object.fromEntries(DIRS.map((d) => [d, b(`${id}_${d}.png`)])),
   ...Object.fromEntries(ANIMS.map((a) => {
     const set = Object.fromEntries(DIRS.map((d) => [d, { file: b(`${id}_${d}_${a}.png`), frames: 8, ...(a.startsWith("attack") ? { hit: 3 } : {}) }]));

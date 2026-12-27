@@ -246,7 +246,7 @@ export function pray(c: Ctx, t: number, dark: number, seed: number): void {
 export const HALF_FROM = 300;
 export const MET = 2350;
 /** How far apart they stand when the last strip takes over, sprite pixels. */
-export const HALF_GAP = 22;
+export const HALF_GAP = 33;
 const JOINS: Clip = [
   [0, 260], [1, 210], [2, 260], [3, 130], [4, 120], [5, 190], [6, 170], [7, 230], [8, 170], [9, 130], [10, 190], [11, 150], [12, 170], [13, 170], [14, 210], [15, 1],
 ];
@@ -256,13 +256,13 @@ export const BLOOMS = MET + lasts(JOINS, 10);
 /** One half on its way: `side` is where it comes from. */
 export function half(c: Ctx, t: number, side: "w" | "e", dark: number, seed: number): void {
   const night = side === "w";
-  shadow(c, 0, 0, 9, 3);
-  cell(c, night ? "eclipse_herald_dark" : "eclipse_herald_light", Math.floor(t / 130) % 4, dark, 0, Math.round(1.2 * Math.sin(t / 210)));
+  shadow(c, 0, 0, 14, 4.5);
+  cell(c, night ? "eclipse_herald_dark" : "eclipse_herald_light", Math.floor(t / 130) % 4, dark, 0, Math.round(1.8 * Math.sin(t / 210)));
   // Each leaves a little of itself in the air.
   for (let i = 0; i < 12; i++) {
     const s = (t / 620 + hash(seed + i * 3.1)) % 1;
     c.fillStyle = css((night ? NIGHT : SUN)[s < 0.35 ? 0 : s < 0.7 ? 1 : 2]);
-    c.fillRect(Math.round((night ? -1 : 1) * (6 + 26 * s) + (hash(seed + i) - 0.5) * 6), Math.round(-8 - 34 * hash(seed + i * 7.3) + 4 * s), s < 0.5 ? 2 : 1, 1);
+    c.fillRect(Math.round((night ? -1 : 1) * (9 + 39 * s) + (hash(seed + i) - 0.5) * 9), Math.round(-12 - 51 * hash(seed + i * 7.3) + 6 * s), s < 0.5 ? 3 : 2, 1);
   }
 }
 
@@ -272,13 +272,13 @@ export function halves(t: number, tone: Rgb, seed: number): Stand {
   return {
     shake: { x: 0, y: bloom > 0 && bloom < 110 ? shiver(t) : 0 },
     under: (c) => {
-      if (f < 5) for (const x of [-1, 1]) shadow(c, x * [22, 22, 20, 12, 6][f], 0, 9, 3);
-      else shadow(c, 0, 0, f < 10 ? 9 : 13, f < 10 ? 3 : 4.4);
-      for (const [at, reach] of [[TOUCH, 34], [BLOOMS, 74]] as const) {
+      if (f < 5) for (const x of [-1, 1]) shadow(c, x * [33, 33, 30, 18, 9][f], 0, 14, 4.5);
+      else shadow(c, 0, 0, f < 10 ? 14 : 20, f < 10 ? 4.5 : 6.6);
+      for (const [at, reach] of [[TOUCH, 51], [BLOOMS, 111]] as const) {
         const s = (t - at) / 520;
         if (s <= 0 || s >= 1) continue;
-        ring(c, 5 + reach * ease(s), SUN[s < 0.4 ? 0 : s < 0.7 ? 1 : 2], 0.35 + 0.4 * s, seed);
-        ring(c, 1 + reach * 0.86 * ease(s), NIGHT[s < 0.4 ? 0 : s < 0.7 ? 1 : 2], 0.4 + 0.4 * s, seed + 9);
+        ring(c, 8 + reach * ease(s), SUN[s < 0.4 ? 0 : s < 0.7 ? 1 : 2], 0.35 + 0.4 * s, seed);
+        ring(c, 2 + reach * 0.86 * ease(s), NIGHT[s < 0.4 ? 0 : s < 0.7 ? 1 : 2], 0.4 + 0.4 * s, seed + 9);
       }
     },
     body: (c) => {
@@ -287,9 +287,9 @@ export function halves(t: number, tone: Rgb, seed: number): Stand {
       if (spark > 0 && spark < 260)
         for (let i = 0; i < 12; i++) {
           const a = (TAU * i) / 12;
-          const r = 2 + 12 * ease(spark / 260);
+          const r = 3 + 18 * ease(spark / 260);
           c.fillStyle = css((i % 2 ? NIGHT : SUN)[spark < 130 ? 0 : 1]);
-          c.fillRect(Math.round(Math.cos(a) * r), Math.round(-28 + Math.sin(a) * r), 1, 1);
+          c.fillRect(Math.round(Math.cos(a) * r), Math.round(-42 + Math.sin(a) * r), 2, 1);
         }
       // Feathers of both kinds, let go when the wings burst open.
       if (bloom > 0)
@@ -297,13 +297,13 @@ export function halves(t: number, tone: Rgb, seed: number): Stand {
           const s = bloom / (900 + 500 * hash(seed + i));
           if (s >= 1) continue;
           const side = i % 2 ? 1 : -1;
-          const x = side * (12 + 34 * ease(s * 1.6) * (0.4 + 0.6 * hash(seed + i * 3))) + 4 * Math.sin(s * 9 + i);
-          const y = -44 * (0.6 + 0.6 * hash(seed + i * 5)) + 44 * s * s;
+          const x = side * (18 + 51 * ease(s * 1.6) * (0.4 + 0.6 * hash(seed + i * 3))) + 6 * Math.sin(s * 9 + i);
+          const y = -66 * (0.6 + 0.6 * hash(seed + i * 5)) + 66 * s * s;
           c.fillStyle = css(side > 0 ? SUN[i % 4 ? 1 : 2] : NIGHT[i % 4 ? 1 : 0]);
-          c.fillRect(Math.round(x), Math.round(y), 3, 1);
-          c.fillRect(Math.round(x) + (Math.sin(s * 9 + i) > 0 ? 1 : 0), Math.round(y) + 1, 2, 1);
+          c.fillRect(Math.round(x), Math.round(y), 5, 2);
+          c.fillRect(Math.round(x) + (Math.sin(s * 9 + i) > 0 ? 2 : 0), Math.round(y) + 2, 3, 1);
         }
-      dust(c, t, { at: BLOOMS, n: 7, r: 24, color: lit(tone, 1.5), seed, life: 460 });
+      dust(c, t, { at: BLOOMS, n: 10, r: 36, color: lit(tone, 1.5), seed, life: 460 });
     },
   };
 }

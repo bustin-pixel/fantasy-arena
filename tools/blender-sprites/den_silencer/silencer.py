@@ -1,6 +1,10 @@
 """The Silencer (unit id `silencer`) -- the rare of the Rogue's Den, the guild's executioner.
 
-  tools/blender-sprites/den_silencer/run.sh [--quick | --dirs se,ne | --anims attack,death | --enter-only | --no-gif | --out DIR | --ss 4]
+  tools/blender-sprites/den_silencer/run.sh [--quick | --dirs se,ne | --anims attack,death | --enter-only | --no-gif | --out DIR | --ss 4 | --big 1.5 [--cell 168]]
+
+  --big 1.5 is him as the dungeon meets him since 2026-12-27: the same model rendered half again as large (-> out_big/, cell 168, ground point
+  (84, 160); the way in: cell 144, (72, 136)). What is stamped or counted in whole pixels has its own larger drawing (BIG below): the slits, the
+  thread, the stitches on his back, the crack, the piece of the mask, the red a blade leaves behind it.
 
 It began as a copy of the approved rogue family (../rogues/rogue.py), which it redrew byte for byte (the Assassin, 48 files of 48) before
 anything was changed. The camera, light, ray cast, per-pixel decision, outline and export are the roster's (raycore.py, denfig.py); the
@@ -36,8 +40,12 @@ from raycore import *          # noqa: E402,F401,F403
 from denfig import *           # noqa: E402,F401,F403
 
 UNIT = "silencer"
-CELL = 112                     # 80 was too narrow for a blade of 24 px at the end of an outstretched arm; it is no bigger for it
-TOP_ROW = 19                   # the point of the hood in the s still (outline row): 54 px
+SC = float(arg("--big", 1))    # 1: the Silencer as he was approved; 1.5: the rare, half again as big
+BIG = SC > 1
+CELL = int(arg("--cell", 8 * math.ceil(14 * SC)))      # 112: 80 was too narrow for a blade of 24 px at the end of an outstretched arm; it is no bigger for it
+TOP_ROW = 19 if not BIG else 73 - int(round(54 * SC))      # the point of the hood in the s still (outline row): 54 px, or 81
+if BIG and "--out" not in ARGV:
+    ARGV += ["--out", os.path.join(HERE, "out_big")]
 
 # ------------------------------------------------------------------ palette ---
 RAMPS = {  # shadow, base, light, lit, pale edge
@@ -72,6 +80,9 @@ REGIONS = [  # name, ramp, vote weight, t0, t1, t2, edge kind, takes cast shadow
     ("hilt", "hilt", 1.7, -0.30, 0.30, 0.86, 0, False),
     ("glove", "glove", 1.1, -0.20, 0.35, 0.80, 0, False),
 ]
+if BIG:                        # room for a second, softer set of folds between the deep ones
+    RAMPS["fold"] = (RAMPS["cloak"][1],) * 5
+    REGIONS = [r if r[0] != "crease" else r[:2] + (1.7,) + r[3:] for r in REGIONS] + [("fold", "fold", 1.5, 0, 9, 9, 0, False)]      # (thin lines win their pixels: they never break into dots)
 GROUPS = ["", "cloak", "mantle", "hood", "torso", "skirt", "cord", "arm_r", "arm_l", "fore_r", "fore_l", "hand_r", "hand_l", "leg_l", "leg_r", "shin_l", "shin_r",
           "foot_l", "foot_r", "blade_r", "blade_l"]
 rig = Rig("08070c", RAMPS, REGIONS, GROUPS)
@@ -275,14 +286,18 @@ rig.set_gap("blade_l", "blade_r", 0.004)
 rig.set_gap("blade_r", "blade_l", 0.004)
 
 FOLDS = [(0.10, 0.30), (0.21, 0.42), (0.315, 0.34), (0.42, 0.46), (0.53, 0.32), (0.63, 0.46), (0.735, 0.36), (0.85, 0.40)]
+FOLD_W = 0.0085
+SOFT = [(0.155, 0.60), (0.368, 0.64), (0.475, 0.74), (0.583, 0.62), (0.793, 0.66)] if BIG else []
 
 
 def decals(pidx, rest, reg, backf):
     reg = reg.copy()
     cl = (pidx == PN["cloak"]) & ~backf
     u, v = rest[:, 0], rest[:, 1]
+    for u0, top in SOFT:
+        reg[cl & (v > top) & (np.abs(u - u0 + 0.006 * np.sin(8 * v)) < 0.0085)] = RI["fold"]
     for u0, top in FOLDS:
-        reg[cl & (v > top) & (np.abs(u - u0 - 0.008 * np.sin(9 * v)) < 0.0085)] = RI["crease"]
+        reg[cl & (v > top) & (np.abs(u - u0 - 0.008 * np.sin(9 * v)) < FOLD_W)] = RI["crease"]
     x, y, z = rest[:, 0] / U, rest[:, 1] / U, rest[:, 2] / U
     r = z * C30
     hd = (pidx == PN["hood"]) & (reg == RI["hood"])
@@ -619,12 +634,27 @@ def cloak_pose(C, CK, a, SK):
 PLAN = {}
 
 
+def grid(rows):
+    """A small drawing -> [(dx, dy, bright?)]: r bright, d dim."""
+    return [(i, j, int(ch == "r")) for j, r_ in enumerate(rows) for i, ch in enumerate(r_) if ch != "."]
+
+
+flipped = lambda rows: [r_[::-1] for r_ in rows]
+# half again as big, the slits and the thread's stitches are drawn anew: whole face, turned a little, from the side (looking to the picture's right)
+SLITS = {"front": ["dr........rd", ".rrr....rrr.", "...r....r..."], "three": ["dr......r", ".rrr..rr.", "...r..r.."], "side": ["dr..", ".rrr", "...r"]}
+SEWN = {"front": ["rdrrdr", ".d..d."], "three": ["rrdrrd", "..d..d"], "side": ["rrdr", "..d."]}
+
+
 def eye_plan(P):
     """The two slits as this view shows them, slanting down to the middle, and the thread's stitches below: (dx, dy, bright?)."""
     if float(P["fwd"] @ VIEW) < 0.10:
         return None
     (ax, _), (bx, _) = cam.project(P["eyes"][0]), cam.project(P["eyes"][1])
     sp = abs(ax - bx)
+    if BIG:
+        k = "front" if sp >= 4.6 * SC else "three" if sp >= 3.0 * SC else "side"
+        way = (lambda rows: rows) if P["fwd"][0] > 0 or k == "front" else flipped
+        return dict(w=len(SLITS[k][0]), px=grid(way(SLITS[k])), tw=len(SEWN[k][0]), th=grid(way(SEWN[k])))
     if sp >= 4.6:
         return dict(w=8, px=[(0, 0, 0), (1, 0, 1), (2, 1, 1), (5, 1, 1), (6, 0, 1), (7, 0, 0)], tw=6, th=[1, 0, 1, 0, 1, 0])
     if sp >= 3.0:
@@ -642,6 +672,9 @@ def mcorner(P, plan):
     return int(math.floor(mx - 0.5 * plan["tw"] + 0.5 + 1e-6)) + plan.get("mx", 0), int(math.floor(my))
 
 
+SLIDE = range(-4, 5) if not BIG else range(-6, 7)
+
+
 FACE = (RI["mask"], RI["void"])
 
 
@@ -654,12 +687,13 @@ def seat_hook(P, S):
     if plan:
         on = lambda x, y: bool(S["solid"][y, x]) and S["reg"][y, x] in FACE and not S["line"][y, x]
         x0, y0 = corner(P, plan)
-        plan["dx"] = max(range(-4, 5), key=lambda d: sum(2 * on(x0 + d + x, y0 + y) + 0.5 * on(x0 + d + x - 1, y0 + y) + 0.5 * on(x0 + d + x + 1, y0 + y) for x, y, _ in plan["px"]) - 0.3 * abs(d))
+        plan["dx"] = max(SLIDE, key=lambda d: sum(2 * on(x0 + d + x, y0 + y) + 0.5 * on(x0 + d + x - 1, y0 + y) + 0.5 * on(x0 + d + x + 1, y0 + y) for x, y, _ in plan["px"]) - 0.3 * abs(d))
         x0, y0 = mcorner(P, plan)
-        plan["mx"] = max(range(-4, 5), key=lambda d: sum(2 * on(x0 + d + x, y0) + 0.5 * on(x0 + d + x - 1, y0) + 0.5 * on(x0 + d + x + 1, y0) for x in range(plan["tw"])) - 0.3 * abs(d))
+        plan["mx"] = max(SLIDE, key=lambda d: sum(2 * on(x0 + d + x, y0) + 0.5 * on(x0 + d + x - 1, y0) + 0.5 * on(x0 + d + x + 1, y0) for x in range(plan["tw"])) - 0.3 * abs(d))
 
 
-ARC = [(t / 90.0) for t in range(91)]
+ARC = [(t / 90.0) for t in range(91)] if not BIG else [(t / 180.0) for t in range(181)]
+ARC_D = (0.0, -1.1) if not BIG else (0.0, -0.75, -1.5)
 
 
 def arc_px(P):
@@ -674,7 +708,7 @@ def arc_px(P):
                 continue
             an = math.radians(-100 + 126 * t)
             rad = 27.0 + 1.0 * t
-            for dr in ((0.0,) if t < 0.36 else (0.0, -1.1)):
+            for dr in (ARC_D[:-1] if t < 0.36 else ARC_D):
                 q = xform(ROOT, pt(-sg * (rad + dr) * math.sin(an), -4.0 - (rad + dr) * math.cos(an), lerp(33.0, 28.0 if sg < 0 else 26.4, t)))
                 x, y = cam.project(q)
                 k = 3 if t > 0.52 and dr == 0.0 else 2 if t > 0.30 else 1
@@ -691,21 +725,25 @@ def stab_px(P):
         return {}
     (ax, ay), (bx, by) = (cam.project(q) for q in (P if st[1] == 0 else P["was"])["bl"][st[0]])
     L = math.hypot(bx - ax, by - ay)
-    dx, dy, k = (bx - ax) / L, (by - ay) / L, min(L / 20.0, 1.0)
+    dx, dy, k = (bx - ax) / L, (by - ay) / L, min(L / 20.0 / SC, 1.0) * SC
     out = {}
-    for off, back, n in ((3.3, 3.0, 13.0), (-3.3, 7.0, 9.0)):
+    for off, back, n in ((3.3, 3.0, 13.0), (-3.3, 7.0, 9.0)) if not BIG else ((4.7, 4.5, 13.0), (5.5, 6.5, 8.0), (-4.7, 10.5, 9.0), (-5.5, 11.5, 5.0)):
         for i in range(int(n * k * 2) if st[1] == 0 else int(n * k)):
             t = back + (0.5 * i if st[1] == 0 else 0.5 * i + 0.4 * n * k)
             key = (int(math.floor(bx - dx * t - dy * off)), int(math.floor(by - dy * t + dx * off)))
             out.setdefault(key, C_DIM if st[1] else C_RED2 if t < back + 0.45 * n * k else C_THR2 if t < back + 0.8 * n * k else C_DIM)
     if st[1] == 0:
-        for t, c in ((2.2, C_RED2), (3.2, C_RED), (4.2, C_THR2)):
+        for t, c in ((2.2, C_RED2), (3.2, C_RED), (4.2, C_THR2)) if not BIG else ((2.2, C_RED2), (3.2, C_RED), (4.2, C_RED), (5.2, C_RED2), (6.2, C_THR2)):
             out[(int(math.floor(bx + dx * t)), int(math.floor(by + dy * t)))] = c
     return out
 
 
 XST = {180: ["r...r", ".r.r.", "..d..", ".r.r.", "r...r"], 135: ["r..r", ".rr.", ".dd.", "r..r"], 225: ["r..r", ".rr.", ".dd.", "r..r"]}      # two crossed stitches on its back
 CRACK = [(0, -3), (1, -2), (0, -1), (1, 0), (2, 1), (1, 2), (2, 3)]
+if BIG:
+    XST = {180: ["r.....r", ".r...r.", "..r.r..", "...d...", "..r.r..", ".r...r.", "r.....r"], 135: ["r....r", ".r..r.", "..rr..", "..dd..", ".r..r.", "r....r"], 225: ["r....r", ".r..r.", "..rr..", "..dd..", ".r..r.", "r....r"]}
+    CRACK = [(0, -5), (1, -4), (1, -3), (0, -2), (0, -1), (1, 0), (2, 1), (2, 2), (1, 3), (2, 4), (2, 5)]
+    SHARD = ["..mmmm..", ".lmmmmm.", "lmmmmmmm", "lmrrmmm.", ".lmrrm..", "..mm...."]
 
 
 def paint(B, P, prev=None):
@@ -742,13 +780,13 @@ def paint(B, P, prev=None):
     if plan and float(P["fwd"] @ VIEW) > 0.10:
         ok = lambda x, y: 0 < x < N and 0 < y < N and solid[y, x] and reg[y, x] in FACE and not S["line"][y, x]
         x0, y0 = mcorner(P, plan)
-        for i, b in enumerate(plan["th"]):
-            if ok(x0 + i, y0) and C["eyes"] != 0:
-                img[y0, x0 + i] = C_THR if b else C_THR2
+        for i, j, b in plan["th"] if BIG else [(i, 0, b) for i, b in enumerate(plan["th"])]:
+            if ok(x0 + i, y0 + j) and C["eyes"] != 0:
+                img[y0 + j, x0 + i] = C_THR if b else C_THR2
         x0, y0 = corner(P, plan)
         if C["crack"]:
             cx = x0 + (plan["w"] // 2 if plan["w"] > 3 else 1)
-            for dx, dy in CRACK[: 7 if C["crack"] > 1 else 6]:
+            for dx, dy in CRACK[: len(CRACK) if C["crack"] > 1 else len(CRACK) - (2 if BIG else 1)]:
                 if ok(cx + dx - 1, y0 + dy + 1):
                     img[y0 + dy + 1, cx + dx - 1] = C_CRACK
         if C["eyes"]:
@@ -771,7 +809,7 @@ def paint(B, P, prev=None):
     img[N - 7:] = -1
     if C["shard"]:             # a piece of the mask on the floor
         x, y = cam.project(P["shard"])
-        x0, y0 = int(math.floor(x)) - 2, int(math.floor(y)) - 2
+        x0, y0 = int(math.floor(x)) - len(SHARD[0]) // 2, int(math.floor(y)) - len(SHARD) // 2
         if P["deg"] + C["turn"] > 180:
             G = [r_[::-1] for r_ in SHARD]
         else:
@@ -790,6 +828,6 @@ def paint(B, P, prev=None):
 
 
 den = Den(UNIT, HERE, rig, cam, pose, paint, decals, seat_hook, anims=("idle", "walk", "attack", "attack_slash", "death"),
-          enters=[dict(name=f"{UNIT}_s_reveal", dir="s", n=14, cell=96, anim="reveal", still=True)], cell=CELL)
+          enters=[dict(name=f"{UNIT}_s_reveal", dir="s", n=14, cell=int(round(96 * SC)), anim="reveal", still=True)], cell=CELL)
 den.fit(TOP_ROW, HEAD, ("foot_l", "foot_r"))
 den.run()
