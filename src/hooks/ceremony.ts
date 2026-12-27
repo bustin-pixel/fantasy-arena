@@ -13,7 +13,7 @@
 // ============================================================================
 
 import type { OutroDir } from "@/hooks/OutroCinematic";
-import type { EncounterKind } from "@/data/encounters";
+import type { OmenArrow } from "@/data/encounters";
 
 /** Where the ceremony is. "idle" = the match is still live or the outro never
  *  started; "result" = the result card is up (the run's terminal beat, or the
@@ -54,9 +54,11 @@ export type CeremonyEvent =
   /** The band reached the campfire and healed. */
   | { kind: "campSettled" }
   /** The player picked an exit archway. */
-  | { kind: "exitChosen"; dir: OutroDir; encounter: EncounterKind }
+  | { kind: "exitChosen"; dir: OutroDir; way: OmenArrow }
   /** The band finished walking off the field. */
-  | { kind: "walkedOff"; encounter: EncounterKind };
+  | { kind: "walkedOff"; way: OmenArrow }
+  /** A treasure room's mimic got the better of the warband. */
+  | { kind: "fell" };
 
 /** After the last blow: long enough to see a boss go all the way down
  *  (engine/MotionFx) and lie there a moment. */
@@ -75,12 +77,12 @@ export type CeremonyEffect =
   /** Walk off through `dir`; the arrow's KIND is what the next floor holds,
    *  which is not always the omen it showed. Carried here so the caller doesn't
    *  have to stash it between the choice and the walk finishing. */
-  | { kind: "walkOff"; dir: OutroDir; encounter: EncounterKind }
+  | { kind: "walkOff"; dir: OutroDir; way: OmenArrow }
   /** Surface the result card, after `delayMs` (the victory beat needs room to
    *  breathe; a dismissed loot reveal doesn't). */
   | { kind: "showResult"; delayMs: number }
   /** Hand the run back to App to advance to the next floor. */
-  | { kind: "handOff"; encounter: EncounterKind };
+  | { kind: "handOff"; way: OmenArrow };
 
 export interface CeremonyStep {
   stage: CeremonyStage;
@@ -133,7 +135,7 @@ export function ceremonyStep(
       // Reduced motion: skip the cinematic AND the path choice — the next floor
       // is a plain descent.
       if (ctx.reducedMotion) {
-        return { stage: "walkout", effects: [{ kind: "handOff", encounter: "normal" }] };
+        return { stage: "walkout", effects: [{ kind: "handOff", way: { kind: "normal", omen: "safe" } }] };
       }
       if (ctx.hasChest) {
         return {
@@ -155,6 +157,11 @@ export function ceremonyStep(
       return { stage: "camp", effects: [{ kind: "startCamp" }] };
     }
 
+    case "fell": {
+      if (stage !== "chest") return stay(stage);
+      return { stage: "result", effects: [{ kind: "showResult", delayMs: LAST_DOWN_MS }] };
+    }
+
     case "treasureSettled": {
       if (stage !== "chest") return stay(stage);
       return { stage: "camp", effects: [{ kind: "startCamp" }] };
@@ -171,7 +178,7 @@ export function ceremonyStep(
       return {
         stage: "walkout",
         effects: [
-          { kind: "walkOff", dir: event.dir, encounter: event.encounter },
+          { kind: "walkOff", dir: event.dir, way: event.way },
         ],
       };
     }
@@ -180,7 +187,7 @@ export function ceremonyStep(
       if (stage !== "walkout") return stay(stage);
       return {
         stage: "walkout",
-        effects: [{ kind: "handOff", encounter: event.encounter }],
+        effects: [{ kind: "handOff", way: event.way }],
       };
     }
   }

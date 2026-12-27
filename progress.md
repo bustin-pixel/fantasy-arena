@@ -535,21 +535,21 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   away they walked a step, stopped, walked a step. They now swing, walk up, plant their feet and
   swing again; about a tenth of the stutters are left. Both sides, monsters and bosses too.
 
-- **Boss moves, the seventh boss (built 2026-12-27, not merged yet):** the Eclipse Warden has his: Three Arrows, Eclipse (the
+- **Boss moves, the seventh boss (built 2026-12-27, in PR #85, merged 2026-12-27):** the Eclipse Warden has his: Three Arrows, Eclipse (the
   floor in a gold and a violet half that burn in turn), Two Wardens (he splits; when one falls the other takes in his light
   and is half gold, half violet). NOTES §4m. Same day: the fallen angel's page in the Compendium was four pixels
   too tall on the very smallest screens; fixed.
 
-- **Boss moves, the eighth boss (built 2026-12-27, not merged yet):** Seraphiel has his: Judgement (a beam follows one unit, then
+- **Boss moves, the eighth boss (built 2026-12-27, in PR #85, merged 2026-12-27):** Seraphiel has his: Judgement (a beam follows one unit, then
   a pillar of golden fire strikes where it stopped), a prayer that can be broken, Choir (two dead singers nothing gets past while they sing), Last
   Flight (he pours fire down in lanes from the air and crashes in the middle). NOTES §4m.
 
-- **Boss moves, the ninth and last boss (built 2026-12-27, not merged yet):** the Bandit King has his: Call the Guards (two
+- **Boss moves, the ninth and last boss (built 2026-12-27, in PR #85, merged 2026-12-27):** the Bandit King has his: Call the Guards (two
   bruisers run in and he drinks himself well behind them, until they fall or the bottle is knocked out of his hand), Price on a Head
   (a wanted poster over one unit, two cutpurses off the roof), Hostage (he holds whoever is closest in front of him as a shield). His
   Fan of Knives now lights up five lines first. NOTES §4m.
 
-- **The nine rares (built 2026-12-27, not merged yet):** redrawn half again as big (the Slime a little more, the Apex Beast
+- **The nine rares (built 2026-12-27, in PR #85, merged 2026-12-27):** redrawn half again as big (the Slime a little more, the Apex Beast
   as big as a boss) and with 33 big moves the user picked, three to five each, in every mode and on top of what each did before. A fight
   with one lasts about 25 to 35 seconds instead of 12 to 20. NOTES §4n. Two old faults put right for them: the Silencer's Killing
   Spree never filled up in a dungeon, and the Eclipse Herald's blows ignored his level. Same day: the Bandit King's gold
@@ -572,6 +572,27 @@ sprite is rendered headless from a Blender script, in **eight real facings**
 Every mode has one, Hard a second, Elite a third. Endless bosses get only the first.
 Thought up for the Bandit King and not picked: powder kegs with lit fuses, stealing a unit's ability,
 snares, archers on the beams, three kings of whom one is real, oil and fire, lights out.
+
+### Mimic, treasure goblin, quicker way to the boss (built 2026-12-27, not merged yet)
+
+All three parts of `docs/treasure-rooms-plan.md` are in the local game: ominous paths bring the boss nearer (claw marks,
+then its growl behind the gate), the mimic with five moves in four suits, the goblin with his map and his hideout.
+How it works and what was measured: NOTES §4o. Awaiting the user's verdict.
+Left out because nobody asked: Compendium pages, quests, a guide card, a playable mimic.
+
+### Easier Collection, whole trees, what you own at the forge (built 2026-12-27, not merged yet)
+
+Six wishes from playing, all in the local game: units are dragged from their cards onto the pedestals (they pop out of
+the box and squirm in the hand); gear is dragged onto a unit's slots, and off again; REMOVE and one-tap EQUIP in a slot's
+list; the pages no longer move behind an open book; trees shake with their black outline (the Overgrowth's first room had two
+faults of its own, found on a second look at every room: brambles that jumped in front of their tree, black patches on the
+hollow trunk; both gone); the Commission page tells how many of each pattern you have. How it works: NOTES §11 and §11b.
+After trying it, three more: a unit taken off a pedestal stays in the hand where it was grabbed, dragging it off the
+pedestals takes it out of the warband, and the warband's Info button is called EQUIP. The hints about dragging at the
+foot of the page were taken out again at the user's wish.
+Ideas offered and not picked: what goes up or down before a swap in the info panel's list, an "Equip best" button,
+taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
+without closing the panel.
 
 ### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
 A grimdark remake of the whole interface: home, menus, backgrounds and arenas.

@@ -1,0 +1,6 @@
+// how much room every clip really takes: node ext.cjs <folder> <id>   -> per clip: furthest left/right of the foot point, top, lowest below the foot row, colours
+const { decode } = require("../sheets/briefs/png.cjs"), fs = require("fs"), path = require("path"), [, , dir, id] = process.argv, R = {}, all = new Set(); let soft = 0;
+for (const f of fs.readdirSync(dir)) { const m = f.match(new RegExp("^" + id + "_(s|se|e|ne|n|nw|w|sw)(?:_(\\w+))?\\.png$")); if (!m) continue; const a = decode(path.join(dir, f)), c = a.h, k = m[2] || "still", r = (R[k] ??= { n: a.w / c, c, l: 0, r: 0, t: 0, b: -99, at: "" });
+  for (let y = 0; y < c; y++) for (let x = 0; x < a.w; x++) { const p = (y * a.w + x) * 4; if (!a.data[p + 3]) continue; if (a.data[p + 3] !== 255) soft++; all.add(a.data.readUIntBE(p, 3)); const q = (x % c) - c / 2; r.l = Math.min(r.l, q); r.r = Math.max(r.r, q); r.t = Math.min(r.t, y - (c - 8)); if (y - (c - 8) > r.b) { r.b = y - (c - 8); r.at = m[1] + Math.floor(x / c); } } }
+for (const k in R) console.log(id, k.padEnd(7), "frames", R[k].n, "cell", R[k].c, "left", R[k].l, "right", R[k].r, "top", R[k].t, "below foot row", R[k].b, R[k].at);
+console.log(id, "colours", all.size, "soft alpha", soft);

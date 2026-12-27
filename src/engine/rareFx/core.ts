@@ -52,8 +52,13 @@ export type Pose = [clip: string, frame: number];
 export interface RareLook {
   /** Which picture of its own it is in, `t` ticks into a move. */
   clip(mv: BossMove, u: Unit): Pose;
-  /** Off the floor, in field units. */
-  lift?(mv: BossMove, t: number): number;
+  /** Off the floor, in field units (less than nothing: down in something). */
+  lift?(mv: BossMove, t: number, ratio: number): number;
+  /** The way it looks in this one, if not where the move goes (index into `DIRS`). */
+  faces?(mv: BossMove): number | null;
+  /** What it is down in, column by column from its middle: so many sprite pixels over the
+   *  floor nothing lower of it is seen. */
+  rim?(mv: BossMove): readonly number[] | undefined;
   /** Once a frame: has something happened since? */
   watch?(u: Unit, mv: BossMove | undefined, on: Watch): void;
   /** Under everybody. `mv` only while it lives. */

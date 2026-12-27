@@ -36,6 +36,7 @@ import {
   foldChestContents,
   nextItemPity,
   type BattleRewards,
+  type ChestContent,
   type ChestGrantSlice,
 } from "@/meta/rewards";
 
@@ -83,6 +84,40 @@ export interface BattleGrantCtx {
    *  would drop weekly and saga progress for any battle fought without opening
    *  the quest board first — exactly the bug this field exists to prevent. */
   cycles: CycleIdx;
+}
+
+/** One chest of a treasure room, paid as it is opened: what is in it, the gold it counts
+ *  for in the week's and the month's quests, and nothing else (the room itself was paid
+ *  for on entry). `first`: the first chest of this room, the only one a dry streak is
+ *  counted by. */
+export function applyChestGrant<S extends BattleGrantSlice>(
+  save: S,
+  contents: readonly ChestContent[],
+  opts: { first: boolean; cycles: CycleIdx }
+): S {
+  const folded = foldChestContents(save, contents);
+  const facts = {
+    mode: "depths",
+    outcome: "draw",
+    deck: [],
+    slain: [],
+    wavesSurvived: 0,
+    tier: "normal",
+    goldEarned: folded.gold - save.gold,
+  } as const;
+  const pity = nextItemPity(save.itemPity, contents);
+  return {
+    ...folded,
+    itemPity: opts.first || pity === 0 ? pity : save.itemPity,
+    weeklyQuests: tickWeeklyProgress(
+      normalizeWeekly(save.weeklyQuests, opts.cycles.week, weeklyCtx(save)),
+      facts
+    ),
+    monthlySaga: tickSagaProgress(
+      normalizeSaga(save.monthlySaga, opts.cycles.month),
+      facts
+    ),
+  };
 }
 
 export function applyBattleGrant<S extends BattleGrantSlice>(

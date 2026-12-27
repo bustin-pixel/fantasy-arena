@@ -1,5 +1,7 @@
 // Units that are drawn from other strips than those under their own id.
 
+import { suitOf } from "@/data/roomSecrets";
+import type { ChestTier } from "@/meta/economy";
 import type { Unit } from "@/types";
 import { getUnitDef } from "@/data/units";
 
@@ -15,7 +17,15 @@ export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
   apex_beast: ["apex_beast_rage"],
   // (The vault's own, and never the one in a warband.)
   archmage: ["archmage_rare"],
+  // (The suits of the chests it is taken for.)
+  mimic: ["mimic_gold", "mimic_arcane", "mimic_dragon"],
 };
+const inSuit = (suit: string | undefined): string => (suit && suit !== "silver" ? `mimic_${suit}` : "mimic");
+/** Whoever might come out of these chests of a treasure room. */
+export const guestBodies = (chests: readonly ChestTier[]): string[] => ["treasure_goblin", ...new Set(chests.map((t) => inSuit(suitOf(t))))];
+/** Only Hard and Elite have chests like that. */
+export const RICH_SUITS = ["mimic_arcane", "mimic_dragon"] as const;
+
 /** The bosses change on Hard and Elite only, but for the Rune Golem, who loses his plates on
  *  every tier; the rares have all their moves on every one. */
 const HARD_ONLY = new Set(["abomination", "eclipse_warden", "fallen_seraph"]);
@@ -33,10 +43,11 @@ export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : getUnitDef(u
  *  goes without the plates that have burst (one that is put together again counts once it
  *  is most of one). The rares: the Slime swells with what it has taken in, the Apex Beast
  *  has red eyes while it rages (its moves are drawn once, as it is), and the vault has an
- *  Archmage of its own. */
+ *  Archmage of its own. The mimic is of the metal of the chest that was none. */
 export function bodyOf(unit: Unit): string {
   if (unit.warden?.half) return `eclipse_warden_${unit.warden.half}`;
   if (isVaultMage(unit)) return "archmage_rare";
+  if (unit.defId === "mimic") return inSuit(unit.rare?.suit);
   if ((unit.rare?.grown ?? 0) >= 2) return "slime_grown";
   if (unit.rare?.rage && !unit.bossMove) return "apex_beast_rage";
   if (unit.limb) return `sewn_limb_${unit.limb}`;

@@ -65,6 +65,18 @@ export function placeInto(
   return next;
 }
 
+/** A card let go over pedestal `slot`: it takes the place of whoever stands there,
+ *  or joins if nobody does. `only`: the warband has its Legendary already, and that
+ *  is the only one this unit may replace. Null: it is in there already. */
+export function dropInto(deck: readonly string[], id: string, slot: number): { deck: string[]; out: string | null } | { only: string } | null {
+  if (deck.includes(id)) return null;
+  const there = deck[slot];
+  const only = onlyTarget(deck, id);
+  if (only && only !== there) return { only };
+  if (there) return { deck: placeInto(deck, id, there)!, out: there };
+  return deck.length < MAX_DECK ? { deck: [...deck, id], out: null } : null;
+}
+
 /** Hold-and-drag: the two pedestals trade units; everyone else stays put.
  *  Out-of-range or equal indices return the deck unchanged (a copy). */
 export function swapSlots(deck: readonly string[], i: number, j: number): string[] {

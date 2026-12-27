@@ -14,6 +14,7 @@ export const WAR_MARK = {
   again: ["..DDD.D", ".D...DD", "D...DDD", "D......", "D.....D", ".D...D.", "..DDD.."],
   crown: ["G...G...G", "GG.GGG.GG", "GHGGHGGHG", "GHHHHHHHG", ".hhhhhhh.", ".GRGuGRG.", ".hhhhhhh."],
   chest: [".xxxxxxx.", "xzzzzzzzx", "xzzzGzzzx", "GGGGFGGGG", "xyyyGyyyx", "xyyyyyyyx", "xxxxxxxxx"],
+  map: [".zCDDDCDDDCz.", "zCDDDDDDDQDQz", ".DDDDDDDDDQDC", "zDDDyDyDDQDQC", "zDDyDDDDyDDDz", "zDyDDDDDDDDC.", "zCDDDDDDDDDCz", ".zCDDzCDDCzz."],
   spark: ["...H...", "...H...", "..HFH..", "HHFDFHH", "..HFH..", "...H...", "...H..."],
   gem: ["..u..", ".uDu.", "uDuuU", ".uuU.", "..U.."],
 } as const satisfies Record<string, readonly string[]>;

@@ -249,3 +249,36 @@ describe("the summons of a room that is won", () => {
     expect([first.state, second.state]).toEqual(["dead", "dead"]);
   });
 });
+
+// A boss or the mimic can die with somebody in the air or in its grip: the fight stops at
+// that tick, and they used to hang there, and went on hanging as the band walked away.
+describe("whoever is in the air when the fight ends comes down", () => {
+  const caught = () => {
+    const s = battleState(1);
+    const [flies, held] = [place(s, "knight", "player", 240, 400), place(s, "archer", "player", 200, 400)];
+    flies.thrown = { from: { x: 240, y: 400 }, to: { x: 300, y: 440 }, t: 3, ticks: 11, high: 34 };
+    held.heldBy = "gone";
+    return { s, flies, held };
+  };
+
+  it("frame by frame, without a jump", () => {
+    const { s, flies } = caught();
+    let worst = 0;
+    for (let ms = FRAME; ms < 700; ms += FRAME) {
+      const was = { ...flies.pos };
+      settleField(s, FRAME, ms);
+      if (ms > FRAME) worst = Math.max(worst, Math.hypot(flies.pos.x - was.x, flies.pos.y - was.y));
+    }
+    expect(flies.thrown).toBeUndefined();
+    expect(flies.pos).toEqual({ x: 300, y: 440 });
+    expect(worst).toBeLessThan(3);
+  });
+
+  it("and is free to walk with the others", () => {
+    const { s, flies, held } = caught();
+    new OutroCinematic(s).gatherAtChest("wooden", () => {});
+    expect(flies.thrown).toBeUndefined();
+    expect(flies.pos).toEqual({ x: 300, y: 440 });
+    expect(held.heldBy).toBeUndefined();
+  });
+});

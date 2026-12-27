@@ -161,3 +161,61 @@ export const SHADE_R = 32;
 export const HUSH_THROWS = secToTicks(0.8);
 export const HUSH_HITS = HUSH_THROWS + 5;
 export const HUSH_TICKS = HUSH_HITS + 8;
+
+// --- the mimic (no rare, but built like one: engine/kits/rares/mimic) ---
+/** When each of the twelve pictures of its waking begins: shut, eyes in the crack, the
+ *  lid flies open, the bite, one long arm, the other, up it heaves, a leg, the other,
+ *  its full height, the howl, and it stands. */
+export const WAKE_AT = [0, 2, 9, 12, 19, 23, 27, 31, 35, 39, 43, 53] as const;
+export const WAKE_BITES = WAKE_AT[3];
+export const WAKE_STANDS = WAKE_AT[9];
+export const WAKE_TICKS = 56;
+/** Its tongue: out, wound round somebody, and home with him into the teeth. */
+export const TONGUE_GOES = secToTicks(1);
+export const TONGUE_OUT = 5;
+export const TONGUE_HAULS = 13;
+export const TONGUE_BITES = TONGUE_GOES + TONGUE_OUT + TONGUE_HAULS;
+export const TONGUE_TICKS = TONGUE_BITES + 10;
+export const TONGUE_MISSED = TONGUE_GOES + TONGUE_OUT + 9;
+export const TONGUE_R = 17;
+export const TONGUE_LONG = 440;
+/** Lid down; the floor round it lights up; it bursts open, and hangs open panting. */
+export const SHUT_CLOSES = 5;
+export const SHUT_LIT = 22;
+export const SHUT_BURSTS = 46;
+export const SHUT_TICKS = SHUT_BURSTS + secToTicks(1.8);
+export const SHUT_R = 84;
+export const COINS_FLY = secToTicks(1);
+export const COINS_TICKS = COINS_FLY + 12;
+export const COINS_R = 255;
+export const COINS_HALF = 0.42;
+/** Down on all fours, round the edge of the room, and from there on top of somebody. */
+export const CRAWL_DROPS = 6;
+export const CRAWL_LEAPS = 58;
+export const CRAWL_LANDS = CRAWL_LEAPS + 7;
+export const CRAWL_TICKS = CRAWL_LANDS + 20;
+export const CRAWL_R = 42;
+/** Four more arms: out they come from behind it and haul in whoever they get. Then its
+ *  meal, one after another: up to its mouth, the bite, and spat out again. */
+export const ARMS_BURST = secToTicks(1.2);
+export const ARMS_HAUL = 7;
+export const ARMS_WAITS = 8;
+export const MEAL_UP = 9;
+export const MEAL_BITE = 13;
+export const MEAL_OUT = 22;
+export const MEAL_NEXT = 27;
+export const ARMS_MOST = ARMS_BURST + ARMS_HAUL + ARMS_WAITS + MEAL_NEXT * 4 + 4;
+export const ARMS_LEFT = 10;
+export const ARMS_R = 170;
+export const ARMS = 4;
+
+// --- the treasure goblin ---
+/** When each picture of him in the chest begins: ears and eyes, up to the chin, both arms
+ *  full (he FREEZES), a blink, the grin, knees on the rim, the hop, down, the sack. */
+export const POP_AT = [0, 5, 10, 21, 24, 35, 38, 45, 48] as const;
+export const POP_HOPS = POP_AT[6];
+export const POP_LANDS = POP_AT[7];
+export const POP_TICKS = 54;
+/** On the threshold he thumbs his nose at them; and when nobody is left to be seen. */
+export const GOBLIN_JEERS = 13;
+export const GOBLIN_GONE = GOBLIN_JEERS + 16;

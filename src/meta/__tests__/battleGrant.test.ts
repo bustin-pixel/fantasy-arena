@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyBattleGrant,
+  applyChestGrant,
   type BattleGrantCtx,
   type BattleGrantSlice,
 } from "@/meta/battleGrant";
@@ -459,5 +460,33 @@ describe("applyBattleGrant endless + quest unlocks", () => {
       "aegis_knight",
       "slime_knight",
     ]);
+  });
+});
+
+describe("applyChestGrant: a treasure room pays chest by chest", () => {
+  const cycles = { week: 2900, month: 24318 };
+  const gold = (amount: number): ChestContent => ({ kind: "gold", amount });
+
+  it("pays what is in the chest and nothing that belongs to a battle", () => {
+    const save = baseSave({ unitXp: { knight: 10 }, commanderXp: 7 });
+    const out = applyChestGrant(save, [gold(40), { kind: "shards", amount: 2 }], { first: true, cycles });
+    expect(out.gold).toBe(140);
+    expect(out.soulShards).toBe(7);
+    expect(out.unitXp).toEqual({ knight: 10 });
+    expect(out.commanderXp).toBe(7);
+    expect(out.monsterKills).toEqual({});
+    expect(save.gold).toBe(100);
+  });
+
+  it("three chests without an item count as one bad room, not as three", () => {
+    let save = baseSave({ itemPity: 4 });
+    [true, false, false].forEach((first) => (save = applyChestGrant(save, [gold(10)], { first, cycles })));
+    expect(save.itemPity).toBe(5);
+  });
+
+  it("an item in any of them starts the count again", () => {
+    let save = applyChestGrant(baseSave({ itemPity: 4 }), [gold(10)], { first: true, cycles });
+    save = applyChestGrant(save, [{ kind: "item", lineId: "soldiers_blade", quality: "rare" }], { first: false, cycles });
+    expect(save.itemPity).toBe(0);
   });
 });

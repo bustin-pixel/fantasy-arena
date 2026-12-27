@@ -18,7 +18,9 @@ export type EncounterKind =
   | "rare_spawn" // the dungeon's fusion-quest RARE lurks here (no dungeon boss)
   //              — an ambush the arrows never reveal, see assignOmens
   | "treasure_vault" // a normal fight, but the end-chest is bumped a tier
-  | "treasure_room"; // NO combat: a banner, gold on the floor, three chests
+  | "treasure_room" // NO horde: a banner, three chests (data/roomSecrets: what one
+  //                  of them may be hiding)
+  | "hideout"; // the treasure goblin's den, by his own map: three better chests
 //
 // NOTE: there is deliberately no "elite ambush" kind. It used to promote a
 // floor's priciest ORDINARY monster (the Depths' Zombie Shambler) to rare level
@@ -34,7 +36,11 @@ export type OmenDir = "up" | "left" | "right";
 /** What an arrow's omen reads as — drives its glyph + label. There is
  *  deliberately NO "rare" omen: the fusion-quest rare always hides behind one
  *  of these three (assignOmens), so nothing on the arrows can telegraph it. */
-export type Omen = "safe" | "ominous" | "treasure";
+export type Omen = "safe" | "ominous" | "treasure" | "map";
+
+/** A room of chests and no horde. */
+export const isHoard = (kind: EncounterKind): boolean =>
+  kind === "treasure_room" || kind === "hideout";
 
 /** The omen a kind NATURALLY reads as. A rare quarry never shows its own read —
  *  it wears its host arrow's omen instead (assignOmens) — so its "ominous" here
@@ -47,6 +53,8 @@ export function omenFor(kind: EncounterKind): Omen {
     case "treasure_vault":
     case "treasure_room":
       return "treasure";
+    case "hideout":
+      return "map";
     default:
       return "safe";
   }
@@ -56,6 +64,7 @@ export const OMEN_META: Record<Omen, { label: string }> = {
   safe: { label: "The safe road" },
   ominous: { label: "An ominous path" },
   treasure: { label: "Glinting treasure" },
+  map: { label: "The goblin's map" },
 };
 
 /** Chance a RARE QUARRY (the fusion-quest rare) lurks behind ONE of the three
@@ -119,7 +128,10 @@ export function assignOmens(
    *  The caller passes false once the run has already met its rare, so at most
    *  one rare quarry appears per run. Omitted = allowed (still gated on the
    *  dungeon actually having a quest). */
-  allowRareSpawn: boolean = true
+  allowRareSpawn: boolean = true,
+  /** Whether a treasure ROOM may lie behind one of them. The caller passes false
+   *  once the run has had its mimic: from then on that path is a plain road. */
+  allowTreasureRoom: boolean = true
 ): Record<OmenDir, OmenArrow> {
   /** An honest arrow: it shows exactly what it leads to. */
   const shown = (kind: EncounterKind): OmenArrow => ({
@@ -142,7 +154,7 @@ export function assignOmens(
   // The "treasure" slot: a rarer treasure ROOM, an uncommon vault, else plain.
   const rTr = rng.next();
   const treasure: EncounterKind =
-    rTr < 0.28 ? "treasure_room" : rTr < 0.52 ? "treasure_vault" : "normal";
+    rTr < 0.28 ? (allowTreasureRoom ? "treasure_room" : "normal") : rTr < 0.52 ? "treasure_vault" : "normal";
 
   const [up, left, right] = rng.shuffle<EncounterKind>([
     "normal",
@@ -165,6 +177,25 @@ export function assignOmens(
     arrows[host] = { kind: "rare_spawn", omen: arrows[host].omen };
   }
   return arrows;
+}
+
+const MAP_SALT = 0x6d61_70;
+
+/** The way the goblin's map shows: it takes the place of one of the three, and says so
+ *  honestly. The plain road stays if there is anything else to give up, and so does the
+ *  treasure: a map should never cost a better chest. */
+export function withMap(
+  seed: number,
+  arrows: Record<OmenDir, OmenArrow>
+): Record<OmenDir, OmenArrow> {
+  const rng = new RNG((seed ^ MAP_SALT) >>> 0);
+  const dirs = rng.shuffle<OmenDir>(["up", "left", "right"]);
+  const safe = dirs.filter((d) => arrows[d].omen === "safe");
+  const give =
+    (safe.length > 1 ? safe[0] : undefined) ??
+    dirs.find((d) => arrows[d].omen === "ominous") ??
+    dirs[0];
+  return { ...arrows, [give]: { kind: "hideout", omen: "map" } };
 }
 
 /** A new player's first choice of path (meta/guides.firstPathsOwed): one arrow

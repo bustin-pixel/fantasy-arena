@@ -14,7 +14,7 @@ type Ctx = CanvasRenderingContext2D;
 
 /** The timeline of an opening (ms): it rattles, the lid swings up, and what is
  *  inside shows the moment it lands. */
-const RATTLE_MS = 380;
+export const RATTLE_MS = 380;
 const SWING_MS = 340;
 export const OPEN_AT = RATTLE_MS + SWING_MS;
 
@@ -45,6 +45,10 @@ const LIGHT: Record<ChestTier, Light> = {
 
 /** The chest's strip, or null until it is here (asking fetches it). */
 export const chestStrip = shelf((tier: ChestTier) => loadImage(`${import.meta.env.BASE_URL}sprites/chests/${tier}.png`));
+
+/** The same chest open with nothing in it, eight pictures. Only those the treasure
+ *  goblin may have sat in are drawn. */
+const emptyStrip = shelf((tier: ChestTier) => loadImage(`${import.meta.env.BASE_URL}sprites/chests/${tier}_empty.png`));
 
 const TAU = Math.PI * 2;
 /** Everything alive about a closed or open chest repeats on this. */
@@ -114,8 +118,9 @@ function shine(g: Ctx, tier: ChestTier, frame: number, t: number, clock: number)
 
 /** One chest in its 80 x 80 picture, whose corner is the origin. `ms` is the
  *  time since the tap, `clockMs` runs on by itself. */
-export function drawPixelChest(g: Ctx, tier: ChestTier, ms: number, clockMs: number): boolean {
-  const img = chestStrip(tier);
+export function drawPixelChest(g: Ctx, tier: ChestTier, ms: number, clockMs: number, empty = false): boolean {
+  const none = empty ? emptyStrip(tier) : null;
+  const img = none ?? chestStrip(tier);
   if (!img) return false;
   const { glow, sparks, n, aura } = LIGHT[tier];
   const clock = clockMs / 1000;
@@ -136,6 +141,13 @@ export function drawPixelChest(g: Ctx, tier: ChestTier, ms: number, clockMs: num
   for (let y = -4; y <= 4; y++) {
     const half = Math.round(24 * Math.sqrt(1 - (y / 4.8) ** 2));
     g.fillRect(CHEST_X - half, CHEST_FOOT + y, half * 2, 1);
+  }
+  if (none) {
+    // What shone in it is gone.
+    g.imageSmoothingEnabled = false;
+    g.drawImage(none, (chestFrame(0, clock) % 8) * CHEST_CELL, 0, CHEST_CELL, CHEST_CELL, 0, 0, CHEST_CELL, CHEST_CELL);
+    g.restore();
+    return true;
   }
   shine(g, tier, frame, t, clock);
 
@@ -201,7 +213,7 @@ export function drawPixelChest(g: Ctx, tier: ChestTier, ms: number, clockMs: num
 const kept = new Map<string, { g: Ctx; beat: number }>();
 /** The same as a picture that is only drawn again 15 times a second (30 while
  *  the lid moves), for a chest standing on the floor. */
-export function chestPicture(key: string, tier: ChestTier, ms: number, clockMs: number): HTMLCanvasElement | null {
+export function chestPicture(key: string, tier: ChestTier, ms: number, clockMs: number, empty = false): HTMLCanvasElement | null {
   const beat = Math.floor((clockMs / 1000) * (ms > 0 && ms < CHEST_REST ? 30 : 15));
   let it = kept.get(key);
   if (it && it.beat === beat) return it.g.canvas;
@@ -214,7 +226,7 @@ export function chestPicture(key: string, tier: ChestTier, ms: number, clockMs: 
     kept.set(key, it);
   }
   it.g.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
-  if (!drawPixelChest(it.g, tier, ms, clockMs)) return null;
+  if (!drawPixelChest(it.g, tier, ms, clockMs, empty)) return null;
   it.beat = beat;
   return it.g.canvas;
 }

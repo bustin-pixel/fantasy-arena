@@ -2865,6 +2865,78 @@ body.modal-open .px-screen.px-screen.keep-page {
   pointer-events: none;
   transform: translate3d(-400px, -400px, 0);
 }
+/* What can be picked up: a long press on it is not for the browser. */
+.keep-page.keep-page [data-carry] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.keep-page.keep-page .art-slot[data-carry] {
+  touch-action: none;
+}
+.keep-page.keep-page .detail-modal.carrying .px-tap {
+  cursor: grabbing;
+}
+/* Out of its box and up into the hand, stretched by the pull. */
+.keep-held {
+  position: absolute;
+  left: 0;
+  top: 0;
+  animation: keep-held 0.3s linear;
+}
+@keyframes keep-held {
+  0% {
+    transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.8));
+  }
+  40% {
+    transform: translate(0, calc(-6 * var(--u))) scale(0.86, 1.24);
+  }
+  70% {
+    transform: translate(0, calc(3 * var(--u))) scale(1.12, 0.9);
+  }
+  100% {
+    transform: none;
+  }
+}
+/* Off its pedestal: up, and never lower than it stood. */
+.keep-held.stood {
+  animation: keep-raised 0.2s linear;
+}
+@keyframes keep-raised {
+  0% {
+    transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.8));
+  }
+  55% {
+    transform: translate(0, calc(-3 * var(--u))) scale(0.94, 1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+.keep-page.keep-page .armoury-card.away {
+  z-index: 2;
+  animation: keep-emptied 0.26s linear;
+}
+@keyframes keep-emptied {
+  30% {
+    transform: scale(1.07, 0.93);
+  }
+  65% {
+    transform: scale(0.97, 1.05);
+  }
+}
+/* A piece of gear, into the hand. */
+.keep-page.keep-page .keep-pop {
+  animation: keep-pop 0.18s linear;
+}
+@keyframes keep-pop {
+  0% {
+    transform: scale(0.7);
+  }
+  60% {
+    transform: scale(1.14);
+  }
+}
 .keep-page.keep-page .armoury-card.big {
   z-index: 2;
 }

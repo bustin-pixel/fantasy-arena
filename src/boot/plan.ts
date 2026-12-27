@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { dungeonRooms, type ArenaSize } from "@/assets/arenaArt";
-import { OTHER_BODIES } from "@/assets/bodies";
+import { OTHER_BODIES, RICH_SUITS } from "@/assets/bodies";
 import { DUNGEONS, dungeonBestiaryIds } from "@/data/dungeons";
 import { DECKABLE_UNIT_IDS } from "@/data/units";
 import type { ArtFile } from "./loadArt";
@@ -50,7 +50,9 @@ export function planArt({ folders, units }: ArtList, shape: ArenaSize, phone: bo
   const later = new Set<string>();
   const dungeons = Object.values(DUNGEONS).filter((d) => d !== first).map((d) => {
     const names = dungeonRooms(d.theme);
-    const monsters = dungeonBestiaryIds(d).flatMap((id) => [id, ...(OTHER_BODIES[id] ?? [])]).filter((id) => !ready.has(id));
+    // (Whoever may sit in a chest is anywhere, but the richer ones are not in the first
+    // dungeon: that would be a longer wait for something nobody meets there.)
+    const monsters = [...dungeonBestiaryIds(d).flatMap((id) => [id, ...(OTHER_BODIES[id] ?? [])]), ...RICH_SUITS].filter((id) => !ready.has(id));
     [...names, ...monsters].forEach((n) => later.add(n));
     return { id: d.id, files: [...names.flatMap((n) => rooms[n] ?? []), ...monsters.flatMap(pack)] };
   });

@@ -93,7 +93,9 @@ export type AbilityId =
   | "apex_predator"
   | "verdant_pulse"
   | "sentry_protocol"
-  | "umbral_veil";
+  | "umbral_veil"
+  | "false_bottom"
+  | "sticky_fingers";
 
 export interface Vec2 {
   x: number;
@@ -537,7 +539,10 @@ export type RareMoveId =
   | "sweeping_beam" | "overclock" | "overheats" | "rocket_fist" // the Ancient Automaton
   | "sun_and_moon" | "trading_places" | "dark_moon" | "ring_of_twilight" // the Eclipse Herald
   | "call_the_fallen" | "ash_feathers" | "last_rites" | "chains_of_guilt" | "the_fall" // the Penitent
-  | "red_thread" | "smoke_bomb" | "shadow_doubles" | "hush"; // the Silencer
+  | "red_thread" | "smoke_bomb" | "shadow_doubles" | "hush" // the Silencer
+  // …and of what a treasure room may be hiding (data/roomSecrets).
+  | "mimic_wakes" | "tongue_lash" | "snap_shut" | "coin_spit" | "spider_crawl" | "too_many_arms"
+  | "goblin_pops" | "goblin_runs";
 
 /** What makes a monster the rare of its dungeon, and what it keeps in mind between its
  *  big moves (engine/kits/rares/moves). Stamped by whoever sends it in: the same creature
@@ -563,6 +568,8 @@ export interface RareState {
   /** The Eclipse Herald: the black moon over the room, and his two rings on the floor. */
   moon?: { t: number; of: number };
   rings?: { ink: "gold" | "violet"; from: Vec2; t: number; struck: string[] }[];
+  /** The mimic: what chest it passed for. */
+  suit?: "silver" | "gold" | "arcane" | "dragon";
 }
 
 /** The floor in two halves, gold and violet, and one after the other burns: ticks since
@@ -608,7 +615,9 @@ export interface Brambles {
 export interface MarkShape {
   kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava" | "arrow" | "half" | "beam" | "pillar" | "light" | "crash" | "knife"
     // The rares' (engine/RareFx).
-    | "leap" | "hands" | "quake" | "swipe" | "thorns" | "well" | "clock" | "meteor" | "sweep" | "spin" | "fist" | "disc" | "feather" | "fall" | "shade";
+    | "leap" | "hands" | "quake" | "swipe" | "thorns" | "well" | "clock" | "meteor" | "sweep" | "spin" | "fist" | "disc" | "feather" | "fall" | "shade"
+    // The mimic's.
+    | "tongue" | "jaws" | "coins" | "snatch" | "arms";
   pos: Vec2;
   /** Brambles, and half the floor in an eclipse: everything but this. */
   but?: Box;

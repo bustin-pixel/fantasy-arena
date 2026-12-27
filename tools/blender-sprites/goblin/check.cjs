@@ -1,0 +1,9 @@
+// What moncheck.cjs does not look at:  node check.cjs [out]   the south-only strips, air on every side, the foot row, the head's height, eyes and gold tooth frame by frame
+const {decode}=require("../sheets/briefs/png.cjs"),fs=require("fs"),path=require("path"),D=process.argv[2]||path.join(__dirname,"out"),C=96,id="treasure_goblin",dirs=["s","se","e","ne","n","nw","w","sw"];
+const cols=new Set();let bad=[];
+const box=(a,f)=>{let t=999,b=-1,l=999,r=-1;for(let y=0;y<C;y++)for(let x=0;x<C;x++){const p=(y*a.w+f*C+x)*4,A=a.data[p+3];if(!A)continue;if(A!==255)bad.push("soft alpha");cols.add(a.data.subarray(p,p+3).toString("hex"));t=Math.min(t,y);b=Math.max(b,y);l=Math.min(l,x);r=Math.max(r,x)}return{t,b,l,r,m:Math.min(t,l,C-1-r)}};
+const count=(a,f,set)=>{let n=0;for(let y=0;y<C;y++)for(let x=0;x<C;x++){const p=(y*a.w+f*C+x)*4;if(a.data[p+3]&&set.has(a.data.subarray(p,p+3).toString("hex")))n++}return n};
+for(const [n,k] of [["pop",9],["cheer",4]]){const a=decode(path.join(D,`${id}_s_${n}.png`));if(a.w!==C*k||a.h!==C)bad.push(n+" size "+a.w+"x"+a.h);console.log(n,[...Array(k)].map((_,f)=>{const q=box(a,f);if(q.m<3)bad.push(`${n} ${f} air ${q.m}`);return `${f}: rows ${q.t}-${q.b} air ${q.m}`}).join(" | "))}
+const amber=new Set(["d9691c"]);
+for(const d of dirs)for(const c of ["idle","walk","attack","death"]){const a=decode(path.join(D,`${id}_${d}_${c}.png`)),v=[];for(let f=0;f<8;f++){const q=box(a,f);if(q.m<3)bad.push(`${d} ${c} ${f} air ${q.m}`);if(q.b>C-8)bad.push(`${d} ${c} ${f} under the foot row: ${q.b}`);v.push(count(a,f,amber))}if(c==="idle"||c==="walk")console.log(d.padEnd(2),c,"eye pixels",v.join(" "))}
+const files=fs.readdirSync(D).filter(f=>f.startsWith(id)&&f.endsWith(".png"));console.log("files",files.length,"colours over every strip",cols.size,"problems:",bad.length?[...new Set(bad)].join("; "):"none");

@@ -5,7 +5,7 @@
 // names are what the guides look for.
 // ============================================================================
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ItemLoadout, ItemLoadouts, ItemSlot } from "@/types";
 import { playSfx } from "@/audio/sfx";
 import { describeItemKey, ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
@@ -19,11 +19,12 @@ import { MAX_DECK } from "@/utils/constants";
 import { button, clipped, dim, dither, dot, ellipse, icon, ICONS, nails, plate, RARITY_INK, rect, stars, stoneWall, text, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
 import { amount, Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { usePieces, type Pieces } from "@/components/forge/art";
+import { useCarry, type Carry } from "@/components/armoury/useCarry";
+import { piece, usePieces, type Pieces } from "@/components/forge/art";
 import { FPS, paintAlcove, useAlcove } from "./art";
 import { useClock, useMotion } from "./clock";
 import { Overlay, Scroll } from "./Overlay";
-import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
+import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, PICK_BUTTON, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
 import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
 import { usePage } from "./parts";
@@ -71,12 +72,47 @@ export function KeepUnit(p: UnitDetailProps) {
   // Which slot's list is open, and the piece from it being read.
   const [slot, setSlot] = useState<ItemSlot | null>(null);
   const [reading, setReading] = useState<ItemKey | null>(null);
+  // What the slot held when its list was opened: that piece stays on top of the list,
+  // so taking it off and putting it back are the same spot.
+  const [first, setFirst] = useState<ItemKey | undefined>();
+  const panel = useRef<HTMLDivElement>(null);
   const gear = !p.readonly && !p.locked && items && loadouts && onEquip && onUnequip ? { items, loadouts, onEquip, onUnequip } : null;
   const loadout = gear?.loadouts[defId];
   const facts = useMemo(() => unitFacts(defId, p.totalXp, loadout), [defId, p.totalXp, loadout]);
 
+  const wear = (key: ItemKey) => {
+    playSfx("uiEquip");
+    gear?.onEquip(key);
+    setReading(null);
+    setSlot(null);
+  };
+  /** Its list stays open (or opens), to put something else there. */
+  const takeOff = (s: ItemSlot) => {
+    playSfx("uiUnequip");
+    if (slot !== s) setFirst(loadout?.[s]);
+    gear?.onUnequip(s);
+    setReading(null);
+    setSlot(s);
+  };
+  // A piece is dragged onto the unit to wear it, and off it to take it away.
+  const carry = useCarry<Lug>({
+    enabled: !!gear && !reading,
+    over: (x, y) => {
+      const r = panel.current?.getBoundingClientRect();
+      if (!r) return null;
+      const u = r.width / at.w;
+      const [px, py] = [(x - r.left) / u - at.left, (y - r.top) / u];
+      return px > -4 && px < COL + 4 && py > -6 && py < 3 + niche + 8 ? "on" : null;
+    },
+    onPick: () => playSfx("uiSelect"),
+    onDrop: ({ key, slot: s, worn }, to) => {
+      if (worn ? to === null : to !== null) worn ? takeOff(s) : wear(key);
+    },
+  });
+  const { held } = carry;
+
   const foot = footPlan(p);
-  const about = aboutBlocks({ defId, facts, gear, slot, pieces, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onEmpty: () => { playSfx("uiUnequip"); gear?.onUnequip(slot!); setSlot(null); } });
+  const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff });
   const skills = skillBlocks(facts);
   useSpriteEpoch();
   const niche = nicheFor(heightOf(defId));
@@ -85,7 +121,7 @@ export function KeepUnit(p: UnitDetailProps) {
 
   return (
     <Overlay pageRef={pageRef} className="detail-overlay" onClose={p.onClose}>
-      <div className="px-box detail-modal" role="dialog" aria-label={`${def.name} details`} style={boxStyle(at)} onClick={(e) => e.stopPropagation()}>
+      <div ref={panel} className={`px-box detail-modal${held ? " carrying" : ""}`} role="dialog" aria-label={`${def.name} details`} style={boxStyle(at)} onClick={(e) => e.stopPropagation()}>
         <Tap className="detail-close keep-small" x={at.left + 164} y={6} w={15} h={16} label="Close" onTap={p.onClose}>
           <PixelCanvas w={15} h={16} deps={[]} draw={(g) => knob(g, 0, 0, 15, "iron", MARK.close)} />
         </Tap>
@@ -115,27 +151,66 @@ export function KeepUnit(p: UnitDetailProps) {
         <Stage id={defId} x={at.left} grey={!!p.locked} niche={niche} />
         {gear && ITEM_SLOTS.map((s) => (
           <Slot
-            key={s} slot={s} x={at.left} worn={loadout?.[s]} open={slot === s} pieces={pieces}
-            onTap={() => { playSfx("uiTap"); setSlot(slot === s ? null : s); setReading(null); }}
+            key={s} slot={s} x={at.left} worn={loadout?.[s]} open={slot === s} pieces={pieces} grab={carry.grab}
+            // Its piece is in the hand, or would go here.
+            away={!!held?.worn && held.slot === s} calls={held && !held.worn && held.slot === s ? (carry.to ? "now" : "here") : null}
+            onTap={() => { playSfx("uiTap"); setFirst(loadout?.[s]); setSlot(slot === s ? null : s); setReading(null); }}
           />
         ))}
         <NamePlate x={at.left} y={3 + niche} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly ? null : p.deck.length} />
-        <Scroll x={at.left} y={body.y} w={COL} h={body.h} tall={about.h + (at.two ? 0 : skills.h)} from={slot}>
+        <Scroll x={at.left} y={body.y} w={COL} h={body.h} tall={about.h + (at.two ? 0 : skills.h)} from={slot} inner={carry.list}>
           {about.show(0)}
           {!at.two && skills.show(about.h)}
         </Scroll>
         {at.two && <Scroll x={at.right} y={3} w={COL} h={at.h - 6} tall={skills.h}>{skills.show(0)}</Scroll>}
         <Foot {...p} plan={foot} x={at.left} y={body.y + body.h} />
       </div>
+      {held && <Lugged lug={held} carry={carry} pieces={pieces} />}
       {gear && slot && reading && (
         <Sheet
           itemKey={reading} slot={slot} defId={defId} {...gear} pieces={pieces} page={page}
-          onEquip={() => { playSfx("uiEquip"); gear.onEquip(reading); setReading(null); setSlot(null); }}
-          onUnequip={() => { playSfx("uiUnequip"); gear.onUnequip(slot); setReading(null); setSlot(null); }}
+          onEquip={() => wear(reading)}
+          onUnequip={() => takeOff(slot)}
           onClose={() => { playSfx("uiClose"); setReading(null); }}
         />
       )}
     </Overlay>
+  );
+}
+
+// --- a piece in the hand ----------------------------------------------------
+
+/** A piece being dragged: out of the list, or (`worn`) off its slot. */
+interface Lug {
+  key: ItemKey;
+  slot: ItemSlot;
+  worn: boolean;
+}
+type Grab = Carry<Lug>["grab"];
+
+function Lugged({ lug, carry, pieces }: { lug: Lug; carry: Carry<Lug>; pieces: Pieces | null }) {
+  const p = parseItemKey(lug.key)!;
+  const does = lug.worn ? (carry.to ? "" : "REMOVE") : carry.to ? "EQUIP" : "";
+  // Over the finger, or it would hide it.
+  const up = carry.touch ? 58 : 26;
+  return (
+    <div className="keep-ghost" ref={carry.ghost} aria-hidden>
+      <Box className="keep-pop" x={-32} y={-up} w={64} h={58}>
+        <PixelCanvas
+          w={64} h={58} deps={[lug.key, pieces, does]}
+          draw={(g) => {
+            const { c, glow } = RARITY_INK[p.quality];
+            ellipse(g, 32, 26, 23, 21, glow, 2);
+            boxed(g, pieces, lug.key, 14, 4, 36, 40, 30, "small");
+            rect(g, 14, 4, 36, 1, c);
+            stars(g, 32, 38, p.star);
+            if (!does) return;
+            const w = textWidth(does, "bold") + 10;
+            button(g, 32 - (w >> 1), 45, w, 12, does, lug.worn ? "iron" : "gold");
+          }}
+        />
+      </Box>
+    </div>
   );
 }
 
@@ -183,19 +258,24 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
 
 const SLOT = { w: 36, h: 40 };
 const SLOT_AT: Record<ItemSlot, [x: number, y: number]> = { weapon: [2, 6], armor: [2, 50], trinket: [143, 50] };
-function Slot({ slot, x, worn, open, pieces, onTap }: { slot: ItemSlot; x: number; worn: ItemKey | undefined; open: boolean; pieces: Pieces | null; onTap: () => void }) {
+function Slot({ slot, x, worn: key, open, away, calls, pieces, grab, onTap }: {
+  slot: ItemSlot; x: number; worn: ItemKey | undefined; open: boolean; pieces: Pieces | null; grab: Grab; onTap: () => void;
+  /** What it held is in the hand; the piece in the hand belongs here, and would go here now. */
+  away: boolean; calls: "here" | "now" | null;
+}) {
+  const worn = away ? undefined : key;
   const p = worn ? parseItemKey(worn) : null;
   const { w, h } = SLOT;
   const [sx, sy] = SLOT_AT[slot];
   return (
-    <Tap className={`art-slot art-slot-${slot}`} x={x + sx} y={sy} {...SLOT} label={`${capital(slot)} slot: ${p ? p.line.name : "empty"}`} title={p ? p.line.name : capital(slot)} pressed={open} onTap={onTap}>
+    <Tap className={`art-slot art-slot-${slot}`} x={x + sx} y={sy} {...SLOT} hold={key ? grab({ key, slot, worn: true }) : undefined} label={`${capital(slot)} slot: ${p ? p.line.name : "empty"}`} title={p ? p.line.name : capital(slot)} pressed={open} onTap={onTap}>
       <Box className="px-label" x={-2} y={-2} w={w + 4} h={h + 4}>
         <PixelCanvas
-          w={w + 4} h={h + 4} deps={[pieces, worn, open]}
+          w={w + 4} h={h + 4} deps={[pieces, worn, open, calls]}
           draw={(g) => {
-            if (open) {
+            if (open || calls) {
               rect(g, 0, 0, w + 4, h + 4, "k");
-              rect(g, 1, 1, w + 2, h + 2, "F");
+              rect(g, 1, 1, w + 2, h + 2, calls === "now" ? "l" : "F");
             }
             if (worn && p) {
               boxed(g, pieces, worn, 2, 2, w, h, 30, "small");
@@ -278,9 +358,19 @@ const stack = (blocks: Block[], top: number, foot: number): Blocks => ({
 
 type Gear = { items: Record<string, number>; loadouts: ItemLoadouts; onEquip: (key: string) => void; onUnequip: (slot: ItemSlot) => void };
 
+/** A slot's list: on top what it holds, or what it held when the list was opened
+ *  (taken off, the piece stays where it was, one tap from going back on). */
+export function pickOrder(all: ItemKey[], worn?: ItemKey, first?: ItemKey): ItemKey[] {
+  const top = first && all.includes(first) ? first : worn;
+  return [...all.filter((k) => k === top), ...all.filter((k) => k !== top)];
+}
+
 /** What it wears (or the open slot's list), who it is, how far it has come. */
-export function aboutBlocks({ defId, facts, gear, slot, pieces, onRead, onEmpty }: {
-  defId: string; facts: UnitFacts; gear: Gear | null; slot: ItemSlot | null; pieces: Pieces | null; onRead: (key: ItemKey) => void; onEmpty: () => void;
+export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onRead, onWear, onTakeOff }: {
+  defId: string; facts: UnitFacts; gear: Gear | null; slot: ItemSlot | null; pieces: Pieces | null; grab: Grab;
+  /** The piece that stays on top of the list: what the slot held when it was opened. */
+  first?: ItemKey;
+  onRead: (key: ItemKey) => void; onWear: (key: ItemKey) => void; onTakeOff: (slot: ItemSlot) => void;
 }): Blocks {
   const { w } = BODY;
   const def = getUnitDef(defId);
@@ -289,7 +379,8 @@ export function aboutBlocks({ defId, facts, gear, slot, pieces, onRead, onEmpty 
 
   if (gear && slot) {
     const worn = gear.loadouts[defId]?.[slot];
-    const keys = wearable(gear.items, gear.loadouts, defId, slot);
+    const all = wearable(gear.items, gear.loadouts, defId, slot);
+    const keys = pickOrder(all, worn, first);
     blocks.push(title(slot.toUpperCase()));
     if (!keys.length) {
       const words = `No ${slot}s in your Bag yet \u2014 chests drop them.`;
@@ -297,38 +388,25 @@ export function aboutBlocks({ defId, facts, gear, slot, pieces, onRead, onEmpty 
       blocks.push({ key: "none", h: L.length * LINE, gap: 5, say: words, deps: [slot], draw: (g) => lines(g, L, 0, 0, "B") });
     }
     for (const key of keys) {
-      const plan = pickPlan(key, w);
-      const p = parseItemKey(key)!;
       const on = key === worn;
+      const plan = pickPlan(key, w, on);
+      const p = parseItemKey(key)!;
+      const { y: by, h: bh, ...room } = PICK_BUTTON;
+      const b = on ? room.remove : room.equip;
       blocks.push({
         key, h: plan.h, gap: 1,
         own: (y) => (
-          <Tap key={key} className="keep-pick" x={BODY.x} y={y} w={w} h={plan.h} label={`${p.line.name}, ${p.quality}, ${p.star} star. ${describeItemKey(key).join(". ")}. ${on ? "Equipped" : "View"}`} onTap={() => onRead(key)}>
-            <PixelCanvas
-              w={w} h={plan.h} deps={[pieces, key, on]}
-              draw={(g) => {
-                drawPick(g, pieces, w, plan, on);
-                if (!on) button(g, w - 36, 12, 32, 15, "VIEW", "iron");
-              }}
-            />
-          </Tap>
-        ),
-      });
-    }
-    if (worn) {
-      blocks.push({
-        key: "empty", h: 20, gap: 1,
-        own: (y) => (
-          <Tap key="empty" className="keep-pick" x={BODY.x} y={y} w={w} h={20} label={`Empty the ${slot} slot`} onTap={onEmpty}>
-            <PixelCanvas
-              w={w} h={20} deps={[]}
-              draw={(g) => {
-                plate(g, 0, 0, w, 20, "1", "3", "K");
-                text(g, "Empty the slot", 7, 7, "C", { shadow: "K" });
-                button(g, w - 56, 2, 53, 15, "UNEQUIP", "iron");
-              }}
-            />
-          </Tap>
+          <Fragment key={key}>
+            <Tap
+              className="keep-pick" x={BODY.x} y={y} w={w} h={plan.h} hold={grab({ key, slot, worn: on }, true)}
+              label={`${p.line.name}, ${p.quality}, ${p.star} star. ${describeItemKey(key).join(". ")}. ${on ? "Equipped" : "View"}`} onTap={() => onRead(key)}
+            >
+              <PixelCanvas w={w} h={plan.h} deps={[pieces, key, on]} draw={(g) => drawPick(g, pieces, w, plan, on)} />
+            </Tap>
+            <Tap className="keep-act keep-small" x={BODY.x + w - b.x} y={y + by} w={b.w} h={bh} label={`${on ? "Remove" : "Equip"} ${p.line.name}`} onTap={() => (on ? onTakeOff(slot) : onWear(key))}>
+              <PixelCanvas w={b.w} h={bh} deps={[on]} draw={(g) => button(g, 0, 0, b.w, bh - 1, on ? "REMOVE" : "EQUIP", on ? "iron" : "gold")} />
+            </Tap>
+          </Fragment>
         ),
       });
     }
@@ -498,8 +576,8 @@ function Sheet({ itemKey, slot, defId, items, loadouts, pieces, page, onEquip, o
           <Tap className="keep-act" x={8} y={h - 26} w={58} h={19} label="Close" onTap={onClose}>
             <PixelCanvas w={58} h={19} deps={[]} draw={(g) => button(g, 0, 0, 58, 18, "CLOSE", "iron")} />
           </Tap>
-          <Tap className="keep-act" x={71} y={h - 26} w={w - 79} h={19} label={on ? "Unequip" : "Equip"} onTap={on ? onUnequip : onEquip}>
-            <PixelCanvas w={w - 79} h={19} deps={[on]} draw={(g) => button(g, 0, 0, w - 79, 18, on ? "UNEQUIP" : "EQUIP", on ? "iron" : "gold")} />
+          <Tap className="keep-act" x={71} y={h - 26} w={w - 79} h={19} label={on ? "Remove" : "Equip"} onTap={on ? onUnequip : onEquip}>
+            <PixelCanvas w={w - 79} h={19} deps={[on]} draw={(g) => button(g, 0, 0, w - 79, 18, on ? "REMOVE" : "EQUIP", on ? "iron" : "gold")} />
           </Tap>
         </div>
       </div>

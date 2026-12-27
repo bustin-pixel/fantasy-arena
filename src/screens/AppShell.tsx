@@ -155,14 +155,11 @@ export function AppShell({
     d.pending = false;
     const track = trackRef.current;
     if (!track) return;
-    // Elements with their own horizontal drag (deck reorder) or a modal own the
-    // gesture — don't hijack it for a page swipe.
-    if (
-      (e.target as HTMLElement).closest(
-        ".detail-overlay, .armoury-stand, .armoury-sheet-overlay"
-      )
-    )
-      return;
+    // ⚠ React sends what happens in a page's portals (an open book, a unit's Info, the
+    // Bag) through here too, though they lie over the pages and not in them.
+    if (!track.contains(e.target as Node)) return;
+    // What has a drag of its own (the pedestals, the cards) keeps its gesture.
+    if ((e.target as HTMLElement).closest(".armoury-stand, [data-carry]")) return;
     // Arm a *potential* drag only — do NOT capture the pointer or disable snap
     // yet. Capturing on press redirects the trailing click to the pager and
     // steals it from buttons/cards. We commit to a drag in onPointerMove, once

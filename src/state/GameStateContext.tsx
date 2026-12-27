@@ -82,6 +82,7 @@ import type { ItemSlot } from "@/types";
 import { type BattleRewards, type ChestContent } from "@/meta/rewards";
 import {
   applyBattleGrant,
+  applyChestGrant,
   type BattleGrantCtx,
 } from "@/meta/battleGrant";
 import { UNITS, DECKABLE_UNIT_IDS } from "@/data/units";
@@ -137,6 +138,8 @@ interface GameStateValue {
    *  Idempotence is the caller's job (BattleScreen's recordedRef); rolling
    *  happens before this call so the updater stays pure under StrictMode. */
   grantBattleRewards: (rewards: BattleRewards, ctx: BattleGrantCtx) => void;
+  /** One chest of a treasure room, as it is opened. */
+  grantChest: (contents: readonly ChestContent[], opts: { first: boolean; cycles: CycleIdx }) => void;
   /** Buy a locked unit with gold. No-op unless locked and affordable. */
   purchaseUnit: (unitId: string) => void;
   /** Equip an item on a unit (the key's slot type picks the slot; a same-slot
@@ -284,6 +287,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   // every random roll already happened in computeBattleRewards.
   const grantBattleRewards = (rewards: BattleRewards, ctx: BattleGrantCtx) =>
     setSave((s) => applyBattleGrant(s, rewards, ctx));
+
+  const grantChest: GameStateValue["grantChest"] = (contents, opts) =>
+    setSave((s) => applyChestGrant(s, contents, opts));
 
   const purchaseUnit = (unitId: string) =>
     setSave((s) => {
@@ -546,6 +552,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         recordResult,
         setTitle,
         grantBattleRewards,
+        grantChest,
         purchaseUnit,
         equipItem,
         unequipItem,

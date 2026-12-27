@@ -1,6 +1,7 @@
 // Armoury rule specs — the Collection screen's warband actions, headless.
 import { describe, expect, it } from "vitest";
 import {
+  dropInto,
   equipDelta,
   onlyTarget,
   placeInto,
@@ -74,6 +75,22 @@ describe("Armoury warband rules", () => {
         }
       }
     }
+  });
+
+  it("a card let go on a pedestal joins, or takes that one's place", () => {
+    expect(dropInto(["knight", "archer"], "mage", 2)).toEqual({ deck: ["knight", "archer", "mage"], out: null });
+    // Any free pedestal is the next free one: there are no gaps in a warband.
+    expect(dropInto(["knight"], "mage", 3)).toEqual({ deck: ["knight", "mage"], out: null });
+    expect(dropInto(FULL, "rogue", 1)).toEqual({ deck: ["knight", "rogue", "warrior", "mage"], out: "archer" });
+    expect(dropInto(FULL, "archer", 0)).toBeNull(); // in there already
+    expect(dropInto(FULL, "rogue", 4)).toBeNull(); // no such pedestal
+    for (const slot of [0, 1, 2, 3]) expect(sanitizeDeck((dropInto(FULL, L1, slot) as { deck: string[] }).deck, DECKABLE_UNIT_IDS)).toHaveLength(4);
+  });
+
+  it("a second Legendary may only be let go on the first", () => {
+    const band = ["knight", L1, "mage"];
+    for (const slot of [0, 2, 3]) expect(dropInto(band, L2, slot)).toEqual({ only: L1 });
+    expect(dropInto(band, L2, 1)).toEqual({ deck: ["knight", L2, "mage"], out: L1 });
   });
 
   it("swapSlots trades exactly two pedestals; bad indices change nothing", () => {

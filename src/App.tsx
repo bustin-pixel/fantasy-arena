@@ -11,7 +11,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { pickDungeonTrack, setMusicTrack } from "@/audio/music";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import { getDungeon } from "@/data/dungeons";
-import { isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
+import { bossNearness, goDeeper, isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
 import type { TierId } from "@/data/tiers";
 import { generateSeed } from "@/utils/rng";
 import { dungeonFirst } from "@/boot/dungeonArt";
@@ -101,23 +101,15 @@ function Shell() {
             // automatically (the march-in). Undefined on floor 1 (manual).
             formation={run.formation}
             roomTurn={run.runSeed}
-            onExit={leaveBattle}
-            onContinueDeeper={(_dungeonId, encounter, formation) =>
-              // Advance in place — bump the depth + carry the chosen omen and the
-              // deploy marks; the key change above remounts the battle on the next
-              // floor. Entering a rare-quarry floor marks the run's rare as met.
-              setRun((r) =>
-                r
-                  ? {
-                      ...r,
-                      depth: r.depth + 1,
-                      encounter,
-                      formation: formation ?? undefined,
-                      rareSpawned: r.rareSpawned || encounter === "rare_spawn",
-                    }
-                  : r
-              )
+            roomsSeen={run.rooms}
+            mimicMet={run.mimicMet}
+            bossNear={bossNearness(run)}
+            onContinueDeeper={(_dungeonId, way, formation, map, mimic) =>
+              // Advance in place (data/dungeonRun.goDeeper): the key change above
+              // remounts the battle on the next floor.
+              setRun((r) => (r ? goDeeper(r, way, { formation, map, mimic }) : r))
             }
+            onExit={leaveBattle}
             onDungeonCleared={() => {
               noteBattlePlayed();
               setRun(null);

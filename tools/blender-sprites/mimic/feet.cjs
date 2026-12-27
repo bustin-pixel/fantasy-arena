@@ -1,0 +1,3 @@
+// where the lowest pixel of every frame is, against the foot row (+ = below it): node feet.cjs <folder> <id>
+const { decode } = require("../sheets/briefs/png.cjs"), [, , dir, id] = process.argv;
+for (const k of ["attack", "death", "tongue", "shut", "spit", "crawl", "pounce", "arms"]) console.log(k.padEnd(7), ["s", "se", "e", "ne", "n", "nw", "w", "sw"].map((d) => { const a = decode(`${dir}/${id}_${d}_${k}.png`), c = a.h, o = []; for (let f = 0; f < a.w / c; f++) { let b = -1; for (let y = 0; y < c; y++) for (let x = 0; x < c; x++) if (a.data[(y * a.w + f * c + x) * 4 + 3]) b = y; o.push(b - (c - 8)); } return d + " " + o.join(","); }).join(" | "));

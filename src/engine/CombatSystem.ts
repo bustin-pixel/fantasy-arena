@@ -59,7 +59,7 @@ import {
 } from "./items/swingEffects";
 import { marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, threatTo, wayRound } from "./BossMoves";
 import { callIn } from "./Arrivals";
-import { follows, stepMovement } from "./MovementSystem";
+import { follows, stepMovement, type Post } from "./MovementSystem";
 import { updateTarget } from "./TargetingSystem";
 import {
   applyEffect,
@@ -242,6 +242,8 @@ export interface SimState {
   /** Monsters still on their way in — not in the fight, not targetable. Filled
    *  by the wave directors, stepped by engine/Arrivals. */
   arrivals: Arrival[];
+  /** What stands in the room and is walked round (a treasure room's chests). */
+  posts?: readonly Post[];
   /** Boss-floor telegraph banner (rare catalyst / boss incoming), or null. Set
    *  by the WaveController; surfaced to the HUD via the snapshot. */
   waveBanner: WaveBanner | null;
@@ -1690,6 +1692,7 @@ export function stepSimulation(state: SimState): void {
     unitsByUid: byUid,
     teamMods: state.teamMods,
     marks,
+    posts: state.posts,
   });
 
   // 5a-ii. Scatter Traps: an enemy of the trap's owner that has stepped onto it is

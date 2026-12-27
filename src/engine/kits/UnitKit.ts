@@ -65,8 +65,10 @@ import { archmageDoubleKit, rareArchmageKit } from "./rares/archmage";
 import { rareAutomatonKit } from "./rares/automaton";
 import { rareHeraldKit } from "./rares/herald";
 import { rarePenitentKit } from "./rares/penitent";
+import { mimicKit } from "./rares/mimic";
 import { rareSilencerKit } from "./rares/silencer";
 import { slimeKnightKit, slimeBlobKit } from "./slimeKnight";
+import { treasureGoblinKit } from "./treasureGoblin";
 import { tricksterKit } from "./trickster";
 import { warlockKit } from "./warlock";
 import { warriorKit } from "./warrior";
@@ -225,6 +227,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   knight: knightKit,
   lich: rareLichKit, // Bonefields catalyst: raise + Curse + Terrify (reused)
   mage: mageKit,
+  mimic: mimicKit, // a treasure room's third chest (data/roomSecrets)
   mirror_image: mirrorImageKit, // the Archmage's illusion double (timed dissolve)
   mystic_archer: mysticArcherKit,
   necromancer: necromancerKit,
@@ -246,6 +249,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   slime_knight: slimeKnightKit,
   slime_squire: slimeBlobKit,
   summoner: druidKit,
+  treasure_goblin: treasureGoblinKit, // …and who sits in the best one
   trickster: tricksterKit,
   warlock: warlockKit, // rare pact summoner: two void imps per cast
   warrior: warriorKit,

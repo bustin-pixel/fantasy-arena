@@ -640,6 +640,12 @@ export function getPixelFrame(
 export function getMoveFrame(defId: string, dir: number, clip: string, i: number): PixelFrame | null {
   const unit = ensureLoaded(defId) ?? soFar(defId);
   const m = manifest?.[defId]?.moves;
+  // (Its ordinary running, or its attack, picture by picture.)
+  if (unit && (clip === "walk" || clip === "attack")) {
+    const own = facing(manifest?.[defId]?.[clip], unit[clip], dir);
+    const strip = own ? unit[clip][own] : undefined;
+    return strip ? { img: strip.img, sx: (i % strip.frames) * unit.cell, ...geomOf(unit) } : null;
+  }
   if (!unit || !m) return null;
   const d = facing(m.clips[clip], unit.moves[clip] ?? {}, dir);
   const strip = d ? unit.moves[clip][d] : undefined;
@@ -714,6 +720,20 @@ function standing(unit: LoadedUnit, dir: number, phase: number | null, late = fa
 export function bigSpriteHeight(defId: string, dir = 0): number {
   const tall = (loaded.get(defId) ?? soFar(defId))?.tall;
   return tall?.[DIRS[dir]] ?? tall?.s ?? 0;
+}
+
+/** The room a big body's pictures need round its feet, in sprite pixels: the larger of its
+ *  own cell and its moves'. Null for everybody on an ordinary cell. */
+export function roomOf(defId: string): { side: number; up: number; down: number } | null {
+  const e = manifest?.[defId];
+  if (!e) return null;
+  const cells = [{ cell: e.cell ?? CELL, foot: e.anchor?.[1] ?? ANCHOR_Y }, ...(e.moves ? [{ cell: e.moves.cell, foot: e.moves.anchor[1] }] : [])];
+  if (cells.every((c) => c.cell <= CELL)) return null;
+  return {
+    side: Math.max(...cells.map((c) => c.cell / 2)),
+    up: Math.max(...cells.map((c) => c.foot)),
+    down: Math.max(...cells.map((c) => c.cell - c.foot)),
+  };
 }
 
 /** Test/dev hook: forget everything so a reload re-requests the assets. */

@@ -15,8 +15,8 @@ import type { ItemLoadout, ItemSlot } from "@/types";
 import { fitPage } from "../fit";
 import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
 import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
-import { aboutBlocks, footing, footPlan, skillBlocks } from "../KeepUnit";
-import { holderLines, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
+import { aboutBlocks, footing, footPlan, pickOrder, skillBlocks } from "../KeepUnit";
+import { effectRow, holderLines, PICK_BUTTON, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
 import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
 import { pages, reach, size } from "./helpers";
@@ -47,7 +47,8 @@ const LOADOUTS: ItemLoadout[] = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) =>
 const nobody = () => {};
 const about = (id: string, loadout?: ItemLoadout, slot: ItemSlot | null = null) =>
   aboutBlocks({
-    defId: id, facts: unitFacts(id, MAXED - 1, loadout), slot, pieces: null, onRead: nobody, onEmpty: nobody,
+    defId: id, facts: unitFacts(id, MAXED - 1, loadout), slot, pieces: null, onRead: nobody, onWear: nobody, onTakeOff: nobody,
+    grab: () => ({ onPointerDown: nobody, "data-carry": "" }),
     gear: { items: Object.fromEntries(KEYS.map((k) => [k, 1])), loadouts: loadout ? { [id]: loadout } : {}, onEquip: nobody, onUnequip: nobody },
   });
 
@@ -66,6 +67,14 @@ describe("a unit's Info", () => {
         expect(at.body.h, who).toBeGreaterThanOrEqual(60);
       }
     }
+  });
+
+  it("lists what a slot holds first, and leaves it there when it is taken off", () => {
+    const [a, b, c] = KEYS;
+    expect(pickOrder([a, b, c])).toEqual([a, b, c]);
+    expect(pickOrder([a, b, c], b, b)).toEqual([b, a, c]);
+    expect(pickOrder([a, b, c], undefined, b)).toEqual([b, a, c]); // just taken off
+    expect(pickOrder([a, c], c, b)).toEqual([c, a]); // sold or handed on since
   });
 
   it("keeps its size when a slot's list opens", () => {
@@ -118,12 +127,18 @@ describe("a unit's Info", () => {
 
   it("lists every piece without a word outside its row", () => {
     for (const key of KEYS) {
-      const plan = pickPlan(key, BODY.w);
-      for (const l of plan.effects) expect(textWidth(l, "narrow"), `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 80);
-      plan.name.L.forEach((l, i) => {
-        const end = textWidth(l) + (i === plan.name.L.length - 1 ? 3 + plan.name.star * 6 : 0);
-        expect(end, `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 42);
-      });
+      // Its button stands beside the words: Equip, or Remove on the one it wears.
+      for (const [worn, b] of [[false, PICK_BUTTON.equip], [true, PICK_BUTTON.remove]] as const) {
+        const plan = pickPlan(key, BODY.w, worn);
+        plan.effects.forEach((l, i) => {
+          const beside = effectRow(plan.name, i) < (worn ? 34 : PICK_BUTTON.y + PICK_BUTTON.h);
+          expect(textWidth(l, "narrow"), `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 40 - (beside ? b.x : 4));
+        });
+        plan.name.L.forEach((l, i) => {
+          const end = textWidth(l) + (i === plan.name.L.length - 1 ? 3 + plan.name.star * 6 : 0);
+          expect(end, `${key}: ${l}`).toBeLessThanOrEqual(BODY.w - 40 - b.x + 2);
+        });
+      }
     }
   });
 });

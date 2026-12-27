@@ -5,6 +5,7 @@
 // row and more books to a shelf, edge to edge.
 // ============================================================================
 
+import { MAX_DECK } from "@/utils/constants";
 import type { RoomName } from "./sheets";
 
 /** The part of every room that all windows show, and a phone's whole width. */
@@ -71,6 +72,22 @@ export const HOME_FOOT = 392;
 export const HALL_TOP = 13;
 /** The pedestals, the warband plate and the filters. */
 export const STAGE = 175;
+/** Middle of the i-th pedestal in the 195 columns, and the row where the plate under them starts. */
+export const PED = (i: number): number => 26 + i * 48;
+export const PLATE = 141;
+/** None of the pedestals: whoever is carried off them and let go leaves the warband. */
+export const OFF = "off";
+/** Where a unit in the hand would go from (x, y) of the stage: a pedestal, `OFF` them
+ *  all, or back to where it was (null). `from`: the pedestal it was taken from, -1 for
+ *  a card; `count`: how many are in the warband. */
+export function placeUnder(x: number, y: number, from: number, count: number): number | typeof OFF | null {
+  const i = Math.max(0, Math.min(MAX_DECK - 1, Math.round((x - PED(0)) / (PED(1) - PED(0)))));
+  if (y > PLATE || Math.abs(x - PED(i)) > 30) return from < 0 ? null : OFF;
+  if (y < 12 || i === from) return null;
+  // They stand in a row from the left: a newcomer takes the next free place.
+  if (i >= count) return from < 0 ? count : null;
+  return i;
+}
 /** Tall enough for the Orc's axe: everyone stands wholly inside their card. */
 export const CARD = { w: 61, h: 79 };
 const PITCH = { x: 64, y: 83 };

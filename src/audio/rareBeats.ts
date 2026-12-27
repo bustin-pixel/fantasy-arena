@@ -6,6 +6,7 @@ import {
   ACID_EVERY, BEAM_FIRES, BEAM_SWEEPS, CHAINS_CATCH, CLOCK_STRIKES, CRY_HEARD, DISCS_FLY, DISCS_OUT, DISCS_WAIT, FALL_LANDS, FALL_RISES, FEATHERS_FLY, FEATHERS_HOME, FEATHERS_OUT,
   FIST_BACK, FIST_FIRES, FIST_OUT, GULP_LEAPS, HANDS_GRAB, HEART_BEAT, HEART_BEATS, HEART_OPENS, HUSH_HITS, HUSH_THROWS, METEOR_APART, METEOR_FIRST, METEOR_LIT, METEORS, MOON_RISES,
   PLACES_SWAP, QUAKE_SLAMS, RAGE_ROARS, RING_RISES, RINGS_GO, RITES_HEARD, SAP_TAKES, SHADES_STAB, SMOKE_BURSTS, SOUL_FLIES, SOUL_LANDS, SPLITS, STEAM_TICKS, SWIPE_AT, THREAD_CUTS,
+  ARMS_BURST, COINS_FLY, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS, POP_AT, POP_HOPS, POP_LANDS, SHUT_BURSTS, SHUT_CLOSES, TONGUE_BITES, TONGUE_GOES, TONGUE_OUT, WAKE_AT, WAKE_BITES,
   WAVE_GOES, WELL_BURSTS, WELL_OPENS, WISPS_COME,
 } from "@/engine/kits/rares/beats";
 
@@ -48,6 +49,16 @@ const BEATS: Record<RareMoveId, MoveBeats | ((mv: BossMove) => MoveBeats)> = {
   smoke_bomb: [[4, "bagThrown"], [SMOKE_BURSTS, "steamOut"]],
   shadow_doubles: [[1, "curse"], [SHADES_STAB, "clawRip"]],
   hush: [[2, "knivesDrawn"], [HUSH_THROWS, "rushBy"], [HUSH_HITS, "voiceStops"]],
+  // The mimic: old hinges, wet teeth, and wood that groans as it stands up.
+  mimic_wakes: [[WAKE_AT[1], "chestCreak"], [WAKE_AT[2], "chestOpen"], [WAKE_BITES, "chomp"], [WAKE_AT[4], "boneRattle"], [WAKE_AT[6], "woodGroan"], [WAKE_AT[8], "boneRattle"], [WAKE_AT[10], "roar"]],
+  tongue_lash: (mv) => [[1, "snarl"], [TONGUE_GOES, "rushBy"], ...(mv.preyUid ? ([[TONGUE_GOES + TONGUE_OUT, "hookBite"], [TONGUE_BITES, "chomp"]] as const) : [])],
+  snap_shut: [[SHUT_CLOSES - 1, "trapSnap"], [14, "boneRattle"], [30, "boneRattle"], [SHUT_BURSTS, "chomp"], [SHUT_BURSTS + 1, "chestOpen"], [SHUT_BURSTS + 14, "steamOut"]],
+  coin_spit: [[2, "swell"], [COINS_FLY - 1, "goldLands"], [COINS_FLY, "knivesFly"]],
+  spider_crawl: [[0, "woodGroan"], ...Array.from({ length: 6 }, (_, i) => [CRAWL_DROPS + 2 + i * 8, "boneRattle"] as const), [CRAWL_LEAPS - 8, "snarl"], [CRAWL_LEAPS, "leap"], [CRAWL_LANDS, "chomp"]],
+  too_many_arms: [[1, "woodGroan"], [ARMS_BURST - 8, "threads"], [ARMS_BURST, "ripOff"], [ARMS_BURST + 2, "hookBite"]],
+  // The goblin: gold under him, a voice not unlike his cousin's, and feet.
+  goblin_pops: [[2, "coinTick"], [POP_AT[2], "coinShower"], [POP_AT[4], "grubbinsHappy"], [POP_HOPS, "leap"], [POP_LANDS, "bagThrown"]],
+  goblin_runs: (mv) => [...Array.from({ length: Math.min(40, 1 + Math.floor(mv.t / 7)) }, (_, i) => [i * 7, "coinTick"] as const)],
 };
 const isTheirs = (id: BossMove["id"]): id is RareMoveId => id in BEATS;
 /** The sounds of a rare's move, or null for a boss's. */
@@ -75,6 +86,11 @@ export function rareHeard(u: Unit): Heard[] {
   if (id === "red_thread" && over) out.push(["snaps", 1, "trapSnap", 1.3]);
   if (id === "smoke_bomb") out.push(["stab", mv.struck?.length ?? 0, "clawRip", 1]);
   if (id === "overclock") out.push(["cut", mv.struck?.length ?? 0, "sword", 0.85]);
+  if (id === "too_many_arms") {
+    out.push(["bites", mv.struck?.length ?? 0, "chomp", 1.15]);
+    if (over?.how === "hurt") out.push(["loose", 1, "roar", 1.3]);
+  }
+  if (id === "goblin_runs" && over) out.push(["laughs", 1, "grubbinsHappy", 1.15]);
   if (id === "rocket_fist") out.push(["hits", mv.struck?.length ?? 0, "anvil", 0.8]);
   return out;
 }

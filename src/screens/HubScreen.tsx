@@ -1,9 +1,10 @@
 // ============================================================================
 // The Armoury — the Collection page. The active warband stands on four stone
 // pedestals beside the bag; the units below are the ones NOT in this warband.
-// Tap any unit to enlarge it: Info / Use in the collection, Info / Remove on a
-// pedestal. Hold and drag a pedestal unit onto another to swap them. 1 2 3
-// switch between three saved warbands (save v19). The bag opens an item-first
+// Tap any unit to enlarge it: Info / Use in the collection, Equip / Remove on a
+// pedestal. Drag a pedestal unit onto another to swap them, or off the pedestals
+// to take it out; drag a card up to put it in. 1 2 3 switch between three saved
+// warbands (save v19). The bag opens an item-first
 // equip flow. Every rule that decides what is legal lives in pure, specced
 // code: persistence.sanitizeDeck (deck rules), meta/armoury (use / place /
 // swap), meta/inventory.giveItem (equip / move a worn item), and
@@ -19,7 +20,7 @@ import type { Rarity } from "@/types";
 import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
-import { onlyTarget, placeInto, swapSlots, useLabel, useOutcome } from "@/meta/armoury";
+import { dropInto, onlyTarget, placeInto, swapSlots, useLabel, useOutcome } from "@/meta/armoury";
 import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
 import { useGameState } from "@/state/GameStateContext";
@@ -222,6 +223,22 @@ export function HubScreen() {
     say(`${nameOf(a)} and ${nameOf(b)} swapped places`);
   };
 
+  /** A card carried up and let go over pedestal `on`. */
+  const dropCard = (id: string, on: number) => {
+    const out = dropInto(deck, id, on);
+    if (!out || !isOwned(id)) return;
+    reset();
+    if ("only" in out) {
+      playSfx("uiDeny");
+      say(`Only one Legendary per warband. Drop it on ${nameOf(out.only)}.`, true);
+      return;
+    }
+    playSfx("deckAdd");
+    setDeck(out.deck);
+    setFlash(id);
+    say(out.out ? `${nameOf(id)} took ${nameOf(out.out)}'s place` : `${nameOf(id)} joined warband ${save.activeWarband + 1}`);
+  };
+
   const askUnlock = (id: string) => {
     const price = priceOf(id);
     if (price == null || isOwned(id)) return;
@@ -337,7 +354,8 @@ export function HubScreen() {
   const pedestalBar: BarSpec | null = selOnPedestal
     ? {
         buttons: [
-          { label: "Info", onClick: () => openInfo(selOnPedestal) },
+          // Its Info, by what the warband's units need it for (the user, 2026-12-27).
+          { label: "Equip", onClick: () => openInfo(selOnPedestal) },
           { label: "Remove", tone: "gold", onClick: () => remove(selOnPedestal) },
         ],
       }
@@ -348,8 +366,6 @@ export function HubScreen() {
     ? only
       ? `One Legendary per warband: tap ${nameOf(only)} to swap`
       : `Tap a pedestal to put ${nameOf(place)} there`
-    : selOnPedestal && deck.length > 1
-    ? "Hold and drag a unit to reorder"
     : "";
 
   // Detail-panel unlock state for a quest-gated unit, as before: a "how to
@@ -456,17 +472,14 @@ export function HubScreen() {
         unworn={unworn}
         gold={save.gold}
         shards={save.soulShards}
-        tip={
-          tip ||
-          (sel && !selOnPedestal && !confirmBuy && isOwned(sel) && useLabel(deck, sel) === "Use"
-            ? `${nameOf(sel)}: tap Use to add`
-            : "")
-        }
+        tip={tip}
         notice={toast}
         dragEnabled={!place && !bagOpen && !detailId}
         onTapUnit={tapPedestalUnit}
         onTapEmpty={tapEmptyPedestal}
         onSwap={swap}
+        onDropCard={dropCard}
+        onTakeOut={remove}
         onOpenBag={openBag}
         scope={scope}
         rarity={rarity}

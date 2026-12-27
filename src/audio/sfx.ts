@@ -88,7 +88,15 @@ function ensureBus(): AudioContext | null {
  *  synchronously. */
 let dryOnly = false;
 
+/** While set, voices go through it instead: something heard from behind a gate. */
+let muffler: AudioNode | null = null;
+let gate: BiquadFilterNode | null = null;
+
 function route(g: GainNode): void {
+  if (muffler) {
+    g.connect(muffler);
+    return;
+  }
   g.connect(out!);
   if (!dryOnly) g.connect(echoSend!);
 }
@@ -774,6 +782,26 @@ export function playSfx(key: SfxKey, rate = 1): void {
   dryOnly = DRY_KEYS.has(key);
   SOUNDS[key](rate);
   dryOnly = false;
+}
+
+/** The same sound through a wall: its edge gone, quieter, and with the hall behind it. */
+export function playMuffled(key: SfxKey, rate = 1): void {
+  if (!isAudioUnlocked() || getSettings().muted) return;
+  const ctx = ensureBus();
+  if (!ctx) return;
+  if (!gate) {
+    gate = ctx.createBiquadFilter();
+    gate.type = "lowpass";
+    gate.frequency.value = 620;
+    const quiet = ctx.createGain();
+    quiet.gain.value = 0.7;
+    gate.connect(quiet);
+    quiet.connect(out!);
+    quiet.connect(echoSend!);
+  }
+  muffler = gate;
+  SOUNDS[key](rate);
+  muffler = null;
 }
 
 // ---------------------------------------------------------------------------

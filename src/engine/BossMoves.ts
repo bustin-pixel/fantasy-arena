@@ -212,10 +212,11 @@ export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void 
   unit.chargeTargetUid = null;
 }
 
-/** One tick of its flight. */
-export function stepThrown(unit: Unit): void {
+/** One tick of its flight, or a part of one. */
+export function stepThrown(unit: Unit, ticks = 1): void {
   const th = unit.thrown!;
-  const p = ++th.t / th.ticks;
+  th.t = Math.min(th.ticks, th.t + ticks);
+  const p = th.t / th.ticks;
   unit.pos = { x: th.from.x + (th.to.x - th.from.x) * p, y: th.from.y + (th.to.y - th.from.y) * p };
   if (th.t >= th.ticks) unit.thrown = undefined;
 }

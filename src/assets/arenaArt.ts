@@ -30,10 +30,11 @@ export interface ArenaTree {
   /** Its trunk's column, and the row it stands on. */
   x: number;
   row: number;
-  /** Standing still, then in three shaken poses. */
+  /** Standing still, then in three shaken poses: the whole tree, black line and all. */
   body: (ArenaTile | null)[];
-  /** What shows where it stood, for each of those three. */
-  fill: (ArenaTile | null)[];
+  /** Brambles along a way are cut into strips, each with its own row, so that they are in
+   *  front of a walker only where they are nearer. The strip all of them move with. */
+  as?: number;
 }
 
 export interface ArenaMeta {
@@ -63,6 +64,8 @@ export interface ArenaMeta {
   leaf?: [number, number];
   /** Ways that never open, because they are trees: one pushes through. */
   trees?: ArenaTree[];
+  /** The room without those trees, where they stand; they go on top in the order they are listed. */
+  clear?: Partial<Record<GateDir, ArenaTile>>;
 }
 
 export interface ArenaPicture {
@@ -124,6 +127,9 @@ export function dungeonRooms(theme: ArenaThemeId): string[] {
   const room = DUNGEON_ROOMS[theme];
   return room ? [room, `${room}2`, `${room}3`, `${room}4`] : [];
 }
+
+/** The treasure goblin's hideout: one room, the same under every dungeon. */
+export const HIDEOUT = "hideout";
 
 const ROOT = `${import.meta.env.BASE_URL}arenas/`;
 

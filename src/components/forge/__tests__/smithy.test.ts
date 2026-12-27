@@ -17,7 +17,7 @@ import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { PIECE, pieceAt } from "../art";
 import { CELL, CELL_ROW, fitForge, forgeLayout, RACKS, RAIL, ROOM, SERVICES, STRIP, UP, W, WING } from "../layout";
 import { forgeOdds, resultOf, runOdds } from "../odds";
-import { commissionLayout, forgeOffer } from "../panels";
+import { commissionLayout, forgeOffer, stock, stockWords } from "../panels";
 import { bySlot, racksDuring } from "../racks";
 import { CANDLES, FIRE, HEAD, LAMPS, PIECES, POSE, SHAKE, SMITH, STRIKE, WIDE_CANDLES, WIDE_LAMPS } from "../sheets";
 import { AT_REST, beatsFor, beatsOf, FPS, idleMood, lightsAt, MOST_BLOWS, moodAt, neckFrame, pickPieces, revealMs, strikeFrame, turn, WORK, type Mood } from "../smith";
@@ -165,6 +165,17 @@ describe("the page", () => {
       expect(book.W, `${w}x${h}`).toBeLessThanOrEqual(fit.view);
       expect(book.shelves.flatMap((s) => s.lines)).toHaveLength(19);
     }
+  });
+
+  it("tells how many of a pattern you have, plain ones and upgraded ones apart", () => {
+    const say = (items: Record<string, number>) => stockWords(stock(items, "hexblade"));
+    const [plain, starred, epic] = [makeItemKey("hexblade", "rare", 1), makeItemKey("hexblade", "rare", 2), makeItemKey("hexblade", "epic", 1)];
+    expect(say({})).toBe("Not owned yet");
+    expect(say({ [makeItemKey("soldiers_blade", "rare", 1)]: 5 })).toBe("Not owned yet");
+    expect(say({ [plain]: 3 })).toBe("Owned \u00d73");
+    expect(say({ [plain]: 1, [starred]: 2, [epic]: 1 })).toBe("Owned \u00d71 \u00b7 3 more upgraded");
+    expect(say({ [epic]: 1 })).toBe("Owned \u00d71 \u00b7 upgraded");
+    expect(say({ [starred]: 2, [epic]: 2 })).toBe("Owned \u00d74 \u00b7 all upgraded");
   });
 });
 

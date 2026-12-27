@@ -248,7 +248,7 @@ export function SmithyForge(p: SmithyForgeProps) {
       {p.buying && <BuyPanel shards={p.save.soulShards} k={fit.k} onClose={() => p.onAskStarmetal(false)} onGo={p.onBuyStarmetal} />}
       {p.commission.open && (
         <CommissionPanel
-          {...p.commission} gold={p.save.gold} art={art} fit={fit}
+          {...p.commission} gold={p.save.gold} items={p.save.items} art={art} fit={fit}
           onClose={() => p.onCommission(false)} onPick={p.onPick} onQty={p.onQty} onCommit={p.onCommit}
         />
       )}
