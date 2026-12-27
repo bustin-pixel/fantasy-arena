@@ -45,6 +45,7 @@ export type Entrance =
   | "charge"
   | "crate"
   | "goo"
+  | "flung"
   | "split"
   | "lope"
   | "bloom";
@@ -58,6 +59,7 @@ const ENTRANCE_BY_ID: Record<string, Entrance> = {
   slime_clone: "goo",
   bloatling: "goo",
   slime_squire: "goo",
+  sewn_limb: "flung",
   mirror_image: "split",
   dire_wolf: "lope",
   dryad: "bloom",
@@ -86,6 +88,10 @@ const TURRET_RISE = 0.24;
 const TURRET_DEPTH = 32;
 const GOO_FLY = 0.3;
 const GOO_ARC = 26;
+/** A piece of the Abomination: off his shoulders, over, and down. */
+const FLUNG_FLY = 0.5;
+const FLUNG_FROM = 40;
+const FLUNG_ARC = 46;
 const SPLIT_SLIDE = 0.3;
 const BLOOM = 0.24;
 const BLOOM_RISE = 0.34;
@@ -99,6 +105,7 @@ const SETTLE: Record<Entrance, number> = {
   charge: 0.3,
   crate: 0.5,
   goo: 0.3,
+  flung: 0.5,
   split: 0.2,
   lope: 0.34,
   bloom: 0.58,
@@ -293,6 +300,8 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
       if (from && from.state !== "dead") {
         a.src = { x: from.pos.x, y: from.pos.y };
         a.srcFacing = from.facing || 1;
+        // In the dark he does not howl: they just come.
+        if (from.bossMove?.away) a.src = null;
       }
     }
   }
@@ -408,6 +417,19 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       const q = (s - CRATE_OPEN) / TURRET_RISE;
       // easeOutBack overshoots: the turret ratchets up a touch too far, settles.
       if (q < 1) out.sink = TURRET_DEPTH * (1 - easeOutBack(q));
+      break;
+    }
+    case "flung": {
+      const off = srcOffset(a);
+      if (s < FLUNG_FLY) {
+        const q = s / FLUNG_FLY;
+        out.dx = off.x * (1 - q);
+        out.dy = off.y * (1 - q);
+        out.lift = FLUNG_FROM * (1 - q) + FLUNG_ARC * 4 * q * (1 - q);
+      } else {
+        // It bounces once.
+        out.lift = 5 * Math.sin(Math.PI * clamp01((s - FLUNG_FLY) / 0.16));
+      }
       break;
     }
     case "goo": {
@@ -545,6 +567,9 @@ function groundPass(ctx: Ctx, now: number): void {
         break;
       case "goo":
         gooGround(ctx, a, s);
+        break;
+      case "flung":
+        dust(ctx, gx, gy, (s - FLUNG_FLY) / 0.5);
         break;
       case "split":
         if (a.src) ring(ctx, a.src.x, a.src.y + FEET, s / 0.5, 6, 26, ARCANE);

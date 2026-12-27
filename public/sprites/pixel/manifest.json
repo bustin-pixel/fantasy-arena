@@ -2250,7 +2250,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798271894,
+    "version": 1798345005,
     "keep": 8,
     "dirs": [
       "s",
@@ -2431,6 +2431,117 @@
       "nw": "blender/rune_golem_corpse_nw.png",
       "w": "blender/rune_golem_corpse_w.png",
       "sw": "blender/rune_golem_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "slam": {
+          "s": {
+            "file": "blender/rune_golem_s_slam.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/rune_golem_se_slam.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/rune_golem_e_slam.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/rune_golem_ne_slam.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/rune_golem_n_slam.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/rune_golem_nw_slam.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/rune_golem_w_slam.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/rune_golem_sw_slam.png",
+            "frames": 8
+          }
+        },
+        "crack": {
+          "s": {
+            "file": "blender/rune_golem_s_crack.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_se_crack.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_e_crack.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_ne_crack.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_n_crack.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_nw_crack.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_w_crack.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_sw_crack.png",
+            "frames": 7
+          }
+        },
+        "call": {
+          "s": {
+            "file": "blender/rune_golem_s_call.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_se_call.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_e_call.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_ne_call.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_n_call.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_nw_call.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_w_call.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_sw_call.png",
+            "frames": 7
+          }
+        }
+      }
     }
   },
   "aegis_knight": {
@@ -9054,7 +9165,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798147525,
+    "version": 1798327055,
     "keep": 8,
     "dirs": [
       "s",
@@ -9235,6 +9346,117 @@
       "nw": "blender/bloater_corpse_nw.png",
       "w": "blender/bloater_corpse_w.png",
       "sw": "blender/bloater_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "flop": {
+          "s": {
+            "file": "blender/bloater_s_flop.png",
+            "frames": 10
+          },
+          "se": {
+            "file": "blender/bloater_se_flop.png",
+            "frames": 10
+          },
+          "e": {
+            "file": "blender/bloater_e_flop.png",
+            "frames": 10
+          },
+          "ne": {
+            "file": "blender/bloater_ne_flop.png",
+            "frames": 10
+          },
+          "n": {
+            "file": "blender/bloater_n_flop.png",
+            "frames": 10
+          },
+          "nw": {
+            "file": "blender/bloater_nw_flop.png",
+            "frames": 10
+          },
+          "w": {
+            "file": "blender/bloater_w_flop.png",
+            "frames": 10
+          },
+          "sw": {
+            "file": "blender/bloater_sw_flop.png",
+            "frames": 10
+          }
+        },
+        "feast": {
+          "s": {
+            "file": "blender/bloater_s_feast.png",
+            "frames": 11
+          },
+          "se": {
+            "file": "blender/bloater_se_feast.png",
+            "frames": 11
+          },
+          "e": {
+            "file": "blender/bloater_e_feast.png",
+            "frames": 11
+          },
+          "ne": {
+            "file": "blender/bloater_ne_feast.png",
+            "frames": 11
+          },
+          "n": {
+            "file": "blender/bloater_n_feast.png",
+            "frames": 11
+          },
+          "nw": {
+            "file": "blender/bloater_nw_feast.png",
+            "frames": 11
+          },
+          "w": {
+            "file": "blender/bloater_w_feast.png",
+            "frames": 11
+          },
+          "sw": {
+            "file": "blender/bloater_sw_feast.png",
+            "frames": 11
+          }
+        },
+        "swell": {
+          "s": {
+            "file": "blender/bloater_s_swell.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/bloater_se_swell.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/bloater_e_swell.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/bloater_ne_swell.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/bloater_n_swell.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/bloater_nw_swell.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/bloater_w_swell.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/bloater_sw_swell.png",
+            "frames": 9
+          }
+        }
+      }
     }
   },
   "bloatling": {
@@ -10082,7 +10304,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798248611,
+    "version": 1798330293,
     "keep": 8,
     "dirs": [
       "s",
@@ -10263,6 +10485,151 @@
       "nw": "blender/abomination_corpse_nw.png",
       "w": "blender/abomination_corpse_w.png",
       "sw": "blender/abomination_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "hook": {
+          "s": {
+            "file": "blender/abomination_s_hook.png",
+            "frames": 10
+          },
+          "se": {
+            "file": "blender/abomination_se_hook.png",
+            "frames": 10
+          },
+          "e": {
+            "file": "blender/abomination_e_hook.png",
+            "frames": 10
+          },
+          "ne": {
+            "file": "blender/abomination_ne_hook.png",
+            "frames": 10
+          },
+          "n": {
+            "file": "blender/abomination_n_hook.png",
+            "frames": 10
+          },
+          "nw": {
+            "file": "blender/abomination_nw_hook.png",
+            "frames": 10
+          },
+          "w": {
+            "file": "blender/abomination_w_hook.png",
+            "frames": 10
+          },
+          "sw": {
+            "file": "blender/abomination_sw_hook.png",
+            "frames": 10
+          }
+        },
+        "stitch": {
+          "s": {
+            "file": "blender/abomination_s_stitch.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/abomination_se_stitch.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/abomination_e_stitch.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/abomination_ne_stitch.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/abomination_n_stitch.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/abomination_nw_stitch.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/abomination_w_stitch.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/abomination_sw_stitch.png",
+            "frames": 8
+          }
+        },
+        "apart": {
+          "s": {
+            "file": "blender/abomination_s_apart.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/abomination_se_apart.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/abomination_e_apart.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/abomination_ne_apart.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/abomination_n_apart.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/abomination_nw_apart.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/abomination_w_apart.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/abomination_sw_apart.png",
+            "frames": 7
+          }
+        },
+        "rise": {
+          "s": {
+            "file": "blender/abomination_s_rise.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/abomination_se_rise.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/abomination_e_rise.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/abomination_ne_rise.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/abomination_n_rise.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/abomination_nw_rise.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/abomination_w_rise.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/abomination_sw_rise.png",
+            "frames": 9
+          }
+        }
+      }
     }
   },
   "razorback": {
@@ -11028,7 +11395,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798254090,
+    "version": 1798339506,
     "keep": 8,
     "dirs": [
       "s",
@@ -11209,6 +11576,83 @@
       "nw": "blender/dire_alpha_corpse_nw.png",
       "w": "blender/dire_alpha_corpse_w.png",
       "sw": "blender/dire_alpha_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 208,
+      "anchor": [
+        104,
+        200
+      ],
+      "clips": {
+        "jaws": {
+          "s": {
+            "file": "blender/dire_alpha_s_jaws.png",
+            "frames": 13
+          },
+          "se": {
+            "file": "blender/dire_alpha_se_jaws.png",
+            "frames": 13
+          },
+          "e": {
+            "file": "blender/dire_alpha_e_jaws.png",
+            "frames": 13
+          },
+          "ne": {
+            "file": "blender/dire_alpha_ne_jaws.png",
+            "frames": 13
+          },
+          "n": {
+            "file": "blender/dire_alpha_n_jaws.png",
+            "frames": 13
+          },
+          "nw": {
+            "file": "blender/dire_alpha_nw_jaws.png",
+            "frames": 13
+          },
+          "w": {
+            "file": "blender/dire_alpha_w_jaws.png",
+            "frames": 13
+          },
+          "sw": {
+            "file": "blender/dire_alpha_sw_jaws.png",
+            "frames": 13
+          }
+        },
+        "cry": {
+          "s": {
+            "file": "blender/dire_alpha_s_cry.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/dire_alpha_se_cry.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/dire_alpha_e_cry.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/dire_alpha_ne_cry.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/dire_alpha_n_cry.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/dire_alpha_nw_cry.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/dire_alpha_w_cry.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/dire_alpha_sw_cry.png",
+            "frames": 9
+          }
+        }
+      }
     }
   },
   "elder_treant": {
@@ -11218,7 +11662,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798262243,
+    "version": 1798342570,
     "keep": 8,
     "dirs": [
       "s",
@@ -11399,6 +11843,117 @@
       "nw": "blender/elder_treant_corpse_nw.png",
       "w": "blender/elder_treant_corpse_w.png",
       "sw": "blender/elder_treant_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "cage": {
+          "s": {
+            "file": "blender/elder_treant_s_cage.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/elder_treant_se_cage.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/elder_treant_e_cage.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/elder_treant_ne_cage.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/elder_treant_n_cage.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/elder_treant_nw_cage.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/elder_treant_w_cage.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/elder_treant_sw_cage.png",
+            "frames": 9
+          }
+        },
+        "sow": {
+          "s": {
+            "file": "blender/elder_treant_s_sow.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/elder_treant_se_sow.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/elder_treant_e_sow.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/elder_treant_ne_sow.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/elder_treant_n_sow.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/elder_treant_nw_sow.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/elder_treant_w_sow.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/elder_treant_sw_sow.png",
+            "frames": 9
+          }
+        },
+        "call": {
+          "s": {
+            "file": "blender/elder_treant_s_call.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/elder_treant_se_call.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/elder_treant_e_call.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/elder_treant_ne_call.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/elder_treant_n_call.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/elder_treant_nw_call.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/elder_treant_w_call.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/elder_treant_sw_call.png",
+            "frames": 8
+          }
+        }
+      }
     }
   },
   "thornbeast": {
@@ -13512,7 +14067,7 @@
       152
     ],
     "authoredScale": 2,
-    "version": 1798282858,
+    "version": 1798348683,
     "keep": 8,
     "dirs": [
       "s",
@@ -13693,6 +14248,185 @@
       "nw": "blender/forge_golem_corpse_nw.png",
       "w": "blender/forge_golem_corpse_w.png",
       "sw": "blender/forge_golem_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "breath": {
+          "s": {
+            "file": "blender/forge_golem_s_breath.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/forge_golem_se_breath.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/forge_golem_e_breath.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/forge_golem_ne_breath.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/forge_golem_n_breath.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/forge_golem_nw_breath.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/forge_golem_w_breath.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/forge_golem_sw_breath.png",
+            "frames": 9
+          }
+        },
+        "pound": {
+          "s": {
+            "file": "blender/forge_golem_s_pound.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/forge_golem_se_pound.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/forge_golem_e_pound.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/forge_golem_ne_pound.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/forge_golem_n_pound.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/forge_golem_nw_pound.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/forge_golem_w_pound.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/forge_golem_sw_pound.png",
+            "frames": 8
+          }
+        },
+        "melt": {
+          "s": {
+            "file": "blender/forge_golem_s_melt.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/forge_golem_se_melt.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/forge_golem_e_melt.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/forge_golem_ne_melt.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/forge_golem_n_melt.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/forge_golem_nw_melt.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/forge_golem_w_melt.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/forge_golem_sw_melt.png",
+            "frames": 5
+          }
+        },
+        "boil": {
+          "s": {
+            "file": "blender/forge_golem_s_boil.png",
+            "frames": 4
+          },
+          "se": {
+            "file": "blender/forge_golem_se_boil.png",
+            "frames": 4
+          },
+          "e": {
+            "file": "blender/forge_golem_e_boil.png",
+            "frames": 4
+          },
+          "ne": {
+            "file": "blender/forge_golem_ne_boil.png",
+            "frames": 4
+          },
+          "n": {
+            "file": "blender/forge_golem_n_boil.png",
+            "frames": 4
+          },
+          "nw": {
+            "file": "blender/forge_golem_nw_boil.png",
+            "frames": 4
+          },
+          "w": {
+            "file": "blender/forge_golem_w_boil.png",
+            "frames": 4
+          },
+          "sw": {
+            "file": "blender/forge_golem_sw_boil.png",
+            "frames": 4
+          }
+        },
+        "cool": {
+          "s": {
+            "file": "blender/forge_golem_s_cool.png",
+            "frames": 5
+          },
+          "se": {
+            "file": "blender/forge_golem_se_cool.png",
+            "frames": 5
+          },
+          "e": {
+            "file": "blender/forge_golem_e_cool.png",
+            "frames": 5
+          },
+          "ne": {
+            "file": "blender/forge_golem_ne_cool.png",
+            "frames": 5
+          },
+          "n": {
+            "file": "blender/forge_golem_n_cool.png",
+            "frames": 5
+          },
+          "nw": {
+            "file": "blender/forge_golem_nw_cool.png",
+            "frames": 5
+          },
+          "w": {
+            "file": "blender/forge_golem_w_cool.png",
+            "frames": 5
+          },
+          "sw": {
+            "file": "blender/forge_golem_sw_cool.png",
+            "frames": 5
+          }
+        }
+      }
     }
   },
   "eclipse_warden": {
@@ -16740,6 +17474,2137 @@
       "nw": "blender/bandit_king_corpse_nw.png",
       "w": "blender/bandit_king_corpse_w.png",
       "sw": "blender/bandit_king_corpse_sw.png"
+    }
+  },
+  "abomination_sewn1": {
+    "cell": 160,
+    "anchor": [
+      80,
+      152
+    ],
+    "authoredScale": 2,
+    "version": 1798330293,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/abomination_sewn1_s.png",
+      "se": "blender/abomination_sewn1_se.png",
+      "e": "blender/abomination_sewn1_e.png",
+      "ne": "blender/abomination_sewn1_ne.png",
+      "n": "blender/abomination_sewn1_n.png",
+      "nw": "blender/abomination_sewn1_nw.png",
+      "w": "blender/abomination_sewn1_w.png",
+      "sw": "blender/abomination_sewn1_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/abomination_sewn1_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn1_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn1_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn1_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn1_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn1_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn1_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn1_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/abomination_sewn1_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn1_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn1_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn1_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn1_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn1_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn1_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn1_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/abomination_sewn1_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/abomination_sewn1_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/abomination_sewn1_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/abomination_sewn1_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/abomination_sewn1_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/abomination_sewn1_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/abomination_sewn1_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/abomination_sewn1_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/abomination_sewn1_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn1_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn1_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn1_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn1_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn1_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn1_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn1_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/abomination_sewn1_corpse_s.png",
+      "se": "blender/abomination_sewn1_corpse_se.png",
+      "e": "blender/abomination_sewn1_corpse_e.png",
+      "ne": "blender/abomination_sewn1_corpse_ne.png",
+      "n": "blender/abomination_sewn1_corpse_n.png",
+      "nw": "blender/abomination_sewn1_corpse_nw.png",
+      "w": "blender/abomination_sewn1_corpse_w.png",
+      "sw": "blender/abomination_sewn1_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "hook": {
+          "s": {
+            "file": "blender/abomination_sewn1_s_hook.png",
+            "frames": 10
+          },
+          "se": {
+            "file": "blender/abomination_sewn1_se_hook.png",
+            "frames": 10
+          },
+          "e": {
+            "file": "blender/abomination_sewn1_e_hook.png",
+            "frames": 10
+          },
+          "ne": {
+            "file": "blender/abomination_sewn1_ne_hook.png",
+            "frames": 10
+          },
+          "n": {
+            "file": "blender/abomination_sewn1_n_hook.png",
+            "frames": 10
+          },
+          "nw": {
+            "file": "blender/abomination_sewn1_nw_hook.png",
+            "frames": 10
+          },
+          "w": {
+            "file": "blender/abomination_sewn1_w_hook.png",
+            "frames": 10
+          },
+          "sw": {
+            "file": "blender/abomination_sewn1_sw_hook.png",
+            "frames": 10
+          }
+        },
+        "stitch": {
+          "s": {
+            "file": "blender/abomination_sewn1_s_stitch.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/abomination_sewn1_se_stitch.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/abomination_sewn1_e_stitch.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/abomination_sewn1_ne_stitch.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/abomination_sewn1_n_stitch.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/abomination_sewn1_nw_stitch.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/abomination_sewn1_w_stitch.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/abomination_sewn1_sw_stitch.png",
+            "frames": 8
+          }
+        },
+        "apart": {
+          "s": {
+            "file": "blender/abomination_sewn1_s_apart.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/abomination_sewn1_se_apart.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/abomination_sewn1_e_apart.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/abomination_sewn1_ne_apart.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/abomination_sewn1_n_apart.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/abomination_sewn1_nw_apart.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/abomination_sewn1_w_apart.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/abomination_sewn1_sw_apart.png",
+            "frames": 7
+          }
+        },
+        "rise": {
+          "s": {
+            "file": "blender/abomination_sewn1_s_rise.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/abomination_sewn1_se_rise.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/abomination_sewn1_e_rise.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/abomination_sewn1_ne_rise.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/abomination_sewn1_n_rise.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/abomination_sewn1_nw_rise.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/abomination_sewn1_w_rise.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/abomination_sewn1_sw_rise.png",
+            "frames": 9
+          }
+        }
+      }
+    }
+  },
+  "abomination_sewn2": {
+    "cell": 160,
+    "anchor": [
+      80,
+      152
+    ],
+    "authoredScale": 2,
+    "version": 1798330293,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/abomination_sewn2_s.png",
+      "se": "blender/abomination_sewn2_se.png",
+      "e": "blender/abomination_sewn2_e.png",
+      "ne": "blender/abomination_sewn2_ne.png",
+      "n": "blender/abomination_sewn2_n.png",
+      "nw": "blender/abomination_sewn2_nw.png",
+      "w": "blender/abomination_sewn2_w.png",
+      "sw": "blender/abomination_sewn2_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/abomination_sewn2_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn2_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn2_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn2_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn2_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn2_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn2_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn2_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/abomination_sewn2_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn2_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn2_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn2_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn2_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn2_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn2_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn2_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/abomination_sewn2_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/abomination_sewn2_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/abomination_sewn2_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/abomination_sewn2_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/abomination_sewn2_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/abomination_sewn2_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/abomination_sewn2_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/abomination_sewn2_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/abomination_sewn2_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/abomination_sewn2_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/abomination_sewn2_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/abomination_sewn2_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/abomination_sewn2_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/abomination_sewn2_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/abomination_sewn2_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/abomination_sewn2_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/abomination_sewn2_corpse_s.png",
+      "se": "blender/abomination_sewn2_corpse_se.png",
+      "e": "blender/abomination_sewn2_corpse_e.png",
+      "ne": "blender/abomination_sewn2_corpse_ne.png",
+      "n": "blender/abomination_sewn2_corpse_n.png",
+      "nw": "blender/abomination_sewn2_corpse_nw.png",
+      "w": "blender/abomination_sewn2_corpse_w.png",
+      "sw": "blender/abomination_sewn2_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "hook": {
+          "s": {
+            "file": "blender/abomination_sewn2_s_hook.png",
+            "frames": 10
+          },
+          "se": {
+            "file": "blender/abomination_sewn2_se_hook.png",
+            "frames": 10
+          },
+          "e": {
+            "file": "blender/abomination_sewn2_e_hook.png",
+            "frames": 10
+          },
+          "ne": {
+            "file": "blender/abomination_sewn2_ne_hook.png",
+            "frames": 10
+          },
+          "n": {
+            "file": "blender/abomination_sewn2_n_hook.png",
+            "frames": 10
+          },
+          "nw": {
+            "file": "blender/abomination_sewn2_nw_hook.png",
+            "frames": 10
+          },
+          "w": {
+            "file": "blender/abomination_sewn2_w_hook.png",
+            "frames": 10
+          },
+          "sw": {
+            "file": "blender/abomination_sewn2_sw_hook.png",
+            "frames": 10
+          }
+        },
+        "apart": {
+          "s": {
+            "file": "blender/abomination_sewn2_s_apart.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/abomination_sewn2_se_apart.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/abomination_sewn2_e_apart.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/abomination_sewn2_ne_apart.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/abomination_sewn2_n_apart.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/abomination_sewn2_nw_apart.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/abomination_sewn2_w_apart.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/abomination_sewn2_sw_apart.png",
+            "frames": 7
+          }
+        },
+        "rise": {
+          "s": {
+            "file": "blender/abomination_sewn2_s_rise.png",
+            "frames": 9
+          },
+          "se": {
+            "file": "blender/abomination_sewn2_se_rise.png",
+            "frames": 9
+          },
+          "e": {
+            "file": "blender/abomination_sewn2_e_rise.png",
+            "frames": 9
+          },
+          "ne": {
+            "file": "blender/abomination_sewn2_ne_rise.png",
+            "frames": 9
+          },
+          "n": {
+            "file": "blender/abomination_sewn2_n_rise.png",
+            "frames": 9
+          },
+          "nw": {
+            "file": "blender/abomination_sewn2_nw_rise.png",
+            "frames": 9
+          },
+          "w": {
+            "file": "blender/abomination_sewn2_w_rise.png",
+            "frames": 9
+          },
+          "sw": {
+            "file": "blender/abomination_sewn2_sw_rise.png",
+            "frames": 9
+          }
+        }
+      }
+    }
+  },
+  "sewn_limb_arm": {
+    "attack": {},
+    "cell": 96,
+    "anchor": [
+      48,
+      72
+    ],
+    "version": 1798330294,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/sewn_limb_arm_s.png",
+      "se": "blender/sewn_limb_arm_se.png",
+      "e": "blender/sewn_limb_arm_e.png",
+      "ne": "blender/sewn_limb_arm_ne.png",
+      "n": "blender/sewn_limb_arm_n.png",
+      "nw": "blender/sewn_limb_arm_nw.png",
+      "w": "blender/sewn_limb_arm_w.png",
+      "sw": "blender/sewn_limb_arm_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/sewn_limb_arm_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_arm_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_arm_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_arm_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_arm_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_arm_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_arm_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_arm_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/sewn_limb_arm_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_arm_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_arm_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_arm_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_arm_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_arm_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_arm_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_arm_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/sewn_limb_arm_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_arm_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_arm_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_arm_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_arm_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_arm_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_arm_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_arm_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/sewn_limb_arm_corpse_s.png",
+      "se": "blender/sewn_limb_arm_corpse_se.png",
+      "e": "blender/sewn_limb_arm_corpse_e.png",
+      "ne": "blender/sewn_limb_arm_corpse_ne.png",
+      "n": "blender/sewn_limb_arm_corpse_n.png",
+      "nw": "blender/sewn_limb_arm_corpse_nw.png",
+      "w": "blender/sewn_limb_arm_corpse_w.png",
+      "sw": "blender/sewn_limb_arm_corpse_sw.png"
+    }
+  },
+  "sewn_limb_hook": {
+    "attack": {},
+    "cell": 96,
+    "anchor": [
+      48,
+      72
+    ],
+    "version": 1798330294,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/sewn_limb_hook_s.png",
+      "se": "blender/sewn_limb_hook_se.png",
+      "e": "blender/sewn_limb_hook_e.png",
+      "ne": "blender/sewn_limb_hook_ne.png",
+      "n": "blender/sewn_limb_hook_n.png",
+      "nw": "blender/sewn_limb_hook_nw.png",
+      "w": "blender/sewn_limb_hook_w.png",
+      "sw": "blender/sewn_limb_hook_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/sewn_limb_hook_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_hook_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_hook_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_hook_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_hook_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_hook_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_hook_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_hook_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/sewn_limb_hook_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_hook_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_hook_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_hook_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_hook_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_hook_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_hook_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_hook_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/sewn_limb_hook_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_hook_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_hook_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_hook_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_hook_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_hook_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_hook_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_hook_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/sewn_limb_hook_corpse_s.png",
+      "se": "blender/sewn_limb_hook_corpse_se.png",
+      "e": "blender/sewn_limb_hook_corpse_e.png",
+      "ne": "blender/sewn_limb_hook_corpse_ne.png",
+      "n": "blender/sewn_limb_hook_corpse_n.png",
+      "nw": "blender/sewn_limb_hook_corpse_nw.png",
+      "w": "blender/sewn_limb_hook_corpse_w.png",
+      "sw": "blender/sewn_limb_hook_corpse_sw.png"
+    }
+  },
+  "sewn_limb_head": {
+    "attack": {},
+    "cell": 96,
+    "anchor": [
+      48,
+      72
+    ],
+    "version": 1798330294,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/sewn_limb_head_s.png",
+      "se": "blender/sewn_limb_head_se.png",
+      "e": "blender/sewn_limb_head_e.png",
+      "ne": "blender/sewn_limb_head_ne.png",
+      "n": "blender/sewn_limb_head_n.png",
+      "nw": "blender/sewn_limb_head_nw.png",
+      "w": "blender/sewn_limb_head_w.png",
+      "sw": "blender/sewn_limb_head_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/sewn_limb_head_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_head_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_head_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_head_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_head_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_head_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_head_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_head_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/sewn_limb_head_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_head_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_head_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_head_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_head_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_head_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_head_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_head_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/sewn_limb_head_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_head_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_head_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_head_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_head_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_head_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_head_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_head_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/sewn_limb_head_corpse_s.png",
+      "se": "blender/sewn_limb_head_corpse_se.png",
+      "e": "blender/sewn_limb_head_corpse_e.png",
+      "ne": "blender/sewn_limb_head_corpse_ne.png",
+      "n": "blender/sewn_limb_head_corpse_n.png",
+      "nw": "blender/sewn_limb_head_corpse_nw.png",
+      "w": "blender/sewn_limb_head_corpse_w.png",
+      "sw": "blender/sewn_limb_head_corpse_sw.png"
+    }
+  },
+  "sewn_limb_leg": {
+    "attack": {},
+    "cell": 96,
+    "anchor": [
+      48,
+      72
+    ],
+    "version": 1798330294,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/sewn_limb_leg_s.png",
+      "se": "blender/sewn_limb_leg_se.png",
+      "e": "blender/sewn_limb_leg_e.png",
+      "ne": "blender/sewn_limb_leg_ne.png",
+      "n": "blender/sewn_limb_leg_n.png",
+      "nw": "blender/sewn_limb_leg_nw.png",
+      "w": "blender/sewn_limb_leg_w.png",
+      "sw": "blender/sewn_limb_leg_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/sewn_limb_leg_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_leg_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_leg_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_leg_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_leg_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_leg_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_leg_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_leg_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/sewn_limb_leg_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_leg_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_leg_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_leg_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_leg_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_leg_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_leg_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_leg_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/sewn_limb_leg_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/sewn_limb_leg_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/sewn_limb_leg_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/sewn_limb_leg_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/sewn_limb_leg_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/sewn_limb_leg_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/sewn_limb_leg_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/sewn_limb_leg_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/sewn_limb_leg_corpse_s.png",
+      "se": "blender/sewn_limb_leg_corpse_se.png",
+      "e": "blender/sewn_limb_leg_corpse_e.png",
+      "ne": "blender/sewn_limb_leg_corpse_ne.png",
+      "n": "blender/sewn_limb_leg_corpse_n.png",
+      "nw": "blender/sewn_limb_leg_corpse_nw.png",
+      "w": "blender/sewn_limb_leg_corpse_w.png",
+      "sw": "blender/sewn_limb_leg_corpse_sw.png"
+    }
+  },
+  "rune_golem_plates2": {
+    "cell": 160,
+    "anchor": [
+      80,
+      152
+    ],
+    "authoredScale": 2,
+    "version": 1798345004,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/rune_golem_plates2_s.png",
+      "se": "blender/rune_golem_plates2_se.png",
+      "e": "blender/rune_golem_plates2_e.png",
+      "ne": "blender/rune_golem_plates2_ne.png",
+      "n": "blender/rune_golem_plates2_n.png",
+      "nw": "blender/rune_golem_plates2_nw.png",
+      "w": "blender/rune_golem_plates2_w.png",
+      "sw": "blender/rune_golem_plates2_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/rune_golem_plates2_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates2_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates2_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates2_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates2_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates2_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates2_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates2_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/rune_golem_plates2_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates2_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates2_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates2_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates2_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates2_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates2_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates2_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/rune_golem_plates2_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/rune_golem_plates2_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/rune_golem_plates2_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates2_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/rune_golem_plates2_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates2_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/rune_golem_plates2_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates2_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/rune_golem_plates2_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates2_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates2_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates2_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates2_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates2_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates2_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates2_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/rune_golem_plates2_corpse_s.png",
+      "se": "blender/rune_golem_plates2_corpse_se.png",
+      "e": "blender/rune_golem_plates2_corpse_e.png",
+      "ne": "blender/rune_golem_plates2_corpse_ne.png",
+      "n": "blender/rune_golem_plates2_corpse_n.png",
+      "nw": "blender/rune_golem_plates2_corpse_nw.png",
+      "w": "blender/rune_golem_plates2_corpse_w.png",
+      "sw": "blender/rune_golem_plates2_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "slam": {
+          "s": {
+            "file": "blender/rune_golem_plates2_s_slam.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/rune_golem_plates2_se_slam.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/rune_golem_plates2_e_slam.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates2_ne_slam.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/rune_golem_plates2_n_slam.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates2_nw_slam.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/rune_golem_plates2_w_slam.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates2_sw_slam.png",
+            "frames": 8
+          }
+        },
+        "crack": {
+          "s": {
+            "file": "blender/rune_golem_plates2_s_crack.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates2_se_crack.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates2_e_crack.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates2_ne_crack.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates2_n_crack.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates2_nw_crack.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates2_w_crack.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates2_sw_crack.png",
+            "frames": 7
+          }
+        },
+        "call": {
+          "s": {
+            "file": "blender/rune_golem_plates2_s_call.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates2_se_call.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates2_e_call.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates2_ne_call.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates2_n_call.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates2_nw_call.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates2_w_call.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates2_sw_call.png",
+            "frames": 7
+          }
+        }
+      }
+    }
+  },
+  "rune_golem_plates1": {
+    "cell": 160,
+    "anchor": [
+      80,
+      152
+    ],
+    "authoredScale": 2,
+    "version": 1798345004,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/rune_golem_plates1_s.png",
+      "se": "blender/rune_golem_plates1_se.png",
+      "e": "blender/rune_golem_plates1_e.png",
+      "ne": "blender/rune_golem_plates1_ne.png",
+      "n": "blender/rune_golem_plates1_n.png",
+      "nw": "blender/rune_golem_plates1_nw.png",
+      "w": "blender/rune_golem_plates1_w.png",
+      "sw": "blender/rune_golem_plates1_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/rune_golem_plates1_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates1_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates1_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates1_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates1_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates1_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates1_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates1_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/rune_golem_plates1_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates1_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates1_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates1_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates1_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates1_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates1_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates1_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/rune_golem_plates1_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/rune_golem_plates1_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/rune_golem_plates1_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates1_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/rune_golem_plates1_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates1_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/rune_golem_plates1_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates1_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/rune_golem_plates1_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates1_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates1_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates1_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates1_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates1_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates1_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates1_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/rune_golem_plates1_corpse_s.png",
+      "se": "blender/rune_golem_plates1_corpse_se.png",
+      "e": "blender/rune_golem_plates1_corpse_e.png",
+      "ne": "blender/rune_golem_plates1_corpse_ne.png",
+      "n": "blender/rune_golem_plates1_corpse_n.png",
+      "nw": "blender/rune_golem_plates1_corpse_nw.png",
+      "w": "blender/rune_golem_plates1_corpse_w.png",
+      "sw": "blender/rune_golem_plates1_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "slam": {
+          "s": {
+            "file": "blender/rune_golem_plates1_s_slam.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/rune_golem_plates1_se_slam.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/rune_golem_plates1_e_slam.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates1_ne_slam.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/rune_golem_plates1_n_slam.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates1_nw_slam.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/rune_golem_plates1_w_slam.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates1_sw_slam.png",
+            "frames": 8
+          }
+        },
+        "crack": {
+          "s": {
+            "file": "blender/rune_golem_plates1_s_crack.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates1_se_crack.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates1_e_crack.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates1_ne_crack.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates1_n_crack.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates1_nw_crack.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates1_w_crack.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates1_sw_crack.png",
+            "frames": 7
+          }
+        },
+        "call": {
+          "s": {
+            "file": "blender/rune_golem_plates1_s_call.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates1_se_call.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates1_e_call.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates1_ne_call.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates1_n_call.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates1_nw_call.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates1_w_call.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates1_sw_call.png",
+            "frames": 7
+          }
+        }
+      }
+    }
+  },
+  "rune_golem_plates0": {
+    "cell": 160,
+    "anchor": [
+      80,
+      152
+    ],
+    "authoredScale": 2,
+    "version": 1798345005,
+    "keep": 8,
+    "dirs": [
+      "s",
+      "se",
+      "e",
+      "ne",
+      "n",
+      "sw",
+      "w",
+      "nw"
+    ],
+    "mirrored": [
+      "sw",
+      "w",
+      "nw"
+    ],
+    "still": {
+      "s": "blender/rune_golem_plates0_s.png",
+      "se": "blender/rune_golem_plates0_se.png",
+      "e": "blender/rune_golem_plates0_e.png",
+      "ne": "blender/rune_golem_plates0_ne.png",
+      "n": "blender/rune_golem_plates0_n.png",
+      "nw": "blender/rune_golem_plates0_nw.png",
+      "w": "blender/rune_golem_plates0_w.png",
+      "sw": "blender/rune_golem_plates0_sw.png"
+    },
+    "idle": {
+      "s": {
+        "file": "blender/rune_golem_plates0_s_idle.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates0_se_idle.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates0_e_idle.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates0_ne_idle.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates0_n_idle.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates0_nw_idle.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates0_w_idle.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates0_sw_idle.png",
+        "frames": 8
+      }
+    },
+    "walk": {
+      "s": {
+        "file": "blender/rune_golem_plates0_s_walk.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates0_se_walk.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates0_e_walk.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates0_ne_walk.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates0_n_walk.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates0_nw_walk.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates0_w_walk.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates0_sw_walk.png",
+        "frames": 8
+      }
+    },
+    "attack": {
+      "s": {
+        "file": "blender/rune_golem_plates0_s_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "se": {
+        "file": "blender/rune_golem_plates0_se_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "e": {
+        "file": "blender/rune_golem_plates0_e_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates0_ne_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "n": {
+        "file": "blender/rune_golem_plates0_n_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates0_nw_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "w": {
+        "file": "blender/rune_golem_plates0_w_attack.png",
+        "frames": 8,
+        "hit": 3
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates0_sw_attack.png",
+        "frames": 8,
+        "hit": 3
+      }
+    },
+    "death": {
+      "s": {
+        "file": "blender/rune_golem_plates0_s_death.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rune_golem_plates0_se_death.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rune_golem_plates0_e_death.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rune_golem_plates0_ne_death.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rune_golem_plates0_n_death.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rune_golem_plates0_nw_death.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rune_golem_plates0_w_death.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rune_golem_plates0_sw_death.png",
+        "frames": 8
+      }
+    },
+    "walk_attack": {},
+    "corpse": {
+      "s": "blender/rune_golem_plates0_corpse_s.png",
+      "se": "blender/rune_golem_plates0_corpse_se.png",
+      "e": "blender/rune_golem_plates0_corpse_e.png",
+      "ne": "blender/rune_golem_plates0_corpse_ne.png",
+      "n": "blender/rune_golem_plates0_corpse_n.png",
+      "nw": "blender/rune_golem_plates0_corpse_nw.png",
+      "w": "blender/rune_golem_plates0_corpse_w.png",
+      "sw": "blender/rune_golem_plates0_corpse_sw.png"
+    },
+    "moves": {
+      "cell": 240,
+      "anchor": [
+        120,
+        192
+      ],
+      "clips": {
+        "slam": {
+          "s": {
+            "file": "blender/rune_golem_plates0_s_slam.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/rune_golem_plates0_se_slam.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/rune_golem_plates0_e_slam.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates0_ne_slam.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/rune_golem_plates0_n_slam.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates0_nw_slam.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/rune_golem_plates0_w_slam.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates0_sw_slam.png",
+            "frames": 8
+          }
+        },
+        "crack": {
+          "s": {
+            "file": "blender/rune_golem_plates0_s_crack.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates0_se_crack.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates0_e_crack.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates0_ne_crack.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates0_n_crack.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates0_nw_crack.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates0_w_crack.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates0_sw_crack.png",
+            "frames": 7
+          }
+        },
+        "call": {
+          "s": {
+            "file": "blender/rune_golem_plates0_s_call.png",
+            "frames": 7
+          },
+          "se": {
+            "file": "blender/rune_golem_plates0_se_call.png",
+            "frames": 7
+          },
+          "e": {
+            "file": "blender/rune_golem_plates0_e_call.png",
+            "frames": 7
+          },
+          "ne": {
+            "file": "blender/rune_golem_plates0_ne_call.png",
+            "frames": 7
+          },
+          "n": {
+            "file": "blender/rune_golem_plates0_n_call.png",
+            "frames": 7
+          },
+          "nw": {
+            "file": "blender/rune_golem_plates0_nw_call.png",
+            "frames": 7
+          },
+          "w": {
+            "file": "blender/rune_golem_plates0_w_call.png",
+            "frames": 7
+          },
+          "sw": {
+            "file": "blender/rune_golem_plates0_sw_call.png",
+            "frames": 7
+          }
+        }
+      }
     }
   }
 }

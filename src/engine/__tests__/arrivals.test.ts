@@ -44,7 +44,7 @@ describe("arrivals — how each one comes in", () => {
     expect(send("lich", 200).arrivals[0].kind).toBe("rite");
   });
 
-  it("the Wilds' beasts leap, roar, charge, howl and wake", () => {
+  it("the Wilds' beasts leap, roar, charge, streak and wake", () => {
     const from = (id: string, roll: number) => {
       const [a] = send(id, roll).arrivals;
       return [a.kind, a.from];
@@ -55,7 +55,7 @@ describe("arrivals — how each one comes in", () => {
     expect(from("razorback", 240)).toEqual(["charge", "n"]);
     expect(from("razorback", 70)).toEqual(["charge", "w"]);
     expect(from("razorback", 410)).toEqual(["charge", "e"]);
-    expect(from("dire_alpha", 240)[0]).toBe("howl");
+    expect(from("dire_alpha", 240)[0]).toBe("streak");
     expect(from("apex_beast", 240)[0]).toBe("wake");
   });
 

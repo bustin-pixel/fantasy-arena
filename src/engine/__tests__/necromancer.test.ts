@@ -62,6 +62,7 @@ describe("Necromancer — Terrify (fear cast)", () => {
     const s = battleState(3);
     const necro = place(s, "necromancer", "player", 240, 600);
     const boss = makeDummy(place(s, "dire_alpha", "enemy", 240, 480));
+    boss.abilityCooldown = 9999; // (nobody casts from between his teeth)
     necro.curseCooldown = 9999;
     for (let i = 0; i < 40; i++) {
       stepSimulation(s);

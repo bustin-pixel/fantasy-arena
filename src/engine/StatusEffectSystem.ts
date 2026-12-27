@@ -20,6 +20,7 @@ export interface StatusFactoryArgs {
   healPerTick?: number;
   tickIntervalSec?: number;
   charges?: number;
+  cold?: true;
 }
 
 /** Build (but do not yet attach) a status effect. */
@@ -39,6 +40,7 @@ export function makeEffect(
     tickInterval,
     tickCountdown: tickInterval,
     charges: args.charges,
+    ...(args.cold ? { cold: true } : {}),
     source: args.source,
   };
 }
@@ -58,6 +60,7 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
   if (existing) {
     // Refresh duration to the longer of the two; keep stronger magnitude.
     existing.ticksLeft = Math.max(existing.ticksLeft, effect.ticksLeft);
+    if (effect.cold) existing.cold = true;
     if (effect.magnitude != null) {
       existing.magnitude = Math.max(existing.magnitude ?? 0, effect.magnitude);
     }

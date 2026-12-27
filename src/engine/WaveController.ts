@@ -395,6 +395,8 @@ export class WaveController {
     unit.maxHp = Math.round(unit.maxHp * hpMult);
     unit.hp = unit.maxHp;
     unit.damage = Math.round(unit.damage * dmgMult);
+    // Hard and Elite give the boss more big moves (engine/BossMoves).
+    if (kind === "boss" && this.tier !== "normal") unit.bossTier = this.tier;
     sendIn(state, unit, x);
     if (this.isPhased) this.spawned++;
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);

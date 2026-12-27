@@ -93,6 +93,7 @@ describe("SummonFx", () => {
       ["slime_clone", "goo"],
       ["bloatling", "goo"],
       ["slime_squire", "goo"],
+      ["sewn_limb", "flung"],
       ["mirror_image", "split"],
     ];
     for (const [id, kind] of kinds) {

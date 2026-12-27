@@ -185,6 +185,13 @@ describe("planArt", () => {
     expect(wilds).toContain("sprites/pixel/wolf.pack");
   });
 
+  it("brings what a monster may turn into along with it, not to the gate", () => {
+    const some: ArtList = { folders: {}, units: Object.fromEntries(["abomination", "abomination_sewn1", "sewn_limb_leg"].map((id) => [id, { [`${id}.pack`]: 1 }])) };
+    const { hub, dungeons } = planArt(some, "tall", true);
+    expect(hub).toEqual([]);
+    expect(dungeons.find((d) => d.id === "bonefields")!.files).toHaveLength(3);
+  });
+
   it("never leaves a playable unit for later", () => {
     const every: ArtList = { folders: {}, units: Object.fromEntries(DECKABLE_UNIT_IDS.map((id) => [id, { [`${id}.pack`]: 1 }])) };
     expect(planArt(every, "tall", true).hub).toHaveLength(DECKABLE_UNIT_IDS.length);

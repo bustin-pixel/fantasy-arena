@@ -37,7 +37,7 @@ export function WarTip({ unit: u, bufW, bufH, onClose }: { unit: InspectedUnit; 
   const { view, rows } = useSize(ref);
   const ours = u.team === "player";
   const name = fitted(u.name, W - 24);
-  const skills = [{ s: u.abilityName, art: STAR, ink: "H" as const }, ...u.traits.map((s) => ({ s, art: STUD, ink: "C" as const }))]
+  const skills = [{ s: u.abilityName, art: STAR, ink: "H" as const }, ...u.traits.map((s) => ({ s, art: STUD, ink: "C" as const }))].filter(({ s }) => s)
     .flatMap(({ s, art, ink }) => wrapText(s, W - 22).map((l, i) => ({ l, art: i ? null : art, ink })));
   const ails = u.effects.length > 0 ? wrapText(u.effects.map((e) => EFFECT_LABELS[e] ?? e).join(" \u00b7 "), W - 14) : [];
   const h = 62 + skills.length * LINE + (ails.length ? ails.length * LINE + 3 : 0);

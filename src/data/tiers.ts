@@ -3,11 +3,12 @@
 // atlas and frozen for the whole descent, exactly like
 // unitLevels: a deterministic match input that never draws RNG.
 //
-// A tier changes ONE thing about the fight: the monster-level band. Each
-// dungeon's Normal monsterLevel (1..NORMAL_BAND_TOP across the gate chain) is
-// mapped proportionally into the tier's band by tierMonsterLevel — wave
-// composition, budgets, and floor scaling are untouched, so the same seed at
-// a different tier is the identical battle with different stats. Elite's band
+// A tier changes the monster-level band, and what a boss can do: on Hard he has a
+// second big move, on Elite a third (engine/BossMoves). The band: each dungeon's
+// Normal monsterLevel (1..NORMAL_BAND_TOP across the gate chain) is mapped
+// proportionally into the tier's band by tierMonsterLevel — wave composition,
+// budgets, and floor scaling are untouched, so the same seed at a different tier
+// is the same battle with different stats, up to the boss. Elite's band
 // deliberately climbs PAST the player's LEVEL_CAP (30): late Elite is the
 // gear-checked forever-challenge, not a parity fight.
 //

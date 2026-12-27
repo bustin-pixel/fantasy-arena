@@ -514,11 +514,26 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   picture of every monster comes with the loading screen, a lost picture is tried again within a
   second, and a battle waits (8 seconds at most) until its room and fighters can be seen.
   The loading screen also brings all of the Depths; the other dungeons still load while you play.
-- **One file per unit (built 2026-12-26, not merged yet):** after PR #82 went live, a first visit
+- **One file per unit (built 2026-12-26, merged in PR #83):** after PR #82 went live, a first visit
   asked for about 4,400 files and Netlify stopped answering that connection for minutes, so a
   refresh failed. The build now puts each unit's pictures into one file (about 280 requests in
   all); the pictures themselves stay separate in the project and look the same, frame by frame.
-  To check once it is live: a first visit, then a refresh a few seconds later.
+  To check on the live site: a first visit, then a refresh a few seconds later.
+- **Boss moves, the first six bosses (built 2026-12-26 and 27, PR #84):** each boss gets one big move
+  in every mode, a second on Hard and a third on Elite, all shown before they hit. The Bloater has
+  his three: Belly Flop, Feast, Bursting. The Abomination has his: Hook and Drag, Fresh Parts (sews an
+  arm on), Comes Apart. The Dire Alpha has his: In His Jaws, Into the Dark, Too Fast to See. The Elder Treant has his:
+  Root Cage, Saplings, The Forest Closes In. The Rune Golem has his: Rune Slam, Shifting Ward, Reforge, and his
+  plates now crack for a second before they burst. The Forge Golem has his: Furnace Breath, Molten Floor, Meltdown
+  (NOTES §4m).
+  The user approved a list for all nine bosses and says when the next one starts, after choosing its
+  moves from a few options; the other three are listed under "Boss moves still to build".
+- **Pictures stored at under half the size (built 2026-12-26, PR #84):** same pixels, checked one by
+  one in two ways. The finished game is 51 MB instead of 86, and a first visit on a phone fetches 10 MB instead
+  of 24. New art gets it by itself; a test fails if it does not.
+- **Melee units no longer stutter (built 2026-12-26, PR #84):** behind a target that backs
+  away they walked a step, stopped, walked a step. They now swing, walk up, plant their feet and
+  swing again; about a tenth of the stutters are left. Both sides, monsters and bosses too.
 
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
@@ -532,6 +547,15 @@ sprite is rendered headless from a Blender script, in **eight real facings**
 - Balance: ranged units advance while firing, for the player and for 15 of the
   monsters (two bosses among them). The winrate sweep of that is still owed; it
   is the user's call, so do not run one unprompted.
+
+### Boss moves still to build (list approved 2026-12-26, one boss at a time)
+Every mode / plus on Hard / plus on Elite. Endless bosses get only the first.
+- **Eclipse Warden:** three arrows of light on three marked spots / the floor splits into light and
+  dark and one half burns / at half health splits into a light and a dark self.
+- **Seraphiel:** a beam follows one unit, then strikes everyone near / two choristers protect him
+  while they sing / starts golden and healing; at half health his wings burn and a harder fight begins.
+- **Bandit King:** rolls in powder kegs with lit fuses / calls two guards and drinks to heal behind
+  them / steals one unit's ability until he is hurt enough.
 
 ### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
 A grimdark remake of the whole interface: home, menus, backgrounds and arenas.
@@ -571,7 +595,8 @@ only on the main PC.
   dig out, the Bonecaller appears inside a ring of circling bones, the Lich rises through a
   burning rune circle and the Abomination comes up in pieces and puts itself together.
   In the Wilds, wolves leap out of the trees, the Grizzly rears and roars, the Razorback
-  charges in and skids, the Dire Alpha stalks out of the den and howls, and the Apex Beast
+  charges in and skids, the Dire Alpha tears round the den too fast to see and roars (new 2026-12-26, picked by the
+  user; before, he stalked out and howled; PR #84), and the Apex Beast
   wakes under its moss. In the Overgrowth (2026-12-26, each picked by the user), the
   Thornbeast rolls in as a ball of brambles, the Spore Pod sprouts and swells, the Dryad
   shoots up out of the ground, golden light runs together under the floor and a heart rises
@@ -598,8 +623,8 @@ only on the main PC.
 - A PC version proper is saved for later.
 
 ### New-player guides ✅ SHIPPED (PR #77 merged 2026-12-22, save v20)
-Live on the site with Grubbins on every card. **Built locally 2026-12-25, not
-committed:** the cards in the Black Keep look, each place taught by whoever keeps
+Live on the site with Grubbins on every card. **Since PR #82
+(2026-12-26):** the cards in the Black Keep look, each place taught by whoever keeps
 it (Grubbins the shop, the Smith the forge, the Archivist everything else), with
 talking portraits and wording in each one's voice. Same guides, same order, same
 gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were not picked are in

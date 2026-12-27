@@ -313,7 +313,8 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
     // caster is still free to act) or fizzled (stunned, feared, polymorphed,
     // or dead).
     const c = casts.get(u.uid);
-    if (alive && u.castTicks > 0 && u.castTicksMax > 0) {
+    // (A boss winding up a big move is on its feet: engine/BossFx.)
+    if (alive && !u.bossMove && u.castTicks > 0 && u.castTicksMax > 0) {
       const p = clamp01(1 - u.castTicks / u.castTicksMax);
       if (c) c.p = p;
       else {

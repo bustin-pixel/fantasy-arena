@@ -32,6 +32,7 @@ import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
 import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
 import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
+import { OTHER_BODIES } from "@/assets/bodies";
 import { fetchFirst } from "@/assets/imageSprites";
 import { allInSight, FirstSight } from "@/hooks/firstSight";
 import { ArenaStage } from "@/engine/ArenaStage";
@@ -391,7 +392,9 @@ export function useBattleEngine(
     // The walks and blows of whoever fights here come before anybody else's, but
     // not before the room. (Anybody may turn into a sheep at any moment, and
     // nobody deploys it.)
-    const moves = () => fetchFirst([...band, ...foes, "sheep"]);
+    // (The Rune Golem loses his plates on every tier; the rest change on the hard ones.)
+    const bodies = mode === "depths" ? foes.flatMap((id) => (tier !== "normal" || id === "rune_golem" ? OTHER_BODIES[id] ?? [] : [])) : [];
+    const moves = () => fetchFirst([...band, ...foes, ...bodies, "sheep"]);
     // A match against somebody else runs on the server's clock.
     if (mode === "pvp") moves();
     sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
@@ -622,8 +625,8 @@ export function useBattleEngine(
       damage: u.damage,
       attackSpeed: u.attackSpeed,
       range: u.range,
-      abilityName: ABILITIES[u.ability]?.name ?? "",
-      traits: def.traits?.map((t) => t.name) ?? [],
+      abilityName: u.limb || u.growth ? "" : ABILITIES[u.ability]?.name ?? "",
+      traits: def.traits?.map((t) => (t.only ? `${t.name} (${t.only})` : t.name)) ?? [],
       effects: u.effects.map((e) => e.type),
       pos: { x: u.pos.x, y: u.pos.y },
     };

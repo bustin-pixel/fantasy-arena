@@ -78,10 +78,13 @@ export type AbilityId =
   | "grand_grimoire"
   // Bespoke dungeon boss / rare-catalyst abilities.
   | "call_of_the_wild"
+  | "in_his_jaws"
+  | "belly_flop"
   | "putrid_spew"
-  | "grasping_roots"
-  | "runic_plating"
-  | "magma_vents"
+  | "hook_and_drag"
+  | "root_cage"
+  | "rune_slam"
+  | "furnace_breath"
   | "fan_of_knives"
   | "apex_predator"
   | "verdant_pulse"
@@ -182,7 +185,8 @@ export interface UnitDef {
    *  and a hit does not rock it back. The dungeon bosses. */
   immovable?: boolean;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
-  traits?: { name: string; description: string }[];
+  /** `only`: a big move the boss has from this mode up (its tag in the panel). */
+  traits?: { name: string; description: string; only?: "Hard" | "Elite" }[];
 }
 
 // ---------------------------------------------------------------------------
@@ -205,6 +209,8 @@ export interface ActiveStatusEffect {
   magnitude?: number;
   /** Charges remaining (e.g. shield blocks). */
   charges?: number;
+  /** Frost did this. */
+  cold?: true;
   source: string; // unit id that applied it
 }
 
@@ -311,6 +317,43 @@ export interface Unit {
   /** Bespoke-boss permanent stack counter — a running total that ramps a stat
    *  (the Apex Beast's per-kill Frenzy). 0 for every non-boss. */
   bossStacks: number;
+  /** A dungeon boss fought on Hard or Elite: which of its big moves it has
+   *  (engine/BossMoves). Absent on Normal and everywhere else. */
+  bossTier?: "hard" | "elite";
+  /** The big move this boss is in the middle of. A boss that burst apart keeps
+   *  it: its body falls the way the move left it. */
+  bossMove?: BossMove;
+  /** The way out of a marked patch of floor, and which mark it is. */
+  runTo?: Vec2 & { from: string };
+  /** uid of the last one the Dire Alpha went for: never the same twice running. */
+  lastPrey?: string;
+  /** uid of the boss that has hold of this unit: it can do nothing. */
+  heldBy?: string;
+  /** The step it took on its own feet this tick (MovementSystem). */
+  stride?: Vec2;
+  /** Ticks from its last blow to the next, as set when it struck. */
+  swingEvery?: number;
+  /** Blown off its feet and on its way through the air (BossMoves.throwClear). */
+  thrown?: { from: Vec2; to: Vec2; t: number; ticks: number };
+  /** Eaten whole: nothing of it is left to see. */
+  eaten?: boolean;
+  /** Which piece of the Abomination this one is (kits/abomination). */
+  limb?: Limb;
+  /** Grown by the Elder Treant (or off the Rune Golem's back), and there to be cut
+   *  down: it does nothing but what its kit says. */
+  growth?: Growth;
+  /** The Rune Golem's: how many plates he has on (none given = all three), in thirds. */
+  plates?: number;
+  /** …and what his runes turn aside just now: ticks since they turned (below 0 = not yet). */
+  ward?: { against: "magic" | "weapons"; t: number };
+  /** The Forge Golem's: the lava on the floor (ticks since each opened), and ticks to
+   *  the next. */
+  forge?: { pools: { x: number; y: number; t: number }[]; next: number };
+  /** The Elder Treant's: the forest is closing in on this room. */
+  brambles?: Brambles;
+  /** Somebody fell near the Abomination while it was busy: who, and until when they
+   *  are of any use to it. */
+  fresh?: { uid: string; until: number };
   /** Arcane Mage: ticks until Blink (defensive teleport) is ready again. */
   blinkCooldown: number;
   /** Trickster: ticks until Shadow Step (reactive interrupt-blink) is ready. */
@@ -434,6 +477,119 @@ export interface ShotRider {
   vfxKind: VfxKind;
   /** Both the projectile's tint and the impact-vfx color. */
   color: string;
+}
+
+/** Which big move (their kits do them: engine/BossMoves). */
+export type BossMoveId =
+  | "belly_flop" | "feast" | "bursting" // the Bloater
+  | "hook_and_drag" | "fresh_parts" | "comes_apart" | "gets_up" // the Abomination
+  | "in_his_jaws" | "into_the_dark" | "too_fast" // the Dire Alpha
+  | "root_cage" | "saplings" | "forest" // the Elder Treant
+  | "rune_slam" | "plate_breaks" | "reforge" // the Rune Golem
+  | "furnace_breath" | "molten_floor" | "meltdown" | "boils_over" | "cools_off"; // the Forge Golem
+
+/** What the Abomination falls into. */
+export type Limb = "arm" | "hook" | "head" | "leg";
+
+/** A cage of roots with somebody in it, or a sapling that feeds him; or a piece of the
+ *  Rune Golem's armour that he will want back. */
+export interface Growth {
+  kind: "cage" | "sapling" | "plate";
+  /** uid of the one who grew it: it goes when he goes. */
+  by: string;
+  /** Ticks since it broke the floor. */
+  t: number;
+  /** uid of whoever is in the cage. */
+  holds?: string;
+}
+
+/** Floor with round corners. */
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  round: number;
+}
+/** They come in from the walls (engine/Brambles): ticks since they set out, and the
+ *  middle of the clearing they leave. */
+export interface Brambles {
+  t: number;
+  to: Vec2;
+}
+
+/** The floor a big move is going to hit. */
+export interface MarkShape {
+  kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava";
+  pos: Vec2;
+  /** Brambles: everything but this. */
+  but?: Box;
+  /** A lane: from `pos` to here, `r` to either side of the line between. */
+  to?: Vec2;
+  /** A cone: from `pos`, `r` long, this way round from the right and so far to either
+   *  side of it (radians, on the floor itself and not as it is seen, at a slant). */
+  arc?: { way: number; half: number };
+  /** It is there for good: whoever has to get past it walks round. */
+  stays?: true;
+  /** Half its width; its depth is MARK_DEPTH of that. */
+  r: number;
+  /** The tick of the move it hits on. */
+  at: number;
+  /** The tick it lights up on (none = with the move). */
+  since?: number;
+}
+/** One of those as it lies there now: `t` ticks since it lit up, `at` counted from there too. */
+export interface FloorMark extends MarkShape {
+  /** Its own name: whoever runs from it keeps to the way out he picked. */
+  key: string;
+  ownerUid: string;
+  team: Team;
+  t: number;
+}
+
+/** A boss's big move. While it lasts the boss does nothing else. */
+export interface BossMove {
+  id: BossMoveId;
+  /** Ticks since it began, and how many it takes in all. */
+  t: number;
+  ticks: number;
+  /** A stun stops it before this tick (0 = nothing does). */
+  stopBefore: number;
+  /** Where it began, and where it is aimed: the way the boss faces. */
+  from: Vec2;
+  aim: Vec2;
+  mark?: MarkShape;
+  /** More than one, each with its own time. */
+  marks?: MarkShape[];
+  /** From `from` to `aim` between these two ticks, through everybody: a leap, a run. */
+  air?: [number, number];
+  /** Nobody can target it meanwhile. */
+  untouchable?: boolean;
+  /** Nor even bump into it: it is out of the room, or too fast to be anywhere. */
+  away?: boolean;
+  /** Whom it is about to go for. */
+  wants?: string;
+  /** Where something is about to come up. */
+  spots?: Vec2[];
+  /** Whom it has hold of. */
+  preyUid?: string;
+  /** Where that one stood when it was caught. */
+  caught?: Vec2;
+  /** Who struck the blow that would have killed it. */
+  slayerUid?: string;
+  /** Whom it has hit already. */
+  struck?: string[];
+  /** How hot the Forge Golem is: at 1 he goes off, at 0 he is out. */
+  heat?: number;
+  /** …and when he was last hit. */
+  hitAt?: number;
+  /** Life it is about to win back, or has so far. */
+  gain?: number;
+  /** When it caught somebody, and how much life it had then. */
+  caughtAt?: number;
+  life?: number;
+  /** It has let go, or missed: when, and why. */
+  over?: { t: number; how: "missed" | "hurt" | "flung" | "fed" };
 }
 
 export interface Projectile {
@@ -591,10 +747,11 @@ export interface FloatingText {
  *   frost_blast — Frost Blast impact: shards that bounce, a frosty patch
  *   ground_slam — a slam into the floor: shockwave, cracks, dust, debris, and
  *                 the struck unit (`uid`) bounces
+ *   belly_flop, boss_burst — a big move landing (engine/BossFx), `r` wide
  *   summon      — the flash a kit made as it summoned. Draws nothing: the
  *                 summon's own entrance (engine/SummonFx) is the visual now
  */
-export type VfxLook = "heal" | "heal_hot" | "fireball" | "frost_blast" | "ground_slam" | "summon";
+export type VfxLook = "heal" | "heal_hot" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon";
 
 export type VfxKind =
   | "slam"
@@ -618,13 +775,14 @@ export interface Vfx {
   /** Presentation only: the unit the effect lands on, and who sent it. */
   uid?: string;
   fromUid?: string;
+  /** Presentation only: how far it reaches (belly_flop, boss_burst). */
+  r?: number;
 }
 
 export type MatchPhase = "deployment" | "battle" | "victory" | "defeat" | "draw";
 
 /** A ground trap sitting until an enemy steps on it. The Hunter's Scatter Trap
- *  (bare = stun) and boss hazards like the Forge Golem's Magma Vents (a burn
- *  `rider`) both ride this one type — the trigger in CombatSystem stays generic. */
+ *  (bare = stun) and any that carry a `rider` (a burn) both ride this one type — the trigger in CombatSystem stays generic. */
 export interface Trap {
   x: number;
   y: number;
@@ -683,7 +841,7 @@ export type EntranceKind =
   | "leap"
   | "roar"
   | "charge"
-  | "howl"
+  | "streak"
   | "wake"
   | "roll"
   | "sprout"

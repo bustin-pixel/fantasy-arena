@@ -104,8 +104,8 @@ const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; shown?: num
   abomination: { kind: "gather", sec: 5.6, shown: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: 126 }) },
   // A circle burns itself into the ground and he rises through it.
   lich: { kind: "rite", sec: 4.2, at: (roll) => ({ x: Math.max(120, Math.min(360, roll)), y: 132 }) },
-  // Red eyes in the dark of the far way; he stalks out and calls the pack.
-  dire_alpha: { kind: "howl", sec: 4.7, at: () => ({ x: FIELD_WIDTH / 2, y: 128 }) },
+  // Too fast to see: out of the dark, round the den from wall to wall, a skid.
+  dire_alpha: { kind: "streak", sec: 4.7, at: () => ({ x: FIELD_WIDTH / 2, y: 128 }) },
   // The mound in the middle of the den was asleep.
   apex_beast: { kind: "wake", sec: 4.4, at: (roll) => ({ x: Math.max(150, Math.min(330, roll)), y: 150 }) },
   // Light runs together under the floor; a heart comes up, wood grows round it.

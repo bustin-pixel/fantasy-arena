@@ -1386,6 +1386,12 @@ def render_extra(name, dname, deg):
     for B_, P, AY in bufs_:                # (AY is the module's: the eyes and the stamps are placed with the frame's own seat)
         img, state, _ = shade(B_, P, state)
         out_.append(img)
+    if "hold" in E_:                       # where whatever is in its teeth hangs: px right of and above the foot point
+        pts_ = []
+        for _, P, AY in bufs_:
+            x_, y_ = project(xform(P["HB"], np.array(E_["hold"], dtype=float)))
+            pts_.append([int(round(x_ - AX)), int(round(y_ - BOT_ROW))])
+        print(f"{TAG} hold {name} {dname}: {pts_}")
     CELL, AX, BOT_ROW = keep
     st_ = cells[(dname, "idle", 0)]
     for f in range(n_):
@@ -1501,6 +1507,8 @@ have = lambda d: (d, "idle", 0) in cells
 if EXTRA and (not PARTIAL or "--extra" in ARGV):
     os.makedirs(os.path.join(OUT, "enter"), exist_ok=True)
     for name_, E_ in EXTRA.items():
+        if arg("--only") and name_ not in arg("--only").split(","):
+            continue
         for dname, deg in DIRS:
             if dname not in E_["dirs"]:
                 continue

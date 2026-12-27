@@ -18,6 +18,8 @@ browser on 9445 with its own `--user-data-dir`.
 | `play_b.cjs` | plays a dungeon by itself: `DUN`, `W`, `H`, `LV`, `FLOORS`, `PICK`, `BOSSMIN`, `TAG` |
 | `play_end.cjs`, `play_first.cjs`, `play_last.cjs` | the end of a boss floor, a first clear, a normal floor or a defeat, frame by frame |
 | `play_rec.cjs` | records a run |
+| `bossfilm.cjs` | one big move of a boss, frame by frame, with the time each frame took to paint: `DUN`, `MOVE`, `AND`, `TIER`, `LV`, `GEAR`, `DECK`, `SEED`, `TAG` |
+| `play_tier.cjs` | plays a dungeon's boss floor in one mode and records it: `DUN`, `TIER=Normal\|Hard\|Elite`, `BOSSMIN`, `LV`, `BSPEED`, `TAG` |
 | `fell.cjs` | a slain boss keeps the way it fell while its killer walks round it: `UNIT`, `OUT` |
 | `foes.cjs`, `card.cjs`, `ruler.cjs` | faces: every box on the dungeon cards (`ONLY`), one real card (`DUN`, `MET`, `CLEARED`), and where a head sits in its sprite (`IDS`) |
 | `faces.cjs` | every playable unit's face in each small square; with `PICK=1` (and `PART=0\|1`) the heads under a ruler, for `FACES` |
@@ -31,5 +33,5 @@ browser on 9445 with its own `--user-data-dir`.
 | `endsheet.cjs` | a contact sheet of a recorded run: `TAG`, `TIMES`, `CUT`, `SC`, `COLS`, `OUT` |
 | `sheetr.cjs` | any pictures side by side: `ITEMS="path\|x\|y\|w\|h\|scale;..."`, `COLS`, `OUT` |
 
-Without a browser: `flicker.cjs <id>` lists small marks that vanish or show for one frame of a loop, `install.cjs <id> <folder>` puts a finished creature into the game, `mkgif.cjs <fr folder> <out.gif>`
+Without a browser: `flicker.cjs <id>` lists small marks that vanish or show for one frame of a loop, `install.cjs <id> <folder>` puts a finished creature into the game, `install_moves.cjs <id> boss_moves/out <clip>…` a boss's big moves, `squeeze.cjs <files>` stores pictures small with every pixel the same, `mkgif.cjs <fr folder> <out.gif>`
 makes a GIF of filmed frames, `lineup.cjs <out.png> <scale> <ids>` stands creatures side by side on one ground line, `gifchk.cjs <gifs>` checks GIFs are whole.

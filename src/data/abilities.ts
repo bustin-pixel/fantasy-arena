@@ -294,32 +294,53 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       "Passive: at 66% and 33% HP it howls — two dire wolves lope in, the whole pack surges, and nearby enemies recoil in fear for 1s.",
     cooldown: 0,
   },
+  in_his_jaws: {
+    id: "in_his_jaws",
+    name: "In His Jaws",
+    description:
+      "Crouches and stares at the weakest of your warband, never the same one twice running. Then he rushes it, picks it up in his teeth and shakes it. Hurt him enough and he drops it. A stun stops him at any time.",
+    cooldown: 11,
+  },
+  belly_flop: {
+    id: "belly_flop",
+    name: "Belly Flop",
+    description:
+      "Leaps onto the thickest of your warband and lands on his belly: heavy damage and a short stun for everyone in the marked circle. They run clear by themselves, if they are quick enough. A stun while he crouches stops him.",
+    cooldown: 9,
+  },
   putrid_spew: {
     id: "putrid_spew",
     name: "Putrid Spew",
     description:
       "Belches a toxic cloud over the target's cluster: damage, a lingering poison, and a 40% slow.",
+    cooldown: 7, // in turn with Hook and Drag: each comes every 14s
+  },
+  hook_and_drag: {
+    id: "hook_and_drag",
+    name: "Hook and Drag",
+    description:
+      "Whirls the hook on its chain and throws it at the unit farthest away. Whoever is still in the marked circle is hurt and dragged into its stench. A stun while the hook whirls stops it.",
+    cooldown: 7,
+  },
+  root_cage: {
+    id: "root_cage",
+    name: "Root Cage",
+    description:
+      "Cracks close in round the nearest unit, and roots weave shut over it. It can do nothing and is squeezed until the others hack the cage apart. A stun while he reaches down stops it.",
     cooldown: 10,
   },
-  grasping_roots: {
-    id: "grasping_roots",
-    name: "Grasping Roots",
+  rune_slam: {
+    id: "rune_slam",
+    name: "Rune Slam",
     description:
-      "Erupts roots around the target, damaging the cluster and pinning it in place with an 85% slow for 2.5s.",
-    cooldown: 11,
+      "Lines of runes light up from him to the walls, like the spokes of a wheel. Then both fists come down and every line goes off: heavy damage and a short stun. Your units step into the gaps by themselves. A stun while his fists are up stops him.",
+    cooldown: 10,
   },
-  runic_plating: {
-    id: "runic_plating",
-    name: "Runic Plating",
+  furnace_breath: {
+    id: "furnace_breath",
+    name: "Furnace Breath",
     description:
-      "Passive: starts at 60% damage reduction. Each time its HP crosses 75/50/25% a plate shatters — its reduction drops, a shockwave damages and stuns nearby foes, and it swings 15% faster.",
-    cooldown: 0,
-  },
-  magma_vents: {
-    id: "magma_vents",
-    name: "Magma Vents",
-    description:
-      "Opens burning vents beneath up to three of the player's units, setting each alight.",
+      "The grate in his chest goes white and a wide cone lights up on the floor before him. Then he pours fire over all of it: heavy damage, and whoever is hit burns. Your units step out to the sides by themselves. A stun before the fire comes stops him.",
     cooldown: 10,
   },
   fan_of_knives: {

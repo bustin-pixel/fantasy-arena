@@ -4,7 +4,6 @@
 //   leap    the Dire Wolf: eyes in the trees, then it jumps the edge
 //   roar    the Grizzly: lopes in, rears up, lets everybody know
 //   charge  the Razorback: through its way at a gallop, skids to a stop
-//   howl    the Dire Alpha: red eyes in the dark, stalks out, calls the pack
 //   wake    the Apex Beast: the mound in the middle was asleep
 //
 // Pure drawings of their time `t` (ms), in whole sprite pixels round the feet.
@@ -61,7 +60,7 @@ export function eyes(c: Ctx, t: number, x: number, y: number, seed: number, glow
 }
 
 /** A cry you can see: broken rings running out over the ground. */
-function cry(c: Ctx, t: number, at: number, ms: number, y: number, reach: number, color: Rgb): void {
+export function cry(c: Ctx, t: number, at: number, ms: number, y: number, reach: number, color: Rgb): void {
   for (let r = 0; r * 210 < ms - 260; r++) {
     const u = (t - at - r * 210) / 620;
     if (u <= 0 || u >= 1) continue;
@@ -173,34 +172,14 @@ export function furrow(c: Ctx, t: number, total: number, back: Vec2, tone: Rgb, 
   grit(c, t, { at: stop + 40, n: 12, x: -back.x * 0.15, y: -back.y * 0.15, colors: [lit(tone, 1.5), EARTH, EARTH_DK], vx: 46, vy: 74, seed, spread: 12, lie: 320 });
 }
 
-// -- the Dire Alpha ---------------------------------------------------------
+// -- the Dire Alpha's pack ----------------------------------------------------
 
-/** Eyes only, then he comes, and by then he stands there. */
-export const PROWL = 860;
-export const PROWLED = 2450;
-const HOWL = [[1, 210], [2, 130], [3, 130], [4, 95], [5, 95], [6, 95], [4, 95], [5, 95], [6, 95], [4, 95], [5, 95], [6, 95], [4, 95], [5, 95], [6, 95], [7, 150], [8, 460], [9, 1]] as const;
-const CALLS = PROWLED + 440;
-const CALLED = CALLS + 1140;
-
-export function howl(t: number, tone: Rgb): { under: (c: Ctx) => void; body: (c: Ctx) => void; shake: Vec2; pack: number } {
-  const f = frameAt(HOWL, t - PROWLED);
-  return {
-    under: (c) => cry(c, t, CALLS, 1140, -4, 150, lit(tone, 2.3)),
-    body: (c) => {
-      shadow(c, 0, -3, 32, 10);
-      cell(c, "dire_alpha_s_howl", f);
-      dust(c, t, { at: CALLED + 150, y: 3, n: 9, r: 40, color: lit(tone, 1.4), seed: 5 });
-    },
-    shake: { x: t > CALLS && t < CALLS + 260 ? shiver(t) : 0, y: 0 },
-    pack: t < CALLS + 250 ? 0 : t < CALLED + 500 ? 1 : 0,
-  };
-}
-/** The pack answers from the trees: eye pairs, one after the other. */
+/** They answer him from the trees (he himself: engine/EntranceStreak): eye
+ *  pairs, one after the other. */
 export const PACK = [-118, -52, 30, 96, 168, 236].flatMap((y, i) => [
   { side: -1, y, at: i * 90 },
   { side: 1, y: y + 24, at: i * 90 + 45 },
 ]);
-export const packSince = (t: number) => t - CALLS - 250;
 
 // -- the Apex Beast ---------------------------------------------------------
 

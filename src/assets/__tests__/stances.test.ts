@@ -2,6 +2,7 @@
 // at Home. Whatever they ask for then has to come by itself, and soon.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { OTHER_BODIES } from "@/assets/bodies";
 import { canBeSeen, fetchFirst, getPixelFrame, getStance, hasStance, preloadEverybody, preloadStances, resetPixelSprites, subscribeSpriteLoad } from "@/assets/imageSprites";
 import { shelf } from "@/assets/loadImage";
 import { DUNGEONS, dungeonBestiaryIds } from "@/data/dungeons";
@@ -220,7 +221,10 @@ describe("the real pictures", () => {
   it("have everybody that can turn up", () => {
     const manifest = JSON.parse(readFileSync("public/sprites/pixel/manifest.json", "utf8"));
     for (const d of Object.values(DUNGEONS)) for (const id of dungeonBestiaryIds(d)) expect(manifest[id], id).toBeDefined();
-    for (const id of Object.keys(UNITS)) expect(manifest[id === "mirror_image" ? "archmage" : id], id).toBeDefined();
+    // (A sewn limb is always one of four; what the Elder Treant grows has no body, nor has a
+    // piece of the Rune Golem's plates.)
+    const all = [...Object.keys(UNITS).filter((id) => !["sewn_limb", "root_cage", "sapling", "rune_plate"].includes(id)), ...Object.values(OTHER_BODIES).flat()];
+    for (const id of all) expect(manifest[id === "mirror_image" ? "archmage" : id], id).toBeDefined();
   });
 });
 

@@ -18,7 +18,7 @@
 // targeting directly (the determinism guardrails).
 // ============================================================================
 
-import type { Projectile, Unit } from "@/types";
+import type { BossMove, Projectile, Unit } from "@/types";
 import type { AbilityContext } from "../AbilitySystem";
 import { abominationKit } from "./abomination";
 import { aegisKnightKit } from "./aegisKnight";
@@ -37,7 +37,7 @@ import { clericKit } from "./cleric";
 import { direAlphaKit } from "./direAlpha";
 import { druidKit } from "./druid";
 import { eclipseHeraldKit } from "./eclipseHerald";
-import { elderTreantKit } from "./elderTreant";
+import { elderTreantKit, rootCageKit, saplingKit } from "./elderTreant";
 import { electricMageKit } from "./electricMage";
 import { engineerKit } from "./engineer";
 import { fireMageKit } from "./fireMage";
@@ -55,7 +55,7 @@ import { outlawKit } from "./outlaw";
 import { priestKit } from "./priest";
 import { rangerKit } from "./ranger";
 import { rogueKit } from "./rogue";
-import { runeGolemKit } from "./runeGolem";
+import { runeGolemKit, runePlateKit } from "./runeGolem";
 import { seraphKit } from "./seraph";
 import { slimeKit, slimeCloneKit } from "./slime";
 import { slimeKnightKit, slimeBlobKit } from "./slimeKnight";
@@ -144,6 +144,11 @@ export interface UnitKit {
    *  commit its wind-up with no wounded ally in range). */
   wantsToCast?(ctx: KitCtx): boolean;
 
+  /** One tick of a big move (engine/BossMoves). `fireAbility` starts one by
+   *  putting it on `unit.bossMove`; from then on it is the unit's whole turn, stun
+   *  or no stun, until its ticks are up. `move.t` is the tick being done. */
+  stepMove?(unit: Unit, move: BossMove, ctx: KitCtx): void;
+
   // --- basic-attack timing split (open contract 2) ---
   /** Before the swing resolves (Assassin Ambush: opening stun + reveal). */
   onBeforeAttack?(unit: Unit, target: Unit, ctx: KitCtx): void;
@@ -178,7 +183,7 @@ export type UnitKitRegistry = Record<string /* defId */, UnitKit>;
  *  units getKit returns undefined and the engine falls back to the old hardcoded
  *  path, so behavior — and digest() — is unchanged until a unit's kit is born. */
 export const UNIT_KITS: UnitKitRegistry = {
-  abomination: abominationKit, // Bonefields boss: Putrid Spew + Rot Aura (bespoke)
+  abomination: abominationKit, // Bonefields boss: Putrid Spew, Rot Aura, and its big moves
   aegis_knight: aegisKnightKit,
   ancient_automaton: ancientAutomatonKit, // Deep Forge catalyst: Sentry Protocol + Fortress Core (bespoke)
   apex_beast: apexBeastKit, // The Wilds catalyst: Pounce + Apex Frenzy (bespoke)
@@ -196,12 +201,12 @@ export const UNIT_KITS: UnitKitRegistry = {
   dryad: clericKit, // The Overgrowth: Mend (grove healer, reused)
   eclipse_herald: eclipseHeraldKit, // Eclipse Spire catalyst: Umbral Veil + Duality (bespoke)
   eclipse_warden: mysticArcherKit, // Eclipse Spire boss: Light/Dark + Momentum (reused)
-  elder_treant: elderTreantKit, // The Overgrowth boss: Grasping Roots + Regrowth (bespoke)
+  elder_treant: elderTreantKit, // The Overgrowth boss: Regrowth, and his big moves
   electric_mage: electricMageKit,
   engineer: engineerKit,
   fallen_seraph: seraphKit, // Fallen Cathedral boss: Sanctuary + Divine Light (reused)
   fire_mage: fireMageKit,
-  forge_golem: forgeGolemKit, // Deep Forge boss: Magma Vents + Overheat (bespoke)
+  forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
   healer: clericKit,
   holy_knight: holyKnightKit,
   hunter: hunterKit,
@@ -219,7 +224,10 @@ export const UNIT_KITS: UnitKitRegistry = {
   priest: priestKit,
   ranger: rangerKit,
   rogue: rogueKit,
-  rune_golem: runeGolemKit, // Sealed Vault boss: Runic Plating phase fight (bespoke)
+  root_cage: rootCageKit, // the Elder Treant's, round somebody
+  rune_golem: runeGolemKit, // Sealed Vault boss: Rune Slam, plates that burst, wards
+  rune_plate: runePlateKit, // a piece of one, on Elite
+  sapling: saplingKit, // the Elder Treant's, on Hard and Elite
   seraph: seraphKit,
   silencer: outlawKit, // Rogue's Den catalyst: dodge + stealth + Killing Spree (reused)
   slime: slimeKit,

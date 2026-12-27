@@ -58,6 +58,11 @@ export interface AbilityContext {
    *  Backed by CombatSystem.reviveUnit — the same path as the Endless "Second
    *  Chance" boon, so state/effect/target cleanup stays in one place. */
   revive: (target: Unit, hpFrac: number) => void;
+  /** Take a unit off the board whole: eaten. It is no kill and no blow, so nobody
+   *  earns it and nothing it does as it dies happens; no body is left. */
+  devour: (target: Unit) => void;
+  /** This damage is a burn or a poison eating on, and no blow. */
+  dot?: boolean;
 }
 
 // (The PASSIVE_ABILITIES set + isActiveAbility check are retired: whether a unit
@@ -234,6 +239,7 @@ export function onProjectileHit(
         source: proj.sourceUid,
         durationSec: 2.5,
         magnitude: 0.5,
+        cold: true,
       })
     );
     ctx.spawnVfx({
