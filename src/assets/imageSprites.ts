@@ -91,6 +91,9 @@ interface UnitManifest {
   attack_alts?: Partial<Record<Dir8, StripEntry>>[];
   death: Partial<Record<Dir8, StripEntry>>;
   corpse: Partial<Record<Dir8, string>>;
+  /** Optional: a boss's own moves (engine/BossFx), in a larger cell than the rest
+   *  of it. See getMoveFrame. */
+  moves?: { cell: number; anchor: [number, number]; clips: Record<string, Partial<Record<Dir8, StripEntry>>> };
 }
 
 /** A decoded strip: the image plus how many cells sit along it. */
@@ -118,6 +121,7 @@ interface LoadedUnit {
   attack_alts: Partial<Record<Dir8, Strip>>[];
   death: Partial<Record<Dir8, Strip>>;
   corpse: Partial<Record<Dir8, HTMLImageElement>>;
+  moves: Record<string, Partial<Record<Dir8, Strip>>>;
 }
 
 /** `base` is relative ("./") so the built bundle works from a domain root or a
@@ -289,6 +293,7 @@ const geometry = (m: UnitManifest): LoadedUnit => ({
   still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
   attack_alts: (m.attack_alts ?? []).map(() => ({})),
   corpse: {},
+  moves: Object.fromEntries(Object.keys(m.moves?.clips ?? {}).map((clip) => [clip, {}])),
 });
 
 function askStance(defId: string): void {
@@ -372,6 +377,8 @@ export function canBeSeen(defId: string): boolean {
 
 /** True once `getStance` has something to show. */
 export const hasStance = (defId: string): boolean => !!loaded.get(defId) || stances.has(defId);
+/** Every picture of it is here; asked for on the spot if nobody has yet. */
+export const allHere = (defId: string): boolean => ensureLoaded(defId) !== null;
 
 /** The health bar's usual place clears anybody up to this tall (the Orc is 62). */
 const NORMAL_TALL = 64;
@@ -435,6 +442,7 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
   ones(m.corpse, out.corpse);
   for (const kind of ["idle", "walk", "attack", "walk_attack", "death"] as const) strips(m[kind], out[kind]);
   (m.attack_alts ?? []).forEach((set, k) => strips(set, out.attack_alts[k]));
+  for (const [clip, set] of Object.entries(m.moves?.clips ?? {})) strips(set, out.moves[clip]);
 
   const mine = era;
   void Promise.allSettled(stills).then(() => measure(defId, out, Object.entries(out.still) as [Dir8, HTMLImageElement][]));
@@ -626,6 +634,18 @@ export function getPixelFrame(
   }
 
   return standing(unit, dir, state === "idle" ? phase : null, !whole);
+}
+
+/** Frame `i` of one of a boss's own moves; null if it has no such clip (yet). */
+export function getMoveFrame(defId: string, dir: number, clip: string, i: number): PixelFrame | null {
+  const unit = ensureLoaded(defId) ?? soFar(defId);
+  const m = manifest?.[defId]?.moves;
+  if (!unit || !m) return null;
+  const d = facing(m.clips[clip], unit.moves[clip] ?? {}, dir);
+  const strip = d ? unit.moves[clip][d] : undefined;
+  if (!strip) return null;
+  const at = Math.max(0, Math.min(strip.frames - 1, i));
+  return { img: strip.img, sx: at * m.cell, cell: m.cell, ax: m.anchor[0], ay: m.anchor[1], authoredScale: unit.authoredScale };
 }
 
 /** What there is of a unit whose set is not complete. */

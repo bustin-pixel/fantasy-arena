@@ -267,6 +267,68 @@ V["extra"] = dict(howl=dict(dirs=("s",), per_row=5, frames=[
     None]))
 
 
+# ------------------------------------------- too fast to see: his entrance, 2026-12-26 ---
+# the run: 0 stretched out, 1 the forelegs take the ground, 2 bunched up, 3 the hind legs drive; 4 he digs in, 5 coiled for the next spring
+V["extra"]["dash"] = dict(dirs=("e", "w", "se", "sw"), cell=208, air=(0, 2), per_row=3, frames=[
+    dict(bzu=0.10, by=-0.05, rise=2, head=(0.0, -0.14, -0.14), h=(0, 6, 0), jaw=8, ears=(52, 52), tail=(0.0, 46.0), hackles=-10, ripple=(5.0, 0.0),
+         paws=dict(fl=(0, -0.44, 0.40, 8), fr=(0, -0.36, 0.30, 8), hl=(0, 0.46, 0.34, 100), hr=(0, 0.40, 0.26, 100))),
+    dict(bzu=-0.08, by=-0.04, rise=-10, head=(0.0, -0.12, -0.12), h=(0, -4, 0), jaw=6, ears=(52, 52), tail=(0.0, 50.0), hackles=-10, ripple=(5.0, 0.25),
+         paws=dict(fl=(0, -0.14, 0.0), fr=(0, 0.06, 0.0), hl=(0, 0.22, 0.42, 95), hr=(0, 0.14, 0.34, 95))),
+    dict(bzu=0.02, by=0.0, rise=-4, p=(0, 14, 0), c=(0, -8, 0), head=(0.0, -0.08, -0.08), h=(0, 2, 0), jaw=4, ears=(52, 52), tail=(0.0, 34.0), hackles=-6, ripple=(5.0, 0.5),
+         paws=dict(fl=(0, 0.26, 0.26, 70), fr=(0, 0.32, 0.20, 70), hl=(0, -0.24, 0.12, 20), hr=(0, -0.30, 0.18, 20))),
+    dict(bzu=-0.08, by=-0.02, rise=14, head=(0.0, -0.12, -0.14), h=(0, 14, 0), jaw=8, ears=(52, 52), tail=(0.0, 26.0), hackles=-10, ripple=(5.0, 0.75),
+         paws=dict(fl=(0, -0.18, 0.44, 40), fr=(0, -0.08, 0.36, 40), hl=(0, 0.10, 0.0), hr=(0, 0.02, 0.0))),
+    dict(bzu=-0.24, by=0.12, rise=6, p=(0, -8, 0), head=(0.0, -0.02, -0.12), h=(0, 4, 0), jaw=-6, ears=(40, 40), tail=(0.0, 22.0), hackles=20, ripple=(5.0, 0.3),
+         paws=dict(fl=(0.05, -0.22, 0), fr=(-0.05, -0.16, 0), hl=(0.03, -0.10, 0), hr=(-0.03, -0.06, 0))),
+    dict(bzu=-0.30, by=0.08, rise=2, p=(0, -4, 0), head=(0.0, -0.06, -0.20), h=(0, 6, 0), jaw=2, ears=(44, 44), tail=(0.0, 14.0), hackles=22, ripple=(4.0, 0.6),
+         paws=dict(fl=(0.04, -0.10, 0), fr=(-0.04, -0.06, 0), hl=(0.03, -0.06, 0), hr=(-0.03, -0.02, 0)))])
+# he stops in front of you: 0-1 skidded down on to his chest, 2 the head comes up, 3-6 the roar, straight at you, 7 the jaws close
+_R = lambda jw, yw, ph, hp=0.0: dict(by=-0.02, bzu=-0.05, rise=4, c=(yw * .3, -4, yw * .3), head=(0.0, -0.06, 0.10), h=(yw, -22 + hp, yw * .5), jaw=jw, ears=(50, 50), tail=(0.0, -6.0),
+                                     hackles=26, breath=1.0, ripple=(8.0, ph), paws=dict(fl=(0.09, -0.06, 0), fr=(-0.09, -0.06, 0)))
+V["extra"]["roar"] = dict(dirs=("s",), per_row=5, frames=[
+    dict(bzu=-0.30, by=0.10, rise=-4, head=(0.0, -0.02, -0.14), h=(0, 0, 0), jaw=-8, ears=(48, 48), tail=(0.0, 24.0), hackles=24, ripple=(6.0, 0.0),
+         paws=dict(fl=(0.16, -0.18, 0), fr=(-0.16, -0.14, 0), hl=(0.06, -0.04, 0), hr=(-0.06, 0.0, 0))),
+    dict(bzu=-0.22, by=0.06, rise=-2, head=(0.0, -0.02, -0.12), h=(0, -2, 0), jaw=0, ears=(48, 48), tail=(0.0, 14.0), hackles=26, ripple=(6.0, 0.2),
+         paws=dict(fl=(0.14, -0.14, 0), fr=(-0.14, -0.12, 0), hl=(0.04, -0.03, 0), hr=(-0.04, 0.0, 0))),
+    dict(bzu=-0.12, by=0.02, rise=2, c=(0, -2, 0), head=(0.0, -0.03, 0.0), h=(0, -12, 0), jaw=16, ears=(50, 50), tail=(0.0, 4.0), hackles=26, breath=0.6, ripple=(6.0, 0.4),
+         paws=dict(fl=(0.11, -0.10, 0), fr=(-0.11, -0.10, 0))),
+    _R(36, 0, 0.0), _R(40, 7, 0.25, -2), _R(37, 0, 0.5), _R(40, -7, 0.75, -2),
+    dict(bz=-2, by=-0.01, head=(0.0, -0.02, 0.02), h=(0, -8, 0), jaw=8, ears=(40, 40), tail=(0.0, 0.0), hackles=16, ripple=(4.0, 0.8), paws=dict(fl=(0.05, -0.03, 0), fr=(-0.05, -0.03, 0))),
+    None])
+
+# ------------------------------------------------- his big moves (engine/BossMoves), 2026-12-26 ---
+_ALL = ("s", "se", "e", "ne", "n", "nw", "w", "sw")
+V["extra"]["dash"]["dirs"] = _ALL
+V["extra"]["cry"] = dict(V["extra"]["roar"], dirs=_ALL, cell=208)          # the same roar, to all sides
+# in his jaws: 0 he sinks down, 1-2 crouched, teeth bare, the haunches treading; 3 the spring, 4 the bite; 5 shut on it, 6 the head comes up with it,
+# 7-9 he shakes it (left, middle, right), 10 he flings it away, 11 hurt: the jaws fly open, 12 the still
+_SH = lambda s, ph: dict(by=-0.01, bzu=-0.05, rise=4, c=(9 * s, -3, 9 * s), head=(0.09 * s, -0.02, 0.07), h=(34 * s, -9, 24 * s), jaw=3, ears=(48, 48), tail=(-9.0 * s, 2.0), hackles=24,
+                         breath=0.5, ripple=(8.0, ph), paws=dict(fl=(0.10, -0.06, 0), fr=(-0.10, -0.06, 0)))
+V["extra"]["jaws"] = dict(dirs=_ALL, cell=208, air=(3,), per_row=5, hold=(0.0, -0.40, -0.13), frames=[
+    dict(bzu=-0.10, by=0.03, rise=-2, head=(0.0, -0.05, -0.05), h=(0, -4, 0), jaw=-2, ears=(40, 40), tail=(0.0, 8.0), hackles=16, ripple=(3.0, 0.0), paws=dict(fl=(0.05, -0.05, 0), fr=(-0.05, -0.03, 0))),
+    dict(bzu=-0.25, by=0.07, rise=-3, p=(3, 0, 0), head=(0.0, -0.10, -0.03), h=(0, -13, 0), jaw=8, ears=(52, 52), tail=(6.0, 20.0), hackles=28, breath=0.4, ripple=(4.0, 0.2),
+         paws=dict(fl=(0.09, -0.12, 0), fr=(-0.09, -0.08, 0), hl=(0.04, -0.07, 0), hr=(-0.04, -0.03, 0))),
+    dict(bzu=-0.27, by=0.09, rise=-4, p=(-3, 0, 0), head=(0.0, -0.10, -0.03), h=(0, -13, 0), jaw=11, ears=(52, 52), tail=(-6.0, 20.0), hackles=28, breath=0.8, ripple=(4.0, 0.6),
+         paws=dict(fl=(0.09, -0.12, 0), fr=(-0.09, -0.08, 0), hl=(0.04, -0.07, 0), hr=(-0.04, -0.03, 0))),
+    dict(bzu=0.12, by=-0.06, rise=6, head=(0.0, -0.14, -0.06), h=(0, -16, 0), jaw=36, ears=(52, 52), tail=(0.0, 44.0), hackles=6, ripple=(6.0, 0.0),
+         paws=dict(fl=(0.05, -0.42, 0.42, 10), fr=(-0.05, -0.34, 0.34, 10), hl=(0, 0.46, 0.30, 100), hr=(0, 0.40, 0.24, 100))),
+    dict(bzu=-0.13, by=-0.05, rise=-5, head=(0.0, -0.16, -0.05), h=(0, -13, 0), jaw=32, ears=(52, 52), tail=(0.0, 34.0), hackles=22, ripple=(6.0, 0.3),
+         paws=dict(fl=(0.09, -0.16, 0), fr=(-0.09, -0.10, 0), hl=(0, 0.10, 0.05, 40), hr=(0, 0.04, 0.0))),
+    dict(bzu=-0.13, by=-0.02, rise=-4, head=(0.0, -0.12, -0.08), h=(0, -4, 0), jaw=4, ears=(50, 50), tail=(0.0, 16.0), hackles=24, ripple=(6.0, 0.5),
+         paws=dict(fl=(0.10, -0.12, 0), fr=(-0.10, -0.08, 0))),
+    dict(bzu=-0.03, by=0.01, rise=5, c=(0, -4, 0), head=(0.0, -0.02, 0.12), h=(0, -16, 0), jaw=3, ears=(48, 48), tail=(0.0, 2.0), hackles=24, breath=0.5, ripple=(6.0, 0.7),
+         paws=dict(fl=(0.09, -0.06, 0), fr=(-0.09, -0.06, 0))),
+    _SH(1, 0.0),
+    dict(by=-0.02, bzu=-0.07, rise=2, c=(0, 0, 0), head=(0.0, -0.07, 0.01), h=(0, -4, 0), jaw=3, ears=(48, 48), tail=(0.0, 4.0), hackles=24, breath=0.8, ripple=(8.0, 0.25),
+         paws=dict(fl=(0.10, -0.06, 0), fr=(-0.10, -0.06, 0))),
+    _SH(-1, 0.5),
+    dict(by=0.0, bzu=-0.05, rise=5, c=(14, -5, 10), head=(0.10, 0.0, 0.18), h=(40, -26, 20), jaw=38, ears=(50, 50), tail=(-10.0, -2.0), hackles=24, ripple=(8.0, 0.8),
+         paws=dict(fl=(0.10, -0.05, 0), fr=(-0.10, -0.06, 0))),
+    dict(by=0.07, bzu=-0.08, rise=7, c=(-6, -7, -4), head=(-0.04, 0.09, 0.16), h=(-16, -30, -10), jaw=32, ears=(54, 54), tail=(4.0, 20.0), hackles=-6, blink=1, ripple=(6.0, 0.4),
+         paws=dict(fl=(0.08, 0.04, 0), fr=(-0.08, 0.05, 0))),
+    None])
+
+
 # ------------------------------------------------------------------- markings ---
 def _seg(np, u, v, a, b, w):
     """Distance to the segment a-b in the (u, v) chart, tapering towards its ends: True inside a cut of half-width w."""

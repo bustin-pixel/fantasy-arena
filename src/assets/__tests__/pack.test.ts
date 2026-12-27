@@ -30,6 +30,13 @@ describe("the packs", () => {
     }
   });
 
+  // A colour list instead of four bytes a pixel is a third of the size for the same picture. The installers do it
+  // (tools/blender-sprites/check/install*.cjs); for one put here by hand: node tools/blender-sprites/check/squeeze.cjs <file>
+  it("hold pictures that are stored small", () => {
+    const all = [...new Set(made.flatMap((p) => p.files.map((f) => f.from)))];
+    expect(all.filter((f) => fs.readFileSync(`public/${f}`)[25] !== 3)).toEqual([]);
+  });
+
   it("are one for each unit, one with everybody standing, and one for the entrances", () => {
     expect(made.map((p) => p.path)).toEqual(["sprites/pixel/stances.pack", ...Object.keys(manifest).map((id) => `sprites/pixel/${id}.pack`), "arenas/fx.pack"]);
     // A unit may not take the name of the one they share.

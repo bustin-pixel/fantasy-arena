@@ -23,6 +23,7 @@ describe("bosses cannot be pushed", () => {
   it.each(BOSSES)("%s does not budge in a crowd, and the crowd gives way", (id) => {
     const s = battleState(4);
     const boss = makeDummy(place(s, id, "enemy", 240, 300));
+    boss.abilityCooldown = 9999; // (his big moves do take him places)
     const crowd = [
       place(s, "warrior", "player", 240, 316),
       place(s, "warrior", "player", 228, 312),

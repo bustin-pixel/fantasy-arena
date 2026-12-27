@@ -9,7 +9,8 @@
 //   bones                 the Bonecaller: old bones rise and circle, he is in them
 //   rite                  the Lich: a circle burns itself into the ground, he rises
 //   leap roar charge      the Wilds' beasts (engine/EntranceWilds): out of the
-//   howl wake             trees, rearing, skidding, howling, and one asleep
+//   wake                  trees, rearing, skidding, and one asleep
+//   streak                the Dire Alpha (engine/EntranceStreak): too fast to see
 //   roll sprout grow      the Overgrowth (engine/EntranceGrove): a ball of
 //   heart weave           thorns, plants that shoot up, a heart, a mat of roots
 //   sparks portal shade   the Sealed Vault (engine/EntranceVault): sparks, blue
@@ -37,7 +38,8 @@ import { dir8Index, getPixelFrame } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import { GATHER, GATHER_FEET, GATHER_CELL, gatherAt, boneRite, darkRite } from "@/engine/EntranceBones";
-import { LOPE, LURK, PACK, PROWL, PROWLED, cell, eyes as eyePair, furrow, gallop, howl, leap, packSince, roar, wake } from "@/engine/EntranceWilds";
+import { LOPE, LURK, PACK, cell, eyes as eyePair, furrow, gallop, leap, roar, wake } from "@/engine/EntranceWilds";
+import { BOLTS, GLARES, HALTS, ROARS, ROLLS, RUNG, dashAt, drawDash, drawRip, ringing, ripsOf, roundOf, shaken, spray, stance, type Rip } from "@/engine/EntranceStreak";
 import { grow, heart, rootNet, sprout, tumble, unroll, weave, type RootNet } from "@/engine/EntranceGrove";
 import { crash, craterArt, craterAt, images, portal, shade, sparks } from "@/engine/EntranceVault";
 import { SCRAP_LANDS, CORE_AT, CORE_IN, GateMelt, PARTS, STANDS_AT, STRIDES, THROWN, chain, core, corePart, crate, crateArt, crateOpen, goldTrail, golem, golemAt, scrap, thrown } from "@/engine/EntranceForge";
@@ -73,7 +75,11 @@ const ENTRANCES = [
   "razorback_s_charge",
   "razorback_e_charge",
   "razorback_w_charge",
-  "dire_alpha_s_howl",
+  "dire_alpha_e_dash",
+  "dire_alpha_w_dash",
+  "dire_alpha_se_dash",
+  "dire_alpha_sw_dash",
+  "dire_alpha_s_roar",
   "apex_beast_s_wake",
   "thornbeast_s_roll",
   "thornbeast_e_roll",
@@ -82,10 +88,21 @@ const ENTRANCES = [
   "dryad_s_grow",
   "wildheart_s_heart",
   "elder_treant_s_weave",
+  // (What he grows in the fight: engine/TreantFx.)
+  "elder_treant_sapling_grow",
+  "elder_treant_sapling_idle",
+  "elder_treant_sapling_fall",
   "arcane_wisp_s_gather",
   "imp_s_portal",
   "cultist_s_rise",
   "rune_golem_s_crash",
+  // (The pieces of his plates: engine/RuneFx.)
+  "rune_plate_0_idle",
+  "rune_plate_1_idle",
+  "rune_plate_2_idle",
+  "rune_plate_0_fly",
+  "rune_plate_1_fly",
+  "rune_plate_2_fly",
   "clockwork_spider_s_chain",
   "sentry_s_crate",
   "sentry_crate_open",
@@ -398,6 +415,8 @@ export class EntranceFx {
   private melt: GateMelt | null = null;
   /** The far doorway with the Bandit King still behind it. */
   private doorway: Doorway | null = null;
+  /** The Dire Alpha's claw marks, as far as he has got with them. */
+  private rips = new Map<string, { list: Rip[]; tones: Rgb[]; t: number; leftAt: number; at: Vec2 }>();
   /** Bruisers who found the gate open: nothing to kick. */
   private openFor = new Map<string, boolean>();
 
@@ -448,7 +467,7 @@ export class EntranceFx {
         case "leap":
         case "roar":
         case "charge":
-        case "howl":
+        case "streak":
         case "wake":
         case "roll":
         case "sprout":
@@ -487,11 +506,102 @@ export class EntranceFx {
       }
     }
     this.oldHoles(out, busy, now, k);
+    this.oldRips(out, now, k);
     // The Bloater is out: the wall stays as he left it, and the way open.
     if (this.wall && !this.scars && !arrivals.some((a) => a.kind === "squeeze")) this.keepScars();
     if (this.scars) out.ground.unshift((ctx) => this.blitScene(ctx, this.scars!));
     if (this.melt && !arrivals.some((a) => a.kind === "melt" && a.age >= a.ticks - a.shown)) out.ground.unshift((ctx) => this.melt!.drawLeft(ctx, now, k));
     return out;
+  }
+
+  // -- too fast to see ----------------------------------------------------------
+
+  private streak(out: EntranceLayers, a: Arrival, t: number, now: number, k: number, tone: Rgb, seed: number): void {
+    const st = this.stage;
+    const at = a.unit.pos;
+    const px = k / st.scale;
+    if (t > ROLLS) st.open("n", now, 7, 60, 1600);
+    if (t > GLARES && t < BOLTS + 40) {
+      const foot = st.farFoot();
+      const p = { x: foot.x, y: foot.y - (22 * st.pixel) / st.scale };
+      out.bodies.push({ y: p.y - 80, way: "n", draw: (ctx) => inPixels(ctx, p, k, (c) => eyePair(c, t, 0, 0, 3, [239, 58, 48], 11, 2)) });
+    }
+    // His nose at the wall, wherever the wall is in this window.
+    const side = st.edge(1, at.y).x - FIELD_WIDTH / 2;
+    const round = roundOf(st.way("n", 0, true), at, Math.max(90, side - 92 * px), seed % 2 ? 1 : -1);
+    let marks = this.rips.get(a.unit.uid);
+    if (!marks) {
+      const floor = (p: Vec2) => st.toneAt({ x: p.x, y: p.y + FEET });
+      marks = { list: ripsOf(round, floor, px, seed), tones: round.turns.concat(at).map(floor), t: 0, leftAt: now, at: { ...at } };
+      this.rips.set(a.unit.uid, marks);
+    }
+    const { tones } = marks;
+    marks.t = t;
+    marks.leftAt = now;
+    out.shake = shaken(t);
+    if (t < HALTS) {
+      const dash = dashAt(t, round);
+      if (dash) {
+        const lintel = st.farFoot().y;
+        const art = st.pixel / st.scale;
+        const draw = (inside: boolean) => (ctx: Ctx) =>
+          drawDash(t, round, px, (p, paint) => {
+            const pass = st.passing("n", p);
+            if (!!pass !== inside) return;
+            const foot = p.y + FEET;
+            ctx.save();
+            // Still under the arch: what is over it is not to be seen on the wall.
+            if (t < BOLTS + 260) {
+              ctx.beginPath();
+              ctx.rect(p.x - 400, foot - (LINTEL + Math.max(0, (foot - lintel) / art) * 2.4) * art, 800, 900);
+              ctx.clip();
+            }
+            if (pass) ctx.globalAlpha *= pass.alpha;
+            inPixels(ctx, { x: p.x, y: foot }, k, paint);
+            ctx.restore();
+          });
+        out.bodies.push({ y: dash.pos.y, way: null, draw: draw(false) });
+        if (t < BOLTS + 260) out.bodies.push({ y: Math.min(dash.pos.y, lintel - FEET - 1), way: "n", draw: draw(true) });
+      }
+    } else {
+      const feet = { x: at.x, y: at.y + FEET };
+      out.bodies.push({ y: at.y, way: null, draw: (ctx) => inPixels(ctx, feet, k, stance(t, tone)) });
+    }
+    round.turns.concat(at).forEach((p, i) => {
+      const from = i ? round.turns[i - 1].x : at.x;
+      const p2 = { x: p.x, y: p.y + FEET };
+      out.bodies.push({ y: p.y + 2, way: null, draw: (ctx) => inPixels(ctx, p2, k, (c) => spray(c, t, i, p.x > from ? 1 : -1, tones[i], seed)) });
+    });
+  }
+
+  /** What his claws did to the floor stays a while into the fight; his roar and
+   *  the pack's answer run on into its first moment. */
+  private oldRips(out: EntranceLayers, now: number, k: number): void {
+    for (const [uid, m] of this.rips) {
+      const fade = 1 - (now - m.leftAt - HOLE_STAY) / HOLE_FADE;
+      if (fade <= 0) {
+        this.rips.delete(uid);
+        continue;
+      }
+      const t = m.t + (now - m.leftAt) * 1000;
+      if (t > ROARS && t < RUNG) {
+        out.ground.push((ctx) => inPixels(ctx, { x: m.at.x, y: m.at.y + FEET }, k, (c) => ringing(c, t, m.tones[m.tones.length - 1])));
+        // The pack answers from the edge of the den.
+        const since = t - ROARS - 200;
+        PACK.forEach((e, i) => {
+          if (since < e.at) return;
+          const p = this.stage.edge(e.side as -1 | 1, m.at.y + e.y);
+          out.ground.push((ctx) => inPixels(ctx, p, k, (c) => eyePair(c, since, 0, 0, i * 5, [246, 190, 74], 3)));
+        });
+      }
+      out.ground.unshift((ctx) => {
+        for (const rip of m.list)
+          inPixels(ctx, { x: rip.from.x, y: rip.from.y + FEET }, k, (c) => {
+            c.globalAlpha = Math.min(1, fade);
+            drawRip(c, rip, m.t);
+          });
+      });
+    }
   }
 
   // -- through a way ----------------------------------------------------------
@@ -666,29 +776,9 @@ export class EntranceFx {
         out.bodies.push({ y: at.y + 1, way: null, draw: (ctx) => inPixels(ctx, feet, k, (c) => furrow(c, t, total, back, tone, seed)) });
         break;
       }
-      case "howl": {
-        if (t < PROWLED) {
-          st.open("n", now, 7, 60, 1600);
-          if (t > 380 && t < PROWL + 160) {
-            const foot = st.farFoot();
-            const p = { x: foot.x, y: foot.y - (22 * st.pixel) / st.scale };
-            out.bodies.push({ y: p.y - 80, way: "n", draw: (ctx) => inPixels(ctx, p, k, (c) => eyePair(c, t, 0, 0, 3, [239, 58, 48], 11, 2)) });
-          }
-          if (t > PROWL) this.stroll(out, a, t, PROWL, PROWLED, "n", 1, drawUnit, true);
-          break;
-        }
-        const h = howl(t, tone);
-        stand(h);
-        if (h.pack) {
-          const since = packSince(t);
-          PACK.forEach((e, i) => {
-            if (since < e.at) return;
-            const p = st.edge(e.side as -1 | 1, at.y + e.y);
-            out.ground.push((ctx) => inPixels(ctx, p, k, (c) => eyePair(c, since, 0, 0, i * 5, [246, 190, 74], 3)));
-          });
-        }
+      case "streak":
+        this.streak(out, a, t, now, k, floor, seed);
         break;
-      }
       case "wake":
         stand(wake(t, tone, seed));
         break;

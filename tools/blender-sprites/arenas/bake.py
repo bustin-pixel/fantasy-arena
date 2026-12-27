@@ -14,6 +14,7 @@ from rooms2 import ALL2
 from rooms3 import ALL3
 ALL = {**ALL, **ALL1, **ALL2, **ALL3}; STEPS = 7; wall.__defaults__ = tuple(215 if v == 150 else v for v in wall.__defaults__); D_ = os.path.join(keng.OUT, "bake"); os.makedirs(D_, exist_ok=True)
 # foot of the far wall, middle, lowest feet, rows, half the width, height of the wall's openings, how far the sides stand out from a phone's
+WIDE = dict(sealed_vault=122, wilds4=122)   # how far right of its middle a far way's pictures reach (else 72): what rolls aside must not be cut off at the edge (check/waycut.cjs)
 SIZE = dict(tall=(136, 380, 661, 760, 215, 1.0, 0), w1=(60, 304, 585, 635, 700, .60, 0), w2=(66, 366, 712, 752, 800, .73, 45), w3=(80, 455, 887, 938, 960, .915, 105))
 LINTEL = dict(bonefields=(52, 52), shadow_pit=(52, 36), bonefields3=(50, 43), bonefields4=(49, 28), wilds3=(49, 34), wilds4=(45, 38), deep_forge2=(51, 33))   # nothing shows over the top of a gate that stands against the sky
 
@@ -130,7 +131,7 @@ def job(name, size, part):
             for i, b in enumerate(fl): png(f"{out}_f{i}_{ph}.png", shot(sc, *b))
     else:
         d, t = part[0], int(part[1:]) / STEPS; cw = 181 + F.dx
-        if d == "n": x0, y0, x1, y1 = nx - 72, max(0, F.foot - 92), nx + 72, min(F.foot + 62, F.rows)
+        if d == "n": x0, y0, x1, y1 = nx - 72, max(0, F.foot - 92), nx + WIDE.get(nm, 72), min(F.foot + 62, F.rows)
         else: x0, y0, x1, y1 = box_of(d)
         sc = scene(nm, 0, **{d: t}); img = shot(sc, x0, y0, x1, y1); dp = depth(sc); png(out + ".png", img); H, W = dp.shape; Yy, Xx = np.mgrid[y0:y1, x0:x1] + .5; slope = getattr(sc, "slope", 0)
         if d == "n":                                                                        # somebody 20 behind the wall's face

@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { getUnitDef } from "@/data/units";
-import type { Team, Unit } from "@/types";
+import type { FloorMark, Team, Unit } from "@/types";
 import {
   FIELD_HEIGHT,
   FIELD_WIDTH,
@@ -16,6 +16,7 @@ import {
   SEC_PER_TICK,
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
+import { isAirborne, stepsInto, wayRound } from "./BossMoves";
 import { isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
 import type { TeamMods } from "./CombatSystem";
 
@@ -39,17 +40,22 @@ function meleeAttackerCount(
   return count;
 }
 
+/** Nobody bumps into who is in the air, nor into a piece of the Abomination: those
+ *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it. */
+const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
+
 /** Resolve overlap between all living units by pushing them apart. A boss
  *  (`UnitDef.immovable`) stays put and the other one gives way all the way;
  *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[]): void {
   const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
+  const caged = new Set(units.flatMap((u) => (u.growth?.holds && u.state !== "dead" ? [u.growth.holds] : [])));
   for (let i = 0; i < units.length; i++) {
     const a = units[i];
-    if (a.state === "dead") continue;
+    if (apart(a, caged)) continue;
     for (let j = i + 1; j < units.length; j++) {
       const b = units[j];
-      if (b.state === "dead") continue;
+      if (apart(b, caged)) continue;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
       const minDist = a.radius + b.radius;
@@ -82,11 +88,59 @@ function resolveCollisions(units: Unit[]): void {
   }
 }
 
+/** How near a melee unit walks up to its target: just outside body contact (both
+ *  radii) rather than exactly on the collision boundary, where the per-tick
+ *  push-apart would jitter it. Overflow attackers hold back at a queue ring; a piece
+ *  of the Abomination bumps into nobody, so one may stand right over it. */
+export function standoff(unit: Unit, target: Unit, units: Unit[]): number {
+  if (target.limb) return 48;
+  const crowded = meleeAttackerCount(target, units, unit.uid) >= MAX_MELEE_SURROUND;
+  return target.radius + unit.radius + (crowded ? 28 : 8);
+}
+
+/**
+ * A melee unit within reach of a target that is getting away, between two blows:
+ * does it walk after it? Without this it stood until the target was a hair out of
+ * reach, took one step, stood again: a stutter, four times a second.
+ *
+ * So: swing (feet planted), walk right up to it, plant the feet, swing. Behind one
+ * that is about as fast as itself it keeps walking until the blow is due. It never
+ * holds a blow back: whoever is in reach with the weapon ready strikes.
+ */
+export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reach: number): boolean {
+  if (unit.range > 80 || unit.moveSpeed <= 0 || !target.stride) return false;
+  const near = standoff(unit, target, units);
+  // Whoever comes walking does not stop on the very edge of its reach.
+  if (unit.state === "moving" && d > Math.max(near, reach - EDGE)) return true;
+  const v = dir(unit.pos, target.pos);
+  const pace = Math.hypot(target.stride.x, target.stride.y);
+  // Already walking, it goes by how fast the other one is: somebody who runs in a
+  // circle gets nearer one tick and farther the next.
+  const walking = unit.state === "moving";
+  if ((walking ? pace : target.stride.x * v.x + target.stride.y * v.y) < 0.05) return false;
+  const left = unit.attackCooldown;
+  const every = Math.max(unit.swingEvery ?? left, 1);
+  // Time to raise the weapon, if the target will still be in reach by then.
+  if (left <= every * PLANT && d + pace * left <= reach) return false;
+  if (walking) {
+    // Right behind them it walks on for as long as that takes it anywhere.
+    const own = unit.stride ? Math.hypot(unit.stride.x, unit.stride.y) : 0;
+    const step = unit.moveSpeed * SEC_PER_TICK * 0.4;
+    return d > near || (pace > step && own > step);
+  }
+  return every - left >= every * PLANT && d > near + (reach - near) / 3;
+}
+/** The part of a swing it stands for, after the blow and before the next. */
+const PLANT = 0.3;
+const EDGE = 5;
+
 export interface MovementContext {
   units: Unit[];
   unitsByUid: Map<string, Unit>;
   /** Per-team move-speed mods (Endless boons). Identity/undefined = no change. */
   teamMods?: { player: TeamMods; enemy: TeamMods };
+  /** Floor that is about to be hit (engine/BossMoves): nobody walks into it. */
+  marks?: readonly FloorMark[];
 }
 
 /** Team move-speed multiplier for a unit (1 when no mods are supplied). */
@@ -108,7 +162,8 @@ function itemMoveMult(unit: Unit): number {
  * state (the CombatSystem decides state each tick before this runs).
  */
 export function stepMovement(ctx: MovementContext): void {
-  const { units, unitsByUid, teamMods } = ctx;
+  const { units, unitsByUid, teamMods, marks = [] } = ctx;
+  const were = units.map((u) => ({ x: u.pos.x, y: u.pos.y }));
 
   for (const unit of units) {
     // An Orc mid-charge has its movement driven by CombatSystem (stepCharge);
@@ -118,6 +173,10 @@ export function stepMovement(ctx: MovementContext): void {
     // An Outlaw mid-Killing-Spree is teleported by CombatSystem (stepKillingSpree);
     // skip it here so normal movement never fights the blink.
     if (unit.spreeTicks > 0) continue;
+
+    // A boss in the middle of a big move goes where the move takes it, and so
+    // does whoever it has hold of or has thrown.
+    if (unit.bossMove || unit.heldBy || unit.thrown) continue;
 
     // --- Homing blob: ooze toward a fixed anchor, ignoring combat ----------
     // A Slime Knight split blob (homeAnchor set, no target) races back to the
@@ -159,6 +218,17 @@ export function stepMovement(ctx: MovementContext): void {
       teamMoveMult(unit.team, teamMods) *
       itemMoveMult(unit) *
       SEC_PER_TICK;
+
+    // --- Out of a marked patch of floor, by the way it picked --------------
+    if (unit.runTo) {
+      const left = dist(unit.pos, unit.runTo);
+      const v = dir(unit.pos, unit.runTo);
+      const step = Math.min(left, speed);
+      unit.pos.x += v.x * step;
+      unit.pos.y += v.y * step;
+      if (unit.state === "moving") unit.facing = v.x >= 0 ? 1 : -1;
+      continue;
+    }
 
     // --- Fear: flee from the source of terror -----------------------------
     const fearEffect = unit.effects.find((e) => e.type === "fear");
@@ -243,25 +313,15 @@ export function stepMovement(ctx: MovementContext): void {
 
         // Normalize the move vector and step.
         const len = Math.hypot(mx, my) || 1;
-        unit.pos.x += (mx / len) * speed;
-        unit.pos.y += (my / len) * speed;
+        const to = { x: unit.pos.x + (mx / len) * speed, y: unit.pos.y + (my / len) * speed };
+        if (!stepsInto(unit.team, marks, unit.pos, to)) unit.pos = to;
         unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
         continue; // handled this unit's movement
       }
     }
 
-    // Melee: stop just outside body contact (both radii) rather than exactly on
-    // the collision boundary, where the per-tick push-apart would jitter the
-    // unit. Still well within attack reach (range + radius). Overflow attackers
-    // hold farther back at a queue ring.
-    let desiredStop = stopDist;
-    if (isMeleeRange) {
-      desiredStop = target.radius + unit.radius + 8;
-      const attackers = meleeAttackerCount(target, units, unit.uid);
-      if (attackers >= MAX_MELEE_SURROUND) {
-        desiredStop = target.radius + unit.radius + 28; // wait in line
-      }
-    }
+    // Still well within attack reach (range + radius).
+    const desiredStop = isMeleeRange ? standoff(unit, target, units) : stopDist;
 
     // Advance toward the target in the moving state — and, for RANGED units,
     // also while attacking: they close from the edge of reach to their stop
@@ -275,11 +335,16 @@ export function stepMovement(ctx: MovementContext): void {
       d > desiredStop
     ) {
       const v = dir(unit.pos, target.pos);
-      unit.pos.x += v.x * speed;
-      unit.pos.y += v.y * speed;
+      // Right behind somebody (`follows`) it keeps their pace.
+      const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, d - desiredStop) : speed;
+      const on = { x: unit.pos.x + v.x * step, y: unit.pos.y + v.y * step };
+      const to = stepsInto(unit.team, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
+      if (!to) continue;
+      unit.pos = to;
       unit.facing = v.x >= 0 ? 1 : -1;
     }
   }
 
+  units.forEach((u, i) => (u.stride = { x: u.pos.x - were[i].x, y: u.pos.y - were[i].y }));
   resolveCollisions(units);
 }

@@ -412,7 +412,7 @@ export class EndlessController {
     let removed = 0;
     for (const u of state.units) {
       if (u.team !== "enemy") continue;
-      if (u.state === "dead") kills++;
+      if (u.state === "dead" && !u.growth) kills++;
       removed += u.maxHp - u.hp;
     }
 
@@ -911,7 +911,7 @@ export class EndlessController {
 
   private pruneDeadEnemies(state: SimState): void {
     for (const u of state.units) {
-      if (u.team === "enemy" && u.state === "dead") this.slainLog.push(u.defId);
+      if (u.team === "enemy" && u.state === "dead" && !u.growth) this.slainLog.push(u.defId);
     }
     state.units = state.units.filter(
       (u) => !(u.team === "enemy" && u.state === "dead")

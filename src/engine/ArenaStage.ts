@@ -593,6 +593,15 @@ export class ArenaStage {
     return { x: this.toField(dx, 0).x, y };
   }
 
+  /** The floor between the walls, on the field: from the far wall's foot down. */
+  floor(): { x0: number; y0: number; x1: number } {
+    const { bufW, k } = this.fit!;
+    const { cw, foot } = this.pic!.meta;
+    const half = Math.min(cw, bufW / k / 2);
+    const near = this.toField(-half, foot);
+    return { x0: near.x, y0: near.y, x1: this.toField(half, foot).x };
+  }
+
   /** How to draw somebody at `pos` who is using `dir`; null while they are in
    *  the room like anybody else. */
   passing(dir: GateDir, pos: Vec2): Passing | null {

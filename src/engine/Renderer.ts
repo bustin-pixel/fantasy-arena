@@ -8,11 +8,17 @@
 
 import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { FIELD_WIDTH, PLAYER_ZONE, fieldTransform } from "@/utils/constants";
+import { bodyOf } from "@/assets/bodies";
 import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
 import { bigSpriteHeight, dir8Index } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
+import { bossPose, drawBossGround, drawBossOver, heldFacing, observeBossMoves, onItsWay } from "@/engine/BossFx";
+import { outOfSight } from "@/engine/DireAlphaFx";
+import { PIECE_DOWN } from "@/engine/kits/runeGolemBeats";
+import { drawPiece, drawWard, PIECE_TOP } from "@/engine/RuneFx";
+import { drawGrowth, growthTop } from "@/engine/TreantFx";
 import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
 import { isPolymorphed } from "@/engine/StatusEffectSystem";
 import {
@@ -44,6 +50,7 @@ import {
   unitSummon,
   type SummonTint,
 } from "@/engine/SummonFx";
+import { drawHeatBar } from "@/engine/ForgeFx";
 import { around, inSpritePixels, PixelLayer, pixelPass, spritePixel, type Area } from "@/engine/PixelPass";
 import {
   pixelAils,
@@ -75,6 +82,8 @@ let inPixels = 1;
 let pixelRatio = 1;
 /** The top of the screen, in field units. */
 let screenTop = 0;
+/** How far the clock is into the next tick, 0..1. */
+let tickFrac = 0;
 /** Rows a big sprite rises at the height of a step. */
 const WALK_BOB = 4;
 /** Draws one small soft piece in the units' own pixels. */
@@ -86,7 +95,7 @@ function bossScaleOf(u: Unit): number {
 }
 /** Whose pixel art a unit is drawn from: a polymorphed one is a sheep. */
 function artOf(u: Unit): string {
-  return isSheep(u.uid) ? "sheep" : u.defId;
+  return isSheep(u.uid) ? "sheep" : bodyOf(u);
 }
 /** Screen-y of the top of a unit's drawn sprite. For an enlarged boss the sprite
  *  grows up from its feet, so the head sits higher than the collision radius. */
@@ -131,13 +140,23 @@ function drawHealthBar(ctx: Ctx, u: Unit): void {
   // Bosses get a wider bar sitting above their enlarged sprite.
   const w = bs > 1 ? 34 * bs : 34;
   pixelBar(ctx, inPixels, pixelRatio, u, u.pos.x, barTop(u), w);
+  const mv = u.bossMove;
+  if (mv?.heat === undefined) return;
+  inSpritePixels(ctx, inPixels, u.pos.x, barTop(u) - HEAT_ROW / pixelRatio, (g) => drawHeatBar(g, mv, u.effects.some((e) => e.cold), Math.round(w * pixelRatio)));
 }
-const barTop = (u: Unit): number => (standsTall(u) ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14);
+/** The Forge Golem's heat goes over his bar, and what ails him over that. */
+const HEAT_ROW = 12;
+const barTop = (u: Unit): number => {
+  // A piece of the Abomination lies on the floor.
+  if (u.limb) return u.pos.y + SPRITE_FEET - (u.limb === "arm" ? 54 : 40) / pixelRatio;
+  if (u.growth) return u.pos.y + SPRITE_FEET - (u.growth.kind === "plate" ? PIECE_TOP : growthTop(u.growth)) / pixelRatio;
+  return standsTall(u) ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
+};
 
 /** What ails a unit, in a row over its bar. */
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
   if (u.effects.length === 0) return;
-  pixelAils(ctx, inPixels, u.effects.map((e) => e.type), u.pos.x, barTop(u) - 3 / pixelRatio);
+  pixelAils(ctx, inPixels, u.effects.map((e) => e.type), u.pos.x, barTop(u) - (3 + (u.bossMove?.heat === undefined ? 0 : HEAT_ROW)) / pixelRatio);
 }
 
 /** Seconds for one full walk cycle at BASE_MOVE_SPEED. Tuned by eye against the
@@ -175,6 +194,13 @@ const DIR_N = 4;
 function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   const kept = u.state === "dead" || isPolymorphed(u) || isSheep(u.uid) ? looking.get(u.uid) : undefined;
   if (kept !== undefined) return kept;
+  // A boss looks where its big move goes, and whoever runs from one, where it runs.
+  const mv = u.bossMove;
+  if (mv) return mv.untouchable ? looking.get(u.uid) ?? DIR_S : dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y);
+  if (u.thrown) return dir8Index(u.thrown.from.x - u.thrown.to.x, u.thrown.from.y - u.thrown.to.y);
+  if (u.heldBy) return heldFacing(u);
+  if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
+  if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
   const t = u.targetUid ? posByUid.get(u.targetUid) : undefined;
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
@@ -256,6 +282,12 @@ function isDisplacing(u: Unit): boolean {
   return now - seen.t < DISPLACE_HOLD_SEC;
 }
 
+/** Struck on the run a moment ago: the blow is still to be seen (it lasted one tick
+ *  before the unit was off after its target again). */
+const BLOW_TICKS = 5;
+const justStruck = (u: Unit): boolean =>
+  u.animState === "moving" && u.range <= 80 && !!u.swingEvery && u.attackCooldown > u.swingEvery - Math.min(BLOW_TICKS, u.swingEvery * 0.4);
+
 /**
  * How far through its current pixel animation a unit is, 0..1.
  *
@@ -273,6 +305,7 @@ function animPhaseOf(u: Unit, now: number): number {
     // across the interval with the blow at the start.
     return Math.min(1, Math.max(0, 1 - u.attackCooldown / max));
   }
+  if (justStruck(u)) return (u.swingEvery! - u.attackCooldown) / u.swingEvery!;
   if (u.animState === "moving") {
     // A walk cycle is a LOOP with no natural end, so it runs on a fixed stride
     // period rather than an ability timer. Faster units cover ground quicker,
@@ -671,6 +704,7 @@ function drawTinted(
 /** `pass`: this one is inside a way of the arena (engine/ArenaStage) — how dark
  *  it is there, how faded; no health bar or status icons in there. */
 function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing | null): void {
+  if (u.eaten) return;
   // Called every frame even mid-freeze: it keeps learning the swing period.
   const phase = animPhaseOf(u, now);
   const mo = unitMotion(u, dir8, phase, now);
@@ -705,7 +739,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   // Spell effects on this body (engine/SpellFx): a caster floats while it
   // charges, a slam bounces its victim, heals and casts tint the sprite.
   const sp = unitSpell(u, now);
-  const lift = mo.lift + sp.lift + sf.lift;
+  const pose = bossPose(u, tickFrac, now);
+  const lift = mo.lift + sp.lift + sf.lift + (pose?.lift ?? 0);
 
   const bs = bossScaleOf(u);
   ctx.save();
@@ -725,9 +760,14 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     dir8: mo.dir8,
     animPhase: mo.animPhase,
     displacing: isDisplacing(u),
+    struck: justStruck(u),
     sheep: isSheep(u.uid),
     lift,
+    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : null,
+    turned: pose?.turned,
   };
+  // Its own moves take more room than it does standing.
+  const wide = pose ? bs * 1.35 : bs;
   // Entrance and spell tints first, the white hit flash on top (it must
   // always read).
   const tints: SummonTint[] = [...sf.tints, ...sp.tints];
@@ -738,9 +778,9 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
       ctx,
       u.pos.x,
       u.pos.y,
-      52 * bs,
-      72 * bs + lift,
-      38 * bs,
+      52 * wide,
+      72 * wide + lift,
+      38 * wide,
       tints,
       (c) => drawUnitSprite(c, u, u.pos.x, u.pos.y, opts)
     );
@@ -765,9 +805,11 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   ctx.restore();
 
   // Mid-entrance (still in the ground, still flying in) the bar waits.
-  if (u.state !== "dead" && sf.bars && !pass) {
-    drawHealthBar(ctx, u);
-    drawStatusIcons(ctx, u);
+  // So does one who has swallowed the blow that kills him: he has no life left to show.
+  if (u.state !== "dead" && sf.bars && !pass && !u.bossMove?.untouchable) {
+    const up = pose?.lift ? { ...u, pos: { x: u.pos.x, y: u.pos.y - pose.lift } } : u;
+    drawHealthBar(ctx, up);
+    drawStatusIcons(ctx, up);
   }
 }
 
@@ -971,6 +1013,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   inPixels = spritePixel(scale);
   pixelRatio = scale / inPixels;
   screenTop = -offsetY / scale;
+  tickFrac = extras?.tickFrac ?? 0;
 
   // Battle motion (engine/MotionFx): read this snapshot's hits, kills, turns
   // and arrivals before anything draws. Then the spell effects (engine/SpellFx):
@@ -981,6 +1024,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   const waiting = !!stage && !arena && !stage.failed;
   observeMotion(snap, now, !!arena);
   observeSpells(snap, now);
+  observeBossMoves(snap, now, pixelRatio, tickFrac);
   observeSheep(snap, now);
   observeSummons(snap, now, !!arena);
 
@@ -1034,6 +1078,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // The holes, puddles and rubble the monsters' entrances leave on the floor.
   if (coming) for (const draw of coming.ground) draw(ctx);
 
+  // Where a boss is about to strike, and what his last one left (engine/BossFx).
+  drawBossGround(ctx, inPixels, snap, tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
+
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
 
@@ -1081,7 +1128,8 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   const inWay: { y: number; way: GateDir; draw: () => void }[] = [];
   const apart = (way: GateDir) => way === "n" || !!arena?.grown(way);
   const leaving = extras?.leaving ?? null;
-  for (const u of snap.units) {
+  for (const it of snap.units) {
+    const u = onItsWay(it, tickFrac);
     const going = arena && leaving && u.team === "player" && u.state !== "dead";
     const pass = going ? arena.passing(leaving, u.pos) : null;
     // No health bars from the moment they set off, nor on whoever fades away.
@@ -1089,10 +1137,27 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     const how = pass ?? (going || fade !== undefined ? { dir: leaving ?? "n", dark: 0, alpha: fade ?? 1 } : null);
     const look = extras?.facings?.get(u.uid) ?? facingOf(u, posByUid);
     looking.set(u.uid, look);
+    if (outOfSight(it)) continue;
+    if (u.growth) {
+      // A cage stands round whoever is in it: half of it behind, half in front.
+      if (u.growth.kind === "cage") drawList.push({ y: u.pos.y - 0.01, draw: () => void drawGrowth(ctx, inPixels, u, false, tickFrac, now) });
+      drawList.push({
+        y: u.pos.y + 0.01,
+        draw: () => {
+          if (u.growth!.kind === "plate") drawPiece(ctx, inPixels, u, snap.units.find((o) => o.uid === u.growth!.by), tickFrac, now, pixelRatio);
+          else drawGrowth(ctx, inPixels, u, true, tickFrac, now);
+          if (u.state === "dead" || (u.growth!.kind === "plate" && u.growth!.t < PIECE_DOWN)) return;
+          drawHealthBar(ctx, u);
+          drawStatusIcons(ctx, u);
+        },
+      });
+      continue;
+    }
     const draw = () => drawUnit(ctx, u, look, now, how);
     if (pass) arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
     if (pass && apart(pass.dir)) inWay.push({ y: u.pos.y, way: pass.dir, draw });
     else drawList.push({ y: u.pos.y, draw });
+    if (u.ward) for (const near of [false, true]) drawList.push({ y: u.pos.y + (near ? 0.01 : -0.01), draw: () => drawWard(ctx, inPixels, u, near, tickFrac, now) });
   }
   for (const b of coming?.bodies ?? []) {
     const draw = () => b.draw(ctx);
@@ -1160,6 +1225,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     high = around(high, v.pos.x, v.pos.y, 40, 40, 40);
     if (v.to) high = around(high, v.to.x, v.to.y, 20, 20, 20);
   }
+  drawBossOver(ctx, inPixels, snap, tickFrac, now, (side, y) => arena?.edge(side, y) ?? { x: side < 0 ? 0 : FIELD_WIDTH, y });
   overLayer.draw(ctx, inPixels, high, now, drawOver);
   if (getSettings().damageNumbers) {
     for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);

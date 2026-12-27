@@ -110,11 +110,11 @@ describe("Rune Golem — Runic Plating (phase fight)", () => {
   it("reduces incoming damage less as plates shatter", () => {
     const s = battleState(6);
     const golem = place(s, "rune_golem", "enemy", 240, 300);
-    // bossPhase 0: 60% DR → 100 becomes 40.
+    // All three plates on: 60% DR → 100 becomes 40.
     expect(runeGolemKit.modifyIncomingDamage!(golem, 100, golem, STUB)).toBeCloseTo(40);
-    golem.bossPhase = 1; // 40% DR
+    golem.plates = 2; // 40% DR
     expect(runeGolemKit.modifyIncomingDamage!(golem, 100, golem, STUB)).toBeCloseTo(60);
-    golem.bossPhase = 3; // plating gone
+    golem.plates = 0; // plating gone
     expect(runeGolemKit.modifyIncomingDamage!(golem, 100, golem, STUB)).toBeCloseTo(100);
   });
 
@@ -130,7 +130,7 @@ describe("Rune Golem — Runic Plating (phase fight)", () => {
   });
 });
 
-describe("Forge Golem — Overheat + Magma Vents", () => {
+describe("Forge Golem — Overheat", () => {
   it("Overheat speeds it up below half HP (and not above)", () => {
     const s = battleState(8);
     const golem = place(s, "forge_golem", "enemy", 240, 300);
@@ -143,14 +143,6 @@ describe("Forge Golem — Overheat + Magma Vents", () => {
     golem.hp = golem.maxHp;
     forgeGolemKit.onTick!(golem, STUB);
     expect(golem.attackSpeed).toBe(base);
-  });
-
-  it("Magma Vents ignite a unit standing over one", () => {
-    const s = battleState(9);
-    place(s, "forge_golem", "enemy", 240, 300);
-    const prey = makeDummy(place(s, "skeleton", "player", 240, 470)); // out of melee
-    for (let i = 0; i < 40; i++) stepSimulation(s);
-    expect(prey.effects.some((e) => e.type === "burn")).toBe(true);
   });
 });
 

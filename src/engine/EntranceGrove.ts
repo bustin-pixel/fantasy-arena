@@ -350,7 +350,7 @@ export interface RootNet {
 }
 
 /** A gnarled line from `a` to `b`: it bends at knees, not in curves. */
-function gnarl(a: Vec2, b: Vec2, r0: number, r1: number, k: number): Root["pts"] {
+export function gnarl(a: Vec2, b: Vec2, r0: number, r1: number, k: number): Root["pts"] {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   const [nx, ny] = [-(b.y - a.y) / len, (b.x - a.x) / len];
   const n = Math.max(2, Math.round(len / 19));

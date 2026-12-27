@@ -53,6 +53,7 @@ export function applyItemRider(
       damagePerTick: r.damagePerTick,
       tickIntervalSec: r.tickIntervalSec,
       magnitude: r.magnitude,
+      cold: r.vfxKind === "frost" || undefined,
     })
   );
   spawnVfx({

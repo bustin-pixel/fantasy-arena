@@ -9,7 +9,10 @@
 
 import type { Unit } from "@/types";
 import { getUnitDef } from "@/data/units";
-import { getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { bodyOf } from "@/assets/bodies";
+import { burnsOrange, inOrange } from "@/engine/RuneFx";
+import { heatIn, inHeat } from "@/engine/ForgeFx";
+import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -37,12 +40,18 @@ interface DrawOpts {
    *  Selects the walk_attack strip during an attack; units without that art
    *  fall back to the plain attack strip inside getPixelFrame. */
   displacing: boolean;
+  /** Walking again, but the blow it has just struck is still to be seen. */
+  struck?: boolean;
   /** Drawn as a sheep? The battle says so itself: the body changes inside the
    *  smoke, a moment after the spell (engine/SheepFx). */
   sheep: boolean;
   /** Body raised off the ground, world px (engine/MotionFx, SpellFx, SummonFx).
    *  The SHADOW stays down and shrinks, which is what sells the height. */
   lift: number;
+  /** A boss in the middle of a big move: the clip and frame of it (engine/BossFx). */
+  move?: { clip: string; frame: number } | null;
+  /** Lying across somebody's jaws: a quarter turn about its middle. */
+  turned?: boolean;
 }
 
 /** Ground-shadow ellipse at the humanoid foot line — the default for most units. */
@@ -68,6 +77,12 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
   // Drawn 0.9× at the call site; tighten so it hugs the smaller body.
   cutpurse: { y: 21.5, rx: 11, ry: 4 },
 };
+
+/** The body it is on; till all of that is here, the one it came with. */
+function bodyHere(unit: Unit): string {
+  const body = bodyOf(unit);
+  return body === unit.defId || allHere(body) || !allHere(unit.defId) ? body : unit.defId;
+}
 
 /**
  * Blit one pixel-sprite cell so it lands on whole device pixels at a whole
@@ -97,7 +112,7 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
  * already that big: such a sprite draws at the same multiple as the ordinary
  * units beside it.
  */
-function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number): void {
+function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number, turned = false): void {
   const m = ctx.getTransform();
   // Local (0, footY) through [a c e; b d f].
   const anchorDX = m.c * footY + m.e;
@@ -124,6 +139,13 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
   // the source of truth for how big a cell is and where its foot anchor sits,
   // so widening the cell needs no change here and two units may differ.
   const { cell, ax, ay } = frame;
+  if (turned) {
+    ctx.translate(Math.round(anchorDX), Math.round(anchorDY) - MIDDLE * k);
+    ctx.rotate(-Math.PI / 2);
+    ctx.drawImage(frame.img, frame.sx, 0, cell, cell, -ax * k, (MIDDLE - ay) * k, cell * k, cell * k);
+    ctx.restore();
+    return;
+  }
   ctx.drawImage(
     frame.img,
     frame.sx,
@@ -137,6 +159,9 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
   );
   ctx.restore();
 }
+
+/** A body's middle, sprite pixels over its feet. */
+export const MIDDLE = 24;
 
 /** Draw a unit centered at (cx, cy) in the current canvas. */
 export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opts: DrawOpts): void {
@@ -157,7 +182,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ? "summoner_bear"
       : def.id === "mirror_image"
         ? "archmage"
-        : def.id;
+        : bodyHere(unit);
 
   // UnitState is idle/moving/attacking/casting/stunned/dead. A cast is an
   // attack as far as the art is concerned; stunned holds the idle pose.
@@ -166,14 +191,16 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ? "dead"
       : opts.sheep
         ? "idle"
-        : unit.animState === "attacking" || unit.animState === "casting"
+        : unit.animState === "attacking" || unit.animState === "casting" || opts.struck
           ? opts.displacing
             ? "walk_attack"
             : "attack"
           : unit.animState === "moving"
             ? "walk"
             : "idle";
-  const frame = getPixelFrame(artId, opts.dir8, state, opts.animPhase, unit.attackCount ?? 0);
+  const frame =
+    (opts.move && getMoveFrame(artId, opts.dir8, opts.move.clip, opts.move.frame)) ||
+    getPixelFrame(artId, opts.dir8, state, opts.animPhase, unit.attackCount ?? 0);
 
   // ⚠ The clips carry all of a body's own motion. A lunge on top of them was
   // tried and the reviewer rejected it ("I do not like the lunge"); do not
@@ -204,7 +231,8 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.globalAlpha *= 0.65;
       ctx.scale(0.95, 0.95);
     }
-    blitPixelFrame(ctx, frame, sh.y, scale);
+    const hot = opts.sheep ? 0 : heatIn(unit);
+    blitPixelFrame(ctx, hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : frame, sh.y, scale, opts.turned);
   }
   ctx.restore();
 }

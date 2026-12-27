@@ -225,9 +225,10 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
       t = newTrack(u);
       tracks.set(u.uid, t);
       // Units with an entrance of their own (engine/SummonFx: skeletons rising,
-      // imps through a rift, ...) arrive that way instead.
+      // imps through a rift, ...) arrive that way instead; what a boss grows comes
+      // up as engine/TreantFx draws it.
       const seenIn = entrances && u.entered;
-      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !entranceOf(u, snap.phase)) {
+      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !u.growth && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.
@@ -243,6 +244,7 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
         // The killing blow zeroes hitFlash in the sim, so a kill is read off
         // the state change instead.
         t.deadAt = now;
+        if (u.eaten) continue; // gone, and nobody struck it
         registerHit(u, t, byUid, now, true);
         dusts.push({ x: u.pos.x + t.kx * KNOCK_KILL_PX, y: u.pos.y, at: now + t.hold + TOPPLE_SEC });
       }
@@ -345,7 +347,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
     const linger = lingerOf(u);
     if (d >= linger + DEATH_FADE) out.hidden = true;
     out.alpha = 1 - clamp01((d - linger) / DEATH_FADE);
-    const f = d - HOLD_KILL;
+    const f = d - holdOf(u) + burstAt(u) * BIG_FALL_SEC;
     // The death clip does the falling; add the bounce as it lands.
     const land = (isBig(u) ? BIG_FALL_SEC : FALL_SEC) * 0.7;
     if (f > land && f < land + 0.18) lift += 2 * Math.sin((Math.PI * (f - land)) / 0.18);
@@ -373,8 +375,21 @@ const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
 export function fallPhase(u: Unit, now: number): number {
   const t = tracks.get(u.uid);
   if (!t || t.deadAt === null) return clamp01(u.deathFade);
-  return clamp01((now - t.deadAt - HOLD_KILL) / (isBig(u) ? BIG_FALL_SEC : FALL_SEC));
+  return clamp01(burstAt(u) + (now - t.deadAt - holdOf(u)) / (isBig(u) ? BIG_FALL_SEC : FALL_SEC));
 }
+/** Whoever has swollen up until he burst (engine/BossMoves) goes straight to the
+ *  part of his fall where he does. */
+const burstAt = (u: Unit): number => (u.bossMove?.id === "bursting" ? 3 / 8 : 0);
+const holdOf = (u: Unit): number => (burstAt(u) > 0 || u.bossMove?.id === "comes_apart" ? 0 : HOLD_KILL);
+
+/** Seconds since a unit was first seen dead. */
+export function deadFor(u: Unit, now: number): number {
+  const at = tracks.get(u.uid)?.deadAt;
+  return at === null || at === undefined ? Infinity : now - at;
+}
+
+/** Something heavy came down. */
+export const shakeRoom = (now: number, amp: number): void => addShake(now, amp);
 
 /** Screen-shake offset in world px (zero almost always). */
 export function shakeOffset(now: number): { x: number; y: number } {

@@ -152,14 +152,15 @@ function matchClockSec(mode: MatchMode): number {
  *  (a "slay 18× Spore Pod" quest folds `slain.filter(id => id===target).length`).
  *  Arena/Depths/dungeon corpses persist in the unit list, so this final scan sees
  *  every kill; Endless prunes corpses mid-run and keeps its own running kill log
- *  (see EndlessController.ledger), which the hook prefers over this scan. */
+ *  (see EndlessController.ledger), which the hook prefers over this scan. What a
+ *  boss grew (a cage, a sapling) is nobody's kill. */
 export function battleEnemyLedger(
   units: readonly Unit[]
 ): { seen: string[]; slain: string[] } {
   const seen = new Set<string>();
   const slain: string[] = [];
   for (const u of units) {
-    if (u.team !== "enemy") continue;
+    if (u.team !== "enemy" || u.growth) continue;
     seen.add(u.defId);
     if (u.state === "dead") slain.push(u.defId);
   }

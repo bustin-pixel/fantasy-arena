@@ -19,7 +19,7 @@ import { dist } from "@/utils/math";
 function mendTarget(ctx: KitCtx): Unit | null {
   const { unit, allies } = ctx;
   const candidates = [unit, ...allies].filter(
-    (u) => u.state !== "dead" && u.hp < u.maxHp
+    (u) => u.state !== "dead" && u.hp < u.maxHp && !u.growth
   );
   if (candidates.length === 0) return null;
 

@@ -704,6 +704,165 @@ wave clock at all, so a run ending on it is unexplained from the player's side.
 Surfacing the stall countdown once it starts running would turn it from a
 mystery into a fair warning — that is a presentation fix, not a balance one.
 
+### 4m. Boss moves (2026-12-26) — announced first, more of them on Hard and Elite
+Until now a tier only raised monster levels. A boss now also has big moves: one in every
+mode, a second on Hard, a third on Elite (approved list in `progress.md`; the Bloater, the
+Abomination, the Dire Alpha, the Elder Treant, the Rune Golem and the Forge Golem are built). `engine/BossMoves.ts` is the shared part, the kit does the move itself.
+- **How one starts:** the kit's `fireAbility` puts a `BossMove` on the unit and returns true. From
+  then on `stepBossMove` owns the boss's whole turn (called before the stun gate) and calls the
+  kit's `stepMove` once a tick, until `ticks` run out. A stun, fear or sheep before `stopBefore`
+  stops it ("Stopped!"); after that nothing does.
+- **Marks are never stored.** `marksOf(units)` reads them off the bosses, for the fight and for the
+  Renderer alike, so what is drawn is what is hit. The floor is seen at a slant: a mark is
+  `MARK_DEPTH` (0.8) as deep as wide. Test a spot with `inMark`, never with `dist`.
+- **Units step clear by themselves:** half a second to notice, then the shortest way out
+  (`runClear`), and none walks into a mark it has seen. Slow feet in the middle do not make it.
+- **`unit.bossTier`** is stamped by WaveController on Hard and Elite dungeon bosses only. Absent
+  means Normal, Endless and everywhere else: the first move and nothing more.
+- **Bloater** (`kits/bloater.ts`): *Belly Flop* 1.8 s from mark to landing, every 9 s; mark 95 / 115 / 120
+  wide from the middle, 1.6 / 2.8 / 3.5 times his blow by mode (a move costs him the blows he would
+  have struck, so Hard and Elite need the bigger one) and a 0.6 s stun for whoever is hurt. *Feast*
+  (Hard): holds one of his Bloatlings for 2 s, then heals by all the life it had left; the band goes
+  for the one in his hand; never twice running. *Bursting* (Elite): the killing blow leaves him at
+  1 HP, untouchable, swelling for 3 s; then 5 times his blow in a mark 240 wide from the middle, and
+  the last hitter gets the kill.
+- **Abomination** (`kits/abomination.ts`): Putrid Spew and *Hook and Drag* in turn, one every 7 s
+  (the Spew alone came every 10 s). The hook flies at whoever is farthest away (110 to 470 px): 1.25 s
+  from mark to bite, mark 56 / 60 / 64, 0.8 / 1.6 / 1.7 times his blow by mode. The mark's size decides
+  who is quick enough (58 px/s does not make it, 70 does), so change it with care. Whoever is caught is
+  `heldBy` him, dragged to 62 px in front of him and stunned 0.8 s more. The chain flies over heads:
+  nobody can stand in its way. *Fresh Parts* (Hard): somebody who is not a summon falls within 150 px,
+  so he spends 1.8 s pulling (a stun stops it) and then has 12 % of his life back and a quarter of his
+  first damage more, for good; twice at most (`bossStacks`, which is also how many arms he is drawn
+  with). *Comes Apart* (Elite, once): the killing blow leaves an untouchable trunk and four `sewn_limb`
+  units (`Unit.limb` says which), 6.5 % of his life each, that crawl home in about 9 s. The burst
+  throws everybody within 180 px of him back to 200 (the user, 2026-12-26: room for the pieces), no
+  harm done: `throwClear` in `BossMoves.ts`, `Unit.thrown` while they fly (0.55 s, they can do
+  nothing). Any boss's move can use it. Everybody in
+  reach goes for them; they bump into nobody (or the trunk itself would keep them out). Each one home is
+  8 % of his life; none, and he is dead and the last hitter on him has the kill.
+- **Dire Alpha** (`kits/direAlpha.ts`; when what happens is in `direAlphaBeats.ts`, on its own so that
+  `sfx.ts` can read it: a sound file that imports a kit brings the registry in too early and the game
+  does not start). *In His Jaws*, every 11 s: 0.9 s staring at the one with the least life left (never the
+  same twice running, a summoned one only for want of another, whoever taunts him first of all), then he
+  rushes it, 0.6 / 0.8 / 0.9 times his blow by mode, and shakes it twice a second for 0.35 / 0.45 / 0.5.
+  He lets go once he has lost 7 / 8 / 9 % of his life or is stunned; else after 3 / 3.5 / 4 s he flings it.
+  *Into the Dark* (Hard, once, at half): untouchable (`away`), two wolves, two lanes across the room
+  1.3 s after they light up, 1.7 / 1.9 times his blow. *Too Fast to See* (Elite, once, at a third): six
+  passes from wall to wall in 3 s, each line lit for 1 s, 4 times his blow, always over other floor. A
+  stun in the wind-up only puts these two off.
+- **Lanes:** a `MarkShape` with `to` is a strip (`lane`, `rip`), and a move can have several (`BossMove.marks`,
+  each with its own `since`/`at`). `runClear` will not step out of one into the next if it can help it.
+- **His looks, the Dire Alpha's:** `engine/DireAlphaFx.ts`. While he is `away` his body is not drawn as a
+  unit at all but as his way in is (`drawStreak`, EntranceStreak). `TEETH` says where his mouth is in each
+  picture of the `jaws` clip; whoever is in it is drawn a quarter turn round (`DrawOpts.turned`), or
+  hanging upright when he is seen from the side.
+- **His win tests**, boss floor of the Overgrowth, 60 fights, the five warbands (ref / start / slow / shots / stun)
+  **and three with a single tank** (Knight, Berserker or Aegis Knight, two shooters and a healer), before → after:
+  Normal Lv11 0/2/98/100/5 + 38/2/48 → 53/37/95/100/35 + 42/0/70, Lv13 5/12/100/100/38 + 70/32/67 → 88/80/100/100/68
+  + 70/5/87, Lv15 17/17/100/100/62 + 82/35/73 → 90/95/100/100/83 + 80/15/93. Hard Lv28 one legendary
+  35/97/100/100/100 + 100/100/100 → 85/100/100/100/98 + 92/60/95, Lv30 two 95/100/100/100/100 + 100/100/100 →
+  100/100/100/100/100 + 100/83/100. Elite Lv30 two 18/97/100/100/95 + 100/98/100 → 63/98/98/100/95 + 72/10/92, three
+  65/100/100/100/98 + 100/100/100 → 83/100/100/100/95 + 93/60/97. A Berserker as the only tank is his favourite
+  meal. **Test bosses that take one unit out of the fight with single-tank bands too.**
+- **Elder Treant** (`kits/elderTreant.ts`; timings in `elderTreantBeats.ts`, for the same reason as the Dire
+  Alpha's). *Root Cage*, every 10 s, instead of Grasping Roots: a ring closes round whoever stands nearest to
+  him (a taunter first of all) for 1.2 s, then roots weave shut over it. The cage is a unit of its own
+  (`root_cage`, `Unit.growth`), 7.5 / 5.5 / 6 % of his life by mode: whoever is in it is `heldBy` it, does nothing
+  and is squeezed for 0.4 of his blow every 0.6 s, until the others hack it open or 4 s are over. **Four blows open
+  any cage**, however weak the arm, and he turns back on whoever is out: without that a band with one tank
+  had only its shooters and healer to cut him out and never won again (Normal Lv13: 65 → 0 %). With nobody left to
+  hack it opens by itself after 2.4 s, or a lone kiter's fight never ends. *Saplings* (Hard, once,
+  below 60 %): three `sapling` units, 5 / 5.5 % of his life each, that give him 0.8 / 1 % of his life back a
+  second; fire does them double. *The Forest Closes In* (Elite, once, at a third): `Unit.brambles` counts on
+  whatever he does; five steps, one every 2.2 s, each lit for 1.3 s first, down to a clearing 268 x 232 round
+  where he called; 0.6 of his blow every half second to whoever stands in them. They choke his own saplings.
+- **What a boss grows** (`Unit.growth`) never acts: CombatSystem gives it its `onTick` and no more. It counts
+  for no team cap (`BOSS_PARTS`), bumps into nobody and no cleric heals it. `TargetingSystem.toCut` sends the
+  band at it: a cage near by first, then the nearest sapling; whoever fights him hand to hand stays on
+  him while others can go.
+- **Brambles** are one mark, "everything but this box" (`MarkShape.but`, shape in `engine/Brambles.ts`). His own
+  side keeps out of them too.
+- **The Elder Treant's looks:** `engine/TreantFx.ts`. The saplings are strips from his own model
+  (`arenas/fx/elder_treant_sapling_*`); the cage, the glowing roots and the brambles are painted once
+  each into small canvases and kept. The cage is drawn twice, behind and in front of whoever is in it.
+- **His win tests**, boss floor of the Overgrowth, 60 fights (before: 40), ref / start / slow / shots / stun, before →
+  after: Normal Lv11 0/3/98/100/8 → 8/20/72/100/32, Lv13 8/13/100/100/40 → 43/52/93/100/65, Lv15
+  18/18/100/100/55 → 53/78/95/100/82. Hard Lv28 one legendary 35/98/100/100/100 → 38/97/100/100/92, Lv30 two
+  95/100/100/100/100 → 83/100/100/100/98, three 95/100/100/100/100 → 93/100/100/100/100. Elite Lv30 two
+  25/98/100/100/93 → 7/95/93/100/90, three 65/100/100/100/98 → 30/100/100/100/92. Endless as far as before.
+- **Rune Golem** (`kits/runeGolem.ts`; timings in `runeGolemBeats.ts`, for the same reason as the Dire Alpha's).
+  *Rune Slam*, about every 10 s: 6 / 8 / 8 lines, 44 px wide, from him to the walls, lit for 1.2 s; 1.8 / 2.4 / 2.8 times
+  his blow and a 0.6 s stun. The wheel is turned to lie under as many of the band as it can. *Runic Plating* (every
+  mode, as before at 75, 50 and 25 % of his life) now warns first: 1.1 s of cracks in a circle of 105, then 0.9 / 1.1 / 1.2
+  times his blow and 0.8 s of stun; a stun does not stop it. *Shifting Ward* (Hard): from 3 s in, he takes 0.5 (Elite
+  0.55) of magic, then of weapons, changing every 5 s; blue is against magic, orange against weapons
+  (`Unit.ward`). *Reforge* (Elite): a burst plate leaves three `rune_plate` pieces, 7 % of his life each and **never
+  more than ten blows**; after 4 s he calls (1.3 s, a stun makes him start over) and each piece still whole
+  brings a third of the plate back.
+- **The Rune Golem's looks:** `engine/RuneFx.ts`, and three more bodies in his manifest, one per plate lost
+  (`rune_golem_plates2/1/0`, chosen in `assets/bodies.ts`; needed on Normal too). Till a body's pictures are here
+  the unit stays on the one it came with (`bodyHere` in `assets/sprites.ts`). His orange runes are a recolour made at run
+  time, not pictures.
+- **Every picture is stored small (2026-12-26, a standing rule from the user: all units, and all new art):** a colour list
+  instead of four bytes a pixel, the units 50.6 → 18.1 MB with every pixel the same. `check/install.cjs` and
+  `check/install_moves.cjs` do it by themselves (`check/squeeze.cjs`, which reads each one back before it writes it);
+  run `squeeze.cjs` on anything copied into `public/` by hand. `pack.test.ts` fails if one is forgotten. So a
+  picture in `public/` is no longer byte for byte what Blender wrote: compare pixels, not files.
+- **His win tests**, boss floor of the Sealed Vault, 60 fights, ref / start / slow / shots / stun / one Knight / one
+  Berserker / one Aegis Knight / magic only / weapons only; mean of the ten, before → after: Normal Lv11 85 → 91, Lv13
+  96 → 98, Lv15 98 → 99. Hard Lv28 rare gear 83 → 79, one legendary 99 → 95 (37 → 50 s), Lv30 two 100 → 98.
+  Elite Lv30 one 93 → 88 (44 → 75 s), two 97 → 91, three 100 → 94 (35 → 62 s). Only `ref` (Knight, Fire Mage,
+  Berserker, Cleric) falls far: Elite 30 → 2, 68 → 20, 98 → 43.
+- **Forge Golem** (`kits/forgeGolem.ts`; timings in `forgeGolemBeats.ts`, for the same reason as the Dire Alpha's).
+  *Furnace Breath*, about every 10 s, instead of Magma Vents: a cone 285 long (`MarkShape.arc`), turned to catch as
+  many as it can, lit for 1.5 s; the fire runs down it in a quarter of a second and pours for 0.9 s more, 2.2 / 2.6 / 2.8
+  times his blow once each and 2 s of burning, also for whoever walks in late. Units stop 12 px clear of a cone.
+  *Molten Floor* (Hard): from 5 s in, every 11 s, 2 vents (Elite 3) open under the band after 1.3 s and stay lava
+  for good (`Unit.forge.pools`, 38 px, most 10 / 14), always with room to walk between; 0.4 / 0.45 of his blow every half
+  second. *Meltdown* (Elite, once, at half his life): `BossMove.heat` starts at 0.45 and rises faster and faster; a hit
+  takes 0.1 off (a quarter of that within 0.35 s of the last full one, or fast weapons would end it at once),
+  frost 0.008 a tick for as long as it is on him (`ActiveStatusEffect.cold`). Full: `boils_over`, a ring that
+  crosses the room at 440 px/s, 5 times his blow, then 3 s spent. Empty: `cools_off`, 3.5 s out cold and 30 % more
+  damage taken. His old Overheat (faster below half his life) stays.
+- **Lava that stays is walked round:** `wayRound` in `BossMoves.ts` steps along a pool's edge. Both the walk
+  (`MovementSystem`) and the check whether a unit is kept from its target (`barred`, `CombatSystem`) ask it; without
+  the second a unit behind a pool stood there for ever. `runClear` never picks a way out that ends under a boss, or a
+  tank pushes at it for ever (that alone cost `ref` 17 to 25 % of its wins). Units stop 5 px off the rim, and
+  the pools are drawn at 0.9 of what burns, so that they are seen to stand on stone.
+- **The Forge Golem's looks:** `engine/ForgeFx.ts`. Fire is painted a point at a time into a small picture 22 times
+  a second (`blaze`), out of one noise table made while he comes in; it keeps the fight's own time, so at 3x it is out
+  when the rules say so. The cone, the lava and his red-to-white pictures are painted once and kept.
+- **His win tests**, boss floor of the Deep Forge, 40 fights, the ten warbands as for the Rune Golem; mean, before →
+  after: Normal Lv14 84 → 86, Lv16 89 → 91, Lv18 93 → 96. Hard Lv28 one legendary 99 → 96. Elite Lv30 two 97 → 94, three
+  99 → 97. Nine of the ten cool him in time in 80 to 100 % of fights, in 2.5 to 8 s; `ref` (Knight, Fire
+  Mage, Berserker, Cleric: slow, no frost) in 50 to 64 %, and falls furthest: Hard 88 → 65, Elite 65 → 53, 93 → 73.
+  Endless as far as before (median wave 14 / 13 / 19, before 14 / 12 / 19).
+- **The Abomination's looks:** `assets/bodies.ts` says whose strips a unit is drawn from (`bodyOf`) and what else has
+  to be fetched with it (`OTHER_BODIES`: read by the loading plan and, on Hard and Elite, by the battle).
+  The hook, its chain and the threads are not in his pictures: `engine/AbominationFx.ts` draws them.
+- **The Abomination's win tests**, boss floor of the Bonefields, as below, before → after: Normal Lv3
+  15/12/100/100/5 → 25/43/100/100/7, Lv6 75/57/100/100/43 → 82/87/100/100/32, Lv10 100/97/100/100/90 →
+  97/98/100/100/82. Hard Lv28 rare gear 8/100/100/100/77 → 0/100/100/100/52, Lv30 legendary gear all
+  100 → all 100. Elite Lv30 legendary gear 98/100/100/100/100 → 40/100/100/100/100, two legendaries all
+  100 → 95/100/100/100/100. Endless, four warbands, 12 runs each: the same medians.
+- **The Bloater's win tests, boss floor, 60 fights, five warbands (ref / start / slow / shots / stun), before → after:**
+  Normal Lv1 95/85/100/100/22 → 93/93/100/100/23, Lv3 98/98/100/100/42 → 97/95/100/100/38, Lv7
+  100/100/100/100/80 → 100/100/100/100/83. Hard Lv28 rare gear 25/100/100/100/65 → 15/100/100/100/55,
+  Lv30 legendary gear all 100 → all 100. Elite Lv30 legendary gear all 100 → 90/100/100/100/100, with
+  clearly less life left (slow 67 → 53 %, shots 91 → 78 %).
+- **Endless, old against new:** no change worth the name. Strong warbands (16 runs) reach wave 82, before 77;
+  weaker ones (24 runs each) 10 / 16 / 20 / 25, before 10 / 15 / 18 / 25 (medians).
+- **Drawing** (`engine/BossFx.ts`, presentation only): `bossPose` picks the clip and frame, the ground
+  layer draws marks, cracks and puddles, the top layer dust and flying bits. The clips are a separate
+  `moves` block in the sprite manifest (cell 240 for the Bloater, his own cell is 160). Whoever is held
+  is drawn at the boss's hand (`HOLD`, one offset per facing), not where the fight has it, and he only
+  eats to his sides or front so the hand can be seen.
+- **Tools:** `boss_moves/<boss>_moves.py` draws the clips from the approved model, `check/install_moves.cjs
+  <id> <folder>` installs them, `check/bossfilm.cjs` films one move frame by frame in about 13 s
+  (`DUN= MOVE=belly_flop|… TIER= LV= GEAR= SEED=`), `check/play_tier.cjs` plays the real game in a
+  mode (`TIER=Hard`), against much weaker monsters than the real Hard and Elite, so that it gets to the end.
+
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
 directly — no deck bookkeeping, no deployment records (waves rebuild
@@ -1258,6 +1417,10 @@ plain dark floor while it is asked for again. `arenaThemes.ts` only names the pl
   in among the bodies (`ArenaStage.doors`): whoever walks between them goes in front of the
   farther one and behind the nearer. As plain floor they looked walked over (user, 2026-12-26).
   `bake.py <room>:<size>:leaves` cuts them again without redrawing a room.
+- **What rolls aside must fit its picture.** A far way's steps are cut out 72 px to each side of its middle; the
+  Sealed Vault's round door and the Dire Alpha's boulder roll further and were sliced off (user, 2026-12-26).
+  `WIDE` in `arenas/bake.py` widens the right side per room; `check/waycut.cjs` finds such cuts in every room,
+  `check/waysteps.cjs` shows one way step by step.
 - **Ways that are trees never open** (user's rule: a whole tree sliding aside looked wrong). Every
   tree there is a piece of its own: still, and in three shaken poses (`trees` in the picture's JSON).
   `engine/Thicket.ts` shakes the ones somebody touches (`ArenaStage.brush`), drops leaves, and draws
@@ -1269,7 +1432,7 @@ plain dark floor while it is asked for again. `arenaThemes.ts` only names the pl
   still arriving can neither be hit nor act. Every boss and rare enters during the
   boss banner, and everybody who lives in a dungeon has a way in (`arrivals.test.ts` checks it). The Bonefields' two
   rites (Bonecaller, Lich) and the Abomination's timing are in `engine/EntranceBones.ts`, the
-  Wilds' beasts in `engine/EntranceWilds.ts`, the Overgrowth's plants in
+  Wilds' beasts in `engine/EntranceWilds.ts` (the Dire Alpha's run in `engine/EntranceStreak.ts`), the Overgrowth's plants in
   `engine/EntranceGrove.ts`, the Vault's in `engine/EntranceVault.ts`, the Forge's in
   `engine/EntranceForge.ts`, the Spire's in `engine/EntranceSpire.ts`, the Cathedral's in
   `engine/EntranceCathedral.ts`, the Den's in `engine/EntranceDen.ts`, the shared pixel helpers in
@@ -1332,6 +1495,11 @@ plain dark floor while it is asked for again. `arenaThemes.ts` only names the pl
   tall headings (`headingBlock`).
 - **A new monster's entrance:** a row in `Arrivals.ts` and a drawing in `EntranceFx.ts`. It joins
   no sooner than it would have walked there (`arrivals.test.ts` checks). Anything without one walks in through a gate; oversized bosses drop in.
+  **The boss banner covers the middle of the room for its first 2.7 s** (`BOSS_BANNER_SEC`), and `check/ent.cjs` does not
+  draw it: look at a boss's entrance in a real fight (`check/play_tier.cjs` with `FILM=1`). Do not solve it by letting the
+  boss join later: 6.5 s instead of 4.7 s took the Wilds' boss on Hard from 20 % to 7 % wins (best gear but one, 150
+  fights). The Dire Alpha keeps his 4.7 s; what matters happens above the banner or after it.
+- **The finished build** can be played too: `vite preview` on a build, then `check/play_build.cjs`.
 - **Signs:** `public/arenas/signs/`, placed by `ArenaStage.signSpots()`. They are fetched when the
   battle starts (`preloadPathSigns`), and a plain labelled board stands in for one that will not
   load: with the server gone the player was once asked to choose a path with none to see. No sign may ever
@@ -1527,6 +1695,18 @@ GameStateProvider" once. Reload the page; it is not a real error.
   drifts out of range they switch only when another enemy is in range, else they
   commit to chasing it (no flip-flop between two far targets). Fear is handled
   separately (feared units flee in MovementSystem, can't acquire targets).
+- **Melee units follow, they do not stutter** (`MovementSystem.follows`, 2026-12-26).
+  In reach meant "stand", a hair out of reach meant "walk", so behind anybody who backed
+  away a melee unit stopped and went up to 10 times a second. Now it swings, walks right up
+  to the target (`standoff`), plants its feet for the last 30 % of the swing and strikes;
+  behind somebody as fast as itself it walks on until the blow is due. It never holds a blow
+  back, and against a target that stands still every blow falls on the same tick as before.
+  Counted over 13 hours of simulated fights: 21.9 stutters a minute per melee unit → 2.3
+  (monsters too). Wins over 78 match-ups (9 dungeons, 4 warbands, arena): 74.3 % → 74.1 %.
+  `Unit.stride` is the step its own feet took last tick, `swingEvery` the ticks from blow to
+  blow. A blow struck on the run stays in the picture for 5 ticks (`Renderer.justStruck`), and
+  the sword sound now comes with the blow (`audio/sfx.ts`). Spec: `meleeFollow.test.ts`; film
+  an ordinary fight with `check/fightfilm.cjs` (`DECK= THEM= FROM= SEC=`).
 - **Bosses cannot be pushed** (`UnitDef.immovable`, the nine dungeon bosses).
   Collisions are the only thing in the sim that shoves a unit; whoever overlaps a
   boss gives way entirely. MotionFx also skips his hit slide and hop. A new boss

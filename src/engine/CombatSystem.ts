@@ -57,7 +57,8 @@ import {
   applyItemRider as applyItemRiderTo,
   runSwingEffects,
 } from "./items/swingEffects";
-import { stepMovement } from "./MovementSystem";
+import { marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, threatTo, wayRound } from "./BossMoves";
+import { follows, stepMovement } from "./MovementSystem";
 import { updateTarget } from "./TargetingSystem";
 import {
   applyEffect,
@@ -567,7 +568,8 @@ function makeDamageDealer(
     target.attackedByUid = source.uid;
     // A hit whose whole damage is still sitting in the carry has nothing to
     // report — "-0" floating off a monster is noise, and it reads as a bug.
-    if (shown > 0) spawnFloatingText(state, target, `-${shown}`, "damage");
+    // Nor does a boss that finishes itself off (engine/BossMoves).
+    if (shown > 0 && !target.bossMove?.untouchable) spawnFloatingText(state, target, `-${shown}`, "damage");
 
     // [seam] kit post-hit reaction on a surviving target — gets the ORIGINAL
     // incoming amount (Slime split reads hp thresholds; the Aegis magic bank needs
@@ -849,12 +851,24 @@ export function reviveUnit(state: SimState, unit: Unit, hpFrac: number): void {
   unit.animState = "idle";
   unit.hp = Math.max(1, Math.round(unit.maxHp * hpFrac));
   unit.effects = [];
+  unit.thrown = undefined;
   unit.targetUid = null;
   unit.attackedByUid = null;
   unit.tauntedByUid = null;
   unit.deathFade = 0;
   unit.hitFlash = 0;
   spawnFloatingText(state, unit, "Revived!", "heal");
+}
+
+/** Eaten (kits/bloater): off the board without a kill, a burst or a body. */
+function devourUnit(unit: Unit): void {
+  if (unit.state === "dead") return;
+  unit.hp = 0;
+  unit.shieldHp = 0;
+  unit.eaten = true;
+  unit.heldBy = undefined;
+  unit.targetUid = null;
+  transitionTo(unit, "dead");
 }
 
 function spawnFloatingText(
@@ -1081,6 +1095,7 @@ function stepKillingSpree(
 // ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
 // summons (the Slime Knight's blobs) before the win/loss check runs.
+const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate"]);
 function flushSpawns(
   state: SimState,
   byUid: Map<string, Unit>,
@@ -1095,7 +1110,8 @@ function flushSpawns(
     const teamCount = state.units.filter(
       (u) => u.team === spawn.team && u.state !== "dead"
     ).length;
-    if (teamCount >= cap) continue;
+    // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
+    if (teamCount >= cap && !BOSS_PARTS.has(spawn.defId)) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1158,6 +1174,7 @@ export function stepSimulation(state: SimState): void {
   // funnel); otherwise they join pendingSpawns like ability-driven summons. Only
   // ever invoked from a guarded call site, so it costs nothing while no unit is
   // migrated (the registry is empty).
+  let eating = false;
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
     return {
@@ -1187,6 +1204,8 @@ export function stepSimulation(state: SimState): void {
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
+      devour: devourUnit,
+      dot: eating,
     };
   };
 
@@ -1244,11 +1263,13 @@ export function stepSimulation(state: SimState): void {
 
   // 1. Status effect timers + DoT / HoT.
   const { dots, hots } = tickEffects(living);
+  eating = true;
   for (const { unit, damage } of dots) {
     const src = unit.effects.find((e) => e.type === "burn" || e.type === "poison");
     const source = src ? byUid.get(src.source) ?? unit : unit;
     dealDamage(unit, damage, source);
   }
+  eating = false;
   for (const { unit, amount } of hots) heal(unit, amount, true);
 
   // Recompute living after DoT (some may have died).
@@ -1269,6 +1290,31 @@ export function stepSimulation(state: SimState): void {
       }
     }
   }
+
+  // One basic attack, and the wait until the next.
+  const strike = (unit: Unit, target: Unit, ctx: KitCtx): void => {
+    performBasicAttack(state, unit, target, byUid, dealDamage, heal, ctx);
+    // Berserker's Rhythm (Endless): the live rhythm bonus shrinks the delay on
+    // top of the flat attack-speed mod. Identity when rhythmBonus is 0.
+    const tm = state.teamMods[unit.team];
+    // Equipment attack speed: the flat item multiplier (Windlash /
+    // Quicksilver) plus Tempo stacks built in performBasicAttack.
+    let itemDelay = unit.itemMods?.atkDelayMult ?? 1;
+    const tempo = unit.itemMods ? findItemEffect(unit, "tempo") : undefined;
+    if (tempo && unit.tempoStacks) {
+      itemDelay /= 1 + tempo.perStack * unit.tempoStacks;
+    }
+    const delay =
+      (unit.attackSpeed *
+        attackDelayMultiplier(unit) *
+        tm.atkDelayMult *
+        itemDelay) /
+      (1 + tm.rhythmBonus);
+    unit.attackCooldown = unit.swingEvery = secToTicks(delay);
+  };
+
+  // The floor that is about to be hit, as it lies at the start of this tick.
+  const marks = marksOf(state.units);
 
   // 2 & 3 & 4. Per-unit AI / state machine. (pendingSpawns is declared above the
   // funnel so the kit context builder can queue ability-driven summons into it.)
@@ -1301,6 +1347,18 @@ export function stepSimulation(state: SimState): void {
     {
       const kit = getKit(unit.defId);
       if (kit?.onTick) kit.onTick(unit, makeKitCtx(unit));
+    }
+
+    // [driver] A boss's big move owns its whole turn (engine/BossMoves); a stun
+    // while it winds up stops it. Whoever it has hold of has no turn at all, nor
+    // whoever it has blown off its feet.
+    if (unit.bossMove && stepBossMove(unit, makeKitCtx(unit))) continue;
+    // What the Elder Treant has grown only stands there.
+    if (unit.growth) continue;
+    if (unit.thrown || stillHeld(unit, byUid)) {
+      if (unit.thrown) stepThrown(unit);
+      transitionTo(unit, "stunned");
+      continue;
     }
 
     // [driver] Killing Spree — while a spree is live the Outlaw owns its whole
@@ -1393,6 +1451,23 @@ export function stepSimulation(state: SimState): void {
     const enemies = alive.filter((e) => e.team !== unit.team);
     updateTarget(unit, byUid, enemies);
 
+    // Standing where a big move is about to land: get out of there. The ranged
+    // go on shooting as they walk; a cast already begun is finished first.
+    const danger = marks.length > 0 && unit.castTicks <= 0 ? threatTo(unit, marks) : null;
+    if (danger) {
+      runClear(unit, danger, marks, state.units);
+      const foe = unit.targetUid ? byUid.get(unit.targetUid) : undefined;
+      if (unit.range > 80 && foe && foe.state !== "dead" && dist(unit.pos, foe.pos) <= unit.range + unit.radius) {
+        transitionTo(unit, "attacking");
+        unit.facing = foe.pos.x >= unit.pos.x ? 1 : -1;
+        if (unit.attackCooldown <= 0) strike(unit, foe, makeKitCtx(unit));
+      } else {
+        transitionTo(unit, "moving");
+      }
+      continue;
+    }
+    if (unit.runTo) unit.runTo = undefined;
+
     // [seam] pre-idle reactive act slot — runs after targeting but BEFORE the
     // target-dead idle-out below, so a kit reacts even when its committed target
     // just died (Trickster Shadow Step interrupts any nearby caster; Arcane Mage
@@ -1445,6 +1520,7 @@ export function stepSimulation(state: SimState): void {
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
+      devour: devourUnit,
     };
     const abilityKit = getKit(unit.defId);
 
@@ -1546,6 +1622,11 @@ export function stepSimulation(state: SimState): void {
               (unit.itemMods?.cooldownMult ?? 1) *
               state.teamMods[unit.team].abilityCooldownMult
           );
+          // It has begun a big move: no blow on top of that.
+          if (unit.bossMove) {
+            transitionTo(unit, "casting");
+            continue;
+          }
         }
       }
     }
@@ -1560,32 +1641,19 @@ export function stepSimulation(state: SimState): void {
     const reach = unit.range + unit.radius;
     const d = dist(unit.pos, target.pos);
 
-    if (d <= reach) {
+    // It waits at the edge of a marked patch rather than walk into it.
+    const v = dir(unit.pos, target.pos);
+    const ahead = { x: unit.pos.x + v.x * 8, y: unit.pos.y + v.y * 8 };
+    const barred = marks.length > 0 && stepsInto(unit.team, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
+    if (d > reach) {
+      transitionTo(unit, barred ? "idle" : "moving");
+    } else if (unit.attackCooldown > 0 && !barred && follows(unit, target, state.units, d, reach)) {
+      transitionTo(unit, "moving");
+    } else {
       // In range: attack if off cooldown.
       transitionTo(unit, "attacking");
       unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
-      if (unit.attackCooldown <= 0) {
-        performBasicAttack(state, unit, target, byUid, dealDamage, heal, abilityCtx);
-        // Berserker's Rhythm (Endless): the live rhythm bonus shrinks the delay on
-        // top of the flat attack-speed mod. Identity when rhythmBonus is 0.
-        const tm = state.teamMods[unit.team];
-        // Equipment attack speed: the flat item multiplier (Windlash /
-        // Quicksilver) plus Tempo stacks built in performBasicAttack.
-        let itemDelay = unit.itemMods?.atkDelayMult ?? 1;
-        const tempo = unit.itemMods ? findItemEffect(unit, "tempo") : undefined;
-        if (tempo && unit.tempoStacks) {
-          itemDelay /= 1 + tempo.perStack * unit.tempoStacks;
-        }
-        const delay =
-          (unit.attackSpeed *
-            attackDelayMultiplier(unit) *
-            tm.atkDelayMult *
-            itemDelay) /
-          (1 + tm.rhythmBonus);
-        unit.attackCooldown = secToTicks(delay);
-      }
-    } else {
-      transitionTo(unit, "moving");
+      if (unit.attackCooldown <= 0) strike(unit, target, abilityCtx);
     }
   }
 
@@ -1599,6 +1667,7 @@ export function stepSimulation(state: SimState): void {
     units: state.units,
     unitsByUid: byUid,
     teamMods: state.teamMods,
+    marks,
   });
 
   // 5a-ii. Scatter Traps: an enemy of the trap's owner that has stepped onto it is
@@ -1904,6 +1973,7 @@ function stepProjectiles(
                 damagePerTick: r.damagePerTick,
                 tickIntervalSec: r.tickIntervalSec,
                 magnitude: r.magnitude,
+                cold: r.vfxKind === "frost" || undefined,
               })
             );
             spawnVfx(state, {

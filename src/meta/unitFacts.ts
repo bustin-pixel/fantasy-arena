@@ -46,7 +46,7 @@ export interface SkillFact {
   name: string;
   /** Active = it does something on a timer: a cooldown OR a cast bar (the
    *  Seraph's once-per-battle Resurrection has no cooldown, only a 1s cast). */
-  kind: "Active" | "Passive";
+  kind: "Active" | "Passive" | "Hard" | "Elite";
   cast?: number;
   cooldown?: number;
   text: string;
@@ -98,7 +98,7 @@ export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout
         const active = a.cooldown > 0 || !!a.castTimeSec;
         return { name: a.name, kind: active ? "Active" : "Passive", cast: a.castTimeSec || undefined, cooldown: a.cooldown > 0 ? a.cooldown : undefined, text: a.description };
       }),
-      ...(def.traits ?? []).map((t): SkillFact => ({ name: t.name, kind: "Passive", text: t.description })),
+      ...(def.traits ?? []).map((t): SkillFact => ({ name: t.name, kind: t.only ?? "Passive", text: t.description })),
     ],
   };
 }

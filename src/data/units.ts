@@ -775,7 +775,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 2.2,
     moveSpeed: 30, // lumbering
     range: MELEE,
-    ability: "lifesteal", // passive filler — never casts
+    ability: "belly_flop", // and on Hard and Elite two more moves (kits/bloater)
     color: "#8a9a3b", // pus green
     accent: "#d4e157",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
@@ -789,6 +789,18 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Sloughing Mass",
         description:
           "Each time it drops past a quarter of its health, a Bloatling sloughs off (up to 3). They rupture on death too.",
+      },
+      {
+        name: "Feast",
+        only: "Hard",
+        description:
+          "On Hard and Elite he grabs one of his own Bloatlings, eats it, and heals by all the life it had left. Kill it in his hand, or stun him, before he swallows.",
+      },
+      {
+        name: "Bursting",
+        only: "Elite",
+        description:
+          "On Elite the killing blow only makes him swell. Three seconds later he bursts across half the room. Run clear.",
       },
       {
         name: "Too Big to Baa",
@@ -887,6 +899,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 30, // lumbering
     range: MELEE,
     ability: "putrid_spew",
+    abilities: ["hook_and_drag"], // and on Hard and Elite two more moves (kits/abomination)
     wardedAgainst: ["polymorph", "fear"], // a mindless horror — can't be scared or sheeped
     tags: ["undead"],
     color: "#6f7a58", // grey-green stitched flesh
@@ -896,6 +909,18 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Rot Aura",
         description:
           "The reek around it festers — anything in melee reach is poisoned every 2s.",
+      },
+      {
+        name: "Fresh Parts",
+        only: "Hard",
+        description:
+          "On Hard and Elite it tears an arm off anyone who falls near it and sews it on: it heals and hits harder for good, up to twice. Stun it while the threads pull, or don't fall near it.",
+      },
+      {
+        name: "Comes Apart",
+        only: "Elite",
+        description:
+          "On Elite the killing blow only bursts it to pieces. That throws everyone near it back, and the pieces crawl together again. Each one that gets there gives it life. Kill all four and it stays down.",
       },
       {
         name: "Mindless",
@@ -1002,7 +1027,8 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.3,
     moveSpeed: 78, // fast for its size
     range: MELEE,
-    ability: "call_of_the_wild",
+    ability: "in_his_jaws",
+    abilities: ["call_of_the_wild"], // and on Hard and Elite two more moves (kits/direAlpha)
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3f4550", // near-black dire pelt
     accent: "#ef4444", // blood-red eyes
@@ -1011,6 +1037,18 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Savage Bite",
         description:
           "Every third strike tears a bleeding wound that festers over time.",
+      },
+      {
+        name: "Into the Dark",
+        only: "Hard",
+        description:
+          "On Hard and Elite, at half his life, the dark creeps in from the walls and he slips into it. Two wolves come out. Then he charges across the room, twice, from different sides. Each lane lights up red before he comes.",
+      },
+      {
+        name: "Too Fast to See",
+        only: "Elite",
+        description:
+          "On Elite, at a third of his life, he tears from wall to wall as nothing but a streak. Nothing can touch him, and his claws do terrible damage to anyone on the red lines. A stun while he roars delays it.",
       },
     ],
   },
@@ -1101,11 +1139,28 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.8,
     moveSpeed: 34, // lumbering
     range: MELEE,
-    ability: "runic_plating", // phase fight — the DR + shatter live in the kit
+    ability: "rune_slam", // and his plates, and on Hard and Elite two more moves (kits/runeGolem)
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#4a5568", // rune-carved stone
     accent: "#38bdf8", // glowing glyphs
     traits: [
+      {
+        name: "Runic Plating",
+        description:
+          "Three plates of stone keep 60% of every blow off him. At 75, 50 and 25% of his life one of them cracks, glows and bursts, and stuns whoever still stands close. With each one gone he is easier to hurt, and quicker.",
+      },
+      {
+        name: "Shifting Ward",
+        only: "Hard",
+        description:
+          "On Hard and Elite his runes turn magic aside while they glow blue, and weapons while they glow orange. They change every five seconds, so bring both.",
+      },
+      {
+        name: "Reforge",
+        only: "Elite",
+        description:
+          "On Elite the pieces of a broken plate lie on the floor. After a few seconds he calls them back and is armoured again, unless your warband smashes them first. A stun while he calls makes him start over.",
+      },
       {
         name: "Too Big to Baa",
         description: "Far too massive to polymorph — no sheep holds this much.",
@@ -1221,8 +1276,8 @@ export const UNITS: Record<string, UnitDef> = {
       },
     ],
   },
-  // Elder Treant — the Overgrowth boss. An ancient walking tree: colossal HP,
-  // Grasping Roots that snare the line, and a burning-stops-it Regrowth
+  // Elder Treant — the Overgrowth boss. An ancient walking tree: colossal HP, a
+  // Root Cage for whoever is nearest, and a burning-stops-it Regrowth
   // (kits/elderTreant).
   elder_treant: {
     id: "elder_treant",
@@ -1236,7 +1291,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 2.0,
     moveSpeed: 28, // ponderous
     range: MELEE,
-    ability: "grasping_roots",
+    ability: "root_cage", // and on Hard and Elite two more moves (kits/elderTreant)
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#5b4327", // bark brown
     accent: "#4d7c0f", // canopy green
@@ -1245,6 +1300,18 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Regrowth",
         description:
           "Below 60% HP it knits itself back together — unless it is burning, which sears the wound shut and stops the regrowth cold.",
+      },
+      {
+        name: "Saplings",
+        only: "Hard",
+        description:
+          "On Hard and Elite, once he is hurt, three saplings push up out of the floor and pump life into him through their roots. Cut them down. Fire bites them twice as hard.",
+      },
+      {
+        name: "The Forest Closes In",
+        only: "Elite",
+        description:
+          "On Elite, at a third of his life, brambles creep in from all four walls, step by step, until only a small clearing round him is left. They tear up anyone they catch, and choke his own saplings.",
       },
       {
         name: "Too Big to Baa",
@@ -1443,8 +1510,8 @@ export const UNITS: Record<string, UnitDef> = {
     accent: "#a1a1aa",
   },
   // Forge Golem — the Deep Forge boss. A colossal molten construct: huge HP,
-  // burning Magma Vents underfoot, and an Overheat that ignites its swings
-  // below half HP (kits/forgeGolem).
+  // a grate that breathes fire, and an Overheat that ignites its swings below
+  // half HP (kits/forgeGolem).
   forge_golem: {
     id: "forge_golem",
     name: "Forge Golem",
@@ -1457,7 +1524,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 2.0,
     moveSpeed: 30, // lumbering
     range: MELEE,
-    ability: "magma_vents",
+    ability: "furnace_breath", // and on Hard and Elite two more moves (kits/forgeGolem)
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#7c2d12", // fire-blackened iron
     accent: "#f97316", // molten glow
@@ -1466,6 +1533,18 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Overheat",
         description:
           "Below 50% HP its core runs away with it: +40% attack speed, and its swings set the target alight.",
+      },
+      {
+        name: "Molten Floor",
+        only: "Hard",
+        description:
+          "On Hard and Elite his fists crack vents open under your units, and the lava stays for the rest of the fight. The longer it takes, the less floor there is to stand on.",
+      },
+      {
+        name: "Meltdown",
+        only: "Elite",
+        description:
+          "On Elite, once, at half his life, he stands still and heats up. Every hit cools him a little and frost cools him a lot. Too slow, and he explodes across the whole room. In time, and he stands there cold and easier to hurt.",
       },
       {
         name: "Too Big to Baa",
@@ -1776,6 +1855,83 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#3ec46f",
     accent: "#c9f9d8",
   },
+  // Sewn Limb — a piece of the Abomination, on Elite: an arm, the hook, the head or
+  // a leg (`Unit.limb`), crawling home to its homeAnchor. Never fights, never in a
+  // deck; its life is a share of the Abomination's own (kits/abomination).
+  sewn_limb: {
+    id: "sewn_limb",
+    name: "Sewn Limb",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 60,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 13, // nine seconds or so to get home
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    wardedAgainst: ["fear"],
+    tags: ["undead"],
+    traits: [
+      { name: "Crawls Home", description: "Does not fight. If it gets back to the Abomination's body, the Abomination gets up with that much more life." },
+    ],
+    color: "#94a295",
+    accent: "#8c3a2c",
+  },
+  // What the Elder Treant grows (`Unit.growth`, kits/elderTreant): a cage of roots
+  // round one of the warband, and on Hard and Elite the saplings that feed him. They
+  // stand there to be cut down; their life is a share of his own.
+  root_cage: {
+    id: "root_cage",
+    name: "Root Cage",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    traits: [{ name: "Shut In", description: "Holds one of your units and squeezes it. Hack it apart to set them free." }],
+    color: "#5f4a30",
+    accent: "#8f8068",
+  },
+  sapling: {
+    id: "sapling",
+    name: "Sapling",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    traits: [{ name: "Feeds Him", description: "Pumps life into the Elder Treant for as long as it stands. Fire bites it twice as hard." }],
+    color: "#5b4327",
+    accent: "#6fcf3f",
+  },
+  // A piece of the Rune Golem's armour on the floor, on Elite (kits/runeGolem).
+  rune_plate: {
+    id: "rune_plate",
+    name: "Broken Plate",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    traits: [{ name: "Wants Back", description: "The Rune Golem will call it back onto him. Smash it first." }],
+    color: "#4a5568",
+    accent: "#38bdf8",
+  },
 };
 
 export const UNIT_IDS = Object.keys(UNITS);
@@ -1793,6 +1949,10 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "turret",
   "boar",
   "bloatling",
+  "sewn_limb",
+  "root_cage",
+  "sapling",
+  "rune_plate",
   "mirror_image",
   // The Warlock's pact imps. Deliberately its OWN def, not the Sealed Vault's
   // "imp": that monster must stay polymorph-fair (this set grants immunity).

@@ -27,9 +27,39 @@ function alive(u: Unit | undefined): u is Unit {
   return !!u && u.state !== "dead";
 }
 
-/** A unit can be targeted if it's alive and not stealthed (untargetable). */
-function targetable(u: Unit | undefined): u is Unit {
-  return alive(u) && !u.effects.some((e) => e.type === "stealth");
+/** A unit can be targeted if it's alive and not stealthed (untargetable), nor a
+ *  boss about to burst, whom nothing can hurt any more. (Nor somebody in a cage of
+ *  roots: updateTarget.) */
+export function targetable(u: Unit | undefined): u is Unit {
+  return alive(u) && !u.bossMove?.untouchable && !u.effects.some((e) => e.type === "stealth");
+}
+
+/** How much farther than its reach a unit goes to save a boss's prey. */
+const TO_THE_PREY = 60;
+
+/** …and to cut somebody out of a cage of roots. */
+const TO_THE_CAGE = 150;
+
+/** What a boss has grown and this one ought to cut down, if any: the nearest cage,
+ *  else the nearest sapling, or piece of the Rune Golem's armour. Whoever keeps him busy
+ *  hand to hand stays on him while there are others to see to those, and a healer goes
+ *  for none out of reach. */
+function toCut(unit: Unit, unitsByUid: Map<string, Unit>, enemies: readonly Unit[]): Unit | undefined {
+  let best: Unit | undefined;
+  const reach = unit.range + unit.radius;
+  for (const e of enemies) {
+    const g = e.growth;
+    if (!g || !targetable(e) || unit.damage <= 0 || unit.moveSpeed <= 0) continue;
+    const d = distSq(unit.pos, e.pos);
+    if (g.kind === "cage" ? d > (reach + TO_THE_CAGE) ** 2 : best?.growth!.kind === "cage") continue;
+    if (g.kind !== "cage" && d > reach * reach) {
+      if (getKit(unit.defId)?.roleClass === "support") continue;
+      const busy = unit.range <= 80 && unitsByUid.get(g.by)?.targetUid === unit.uid;
+      if (busy && [...unitsByUid.values()].some((o) => o !== unit && o.team === unit.team && alive(o) && !o.heldBy && o.moveSpeed > 0 && o.damage > 0)) continue;
+    }
+    if (!best || (g.kind === "cage" && best.growth!.kind !== "cage") || d < distSq(unit.pos, best.pos)) best = e;
+  }
+  return best;
 }
 
 /** uid ordering as the FINAL tie-break of every preference chain. */
@@ -221,6 +251,24 @@ export function updateTarget(
       unit.targetUid = taunter.uid;
       return;
     }
+  }
+
+  const cut = toCut(unit, unitsByUid, enemies);
+  if (cut) {
+    unit.targetUid = cut.uid;
+    return;
+  }
+
+  // A boss is about to eat one of its own: whoever is near goes for that one. And
+  // for the pieces of one that is crawling back together.
+  let prey: Unit | undefined;
+  for (const e of enemies) {
+    if (!e.limb && !(e.heldBy && unitsByUid.get(e.heldBy)?.team === e.team)) continue;
+    if (targetable(e) && (!prey || distSq(unit.pos, e.pos) < distSq(unit.pos, prey.pos))) prey = e;
+  }
+  if (prey && distSq(unit.pos, prey.pos) <= (unit.range + unit.radius + TO_THE_PREY) ** 2) {
+    unit.targetUid = prey.uid;
+    return;
   }
 
   // Re-acquire if the current target is dead OR has gone stealthed (invisible).
