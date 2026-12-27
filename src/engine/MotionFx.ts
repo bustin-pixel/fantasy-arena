@@ -15,6 +15,7 @@
 // clock everything else in the renderer animates on.
 // ============================================================================
 
+import { bigness } from "@/assets/bodies";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
@@ -365,7 +366,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
   return out;
 }
 
-const isBig = (u: Unit): boolean => (getUnitDef(u.defId).battleScale ?? 1) > 1;
+const isBig = (u: Unit): boolean => bigness(u) > 1;
 const isFirm = (u: Unit): boolean => getUnitDef(u.defId).immovable === true;
 const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
 

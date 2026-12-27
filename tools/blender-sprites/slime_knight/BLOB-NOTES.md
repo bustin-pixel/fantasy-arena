@@ -127,3 +127,17 @@ one tone (its middle two), and the puddle keeps a darker stain.
 Colours: `slime` 11 (041f0d 052f17 07401f 08502a 0a6130 0f823b 16a34a 4fca66 c4f5a6 b9d334 0d0b12), `slime_clone` 9
 (0b3d1e 12893d 16a34a 22c55e 62dd6a a6ee84 e2fbc4 b9d334 0d0b12). The unit colours are 16a34a and 22c55e; b9d334 (the
 eyes) is the old pixel Slime's eye colour.
+
+## Half again as big: `blob_big.py` (the rares, 2026-12-27)
+
+`blob_big.py` reads `blob.py`, patches it and draws the rare Slime at 1.8 (`--unit slime`, cell 144, foot point 72,136) and
+`slime_grown` at 2.16 (cell 176, foot point 88,168) into `out_big/`. `blob.py` itself is unchanged, so the Slimeling and the
+squire are too. At `--factor 1 --cell 80` it still gives the 48 pictures of the 80 px Slime, pixel for pixel.
+
+- Same mesh, fit, light and colours. Drawn anew, because they are stamped in pixels: the eyes, the window of light, the bubbles
+  (rings now), the light along the rim (2 px). The outline stays 1 px.
+- `slime_grown`: the same foot and face; `FAT` swells the dome over the foot, the core is larger, two more bubbles.
+- `settle` and `pieces` remove patches of a tone that are too small to stay, and in a loop hold on to those that were there:
+  that is what keeps a big body from twinkling.
+
+Its moves: `../boss_moves/slime_rare_moves.py` (gulp, belly, spit, bounce, call; both units) into `../boss_moves/out_rare/`.

@@ -65,6 +65,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 UNIT = arg("--variant", "summoner_bear")
 _VF = runpy.run_path(os.path.join(HERE, "variants", UNIT + ".py"))
 V, PAINT = _VF["V"], _VF.get("paint")
+if "--big" in ARGV:             # opt-in: the variant's own table for its bigger picture (V["big"]: cell, s_px, and whatever is counted in pixels)
+    V = {**V, **V["big"]}
 OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out", UNIT)))
 PIX = os.path.abspath(os.path.join(HERE, "..", "..", "..", "public", "sprites", "pixel"))      # the game's sprites: read only
 VIEWS = os.path.join(OUT, "_views")
@@ -671,7 +673,7 @@ def decals(pidx, rest, reg):
 # the projection
 S_PX = float(arg("--scale", V["s_px"]))
 AY = 66.0
-PXZ = 1.0 / (S_PX * math.cos(ELEV))               # one sprite pixel of height, in model units
+PXZ = 1.0 / (V.get("px_at", S_PX) * math.cos(ELEV))   # one sprite pixel of height, in model units (px_at, opt-in: the scale the clips' pixels were counted at)
 
 
 def project(P):
@@ -778,6 +780,7 @@ FALL_SIDE = {0: 1.0, 45: 1.0, 90: 1.0, 135: 1.0, 180: 1.0, 225: -1.0, 270: -1.0,
 TURN = {d: float(V.get("turn", {}).get(d, 0.0)) for d in FALL_SIDE}
 SLIDE = {}                   # per view: (x, depth) that put the fallen body in the middle of the cell, on the ground row
 REACH_WARN = []
+TUCK = V.get("tuck")         # opt-in: dict(parts=(name, ...), views=(degrees, ...), jaw): small teeth that would only peep past the lip now and then in these views stay in unless the jaw is open this wide
 LOW_OK = False               # True while a clip may draw below the ground row (nothing may, for now)
 
 
@@ -876,6 +879,8 @@ def pose(anim, f, view_deg):
                           P0_ + Pm[:3, :3] @ (Rt2 @ TL_VEC), Pm[:3, :3] @ Rt2 @ np.array(TL["d1"], dtype=float), Pm[:3, 2])
         else:
             Vr = xform(M[p["m"]], p["V"])
+            if TUCK and n in TUCK["parts"] and view_deg in TUCK["views"] and C["jaw"] < TUCK["jaw"]:
+                Vr = np.tile(xform(H, JAW_AT), (len(Vr), 1))
             if "grow" in p:
                 Vr = let_go(p["grow"], f, Vr, M["P"][:3, 3])
         if Fa is not None:
@@ -1106,6 +1111,7 @@ FAR_DROP = int(V.get("far_drop", 1))          # tones taken off the legs on the 
 CAST_ON = "--no-cast" not in ARGV
 CREASE = V.get("crease")                      # opt-in: dict(gap[, drop]): where one clump of coat lies over another the coat under its edge is a tone darker
 EYE_PX2 = [(a_, b_, ci(c_)) for a_, b_, c_ in V.get("eye_px2", [])]      # ... and the same eye blazing up, in frames with flare=1
+EYE_PX3 = [(a_, b_, ci(c_)) for a_, b_, c_ in V.get("eye_px3", [])]      # ... and in a rage, in frames with flare=2
 EYE_PX = [(a_, b_, ci(c_)) for a_, b_, c_ in V.get("eye_px", [])]        # opt-in: a bigger eye: (pixels outwards, pixels down, colour), over the eye's own pixel
 SPECKS = [(RI[n_], k_) for n_, k_ in V.get("specks", {}).items()]     # opt-in: material -> the fewest pixels in one piece that are worth drawing
 CLEAN_LINES = int(V.get("clean_lines", 0))     # opt-in: overlap lines shorter than this many pixels are left out
@@ -1216,6 +1222,12 @@ def shade(B, P, state=None):
                 for yy, xx in run:
                     img[yy, xx] = C_OUT
 
+    if V.get("tooth_holes"):                           # (opt-in) a pinhole between two teeth only blinks: it is tooth
+        for _ in range(2):
+            tm = solid & (img == REG_COL[RI["teeth"], 1])
+            nb = sum(shifted(tm, dy, dx, False).astype(int) for dy, dx in N4)
+            img[solid & ~tm & (nb >= 3)] = REG_COL[RI["teeth"], 1]
+
     # ---- the eyes: one pixel each (and a dimmer one outside it), where the head shows them
     shown = []
     if C["blink"] != 1:                                 # (blink=2, opt-in: only its left eye is open)
@@ -1248,7 +1260,7 @@ def shade(B, P, state=None):
         for ix, iy, sx in got:
             if EYE_PX:
                 sx = EYE_WAY.setdefault((P["view"], ix < AX if len(got) == 2 else 0), sx) if EYES_BY_STILL and len(got) < 2 else sx
-                for dx_, dy_, c_ in (EYE_PX2 if C["flare"] and EYE_PX2 else EYE_PX):
+                for dx_, dy_, c_ in (EYE_PX3 if C["flare"] == 2 and EYE_PX3 else EYE_PX2 if C["flare"] and EYE_PX2 else EYE_PX):
                     if solid[iy + dy_, ix + dx_ * sx] and g[iy + dy_, ix + dx_ * sx] in (_gi("head"), _gi("body")):
                         img[iy + dy_, ix + dx_ * sx] = c_
                 continue
@@ -1354,6 +1366,52 @@ def seat_px(frames, view_deg):
         AY += BOT_ROW - low
     STAMP_CLAMP = True
     return AY
+
+
+def quiet(imgs, pairs, reach, most=14):
+    """(opt-in) Small marks (scar, claw or tooth, iron, wood, the mouth) that one frame shows and its neighbours do not are painted over with
+    what is round them; so is a stroke of line inside the coat. pairs: frame -> the frames it is compared with; reach: how far, in pixels, a mark may have moved."""
+    kinds = [np.unique(np.concatenate([REG_COL[RI[n_]] for n_ in ns if n_ in RI])) for ns in (("scar",), ("claw", "teeth"), ("iron",), ("mouth",))]
+    marks = [[np.isin(im, k_) for k_ in kinds] for im in imgs]
+    lines = [im == C_OUT for im in imgs]
+    gone = 0
+
+    def paint_over(im, left):
+        while left:
+            done = {}
+            for y_, x_ in left:
+                nb = [int(im[y_ + dy, x_ + dx]) for dy, dx in N8 if (y_ + dy, x_ + dx) not in left and im[y_ + dy, x_ + dx] >= 0]
+                if nb:
+                    done[(y_, x_)] = max(sorted(set(nb)), key=nb.count)
+            if not done:
+                break
+            for (y_, x_), c_ in done.items():
+                im[y_, x_] = c_
+            left -= set(done)
+
+    for f, near_ in pairs.items():
+        for k_ in range(len(kinds)):
+            seen = np.zeros(imgs[f].shape, dtype=bool)
+            for g_ in near_:
+                m_ = marks[g_][k_]
+                for dy in range(-reach, reach + 1):
+                    for dx in range(-reach, reach + 1):
+                        seen |= shifted(m_, dy, dx, False)
+            for run in runs(marks[f][k_]):
+                if len(run) > most or any(seen[y_, x_] for y_, x_ in run):
+                    continue
+                gone += len(run)
+                paint_over(imgs[f], set(run))
+        inner = lines[f] & ~grow(grow(imgs[f] < 0, N8), N8)
+        for g_ in near_:
+            for dy in range(-min(reach, 4) + 1, min(reach, 4)):
+                for dx in range(-min(reach, 4) + 1, min(reach, 4)):
+                    inner &= ~shifted(lines[g_], dy, dx, False)
+        for run in runs(inner):
+            if len(run) > 1:
+                gone += len(run)
+                paint_over(imgs[f], set(run))
+    return gone
 
 
 # ----------------------------------------------------------- the entrance strip --
@@ -1472,6 +1530,13 @@ if not QUICK:
         if (dname, "death", FRAMES - 2) in cells:          # settled: the last two frames of the death are one picture
             cells[(dname, "death", FRAMES - 1)] = cells[(dname, "death", FRAMES - 2)].copy()
             refs[(dname, "death", FRAMES - 1)] = refs[(dname, "death", FRAMES - 2)]
+if V.get("quiet") and not QUICK:       # opt-in: dict(clip=how far a mark may move from one frame to the next): the loops, without the marks that only blink
+    for dname, _ in DIRS:
+        for anim, reach_ in V["quiet"].items():
+            if (dname, anim, 0) in cells:
+                n_ = quiet([cells[(dname, anim, f)] for f in range(FRAMES)], {f: ((f - 1) % FRAMES, (f + 1) % FRAMES) for f in range(1 if anim == "idle" else 0, FRAMES)}, reach_)
+                if n_:
+                    print(f"{TAG} {dname} {anim}: {n_} pixels of marks that only blinked are painted over")
 
 
 def box(im):

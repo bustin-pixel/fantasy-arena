@@ -34,6 +34,7 @@
 // one is drawn at the picture's.
 // ============================================================================
 import type { Arrival, Unit, Vec2 } from "@/types";
+import { bodyOf } from "@/assets/bodies";
 import { dir8Index, getPixelFrame } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
@@ -108,6 +109,7 @@ const ENTRANCES = [
   "sentry_crate_open",
   "animated_armor_s_scrap",
   "ancient_automaton_parts",
+  "ancient_automaton_fist",
   "ancient_automaton_s_core",
   "forge_golem_s_gate",
   "forge_golem_s_gate_in",
@@ -292,13 +294,13 @@ interface Hole {
 const SLIME = { rim: [4, 31, 13], body: [15, 130, 59], low: [10, 97, 48], high: [22, 163, 74], shine: "#c4f5a6" } as const;
 /** Puddles round where it will stand: across, down, size (sprite pixels). */
 const PUDDLES = [
-  [-86, -30, 14],
-  [94, -24, 15],
-  [-54, 40, 12],
-  [82, 34, 12],
-  [-8, -60, 11],
-  [14, 54, 13],
-  [2, 4, 8],
+  [-86, -30, 25],
+  [94, -24, 27],
+  [-54, 40, 22],
+  [82, 34, 22],
+  [-8, -60, 20],
+  [14, 54, 23],
+  [2, 4, 14],
 ];
 const SEEP = 800;
 const MERGE = SEEP + 1250;
@@ -854,7 +856,7 @@ export class EntranceFx {
         break;
       }
       case "images":
-        for (const one of images(t, seed, (d, clip, phase) => getPixelFrame(a.unit.defId, d, clip, phase))) {
+        for (const one of images(t, seed, (d, clip, phase) => getPixelFrame(bodyOf(a.unit), d, clip, phase))) {
           const p = { x: feet.x + one.x, y: feet.y + one.y };
           out.ground.push((ctx) => inPixels(ctx, p, k, one.under));
           out.bodies.push({ y: at.y + one.y, way: null, draw: (ctx) => inPixels(ctx, p, k, one.body) });
@@ -1192,20 +1194,20 @@ export class EntranceFx {
       // Low through the gate, then up in a bow to where it belongs.
       const start = { x: beyond.x * 0.6 + mouth.x * 0.4, y: beyond.y };
       const end = { x: at.x + p.x * px, y: at.y };
-      const up0 = 20;
+      const up0 = 30;
       const where = (s: number) => {
         const u = p.row === 0 ? ease(s) : s * s * (1.9 - 0.9 * s);
         return {
           x: start.x + (end.x - start.x) * u,
           y: start.y + (end.y - start.y) * u,
-          up: up0 + (-p.y - up0) * u + (p.row === 0 ? 10 : 26) * Math.sin(Math.PI * u),
+          up: up0 + (-p.y - up0) * u + (p.row === 0 ? 15 : 39) * Math.sin(Math.PI * u),
         };
       };
       const s = clamp01((t - p.from) / (p.to - p.from));
       const w = where(s);
       const pass = st.passing(p.side, { x: w.x, y: start.y });
       const feet = { x: w.x, y: w.y + FEET };
-      out.ground.push((ctx) => inPixels(ctx, feet, k, (c) => shadow(c, 0, -1, p.row === 0 ? 4 : 7, p.row === 0 ? 1.6 : 2.6)));
+      out.ground.push((ctx) => inPixels(ctx, feet, k, (c) => shadow(c, 0, -1, p.row === 0 ? 6 : 10, p.row === 0 ? 2.4 : 4)));
       out.bodies.push({
         y: w.y,
         way: null,
@@ -1395,7 +1397,7 @@ export class EntranceFx {
     if (t < MERGE) {
       out.ground.push((ctx) => {
         this.paintPool(t);
-        inPixels(ctx, feet, k, (c) => c.drawImage(this.pool.cv, -POOL_X, -POOL_Y - 6));
+        inPixels(ctx, feet, k, (c) => c.drawImage(this.pool.cv, -POOL_X, -POOL_Y - 11));
       });
       return;
     }
@@ -1412,7 +1414,7 @@ export class EntranceFx {
         way: null,
         draw: (ctx) =>
           inPixels(ctx, feet, k, (c) => {
-            shadow(c, 0, -3, 20, 6);
+            shadow(c, 0, -3, 36, 11);
             if (f) c.drawImage(f.img, f.sx, 0, f.cell, f.cell, -f.ax, -f.ay, f.cell, f.cell);
           }),
       });
@@ -1422,7 +1424,7 @@ export class EntranceFx {
       way: null,
       draw: (ctx) =>
         inPixels(ctx, feet, k, (c) =>
-          grit(c, t, { at: MERGE + 340, y: -6, n: 9, colors: [SLIME.body, SLIME.high, SLIME.low], vx: 60, vy: 95, seed: 5, spread: 14, lie: 250 })
+          grit(c, t, { at: MERGE + 340, y: -11, n: 14, colors: [SLIME.body, SLIME.high, SLIME.low], vx: 84, vy: 120, seed: 5, spread: 25, lie: 250 })
         ),
     });
   }

@@ -34,7 +34,9 @@ export type StatusEffectType =
   | "stealth"
   | "death_immune"
   | "taunt"
-  | "fear";
+  | "fear"
+  /** Its feet are held: it can do anything but walk (the Lich's ring of the dead). */
+  | "snare";
 
 export type AbilityId =
   | "crushing_slam"
@@ -325,6 +327,14 @@ export interface Unit {
   /** A dungeon boss fought on Hard or Elite: which of its big moves it has
    *  (engine/BossMoves). Absent on Normal and everywhere else. */
   bossTier?: "hard" | "elite";
+  /** The rare of its dungeon. */
+  rare?: RareState;
+  /** One of a rare's own, on its way back to it (uid of it). */
+  comesHome?: string;
+  /** Not the Archmage at all, but one of his pictures (uid of him): one hit and it breaks. */
+  pictureOf?: string;
+  /** A mirror image of the vault's Archmage: as big as he is. */
+  asBig?: true;
   /** The big move this boss is in the middle of. A boss that burst apart keeps
    *  it: its body falls the way the move left it. */
   bossMove?: BossMove;
@@ -514,7 +524,46 @@ export type BossMoveId =
   | "furnace_breath" | "molten_floor" | "meltdown" | "boils_over" | "cools_off" // the Forge Golem
   | "three_arrows" | "eclipse" | "two_wardens" | "last_light" // the Eclipse Warden
   | "judgement" | "prayer" | "prayer_breaks" | "choir" | "last_flight" // Seraphiel
-  | "fan_of_knives" | "call_guards" | "drinks" | "bottle_drops" | "price" | "hostage"; // the Bandit King
+  | "fan_of_knives" | "call_guards" | "drinks" | "bottle_drops" | "price" | "hostage" // the Bandit King
+  | RareMoveId;
+
+/** The big moves of the nine rares (engine/kits/rares). */
+export type RareMoveId =
+  | "swallow" | "big_bounce" | "pull_together" // the Slime
+  | "ring_of_dead" | "grave_hands" | "soul_jar" | "soul_returns" // the Lich
+  | "blood_rage" | "quake" | "three_swipes" // the Apex Beast
+  | "open_heart" | "bramble_wave" | "sapping_roots" // the Wildheart
+  | "call_wisps" | "gravity_well" | "time_stop" | "meteor_rain" | "four_of_him" // the Archmage
+  | "sweeping_beam" | "overclock" | "overheats" | "rocket_fist" // the Ancient Automaton
+  | "sun_and_moon" | "trading_places" | "dark_moon" | "ring_of_twilight" // the Eclipse Herald
+  | "call_the_fallen" | "ash_feathers" | "last_rites" | "chains_of_guilt" | "the_fall" // the Penitent
+  | "red_thread" | "smoke_bomb" | "shadow_doubles" | "hush"; // the Silencer
+
+/** What makes a monster the rare of its dungeon, and what it keeps in mind between its
+ *  big moves (engine/kits/rares/moves). Stamped by whoever sends it in: the same creature
+ *  met anywhere else has none of this, nor its size. */
+export interface RareState {
+  tier: "normal" | "hard" | "elite";
+  /** How hard it struck, and how fast it went, as it came in. */
+  blow: number;
+  speed: number;
+  /** Ticks until its next big move, and which one's turn it is. */
+  rest: number;
+  turn: number;
+  /** Ticks until each may come again. */
+  waits: Partial<Record<RareMoveId, number>>;
+  /** Those it has only so many of: how many it has used. */
+  used: Partial<Record<RareMoveId, number>>;
+  /** The Slime: how much of itself has come home. */
+  grown?: number;
+  /** The Apex Beast: ticks of its rage left. */
+  rage?: number;
+  /** The Ancient Automaton: ticks it is overheated for. */
+  hot?: number;
+  /** The Eclipse Herald: the black moon over the room, and his two rings on the floor. */
+  moon?: { t: number; of: number };
+  rings?: { ink: "gold" | "violet"; from: Vec2; t: number; struck: string[] }[];
+}
 
 /** The floor in two halves, gold and violet, and one after the other burns: ticks since
  *  it began, which half is first, and how many times one burns. */
@@ -528,9 +577,10 @@ export interface Eclipse {
 export type Limb = "arm" | "hook" | "head" | "leg";
 
 /** A cage of roots with somebody in it, or a sapling that feeds him; or a piece of the
- *  Rune Golem's armour that he will want back; or one of Seraphiel's dead choir. */
+ *  Rune Golem's armour that he will want back; or one of Seraphiel's dead choir; or the
+ *  jar with the Lich's soul in it. */
 export interface Growth {
-  kind: "cage" | "sapling" | "plate" | "singer";
+  kind: "cage" | "sapling" | "plate" | "singer" | "jar";
   /** uid of the one who grew it: it goes when he goes. */
   by: string;
   /** Ticks since it broke the floor. */
@@ -556,7 +606,9 @@ export interface Brambles {
 
 /** The floor a big move is going to hit. */
 export interface MarkShape {
-  kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava" | "arrow" | "half" | "beam" | "pillar" | "light" | "crash" | "knife";
+  kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava" | "arrow" | "half" | "beam" | "pillar" | "light" | "crash" | "knife"
+    // The rares' (engine/RareFx).
+    | "leap" | "hands" | "quake" | "swipe" | "thorns" | "well" | "clock" | "meteor" | "sweep" | "spin" | "fist" | "disc" | "feather" | "fall" | "shade";
   pos: Vec2;
   /** Brambles, and half the floor in an eclipse: everything but this. */
   but?: Box;
@@ -567,6 +619,8 @@ export interface MarkShape {
   arc?: { way: number; half: number };
   /** It goes about with this one, who does not run from it: the others do. */
   follows?: string;
+  /** It swings round: whoever runs from it looks again now and then. */
+  sweeps?: true;
   /** It is there for good: whoever has to get past it walks round. */
   stays?: true;
   /** Half its width; its depth is MARK_DEPTH of that. */
@@ -628,6 +682,11 @@ export interface BossMove {
   /** When it caught somebody, and how much life it had then. */
   caughtAt?: number;
   life?: number;
+  /** More than one it has hold of; and those it only draws on, who can walk. */
+  holds?: string[];
+  ties?: string[];
+  /** A move in several goes: which this is. */
+  hop?: number;
   /** It has let go, or missed: when, and why. */
   over?: { t: number; how: "missed" | "hurt" | "flung" | "fed" };
 }

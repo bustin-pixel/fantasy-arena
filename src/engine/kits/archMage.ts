@@ -110,6 +110,7 @@ function summonMirrorImage(ctx: KitCtx): boolean {
     { x: unit.pos.x, y: unit.pos.y + (unit.team === "player" ? -24 : 24) },
     (img) => {
       img.lifespanTicks = secToTicks(MIRROR_IMAGE_LIFESPAN_SEC);
+      if (unit.rare) img.asBig = true;
     }
   );
   ctx.spawnVfx({

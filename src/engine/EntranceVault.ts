@@ -271,9 +271,9 @@ function washed(f: PixelFrame, pale: boolean, gone: number, key: string): HTMLCa
 /** The thin shaft he comes and goes through; `s` 0..1. */
 function shaft(c: Ctx, s: number, seed: number): void {
   if (s <= 0 || s >= 1) return;
-  const wide = Math.round(7 * Math.sin(s * Math.PI));
-  for (let y = -66; y <= 0; y++) {
-    const edge = y < -50 ? (y + 66) / 16 : 1;
+  const wide = Math.round(10 * Math.sin(s * Math.PI));
+  for (let y = -99; y <= 0; y++) {
+    const edge = y < -75 ? (y + 99) / 24 : 1;
     if (hash(seed + y * 3.1 + Math.floor(s * 6)) > edge) continue;
     c.fillStyle = css(ARCANE[1]);
     c.fillRect(-wide - 1, y, 1, 1);
@@ -282,12 +282,12 @@ function shaft(c: Ctx, s: number, seed: number): void {
     c.fillRect(-Math.ceil(wide / 2), y, wide + 1, 1);
     if (wide > 2) {
       c.fillStyle = css(ARCANE[3]);
-      c.fillRect(-1, y, 3, 1);
+      c.fillRect(-2, y, 4, 1);
     }
   }
-  for (let i = 0; i < 12; i++) {
-    const a = (TAU * i) / 12;
-    const r = 6 + 15 * s;
+  for (let i = 0; i < 18; i++) {
+    const a = (TAU * i) / 18;
+    const r = 9 + 22 * s;
     c.fillStyle = css(ARCANE[s < 0.5 ? 3 : 2]);
     c.fillRect(Math.round(Math.cos(a) * r), Math.round(-1 + Math.sin(a) * r * 0.36), 2, 1);
   }
@@ -326,7 +326,7 @@ export function images(t: number, seed: number, figure: Figure): Apparition[] {
       x: w.x,
       y: w.y,
       under: (c) => {
-        if (age > 60 && fading < 0.5) shadow(c, 0, -1, left ? 8 : 12, left ? 2.5 : 4);
+        if (age > 60 && fading < 0.5) shadow(c, 0, -1, left ? 12 : 18, left ? 3.8 : 6);
       },
       body: (c) => {
         const f = figure(dir, "idle", left ? 0 : idle);
@@ -341,11 +341,11 @@ export function images(t: number, seed: number, figure: Figure): Apparition[] {
         shaft(c, (t - w.to + 60) / BLINK, seed + i + 5);
         // A copy comes apart from the top down, and what is left of it goes home.
         if (fading > 0)
-          for (let j = 0; j < 22; j++) {
+          for (let j = 0; j < 34; j++) {
             const s = (t - CLAIMS - i * 90 - 260 * hash(seed + j)) / 460;
             if (s <= 0 || s >= 1) continue;
-            const x0 = (hash(seed + j * 3) - 0.5) * 24;
-            const y0 = -6 - 42 * hash(seed + j * 5);
+            const x0 = (hash(seed + j * 3) - 0.5) * 36;
+            const y0 = -9 - 63 * hash(seed + j * 5);
             const go = s * s;
             c.fillStyle = css(ARCANE[s < 0.6 ? 3 : 2]);
             c.fillRect(Math.round(x0 - Math.sign(w.x) * 46 * go), Math.round(y0 - 12 * s), 1, 1);
@@ -360,13 +360,13 @@ export function images(t: number, seed: number, figure: Figure): Apparition[] {
       x: 0,
       y: 0,
       under: (c) => {
-        if (age > 40) shadow(c, 0, -1, 13, 4.5);
+        if (age > 40) shadow(c, 0, -1, 20, 6.8);
         // His circle writes itself under him: this one is real.
         const q = ease((t - CLAIMS) / 260) * (1 - ease((t - CLAIMS - 620) / 420));
         if (q <= 0) return;
         c.save();
         c.globalAlpha = q;
-        for (const [r, n, tone] of [[25, 84, 2], [20, 62, 1]] as const)
+        for (const [r, n, tone] of [[37, 124, 2], [30, 92, 1]] as const)
           for (let i = 0; i < n * clamp01((t - CLAIMS) / 260); i++) {
             const a = (TAU * i) / n + t / 1500;
             c.fillStyle = css(ARCANE[i % 7 === 0 ? 3 : tone]);
@@ -374,7 +374,7 @@ export function images(t: number, seed: number, figure: Figure): Apparition[] {
           }
         for (let i = 0; i < 8; i++) {
           const a = (TAU * i) / 8 - t / 1100;
-          const [x, y] = [Math.round(Math.cos(a) * 22.5), Math.round(-1 + Math.sin(a) * 9)];
+          const [x, y] = [Math.round(Math.cos(a) * 33.5), Math.round(-1 + Math.sin(a) * 13.4)];
           c.fillStyle = css(ARCANE[3]);
           c.fillRect(x - 1, y, 3, 1);
           c.fillRect(x, y - 1, 1, i % 2 ? 3 : 2);

@@ -33,6 +33,7 @@ import { getKit } from "./kits/UnitKit";
 import { applyEffect, makeEffect } from "./StatusEffectSystem";
 import { buildFodderQueue } from "./WaveController";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
+import { sendAsRare } from "./kits/rares";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
@@ -932,6 +933,7 @@ export class EndlessController {
     // carry note in dealDamage. Set together with the mitigation, always.
     unit.carryDamage = true;
     unit.damage = Math.round(unit.damage * mult.dmg);
+    if (endlessWaveKind(this.wave) === "rare") sendAsRare(unit, "normal");
     sendIn(state, unit, x);
     this.bestiary.add(defId);
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);

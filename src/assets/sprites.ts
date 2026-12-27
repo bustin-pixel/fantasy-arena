@@ -9,7 +9,8 @@
 
 import type { Unit } from "@/types";
 import { getUnitDef } from "@/data/units";
-import { bodyOf } from "@/assets/bodies";
+import { bigness, bodyOf } from "@/assets/bodies";
+import { inRage } from "@/engine/rareFx/apex";
 import { burnsOrange, inOrange } from "@/engine/RuneFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
@@ -171,7 +172,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
   const def = getUnitDef(unit.defId);
   // Bosses render larger. Presentation only — the sim never reads battleScale, so
   // collision `radius` and the determinism digest are untouched.
-  const scale = def.battleScale ?? 1;
+  const scale = bigness(unit);
 
   // Three bodies are not the unit's own, and draw from ANOTHER one's strips:
   //   - A polymorphed unit is a sheep, whoever it was: `sheep`. It has no walk
@@ -183,7 +184,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
     ? "sheep"
     : def.id === "summoner" && unit.transformed
       ? "summoner_bear"
-      : def.id === "mirror_image"
+      : def.id === "mirror_image" && !unit.asBig
         ? "archmage"
         : bodyHere(unit);
 
@@ -235,7 +236,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.scale(0.95, 0.95);
     }
     const hot = opts.sheep ? 0 : heatIn(unit);
-    blitPixelFrame(ctx, hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : frame, sh.y, scale, opts.turned);
+    blitPixelFrame(ctx, hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame, sh.y, scale, opts.turned);
   }
   ctx.restore();
 }

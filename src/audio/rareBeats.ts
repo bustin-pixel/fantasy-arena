@@ -1,0 +1,80 @@
+// What the big moves of the nine rares sound like (engine/kits/rares): by the tick of the
+// move, and, where nobody knows beforehand when it comes, by how often it has happened.
+import type { BossMove, RareMoveId, Unit } from "@/types";
+import type { SfxKey } from "@/audio/sfx";
+import {
+  ACID_EVERY, BEAM_FIRES, BEAM_SWEEPS, CHAINS_CATCH, CLOCK_STRIKES, CRY_HEARD, DISCS_FLY, DISCS_OUT, DISCS_WAIT, FALL_LANDS, FALL_RISES, FEATHERS_FLY, FEATHERS_HOME, FEATHERS_OUT,
+  FIST_BACK, FIST_FIRES, FIST_OUT, GULP_LEAPS, HANDS_GRAB, HEART_BEAT, HEART_BEATS, HEART_OPENS, HUSH_HITS, HUSH_THROWS, METEOR_APART, METEOR_FIRST, METEOR_LIT, METEORS, MOON_RISES,
+  PLACES_SWAP, QUAKE_SLAMS, RAGE_ROARS, RING_RISES, RINGS_GO, RITES_HEARD, SAP_TAKES, SHADES_STAB, SMOKE_BURSTS, SOUL_FLIES, SOUL_LANDS, SPLITS, STEAM_TICKS, SWIPE_AT, THREAD_CUTS,
+  WAVE_GOES, WELL_BURSTS, WELL_OPENS, WISPS_COME,
+} from "@/engine/kits/rares/beats";
+
+export type MoveBeats = readonly (readonly [tick: number, sound: SfxKey])[];
+
+const BEATS: Record<RareMoveId, MoveBeats | ((mv: BossMove) => MoveBeats)> = {
+  swallow: [[0, "slimeSquish"], [GULP_LEAPS, "leap"]],
+  big_bounce: ({ air }) => [[0, "slimeSquish"], [air![0], "leap"], [air![1], "slam"], [air![1] + 1, "splatter"]],
+  pull_together: [[2, "swell"]],
+  ring_of_dead: [[1, "boneRattle"], [RING_RISES, "gravesOpen"], [RING_RISES + 2, "chainRattle"]],
+  grave_hands: [[2, "rootsCreep"], [HANDS_GRAB, "gravesOpen"], [HANDS_GRAB + 2, "boneRattle"]],
+  soul_jar: [[0, "fallApart"], [SOUL_FLIES, "arcaneWarp"], [SOUL_LANDS, "bottleKnocked"]],
+  soul_returns: [[0, "arcaneWarp"], [10, "boneRattle"], [22, "roar"]],
+  blood_rage: [[1, "snarl"], [RAGE_ROARS - 6, "roar"]],
+  quake: [[2, "snarl"], [QUAKE_SLAMS, "slam"], [QUAKE_SLAMS + 1, "meltBlows"]],
+  three_swipes: [[0, "snarl"], ...SWIPE_AT.map((at) => [at, "clawRip"] as const)],
+  open_heart: [[0, "woodGroan"], [HEART_OPENS, "sprouting"], ...Array.from({ length: HEART_BEATS }, (_, i) => [HEART_OPENS + HEART_BEAT * (i + 1), "heal"] as const)],
+  bramble_wave: [[2, "rootsCreep"], [WAVE_GOES, "brambles"], [WAVE_GOES + 8, "rootsShoot"]],
+  sapping_roots: [[0, "woodGroan"], [6, "rootsCreep"], [SAP_TAKES, "rootsShoot"]],
+  call_wisps: [[2, "arcaneWarp"], [WISPS_COME, "zap"]],
+  gravity_well: [[2, "arcaneWarp"], [WELL_OPENS, "curse"], [WELL_OPENS + 25, "curse"], [WELL_BURSTS, "meltBlows"]],
+  time_stop: [...[5, 12, 19, 26, 33].map((at) => [at, "countTick"] as const), [CLOCK_STRIKES, "shieldGong"], [CLOCK_STRIKES + 1, "frostShatter"]],
+  // (Each is heard before it is down.)
+  meteor_rain: [[1, "pageFlip"], [8, "pageFlip"], ...Array.from({ length: METEORS }, (_, i) => METEOR_FIRST + METEOR_LIT + METEOR_APART * i).flatMap((at) => [[at - 3, "arrowFalls"], [at, "fireBoom"]] as const)],
+  four_of_him: [[2, "arcaneWarp"], [SPLITS, "himInTwo"]],
+  sweeping_beam: [[2, "beamCalled"], [BEAM_FIRES, "fireRoars"], [BEAM_FIRES + 26, "fireRoars"], [BEAM_FIRES + BEAM_SWEEPS, "grateShuts"]],
+  overclock: ({ hop, air }) => [...(hop === 0 ? ([[0, "steamOut"]] as const) : []), [hop === 0 ? STEAM_TICKS : 0, "chainWhirl"], [air![0], "rushBy"]],
+  overheats: [[0, "steamOut"], [18, "heatHiss"], [34, "heatHiss"]],
+  rocket_fist: [[2, "grateGlows"], [FIST_FIRES, "fireWhoosh"], [FIST_FIRES + FIST_OUT + FIST_BACK, "grateShuts"]],
+  sun_and_moon: [[2, "lightDrawn"], [DISCS_FLY, "lightLoosed"], [DISCS_FLY + DISCS_OUT + DISCS_WAIT, "rushBy"]],
+  trading_places: [[1, "himParts"], [PLACES_SWAP, "bothInOne"]],
+  dark_moon: [[1, "curse"], [MOON_RISES, "floorParts"]],
+  ring_of_twilight: [[1, "lightDrawn"], [RINGS_GO, "fireLane"]],
+  call_the_fallen: [[1, "choirCalled"], [CRY_HEARD, "prayerHeard"]],
+  ash_feathers: [[2, "takesWing"], [FEATHERS_FLY, "knivesFly"], [FEATHERS_FLY + FEATHERS_OUT, "knivesStick"], [FEATHERS_HOME, "knivesFly"]],
+  last_rites: [[2, "prayerBegins"], [RITES_HEARD, "gravesOpen"]],
+  chains_of_guilt: [[2, "chainWhirl"], [CHAINS_CATCH, "hookBite"], [CHAINS_CATCH + 4, "chainRattle"]],
+  the_fall: [[FALL_RISES, "takesWing"], [FALL_LANDS - 7, "divesDown"], [FALL_LANDS, "slam"], [FALL_LANDS + 1, "angelFalls"]],
+  red_thread: [[2, "threads"], [Math.round(THREAD_CUTS * 0.55), "threads"], [THREAD_CUTS, "rushBy"], [THREAD_CUTS + 1, "clawRip"]],
+  smoke_bomb: [[4, "bagThrown"], [SMOKE_BURSTS, "steamOut"]],
+  shadow_doubles: [[1, "curse"], [SHADES_STAB, "clawRip"]],
+  hush: [[2, "knivesDrawn"], [HUSH_THROWS, "rushBy"], [HUSH_HITS, "voiceStops"]],
+};
+const isTheirs = (id: BossMove["id"]): id is RareMoveId => id in BEATS;
+/** The sounds of a rare's move, or null for a boss's. */
+export function rareBeats(mv: BossMove): MoveBeats | null {
+  if (!isTheirs(mv.id)) return null;
+  const b = BEATS[mv.id];
+  return typeof b === "function" ? b(mv) : b;
+}
+
+/** What has happened so far, `n` times: it is heard whenever there is one more. */
+export type Heard = readonly [what: string, n: number, sound: SfxKey, pitch: number];
+export function rareHeard(u: Unit): Heard[] {
+  const mv = u.state === "dead" ? undefined : u.bossMove;
+  const out: Heard[] = [["moon", u.state !== "dead" && u.rare?.moon ? 0 : 1, "voiceStops", 0.8]];
+  if (!mv || !isTheirs(mv.id)) return out;
+  const { id, over, t } = mv;
+  if (id === "swallow" && mv.caughtAt !== undefined) {
+    out.push(["shut", 1, "gulp", 0.8]);
+    if (!over) out.push(["acid", Math.floor((t - mv.caughtAt) / ACID_EVERY), "heatHiss", 1.15]);
+    else if (over.how !== "fed") out.push(["spat", 1, "splatter", 1]);
+  }
+  if (id === "pull_together") out.push(["home", mv.gain ?? 0, "gulp", 0.75 + 0.07 * (mv.gain ?? 0)]);
+  if (id === "sapping_roots" && over) out.push(["loose", 1, "cageBreaks", 1.1]);
+  if (id === "chains_of_guilt" && over) out.push(["loose", 1, "fallApart", 1.2]);
+  if (id === "red_thread" && over) out.push(["snaps", 1, "trapSnap", 1.3]);
+  if (id === "smoke_bomb") out.push(["stab", mv.struck?.length ?? 0, "clawRip", 1]);
+  if (id === "overclock") out.push(["cut", mv.struck?.length ?? 0, "sword", 0.85]);
+  if (id === "rocket_fist") out.push(["hits", mv.struck?.length ?? 0, "anvil", 0.8]);
+  return out;
+}

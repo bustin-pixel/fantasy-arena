@@ -4,6 +4,9 @@ live on in grove.py beside this file; the body is new and nothing of the Ogre is
 
   blender -b --factory-startup -P tools/blender-sprites/wildheart/wildheart.py -- [--quick | --dirs se,ne | --anims attack
                                                                                     | --enter-only | --out <dir>]
+  --scale 1.5   the same figure rendered larger (the rare as the dungeon meets it: cell 144, ground point (72, 136), into
+                out_big/); what is stamped or counted in whole pixels has its own larger version (SC below).
+                Without it nothing here is any different.      --cell 192   another cell for it
 
 A broad, hunched spirit of split golden heartwood. Its chest stands open round a burning golden heart, held by broken ribs
 of wood; sap glows in cracks from it over the shoulders into the arms, down to the roots, and through a great split in its
@@ -33,8 +36,16 @@ from grove import (np, arg, FRAMES, UPV, VIEW, ease, lerp, px_up, tube, superell
                    T, R4, rot, ypr, unitv, aim, xform, ik2, limb_m, path_center, axis_center, part, gap, RI, PARTS, PN, ci)
 
 UNIT = "wildheart"
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
-g.configure(96, float(arg("--scale", 61.0)))
+SC = float(arg("--scale", 1))                # 1: the Wildheart as it was approved; 1.5: the rare, half again as big
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out" if SC == 1 else "out_big")))
+g.configure(96 if SC == 1 else int(arg("--cell", 8 * math.ceil(96 * SC / 8))), 61.0 * SC)
+
+
+def spx(v):
+    """A count of whole pixels at this scale (halves go outwards: 1 -> 2, 2 -> 3 at 1.5)."""
+    return v if SC == 1 else int(math.copysign(math.floor(abs(v) * SC + 0.5), v))
+
+
 
 # ------------------------------------------------------------------ palette ---
 RAMPS = {  # shadow, base, light, highlight, line
@@ -372,7 +383,7 @@ def decals(names, rest, reg, attr):
     a = np.degrees(np.arctan2(x, -(y - 0.010)))
     lv, dead, dim = SAP
     to = np.char.startswith(names.astype(str), "torso")
-    flat = to & (np.abs(x) < 0.003)
+    flat = to & (np.abs(x) < (0.003 if SC == 1 else 0.0002))           # (larger, the wider one shows as a seam down its back)
     inner = to & ~flat & (reg == RI["hollow"])
     skin_ = to & ~flat & ~inner
     if lv >= 1:
@@ -453,6 +464,10 @@ FEET0 = ((0.128, -0.036, 0.0, 20.0), (-0.132, 0.024, 0.0, -24.0))               
 RH0, LH0 = np.array([-0.345, -0.235, 0.440]), np.array([0.365, -0.110, 0.330])   # the wrists: the right claw half raised
 HEAD_YAW = {0: 0.0, 45: -10.0, 90: -16.0, 135: 0.0, 180: 0.0, 225: 0.0, 270: 16.0, 315: 10.0}
 W_BOB = [-1, -1, 0, 0, -1, -1, 0, 0]
+BREATH, LATE = [0, 0, 1, 1, 1, 1, 0, 0], [0, 0, 0, 1, 1, 1, 1, 0]
+if SC != 1:      # larger: two pixels, one at a time
+    W_BOB = [-2, -2, -1, 0, -2, -2, -1, 0]
+    BREATH, LATE = [0, 1, 2, 2, 2, 1, 0, 0], [0, 0, 1, 2, 2, 2, 1, 0]
 
 
 def base_pose(deg):
@@ -494,8 +509,7 @@ def channels(anim, f, deg):
     ph = 2 * math.pi * f / FRAMES
     s, c = math.sin(ph), math.cos(ph)
     if anim == "idle":
-        up = [0, 0, 1, 1, 1, 1, 0, 0][f]
-        late = [0, 0, 0, 1, 1, 1, 1, 0][f]
+        up, late = BREATH[f], LATE[f]
         big = f in (3, 4)
         C.update(t_up=up, h_up=late - up, rh=RH0 + (0, 0, px_up(late)), lh=LH0 + (0, 0, px_up(late)), crown=(0.010 * math.sin(ph - 1.2), 0.0), heart=1.20 if big else 1.0, halo2=False, glow=1.0 if big else 0.85)
     elif anim == "walk":
@@ -507,7 +521,9 @@ def channels(anim, f, deg):
     elif anim == "attack":
         if f not in (0, 7):
             A = {k: v[f] for k, v in ATT.items()}
-            C.update(b=(0.0, 0.010, px_up(A["bz"])), t=A["t"], h=A["h"], rh=np.array(A["rh"]), lh=np.array(A["lh"]), rd=mir(A["d"], "r"), ld=A["d"], pole=A["pole"], crown=A["crown"], heart=A["heart"],
+            if SC != 1 and f in (3, 4, 5):      # larger, the claws would leave the cell at the bottom: two or three pixels higher
+                A.update({k: tuple(np.array(A[k]) + (0, 0, {3: 0.032, 4: 0.044, 5: 0.020}[f])) for k in ("rh", "lh")})
+            C.update(b=(0.0, 0.010, px_up(spx(A["bz"]))), t=A["t"], h=A["h"], rh=np.array(A["rh"]), lh=np.array(A["lh"]), rd=mir(A["d"], "r"), ld=A["d"], pole=A["pole"], crown=A["crown"], heart=A["heart"],
                      sap=A["sap"], glow=A["glow"], halo2=f in (3, 4), rays=f if f in (3, 4) else 0)
     elif anim == "death":
         if f == 7:
@@ -515,7 +531,7 @@ def channels(anim, f, deg):
         if f > 0:
             k = f - 1
             C.update(fall=(0.0, 0.0, 0.22, 0.66, 1.0, 1.0)[k], open=(0.0, 0.010, 0.050, 0.080, 0.090, 0.090)[k], sink=(0.0, 0.10, 0.30, 0.75, 1.0, 1.0)[k], drop=(0.0, 0.0, 0.42, 0.80, 1.0, 1.0)[k], hfall=(0.0, 0.02, 0.15, 0, 0, 0)[k],
-                     b=(0.0, (0.030, 0.015, 0.010, 0.0, 0.0, 0.0)[k], px_up((1, -3, -4, 0, 0, 0)[k])), t=((0, -8, 4), (0, 14, 3), (0, 10, 0), (0, 4, 0), (0, 0, 0), (0, 0, 0))[k],
+                     b=(0.0, (0.030, 0.015, 0.010, 0.0, 0.0, 0.0)[k], px_up(spx((1, -3, -4, 0, 0, 0)[k]))), t=((0, -8, 4), (0, 14, 3), (0, 10, 0), (0, 4, 0), (0, 0, 0), (0, 0, 0))[k],
                      h=((0, -14, 6), (0, 12, 10), (0, 18, 14), (0, 10, 24), (0, 6, 34), (0, 6, 36))[k], heart=(1.12, 0.90, 0.72, 0.0, 0.0, 0.0)[k], glow=(0.90, 0.45, 0.20, 0, 0, 0)[k], sap=(3, 2, 1, 0, 0, 0)[k],
                      dead=k >= 3, eyes=(2, 1, 0, 0, 0, 0)[k], crown=((0.0, -0.05), (0.0, 0.03), (0.0, 0.05), (0.0, 0.02), (0, 0), (0, 0))[k], crown_s=(1.0, 0.98, 0.94, 0.86, 0.80, 0.80)[k],
                      rh=np.array(((-0.400, -0.080, 0.520), (-0.330, -0.200, 0.300), (-0.360, -0.180, 0.300), RH0, RH0, RH0)[k]), lh=np.array(((0.410, -0.060, 0.500), (0.330, -0.180, 0.270), (0.370, -0.140, 0.280), LH0, LH0, LH0)[k]),
@@ -646,12 +662,15 @@ def build(C, deg):
     hw = xform(ROOT, hc) + sh
     fwd = ROOT[:3, :3] @ B[:3, :3] @ np.array([0, -1.0, 0])
     return dict(W=W, C=C, deg=deg, stand=STANDS, hide=hide, eyes=[xform(HB, EYE_R) + sh, xform(HB, EYE_L) + sh], face=float((HB[:3, :3] @ np.array([0, -1.0, 0])) @ VIEW),
-                heart=hw, lights=[(hw + fwd * 0.060, C["glow"], 0.135)] if C["glow"] > 0 else [], halo=(C_AMB, C_DEEP if C["halo2"] else None, C_AMB))
+                heart=hw, lights=[(hw + fwd * 0.060, C["glow"], 0.135)] if C["glow"] > 0 else [], halo=(C_AMB, C_DEEP if C["halo2"] else None, C_AMB), halo_w=1 if SC == 1 else 2)
 
 
 # ------------------------------------------------------------------ eyes, light --
 # the eyes are decided once per view (from the still): the pixels of its right eye, of its left eye, about the eye's own pixel
 EYES = {0: (((-1, 0), (0, 0)), ((0, 0), (1, 0))), 45: (((-1, 0), (0, 0)), ((0, 0),)), 90: (((-1, 0), (0, 0)), None), 270: (None, ((0, 0), (1, 0))), 315: (((0, 0),), ((0, 0), (1, 0)))}
+if SC != 1:      # the same eyes with half again as many pixels to them: three wide, the lid falling towards the nose
+    EYES = {0: (((-2, -1), (-1, -1), (-2, 0), (-1, 0), (0, 0)), ((1, -1), (2, -1), (0, 0), (1, 0), (2, 0))), 45: (((-2, 0), (-1, 0), (0, 0), (-1, 1), (0, 1)), ((0, 0), (1, 0), (0, 1))),
+            90: (((-1, 0), (0, 0), (1, 0), (0, 1), (1, 1)), None), 270: (None, ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1))), 315: (((-1, 0), (0, 0), (0, 1)), ((0, 0), (1, 0), (2, 0), (0, 1), (1, 1)))}
 HEADG = tuple(g.GROUPS.index(n) for n in ("head", "brow", "leafA", "leafB", "leafC"))
 
 
@@ -681,17 +700,20 @@ def fx(img, solid, ringm, B, P):
     hx, hy = g.project(P["heart"])
     cx, cy = math.floor(hx) + 0.5, math.floor(hy) + 0.5
     hg = g.GROUPS.index("heart")
-    if (solid & (B["grp"] == hg) & (B["reg"] == RI["heart"])).sum() < 12:
+    if (solid & (B["grp"] == hg) & (B["reg"] == RI["heart"])).sum() < 12 * SC * SC:
         return
     dh = float(np.median(B["dep"][solid & (B["grp"] == hg)]))
     for i, (ux, uy) in enumerate(RAYS):          # the flare: short rays over the chest, behind whatever stands in front of it
-        for r in range(6, (13 if i % 2 == 0 else 10) - (0 if k == 3 else 3)):
+        for r in range(spx(6), spx((13 if i % 2 == 0 else 10) - (0 if k == 3 else 3))):
             x, y = int(math.floor(cx + ux * r)), int(math.floor(cy + uy * r))
             if solid[y, x] and B["dep"][y, x] < dh - 0.045:
                 break
-            if solid[y, x] and B["grp"][y, x] == hg:
-                continue
-            img[y, x] = C_PALE if r < 9 else C_GOLD
+            wide = 1 if SC != 1 and i % 2 == 0 and r < spx(9) else 0          # larger: a long ray is thick at its root
+            for q in range(-wide, wide + 1):
+                x_, y_ = (x, y + q) if uy == 0 else (x + q, y)
+                if solid[y_, x_] and B["grp"][y_, x_] == hg:
+                    continue
+                img[y_, x_] = C_PALE if r < spx(9) else C_GOLD
 
 
 # ---------------------------------------------------------------- the entrance ---
@@ -718,7 +740,7 @@ def enter_pose(f):
     elif f == 5:
         C.update(heart=1.08, open=0.030, shards=(0.235, 0.215, 0.50, 0.2), hide=only(*trunk, "pelvis", "th_"), grow={"torso_": (HEART + (0, 0.13, 0), (0.92, 0.92, 1.0)), "pelvis": ((0, 0, 0.40), (0.8, 0.8, 0.8)), "th_": ((0, 0, 0.0), (0.7, 0.7, 0.75))})
     elif f == 6:                         # the roots reach the ground
-        C.update(heart=1.0, open=0.032, shards=(0.300, 0.300, 0.34, 0.2), hide=only(*trunk, "pelvis", *legs), grow={"foot_": ((0, 0, 0), (0.90, 0.90, 1.0))}, b=(0, 0.010, px_up(1)))
+        C.update(heart=1.0, open=0.032, shards=(0.300, 0.300, 0.34, 0.2), hide=only(*trunk, "pelvis", *legs), grow={"foot_": ((0, 0, 0), (0.90, 0.90, 1.0))}, b=(0, 0.010, px_up(spx(1))))
     elif f == 7:                         # arms branch out
         C.update(heart=1.08, open=0.030, shards=(0.345, 0.300, 0.20, 0.2), hide=only(*trunk, "pelvis", *legs, "cap_", "thorn_s", "ua_", "fa_", "hand_"), grow={"fa_": ((0, 0, 0), (0.80, 0.80, 1.0)), "hand_": ((0, 0, 0), (0.45,) * 3), "ua_": ((0, 0, 0), (0.85, 0.85, 1.0))},
                  rh=np.array([-0.520, -0.120, 0.860]), lh=np.array([0.530, -0.090, 0.830]), rd=(-0.6, -0.1, 0.8), ld=(0.6, -0.1, 0.8), pole=(0.6, 0.2, -0.8))
@@ -728,12 +750,12 @@ def enter_pose(f):
     elif f == 9:                         # the crown bursts out of it
         C.update(heart=1.10, open=0.022, crown_s=1.38, crown=(0, -0.03), t=(0, 3.0, 0), rh=np.array([-0.430, -0.140, 0.560]), lh=np.array([0.440, -0.100, 0.520]))
     elif f == 10:                        # the wood closes
-        C.update(heart=0.94, crown_s=1.06, t=(0, 11.0, 0), rh=np.array([-0.350, -0.210, 0.400]), lh=np.array([0.360, -0.120, 0.310]), b=(0, 0.010, px_up(-1)))
+        C.update(heart=0.94, crown_s=1.06, t=(0, 11.0, 0), rh=np.array([-0.350, -0.210, 0.400]), lh=np.array([0.360, -0.120, 0.310]), b=(0, 0.010, px_up(spx(-1))))
     elif f == 11:                        # the eyes kindle
         C.update(heart=1.0, eyes=2)
     elif f <= 14:                        # arms thrown up, everything blazing (13, 14 loop)
         k = f - 12
-        C.update(heart=(1.36, 1.22, 1.36)[k], sap=4, glow=1.5, eyes=2, rays=(3, 4, 3)[k], t=(0, -9.0, 0), h=(0, -14.0, 0), crown=(0.0, (-0.050, -0.030, -0.042)[k]), b=(0, 0.010, px_up(1)),
+        C.update(heart=(1.36, 1.22, 1.36)[k], sap=4, glow=1.5, eyes=2, rays=(3, 4, 3)[k], t=(0, -9.0, 0), h=(0, -14.0, 0), crown=(0.0, (-0.050, -0.030, -0.042)[k]), b=(0, 0.010, px_up(spx(1))),
                  rh=np.array([-0.350, -0.090, (1.000, 0.985, 1.000)[k]]), lh=np.array([0.350, -0.080, (1.010, 0.995, 1.010)[k]]), rd=(-0.25, -0.30, 1.0), ld=(0.25, -0.30, 1.0), pole=(1.0, 0.25, 0.0))
     elif f == 15:
         C.update(heart=1.12, eyes=2, glow=1.1, t=(0, 2.0, 0), h=(0, -12.0, 1.0), rh=np.array([-0.440, -0.200, 0.690]), lh=np.array([0.450, -0.150, 0.660]), rd=(-0.5, -0.6, 0.35), ld=(0.5, -0.5, 0.35), pole=(0.9, 0.4, -0.1))

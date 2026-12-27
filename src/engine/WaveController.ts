@@ -26,6 +26,7 @@ import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import type { SimState } from "./CombatSystem";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
+import { sendAsRare } from "./kits/rares";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
@@ -397,6 +398,8 @@ export class WaveController {
     unit.damage = Math.round(unit.damage * dmgMult);
     // Hard and Elite give the boss more big moves (engine/BossMoves).
     if (kind === "boss" && this.tier !== "normal") unit.bossTier = this.tier;
+    // A rare is bigger, tougher, and has big moves of its own (engine/kits/rares).
+    if (kind === "rare") sendAsRare(unit, this.tier);
     sendIn(state, unit, x);
     if (this.isPhased) this.spawned++;
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);

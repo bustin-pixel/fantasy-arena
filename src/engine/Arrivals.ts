@@ -251,13 +251,16 @@ export function sendIn(state: SimState, unit: Unit, roll: number): void {
 }
 
 /** Those a boss calls in the middle of the fight: the first guard kicks the far gate in,
- *  the second comes through behind him; two thieves jump off the wall. */
-export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter";
+ *  the second comes through behind him; two thieves jump off the wall. (The Penitent's:
+ *  one bursts through the doors, one rises from the grave.) */
+export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister";
 const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number }> = {
   guard: { kind: "kick", at: { x: FIELD_WIDTH / 2 - 34, y: 104 } },
   second_guard: { kind: "north", at: { x: FIELD_WIDTH / 2 + 34, y: 104 }, shown: secToTicks(1.2) },
   hunter: { kind: "rooftop", at: { x: 130, y: 146 } },
   second_hunter: { kind: "rooftop", at: { x: FIELD_WIDTH - 130, y: 146 } },
+  zealot: { kind: "storm", at: { x: FIELD_WIDTH / 2, y: 136 } },
+  chorister: { kind: "wail", at: { x: 128, y: 168 } },
 };
 export function callIn(state: SimState, unit: Unit, who: CalledIn, ticks: number): void {
   const c = CALLED_IN[who];

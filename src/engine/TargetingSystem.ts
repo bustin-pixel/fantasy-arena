@@ -41,12 +41,12 @@ const TO_THE_PREY = 60;
 const TO_THE_CAGE = 150;
 
 /** What a boss has grown, or called, and this one ought to cut down, if any. */
-function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter"; by: string } | null {
-  return e.growth ?? (e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
+function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter" | "home"; by: string } | null {
+  return e.growth ?? (e.comesHome ? { kind: "home", by: e.comesHome } : e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
 }
 
-/** The nearest cage, else the nearest sapling, piece of the Rune Golem's armour, singer, or
- *  one of the Bandit King's men. Whoever keeps him busy hand to hand stays on him while
+/** The nearest cage, else the nearest sapling, piece of the Rune Golem's armour, singer,
+ *  jar with a soul in it, part of the Slime on its way home, or one of the Bandit King's men. Whoever keeps him busy hand to hand stays on him while
  *  there are others to see to those, and a healer goes for none out of reach. */
 function toCut(unit: Unit, unitsByUid: Map<string, Unit>, enemies: readonly Unit[]): Unit | undefined {
   let best: Unit | undefined;

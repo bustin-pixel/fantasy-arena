@@ -319,3 +319,24 @@ V["enter"] = dict(wake=dict(dir="s", cell=128, growth=_G, frames=[
     _tall(45, -1.5, 0.03, -8),
     None,
 ]))
+
+
+# ---- the bigger picture (--big, 2026-12-27: the rares half again as big as they were): the same bear drawn at 1.27 times the scale. What is
+# counted in model units grows by itself; here is what is counted in pixels: the cell, the eyes, the smallest marks worth drawing, his breath.
+BIG = 1.27
+RAGE_EYE = [(2, -1, "ff5a2a"), (3, -1, "e01e14"), (0, 0, "ffb060"), (1, 0, "fff0c8"), (2, 0, "ff5a2a"), (3, 0, "8c0f10"), (0, 1, "e01e14"), (1, 1, "ff5a2a"), (2, 1, "e01e14")]
+V["big"] = dict(
+    cell=144,
+    s_px=45.0 * BIG,
+    px_at=45.0,
+    eye_px=[(0, 0, "ffe08a"), (1, 0, "ffb43a"), (2, 0, "d06a1c"), (0, 1, "ffb43a"), (1, 1, "ffb43a"), (2, 1, "8a3d14"), (2, -1, "8a3d14")],
+    eye_px2=[(0, 0, "fff3c4"), (1, 0, "ffe08a"), (2, 0, "ffb43a"), (0, 1, "ffe08a"), (1, 1, "ffb43a"), (2, 1, "d06a1c"), (2, -1, "d06a1c"), (3, -1, "8a3d14")],
+    eye_px3=RAGE_EYE,                                  # (flare=2: his own move `rage`, and all of apex_beast_rage)
+    clean_lines=9,                                     # (the specks stay as they are: a higher bar made claws and scars blink in the walk)
+    idle=[dict(k, c_z=u / BIG) for k, u in zip(V["idle"], (0, 1, 2, 3, 3, 2, 1, 0))],
+    trail_wide=2,
+    tooth_holes=True,
+    quiet=dict(idle=4, walk=7),
+    tuck=dict(parts=("snag_b", "snag_c"), views=(0,), jaw=12),
+    enter=dict(wake=dict(V["enter"]["wake"], cell=168)),
+)

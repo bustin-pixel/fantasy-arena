@@ -9,6 +9,7 @@
 // what to draw.
 // ============================================================================
 
+import { bigness } from "@/assets/bodies";
 import { getUnitDef } from "@/data/units";
 import type { BattleSnapshot, Unit } from "@/types";
 import { isPolymorphed } from "@/engine/StatusEffectSystem";
@@ -69,7 +70,7 @@ export function puffArea(u: Unit): Area | null {
   return around(null, u.pos.x, u.pos.y, 58 * s, 68 * s, 50 * s);
 }
 /** Enough to hide an Ogre; more for whoever is drawn larger. */
-const sizeOf = (u: Unit) => 1.12 * (getUnitDef(u.defId).battleScale ?? 1);
+const sizeOf = (u: Unit) => 1.12 * bigness(u);
 
 const rnd = (i: number) => {
   const x = Math.sin(i * 127.1 + 3.7) * 43758.5453;

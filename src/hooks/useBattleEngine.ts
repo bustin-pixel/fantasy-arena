@@ -32,7 +32,7 @@ import { TREASURE_ROOM_TIERS, type EncounterKind } from "@/data/encounters";
 import { SfxObserver } from "@/audio/sfx";
 import { pickArenaTheme, type ArenaThemeId } from "@/assets/arenaThemes";
 import { dungeonRoom, soloRoom, type GateDir } from "@/assets/arenaArt";
-import { OTHER_BODIES } from "@/assets/bodies";
+import { bodiesOf, isVaultMage } from "@/assets/bodies";
 import { fetchFirst } from "@/assets/imageSprites";
 import { allInSight, FirstSight } from "@/hooks/firstSight";
 import { ArenaStage } from "@/engine/ArenaStage";
@@ -41,7 +41,7 @@ import { dungeonBestiaryIds, getDungeon } from "@/data/dungeons";
 import { ENDLESS_REROLLS_START } from "@/data/endless";
 import type { TierId } from "@/data/tiers";
 import { generateEnemyDeck } from "@/engine/AIDeck";
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, VAULT_MAGE_MOVES } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
 import { DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
 import { generateSeed } from "@/utils/rng";
@@ -392,8 +392,7 @@ export function useBattleEngine(
     // The walks and blows of whoever fights here come before anybody else's, but
     // not before the room. (Anybody may turn into a sheep at any moment, and
     // nobody deploys it.)
-    // (The Rune Golem loses his plates on every tier; the rest change on the hard ones.)
-    const bodies = mode === "depths" ? foes.flatMap((id) => (tier !== "normal" || id === "rune_golem" ? OTHER_BODIES[id] ?? [] : [])) : [];
+    const bodies = mode === "depths" ? foes.flatMap((id) => bodiesOf(id, tier === "normal")) : [];
     const moves = () => fetchFirst([...band, ...foes, ...bodies, "sheep"]);
     // A match against somebody else runs on the server's clock.
     if (mode === "pvp") moves();
@@ -610,11 +609,14 @@ export function useBattleEngine(
   const inspectUnit = useCallback((uid: string): InspectedUnit | null => {
     const c = controllerRef.current;
     if (!c) return null;
-    const u = c.state.units.find((x) => x.uid === uid);
-    if (!u || u.state === "dead") return null;
+    const tapped = c.state.units.find((x) => x.uid === uid);
+    if (!tapped || tapped.state === "dead") return null;
+    // (One of the Archmage's pictures of himself does not give itself away.)
+    const u = c.state.units.find((x) => x.uid === tapped.pictureOf) ?? tapped;
     const def = getUnitDef(u.defId);
+    const own = def.traits?.map((t) => (t.only ? `${t.name} (${t.only})` : t.name)) ?? [];
     return {
-      uid: u.uid,
+      uid: tapped.uid,
       name: def.name,
       rarity: def.rarity,
       role: def.role,
@@ -626,9 +628,9 @@ export function useBattleEngine(
       attackSpeed: u.attackSpeed,
       range: u.range,
       abilityName: u.limb || u.growth ? "" : ABILITIES[u.ability]?.name ?? "",
-      traits: def.traits?.map((t) => (t.only ? `${t.name} (${t.only})` : t.name)) ?? [],
+      traits: isVaultMage(u) ? [...own, ...VAULT_MAGE_MOVES] : own,
       effects: u.effects.map((e) => e.type),
-      pos: { x: u.pos.x, y: u.pos.y },
+      pos: { x: tapped.pos.x, y: tapped.pos.y },
     };
   }, []);
 

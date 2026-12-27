@@ -1,6 +1,6 @@
 """The Penitent (unit id `penitent`) -- the rare of the Fallen Cathedral: an angel who fell and is sorry.
 
-  tools/blender-sprites/cathedral_penitent/run.sh [--quick | --dirs se,ne | --anims attack,death | --enter-only | --no-gif | --out DIR | --ss 4]
+  tools/blender-sprites/cathedral_penitent/run.sh [--quick | --dirs se,ne | --anims attack,death | --enter-only | --no-gif | --out DIR | --ss 4 | --big 1.5]
 
 It began as a copy of the approved Seraph (../seraph/seraph.py), which it redrew byte for byte (48 files of 48) before anything was
 changed. The camera, the light, the ray cast, the per-pixel decision, the outline and the export are that pipeline's (raycore.py);
@@ -26,6 +26,10 @@ Output (./out, the game's contract): cell 80, alpha 0 or 255, anchor (40, 72); p
 walk_attack}.png (8 frames), penitent_corpse_<dir>.png, all eight dirs rendered for real.
 out/enter/penitent_s_fall.png: 18 frames, cell 112, anchor (56, 104).
 
+--big 1.5: the rare as the dungeon meets it since 2026-12-27, the same model rendered half again as large (cell 120, ground point (60, 112); the
+way in cell 168, ground point (84, 160)), into out_big/. What is stamped or counted in whole pixels (eyes, halo, the light in the crook, thin
+lines, steps of the breath and the bob) has its own larger version there: look for BIG.
+
 Model axes: X = side (+X is its LEFT), -Y = front, Z = up. Everything is written in sprite pixels: pt(x, y, rows), where `rows` is a
 height as the picture shows it.
 """
@@ -45,13 +49,17 @@ from raycore import *          # noqa: E402,F401,F403
 
 T0 = time.time()
 UNIT = "penitent"
-OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out")))
+SC = float(arg("--big", 1))    # 1: the Penitent as it was approved; 1.5: the rare, half again as big
+BIG = SC != 1
+CELL = int(arg("--cell", 80 if not BIG else 8 * math.ceil(80 * SC / 8)))
+OUT = os.path.abspath(arg("--out", os.path.join(HERE, "out" if not BIG else "out_big")))
 QUICK, ENTER_ONLY = "--quick" in ARGV, "--enter-only" in ARGV
 ALL_ANIMS = ["idle", "walk", "attack", "death", "walk_attack"]
 DIRS = [d for d in ALL_DIRS if not arg("--dirs") or d[0] in arg("--dirs").split(",")]
 ANIMS = [a for a in ALL_ANIMS if a == "idle" or not arg("--anims") or a in arg("--anims").split(",")]
 PARTIAL = QUICK or bool(arg("--dirs")) or bool(arg("--anims"))
-TOP_ROW, BOT_ROW = 23, 72      # the top of the hood and the hem in the s still (outline rows): 50 px
+BOT_ROW = CELL - 8
+TOP_ROW = BOT_ROW + 1 - (50 if not BIG else round(50 * SC))      # the top of the hood and the hem in the s still (outline rows): 50 px (75)
 U = 1.0 / 44.0                 # one sprite pixel in model units (the camera is fitted to it below)
 C30 = math.cos(ELEV)
 
@@ -110,7 +118,7 @@ REGIONS = [  # name, ramp, vote weight, t0, t1, t2, edge kind, takes cast shadow
     ("feb", "feb", 1.0, -0.20, 0.30, 0.56, 1, False),
     ("cov", "cov", 1.0, -0.20, 0.30, 0.56, 1, False),
     ("fline", "fline", 1.15, 0, 9, 9, 0, False),
-    ("ember", "ember", 1.7, -0.10, 0.40, 0.75, 0, False),
+    ("ember", "ember", 1.7, -0.10 if not BIG else -0.50, 0.40, 0.75, 0, False),      # (larger, its two darker tones would take turns)
 ]
 GROUPS = ["", "skirt", "torso", "mantle", "hood", "arm_r", "arm_l", "fore_r", "fore_l", "hand_r", "hand_l", "foot_l", "foot_r", "belt", "tails",
           "crook", "wing_l", "wing_r"]
@@ -319,11 +327,18 @@ rig.set_gap(WINGS, "crook", 0.012)
 rig.set_gap("crook", ["hand_r"], 9.0, both=True)
 rig.set_gap("wing_l", "wing_r", 0.03, both=True)
 
+LW = 1.0 if not BIG else 1.08 / SC      # a line of one pixel stays one
 FOLDS = [(math.radians(d), t) for d, t in ((38, 13.0), (72, 18.0), (108, 11.0), (143, 17.0), (180, 12.0), (212, 19.0), (248, 12.0), (284, 17.0), (321, 11.0))]
+
+if BIG:                        # room for the small ones between them
+    FOLDS += [(math.radians(d), t) for d, t in ((55, 8.5), (90, 7.5), (126, 9.5), (162, 7.5), (196, 9.0), (230, 8.0), (266, 9.5), (302, 8.0))]
 
 
 def panel_w(r):
     return 3.4 + 0.045 * np.clip(27.0 - r, 0, 30)
+
+
+FL = 0.62 if not BIG else 0.73  # where a feather's dark edge begins
 
 
 def decals(pidx, rest, reg, backf):
@@ -335,20 +350,20 @@ def decals(pidx, rest, reg, backf):
     front = (sk | to) & (reg == RI["robe"]) & (y < 0)
     pw = panel_w(r)
     reg[front & (np.abs(x) < pw)] = RI["panel"]
-    reg[front & (np.abs(x) >= pw) & (np.abs(x) < pw + 0.95) & (r < 24)] = RI["crease"]
+    reg[front & (np.abs(x) >= pw) & (np.abs(x) < pw + 0.95 * LW) & (r < 24)] = RI["crease"]
     a = np.arctan2(x / 10.6, -y / 8.8)
     for a0, top in FOLDS:
         da = np.abs((a - a0 - 0.08 * np.sin(0.35 * r) + math.pi) % (2 * math.pi) - math.pi)
-        reg[sk & (reg == RI["robe"]) & (r < top) & (da < 0.070)] = RI["crease"]
+        reg[sk & (reg == RI["robe"]) & (r < top) & (da < 0.070 * LW)] = RI["crease"]
     n = noise(a)
     reg[sk & (r < 6.2 + 1.1 * n)] = RI["ash"]
     reg[sk & (r < 3.7 + 0.9 * n)] = RI["singe"]
     cross = front & (((np.abs(x) < 1.05) & (r > 8.4) & (r < 20.6)) | ((np.abs(r - 16.4) < 1.10) & (np.abs(x) < 3.05)))
     reg[cross] = RI["cross"]
     hd = (pidx == PN["hood"]) & (reg == RI["hood"])           # the seam down the back of the hood
-    reg[hd & (y > 1.0) & (np.abs(x) < 0.55) & (r > 38.5)] = RI["crease"]
+    reg[hd & (y > 1.0) & (np.abs(x) < 0.55 * LW) & (r > 38.5)] = RI["crease"]
     ma = (pidx == PN["mantle"]) & (reg == RI["mantle"])
-    reg[ma & (y > 0) & (np.abs(x) < 0.5)] = RI["crease"]
+    reg[ma & (y > 0) & (np.abs(x) < 0.5 * LW)] = RI["crease"]
     for side in "lr":
         w = pidx == PN[f"wing_{side}"]
         if not w.any():
@@ -361,7 +376,7 @@ def decals(pidx, rest, reg, backf):
         q = np.where(cov, RI["cov"], np.where(k % 2 == 0, RI["fea"], RI["feb"]))
         so = s * (1.0 if side == "l" else -1.0)             # + = the feather's outer edge. The outer ones lie in front, so seen from the front the
         fr = backf[w]                                      # inner edges are on top, from behind the outer ones: only those carry the line to the neighbour
-        q[np.where(fr, so < -0.62, so > 0.62) & (t > 0.04) & (t < 0.97)] = RI["fline"]
+        q[np.where(fr, so < -FL, so > FL) & (t > 0.04) & (t < 0.97)] = RI["fline"]
         q[cov & (t > 0.88)] = RI["fline"]
         q[emb & stub & (t > 0.86)] = RI["ember"]
         q[emb & ~stub & (so * np.where(fr, 1, -1) > 0.10) & (t > 0.62) & (t < 0.86)] = RI["ember"]
@@ -370,7 +385,7 @@ def decals(pidx, rest, reg, backf):
 
 
 # -------------------------------------------------------------------- poses ---
-cam = Cam(1.0 / U, 64.0)
+cam = Cam(1.0 / U, 64.0, CELL)
 VIEW_YAW = {0: 0.0, 45: -14.0, 90: -34.0, 135: 0.0, 180: 0.0, 225: 0.0, 270: 34.0, 315: 14.0}      # the hood turns a little to the picture, so its mouth shows
 BOW = 10.0
 CK0 = dict(p=(-12.2, -9.4, 0.0), ax=(0.020, 0.030, 1.0), g=29.5)
@@ -398,6 +413,11 @@ W_FLOOR = cfg(A=(10.5, 3.0, 0.0), H=(9.0, -3.0, -8.0), din=(0.30, 1.0, -0.20), d
 W_HALF = cfg(A=(12.6, 5.0, 10.0), H=(8.6, 1.6, -6.6), din=(0.38, 0.20, -1.0), dwr=(0.50, 0.22, -1.0), dtip=(0.62, 0.16, -1.0), k=0.80, w=1.25)
 
 
+def wp(n):
+    """n whole pixels of the picture, in the model's rows."""
+    return n / (cam.s * U)
+
+
 def base_pose():
     return dict(off=(0.0, 0.0), b=(0.0, 0.0, 0.0), yaw=0.0, pitch=0.0, roll=0.0, rigid=True, h=(0.0, BOW, 0.0), ck=dict(CK0), rh=("ck",), lh=LH0, hands=1.0,
                 sway=(0.0, 0.0), flare=0.0, knee=(0.0, 0.0), flut=(0.05, 0.0), lift=0.0, kneel=0.0, crush=1.0, thin=1.0,
@@ -417,13 +437,13 @@ def channels(anim, f, deg=0):
     ph = 2 * math.pi * f / FRAMES
     s, c = math.sin(ph), math.cos(ph)
     if anim == "idle":
-        up = [0, 0, 0, 1, 1, 1, 1, 0][f]
+        up = [0, 0, 0, 1, 1, 1, 1, 0][f] if not BIG else wp([0, 0, 1, 2, 2, 2, 1, 0][f])
         C.update(b=(0, 0, up), run=f, light=[1, 1, 1, 1, 0, 0, 1, 1][f], sway=(0.35 * math.sin(ph - 0.8), 0.2 * math.sin(ph - 1.6)), flut=(0.14, ph))
         t = 0.10 * math.sin(ph - 1.0)
         w = cfg(A=(11.0 + 3 * t, 5.4, 12.0 - 5 * t), dtip=(0.10 + 0.18 * t, 0.10 + 0.3 * t, -1.0), dwr=(0.01 + 0.2 * t, 0.13 + 0.3 * t, -1.0))
         C.update(wl=w, wr=w)
     elif anim == "walk":
-        bob = [0, -1, -1, 0, 0, -1, -1, 0][f]
+        bob = [0, -1, -1, 0, 0, -1, -1, 0][f] if not BIG else wp([0, -1, -1, 0, 0, -1, -1, 0][f])
         # the crook goes with the left foot: set down ahead, it stays on its spot of floor while the body passes it, then swings on
         q = (f / FRAMES + 0.06) % 1.0
         if q < 0.62:
@@ -444,7 +464,7 @@ def channels(anim, f, deg=0):
         if i in (0, FRAMES - 1):
             return channels("idle", 0, deg)
         w = mix(W_REST, W_LIFT, A_W[i])
-        C.update(b=(0, 0, [0, -1, -1, 0, 0, 0, 0, 0][i]), pitch=[0, 4, 1, -4, -4, -2, 0, 0][i], ck=dict(A_CK[i]), lh=("b", A_LH[i]), wl=w, wr=w, light=A_LIGHT[i], run=i,
+        C.update(b=(0, 0, [0, -1, -1, 0, 0, 0, 0, 0][i] if not BIG else wp([0, -2, -1, 0, 0, 0, 0, 0][i])), pitch=[0, 4, 1, -4, -4, -2, 0, 0][i], ck=dict(A_CK[i]), lh=("b", A_LH[i]), wl=w, wr=w, light=A_LIGHT[i], run=i,
                  flare=[0, 0, 0, 0.05, 0.05, 0.02, 0, 0][i], flut=(0.14 + 0.25 * A_W[i], ph))
     elif anim == "death":
         return death(int(f) % FRAMES, deg)
@@ -557,14 +577,14 @@ def fall_in(i):
 # ---- THE WALKING CAST (walk_attack): from the belt up it IS the attack, frame for frame; under it the walk's skirt and feet, a shorter
 # step. The body rides a bob in whole pixels: the frame is cast with the body where the attack has it and the ground raised by the bob;
 # the finished picture is then moved down by it, so the upper body comes out as the attack's own pixels, a row lower.
-WA_UP = [0, 1, 0, 0, 0, 1, 0, 0]
+WA_UP = [0, 1, 0, 0, 0, 1, 0, 0] if not BIG else [0, 1, 1, 0, 0, 1, 1, 0]
 
 
 def walk_under(C, f):
     ph = 2 * math.pi * f / FRAMES
     s, c = math.sin(ph), math.cos(ph)
-    g = WA_UP[f]
-    C.update(ground=g, feet=((2.9, -5.0 - 1.8 * c, g + 1.0 * max(0.0, -s), 10.0), (-2.9, -5.0 + 1.8 * c, g + 1.0 * max(0.0, s), -10.0)),
+    g = WA_UP[f] if not BIG else wp(WA_UP[f])
+    C.update(ground=WA_UP[f], feet=((2.9, -5.0 - 1.8 * c, g + 1.0 * max(0.0, -s), 10.0), (-2.9, -5.0 + 1.8 * c, g + 1.0 * max(0.0, s), -10.0)),
              sway=(C["sway"][0] - 0.7 * math.sin(ph - 0.7), C["sway"][1] + 0.3 + 0.4 * math.cos(2 * ph - 0.6)),
              knee=(1.5 * max(0.0, math.cos(ph - 0.5)), 1.5 * max(0.0, -math.cos(ph - 0.5))), flut=(max(C["flut"][0], 0.35), C["flut"][1]), lift=0.12 * (1 + math.cos(2 * ph - 1.0)))
     return C
@@ -688,7 +708,7 @@ def pose(anim, f, deg):
     else:
         HW = ROOT @ BB @ T(NECK) @ R4(ypr(hy + (VIEW_YAW[deg] if C["heap"] == 0 else 0), hp, hr)) @ T(-NECK)
     W = np.zeros((rig.nv, 3))
-    gz = C["ground"] * U / C30
+    gz = (C["ground"] if not BIG else wp(C["ground"])) * U / C30
     CK = crook_matrix(C["ck"], ROOT)
     if C["ck"].get("fall"):    # slipping out of the hand it goes over towards where it will lie
         t, L = C["ck"]["fall"], crook_matrix(lying(deg), ROOT)
@@ -781,11 +801,11 @@ def pose(anim, f, deg):
         W[p["sl"]] = xform(ROOT, Vr)
     slide = 0.0
     if (anim == "death" and f > 0) or (anim == "fall" and 3 <= f <= 13):      # what lies there lies ON the ground row: moved back whole, never squashed
-        over = (BOT_ROW - 0.05 - cam.ay + (cam.cell - 80)) / cam.s + float((W @ UPV).min())
+        over = (BOT_ROW - 0.05 - cam.ay + (cam.cell - CELL)) / cam.s + float((W @ UPV).min())
         slide = max(-over, 0.0) / math.sin(ELEV)
         W[:, 1] += slide
-    elif anim != "fall":
-        over = (BOT_ROW - 0.05 - cam.ay - C["ground"]) / cam.s + W @ UPV
+    elif anim != "fall" or (BIG and f >= 14):
+        over = (BOT_ROW - 0.05 - cam.ay + (cam.cell - CELL) - C["ground"]) / cam.s + W @ UPV
         W[:, 2] -= np.minimum(over, 0.0) / math.cos(ELEV)
     SL = np.array([0, slide, 0])
     lat = float((ROOT[:3, :3] @ np.array([1.0, 0, 0])) @ VIEW)
@@ -804,7 +824,7 @@ def fit():
         h = W @ UPV
         top, bot = float(h[PARTS[PN["hood"]]["sl"]].max()), float(min(h[PARTS[PN["skirt"]]["sl"]].min(), h[PARTS[PN["foot_l"]]["sl"]].min()))
         s = (BOT_ROW - 0.1 - (TOP_ROW + 1 - 0.25)) / (top - bot)
-        cam = Cam(s, TOP_ROW + 1 - 0.25 + s * top)
+        cam = Cam(s, TOP_ROW + 1 - 0.25 + s * top, CELL)
 
 
 fit()
@@ -821,6 +841,12 @@ def eye_plan(P):
         return None
     (ax, _), (bx, _) = cam.project(P["eyes"][0]), cam.project(P["eyes"][1])
     sp = abs(ax - bx)
+    if BIG:                    # an eye of two pixels becomes one of three: a shut lid, its outer corner sunk
+        if sp >= 3.4 * SC:
+            return dict(w=9, px=[(0, 1), (1, 0), (2, 0), (6, 0), (7, 0), (8, 1)])
+        if sp >= 2.0 * SC:
+            return dict(w=8, px=[(0, 1), (1, 0), (2, 0), (6, 0), (7, 1)] if P["fwd"][0] > 0 else [(0, 1), (1, 0), (5, 0), (6, 0), (7, 1)])
+        return dict(w=3, px=[(0, 0), (1, 0), (2, 1)] if P["fwd"][0] > 0 else [(0, 1), (1, 0), (2, 0)])
     if sp >= 3.4:
         return dict(w=6, px=[(0, 0), (1, 0), (4, 0), (5, 0)])
     if sp >= 2.0:
@@ -843,11 +869,11 @@ def eye_seat(P, S):
         x0, y0 = eye_corner(P, plan)
         dark = lambda x, y: bool(S["solid"][y, x]) and S["reg"][y, x] in DARK_R
         score = lambda d: sum(2 * dark(x0 + d + x, y0 + y) + 0.5 * dark(x0 + d + x - 1, y0 + y) + 0.5 * dark(x0 + d + x + 1, y0 + y) for x, y in plan["px"]) - 0.3 * abs(d)
-        plan["dx"] = max(range(-4, 5), key=score)
+        plan["dx"] = max(range(-4, 5) if not BIG else range(-6, 7), key=score)
 
 
 # the halo: a thin ring seen from 30 degrees above; its pixels in the order they run round, each with its angle in the picture
-HALO_RX, HALO_RY = 6.5, 3.0
+HALO_RX, HALO_RY = (6.5, 3.0) if not BIG else (6.5 * SC, 2.95 * SC)
 GAP_AT, GAP_W = 38.0, 27.0              # where the piece is missing (degrees, in the body: 0 = its left, 90 = behind it), half its width
 _seen, RING = set(), []
 for _k in range(720):
@@ -877,6 +903,8 @@ def halo_px(P):
         else:
             col = C_HOT if near < 24 else C_BLUE if near < 125 else C_LOW
         out[(x0 + dx, y0 + dy)] = col
+        if BIG and a > 180:    # its near half shows the side of the hoop under the light: a band, not a wire
+            out.setdefault((x0 + dx, y0 + dy + 1), C_DIM if C["halo"] == 1 else C_BLUE if near < 24 else C_LOW)
     return out
 
 
@@ -890,11 +918,28 @@ def light_px(P):
     d = {}
 
     def disc(r, col):
-        for j in range(-6, 8):
-            for i in range(-6, 8):
+        for j in range(-6, 8) if not BIG else range(-9, 11):
+            for i in range(-6, 8) if not BIG else range(-9, 11):
                 if (i - 0.5) ** 2 + (j - 0.5) ** 2 <= r * r:
                     d[(x0 + i, y0 + j)] = col
-    if lv == 0:
+    if BIG:
+        if lv < 2:
+            disc(1.6, C_LOW if lv == 0 else C_BLUE)
+            if lv:
+                d.update({(x0, y0): C_HOT, (x0 - 1, y0): C_HOT, (x0, y0 - 1): C_HOT})
+        else:
+            R1, R2 = {2: (2.6, 1.6), 3: (2.6, 1.6), 4: (3.9, 2.6), 5: (3.4, 2.2)}[lv]
+            disc(R1, C_BLUE)
+            disc(R2, C_HOT)
+            if lv >= 4:
+                for ux, uy, l in ((1, 0, 5 if lv == 4 else 3), (-1, 0, 5 if lv == 4 else 3), (0, 1, 3), (0, -1, 3), (1, 1, 2), (-1, -1, 2), (1, -1, 2), (-1, 1, 2)):
+                    st = 8.0 if ux * uy == 0 else 6.0
+                    for q in range(l):
+                        x, y = int(math.floor(0.5 + ux * (st + q) + (0.5 if ux > 0 else 0.0))), int(math.floor(0.5 + uy * (st + q) + (0.5 if uy > 0 else 0.0)))
+                        d[(x0 + x, y0 + y)] = C_BLUE if q < l - 1 else C_LOW
+                        if q == 0 and ux * uy == 0:      # a long ray is thick at its root
+                            d[(x0 + x + (1 if ux == 0 else 0), y0 + y + (1 if uy == 0 else 0))] = C_BLUE
+    elif lv == 0:
         disc(0.8, C_LOW)
     elif lv == 1:
         disc(0.8, C_BLUE)
@@ -914,7 +959,7 @@ def light_px(P):
 
 def paint(B, P, prev=None):
     C = P["C"]
-    CELL = cam.cell
+    n_px = cam.cell
     lv = C["light"]
     S = rig.shade(B, prev, rigid=("hood",) if C["rigid"] else (), glow=(P["orb"], {4: 1.0, 5: 0.8, 3: 0.4}.get(lv, 0.0), 0.45), darker=P["far"], thin=("crook",))
     img, solid, reg, g = S["img"], S["solid"].copy(), S["reg"], S["g"]
@@ -928,13 +973,19 @@ def paint(B, P, prev=None):
     if lv in (4, 5):           # the flare throws cold light on the edges that face it
         q = S["near"] & solid & (S["lit_e"] | S["far_e"])
         img[q] = C_BLUE
+    if BIG:                    # larger, a rim of the collar shows inside the hood's mouth under the chin: it lies in the shadow there
+        dark, rim = solid & np.isin(reg, DARK_R), solid & np.isin(reg, (RI["lip"], RI["hood"]))
+        up_, dn = dark.copy(), rim.copy()
+        for _ in range(6):
+            up_, dn = up_ | shifted(up_, 1, 0, False), dn | shifted(dn, -1, 0, False)
+        img[solid & np.isin(g, [rig.gi("mantle"), rig.gi("torso")]) & up_ & dn] = C_VOID
     # ---- the closed eyes
     plan = EYE_PLAN.get(P["deg"])
     if plan and float(P["fwd"] @ VIEW) > 0.10:
         x0, y0 = eye_corner(P, plan)
         for dx, dy in plan["px"]:
             x, y = x0 + dx, y0 + dy
-            if 0 < x < CELL and 0 < y < CELL and solid[y, x] and reg[y, x] in DARK_R:
+            if 0 < x < n_px and 0 < y < n_px and solid[y, x] and reg[y, x] in DARK_R:
                 img[y, x] = C_EYE
     # ---- the outline, the light by its depth, the halo
     ringm = ~solid & grow(solid)
@@ -942,20 +993,20 @@ def paint(B, P, prev=None):
     lt, _lv = light_px(P)
     ld = 6.0 - float(P["orb"] @ VIEW) - 0.05
     hid = solid & (B["dep"] < ld) & (g != rig.gi("crook"))
-    lm = np.zeros((CELL, CELL), dtype=bool)
+    lm = np.zeros((n_px, n_px), dtype=bool)
     for (x, y), col in lt.items():
-        if 1 < x < CELL - 1 and 1 < y < CELL - 1 and not hid[y, x] and not (lv < 4 and solid[y, x] and g[y, x] == rig.gi("crook")):
+        if 1 < x < n_px - 1 and 1 < y < n_px - 1 and not hid[y, x] and not (lv < 4 and solid[y, x] and g[y, x] == rig.gi("crook")):
             lm[y, x] = True
     edge = grow(lm) & ~lm & ~solid
     img[edge] = C_OUT
     for (x, y), col in lt.items():
-        if 1 < x < CELL - 1 and 1 < y < CELL - 1 and lm[y, x]:
+        if 1 < x < n_px - 1 and 1 < y < n_px - 1 and lm[y, x]:
             img[y, x] = col
     hp = halo_px(P)
     hd = 6.0 - float(P["halo"] @ VIEW)
-    hm = np.zeros((CELL, CELL), dtype=bool)
+    hm = np.zeros((n_px, n_px), dtype=bool)
     for (x, y), col in hp.items():
-        if 1 < x < CELL - 1 and 1 < y < CELL - 1 and not (solid[y, x] and B["dep"][y, x] < hd - 0.10 and g[y, x] in (rig.gi("crook"), rig.gi("hand_r"), rig.gi("fore_r"))) and not lm[y, x]:
+        if 1 < x < n_px - 1 and 1 < y < n_px - 1 and not (solid[y, x] and B["dep"][y, x] < hd - 0.10 and g[y, x] in (rig.gi("crook"), rig.gi("hand_r"), rig.gi("fore_r"))) and not lm[y, x]:
             hm[y, x] = True
     e2 = grow(hm) & ~hm & ~lm
     img[e2 & (~solid | (g == rig.gi("wing_l")) | (g == rig.gi("wing_r")))] = C_OUT
@@ -963,9 +1014,9 @@ def paint(B, P, prev=None):
         if hm[y, x]:
             img[y, x] = col
     img[:1], img[-1:] = -1, -1
-    hs = np.zeros((CELL, CELL))
+    hs = np.zeros((n_px, n_px))
     for (x, y), col in list(hp.items()) + list(lt.items()):
-        if 0 <= x < CELL and 0 <= y < CELL:
+        if 0 <= x < n_px and 0 <= y < n_px:
             hs[y, x] = col
     ref = np.concatenate([B["nrm"] * B["cov"][..., None], B["cov"][..., None], (reg.astype(float) / rig.nreg)[..., None], hs[..., None] / 9.0, np.full(solid.shape + (1,), float(lv))], -1)
     return img, S, ref
@@ -990,8 +1041,8 @@ def seat(deg):
     if "--dbg" in ARGV:
         plan = EYE_PLAN[deg]
         print("eyes", deg, plan, eye_corner(P, plan) if plan else None, [tuple(np.round(cam.project(e), 1)) for e in P["eyes"]])
-        for y in range(22, 44):
-            print("%2d " % y + "".join("." if _s["reg"][y, x] < 0 else "V" if _s["reg"][y, x] == RI["void"] else "F" if _s["reg"][y, x] == RI["face"] else "l" if _s["reg"][y, x] == RI["lip"] else "h" if _s["reg"][y, x] == RI["hood"] else "+" for x in range(24, 58)))
+        for y in range(TOP_ROW - 1, TOP_ROW + 21 if not BIG else TOP_ROW + 32):
+            print("%2d " % y + "".join("." if _s["reg"][y, x] < 0 else "V" if _s["reg"][y, x] == RI["void"] else "F" if _s["reg"][y, x] == RI["face"] else "l" if _s["reg"][y, x] == RI["lip"] else "h" if _s["reg"][y, x] == RI["hood"] else "+" for x in range(CELL // 2 - 16, CELL // 2 + 18)))
 
 
 for dname, deg in ([] if ENTER_ONLY else DIRS):
@@ -1029,13 +1080,13 @@ for dname, deg in ([] if ENTER_ONLY else DIRS):
 
 # ---- the way in: s only, 18 frames in a cell of 112; the last one is the still
 fall = []
-E_CELL = 112
+E_CELL = 112 if not BIG else 8 * math.ceil(112 * SC / 8)
 if ENTER_ONLY or not PARTIAL:
     seat(0)
     small = cam
     P0 = pose("idle", 0, 0)
     still_s = IDLE0["s"][0] if "s" in IDLE0 else paint(rig.cast(P0["W"], cam, decals), P0)[0]
-    cam = Cam(small.s, small.ay + E_CELL - 80, E_CELL)
+    cam = Cam(small.s, small.ay + E_CELL - CELL, E_CELL)
     state = None
     for f in range(FN - 1):
         P = pose("fall", f, 0)
@@ -1044,7 +1095,7 @@ if ENTER_ONLY or not PARTIAL:
         img, state, _r = paint(rig.cast(P["W"], cam, decals), P, state)
         fall.append(img)
     last = np.full((E_CELL, E_CELL), -1, dtype=np.int64)
-    last[E_CELL - 80:, (E_CELL - 80) // 2:(E_CELL + 80) // 2] = still_s
+    last[E_CELL - CELL:, (E_CELL - CELL) // 2:(E_CELL + CELL) // 2] = still_s
     fall.append(last)
     cam = small
     save_rgba(os.path.join(OUT, "enter", f"{UNIT}_s_fall.png"), np.concatenate([to_rgba(im, PAL) for im in fall], 1))
@@ -1069,8 +1120,8 @@ if not QUICK:
         fl = {d: flicker(cells, refs, d, a) for d, _ in DIRS}
         print(f"[flicker] {a:11s} changed/step | changed over a still picture: " + "  ".join(f"{d} {v[0]:.0f}|{v[1]:.1f}" for d, v in fl.items()))
     if "walk_attack" in ANIMS and "attack" in ANIMS:
-        belt = 46
-        print("[walk_attack] px differing from the attack moved down by the bob, above row 46: " + "  ".join(
+        belt = 46 if not BIG else BOT_ROW - round(26 * SC)
+        print(f"[walk_attack] px differing from the attack moved down by the bob, above row {belt}: " + "  ".join(
             f"{d} " + ",".join(str(int((shifted(cells[(d, 'attack', f)], WA_UP[f], 0, -1)[:belt] != cells[(d, 'walk_attack', f)][:belt]).sum())) for f in range(FRAMES)) for d, _ in DIRS))
 
 # -------------------------------------------------------------------- output --
@@ -1085,7 +1136,7 @@ if all((d, a, 7) in cells for d in ("s", "se", "e", "n", "w") for a in ("attack"
     save_rgba(os.path.join(OUT, "walk_attack_compare.png"), np.concatenate([big(flat(np.concatenate([to_rgba(cells[(d, a, f)], PAL) for f in range(FRAMES)], 1), "3a3a40"), 3)
                                                                           for d in ("s", "se", "e", "n", "w") for a in ("attack", "walk_attack")], 0))
 if not PARTIAL and "--no-gif" not in ARGV:
-    res = subprocess.run(["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "all.gif"), f"--unit={UNIT}", "--cell=80", "--scale=3",
+    res = subprocess.run(["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "all.gif"), f"--unit={UNIT}", f"--cell={CELL}", "--scale=3" if not BIG else "--scale=2",
                           "--bg=" + FLOORS[0], "--anims=" + ",".join(ALL_ANIMS), "--dirs=" + ",".join(COMPASS), OUT], capture_output=True, text=True, timeout=240)
     print(f"[{UNIT}]", (res.stdout or res.stderr).strip()[-300:])
 print(f"[{UNIT}] done in {time.time() - T0:.0f}s -> {OUT}")

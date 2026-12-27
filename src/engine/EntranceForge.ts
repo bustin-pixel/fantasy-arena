@@ -207,7 +207,7 @@ export function scrap(c: Ctx, t: number, dark: number, tone: Rgb, seed: number):
 // -- the Ancient Automaton --------------------------------------------------
 
 const GOLD: readonly Rgb[] = [[255, 251, 230], [255, 216, 107], [217, 142, 50]];
-export const PART = 48;
+export const PART = 72;
 interface Part {
   /** Its row in the sheet, and its middle in the still, from the ground point. */
   row: number;
@@ -222,16 +222,16 @@ interface Part {
 export const CORE_IN = { from: 260, to: 1040 };
 const CALLS = 1160;
 export const PARTS: readonly Part[] = [
-  { row: 1, x: 7, y: -8, from: 1240, to: 1880, side: "e" },
-  { row: 2, x: -8, y: -10, from: 1240, to: 1880, side: "w" },
-  { row: 3, x: 0, y: -19, from: 1520, to: 2160, side: "w" },
-  { row: 4, x: 0, y: -33, from: 1780, to: 2430, side: "e" },
-  { row: 5, x: 20, y: -27, from: 2080, to: 2740, side: "e" },
-  { row: 6, x: -20, y: -27, from: 2260, to: 2930, side: "w" },
-  { row: 7, x: 0, y: -48, from: 2620, to: 3320, side: "w" },
+  { row: 1, x: 11, y: -12, from: 1240, to: 1880, side: "e" },
+  { row: 2, x: -11, y: -14, from: 1240, to: 1880, side: "w" },
+  { row: 3, x: 0, y: -28, from: 1520, to: 2160, side: "w" },
+  { row: 4, x: 0, y: -49, from: 1780, to: 2430, side: "e" },
+  { row: 5, x: 30, y: -40, from: 2080, to: 2740, side: "e" },
+  { row: 6, x: -30, y: -40, from: 2260, to: 2930, side: "w" },
+  { row: 7, x: 0, y: -72, from: 2620, to: 3320, side: "w" },
 ];
 /** Where the core hangs in the chest. */
-export const CORE_AT = { x: 0, y: -30 };
+export const CORE_AT = { x: 0, y: -45 };
 const JOINS: readonly (readonly [number, number])[] = [
   [CORE_IN.to, 0], [CALLS + 420, 1], [1880, 2], [1990, 3], [2160, 4], [2430, 5], [2560, 6], [2740, 7], [2930, 8], [3050, 9], [3320, 10], [3560, 11], [3840, 12], [4020, 13],
 ];
@@ -257,7 +257,7 @@ export function goldTrail(c: Ctx, t: number, from: number, to: number, seed: num
     if (s <= 0 || s >= 1) continue;
     const p = at((born - from) / (to - from));
     c.fillStyle = css(GOLD[s < 0.3 ? 0 : s < 0.65 ? 1 : 2]);
-    c.fillRect(Math.round(p.x + (hash(seed + i * 3) - 0.5) * 7), Math.round(p.y + (hash(seed + i * 7) - 0.5) * 7 + 5 * s), s < 0.4 ? 2 : 1, 1);
+    c.fillRect(Math.round(p.x + (hash(seed + i * 3) - 0.5) * 10), Math.round(p.y + (hash(seed + i * 7) - 0.5) * 10 + 7.5 * s), s < 0.4 ? 2 : 1, 1);
   }
 }
 
@@ -269,12 +269,12 @@ export function core(t: number, tone: Rgb, seed: number): Stand {
   return {
     shake: { x: 0, y: locks.some((l) => t > l && t < l + 70) || (blaze > 0 && blaze < 120) ? shiver(t) : 0 },
     under: (c) => {
-      if (t > CORE_IN.to) shadow(c, 0, -1, f < 2 ? 4 : f < 5 ? 10 : 17, f < 2 ? 1.6 : f < 5 ? 3.6 : 5.6);
+      if (t > CORE_IN.to) shadow(c, 0, -1, f < 2 ? 6 : f < 5 ? 15 : 26, f < 2 ? 2.4 : f < 5 ? 5.4 : 8.4);
       // It calls: rings of gold over the floor, out to the gates.
       for (let r = 0; r < 3; r++) {
         const s = (t - CALLS - r * 170) / 620;
         if (s <= 0 || s >= 1) continue;
-        const rad = 8 + 120 * ease(s);
+        const rad = 12 + 120 * ease(s);
         const n = Math.round(rad * 2.2);
         for (let i = 0; i < n; i++) {
           if (hash(i * 3.7 + r) < 0.3 + s * 0.45) continue;
@@ -285,16 +285,16 @@ export function core(t: number, tone: Rgb, seed: number): Stand {
       }
     },
     body: (c) => {
-      if (f >= 0) cell(c, "ancient_automaton_s_core", f, 0, 0, f < 2 ? Math.round(1.4 * Math.sin(t / 170)) : 0);
-      for (const p of PARTS) grit(c, t, { at: p.to, x: p.x, y: p.y, n: 7, colors: [GOLD[0], GOLD[1]], vx: 60, vy: 40, g: 240, seed: seed + p.row, spread: 7 });
-      dust(c, t, { at: PARTS[0].to, n: 7, r: 20, color: lit(tone, 1.5), seed, life: 420 });
+      if (f >= 0) cell(c, "ancient_automaton_s_core", f, 0, 0, f < 2 ? Math.round(2.1 * Math.sin(t / 170)) : 0);
+      for (const p of PARTS) grit(c, t, { at: p.to, x: p.x, y: p.y, n: 7, colors: [GOLD[0], GOLD[1]], vx: 60, vy: 40, g: 240, seed: seed + p.row, spread: 10 });
+      dust(c, t, { at: PARTS[0].to, n: 9, r: 30, color: lit(tone, 1.5), seed, life: 420 });
       if (blaze > 0 && blaze < 420)
         for (let i = 0; i < 26; i++) {
           const s = blaze / (240 + 180 * hash(seed + i));
           if (s >= 1) continue;
           const a = (TAU * (i + hash(seed + i * 3))) / 26;
           c.fillStyle = css(GOLD[s < 0.4 ? 0 : 1]);
-          c.fillRect(Math.round(Math.cos(a) * (16 + 22 * s)), Math.round(-32 + Math.sin(a) * (24 + 18 * s)), 1, 1);
+          c.fillRect(Math.round(Math.cos(a) * (24 + 33 * s)), Math.round(-48 + Math.sin(a) * (36 + 27 * s)), 1, 1);
         }
     },
   };

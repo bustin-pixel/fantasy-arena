@@ -176,7 +176,7 @@ export function grow(t: number, tone: Rgb, seed: number): Stand {
 // -- the Wildheart ----------------------------------------------------------
 
 /** Heart strip: how high its middle floats over the feet line. */
-const HEART_UP = 31;
+const HEART_UP = 46;
 const RUNS = 1500;
 const LIFTS = 1420;
 const LIFTED = 2120;
@@ -265,13 +265,13 @@ export function heart(t: number, tone: Rgb, seed: number): Stand {
         }
       if (pit > 0.02) {
         c.fillStyle = GOLD[0];
-        oval(c, 0, -1, 17 * pit, 7.4 * pit);
+        oval(c, 0, -1, 25.5 * pit, 11 * pit);
         c.fillStyle = GOLD[1];
-        oval(c, 0, -1, 15 * pit, 6.2 * pit);
+        oval(c, 0, -1, 22.5 * pit, 9.3 * pit);
         c.fillStyle = GOLD[2];
-        oval(c, 0, -1, 12 * pit, 4.6 * pit);
+        oval(c, 0, -1, 18 * pit, 7 * pit);
         c.fillStyle = GOLD[3];
-        oval(c, 0, -1, (6 + 2 * beat(t)) * pit, 2.4 * pit);
+        oval(c, 0, -1, (9 + 3 * beat(t)) * pit, 3.6 * pit);
       }
       c.restore();
     },
@@ -283,10 +283,10 @@ export function heart(t: number, tone: Rgb, seed: number): Stand {
         c.beginPath();
         c.rect(-60, -140, 120, 141);
         c.clip();
-        cell(c, "wildheart_s_heart", f, 0, 0, Math.round((HEART_UP + 10) * (1 - up)));
+        cell(c, "wildheart_s_heart", f, 0, 0, Math.round((HEART_UP + 15) * (1 - up)));
         c.restore();
       } else {
-        if (f >= 5) shadow(c, 0, -2, 17, 5.5);
+        if (f >= 5) shadow(c, 0, -2, 26, 8);
         cell(c, "wildheart_s_heart", f);
       }
       // Sparks come up with it, and are drawn into the wood.
@@ -294,12 +294,12 @@ export function heart(t: number, tone: Rgb, seed: number): Stand {
         const s = (t - LIFTS - 1500 * hash(seed + i)) / (520 + 300 * hash(seed + i * 3));
         if (s <= 0 || s >= 1) continue;
         const a = TAU * hash(seed + i * 7);
-        const r = 26 * (1 - ease(s));
+        const r = 39 * (1 - ease(s));
         c.fillStyle = GOLD[s < 0.35 ? 3 : 2];
         c.fillRect(Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r * 0.45 - HEART_UP * ease(s)), 1, i % 3 ? 1 : 2);
       }
-      grit(c, t, { at: LIFTS, n: 12, colors: [lit(tone, 1.5), EARTH], vx: 56, vy: 90, seed, spread: 12, lie: 500 });
-      grit(c, t, { at: LIFTED + lasts(HEARTWOOD, 9), n: 14, y: -54, colors: [[250, 204, 21], [201, 138, 18], [140, 84, 16]], vx: 70, vy: 44, g: 130, seed: seed + 5, spread: 9, lie: 260 });
+      grit(c, t, { at: LIFTS, n: 12, colors: [lit(tone, 1.5), EARTH], vx: 76, vy: 110, seed, spread: 18, lie: 500 });
+      grit(c, t, { at: LIFTED + lasts(HEARTWOOD, 9), n: 14, y: -81, colors: [[250, 204, 21], [201, 138, 18], [140, 84, 16]], vx: 92, vy: 56, g: 130, seed: seed + 5, spread: 14, lie: 260 });
       if (blaze) {
         // One ring of light over the ground, no flash.
         const s = (t - BLAZES) / 620;
@@ -307,7 +307,7 @@ export function heart(t: number, tone: Rgb, seed: number): Stand {
           for (let i = 0; i < 130; i++) {
             if (hash(i * 3.7) < 0.25 + s * 0.6) continue;
             const a = (TAU * i) / 130;
-            const r = 14 + 74 * (1 - (1 - s) ** 2);
+            const r = 21 + 111 * (1 - (1 - s) ** 2);
             c.fillStyle = GOLD[s < 0.3 ? 3 : s < 0.65 ? 2 : 1];
             c.fillRect(Math.round(Math.cos(a) * r), Math.round(-2 + Math.sin(a) * r * 0.42), 2, 1);
           }

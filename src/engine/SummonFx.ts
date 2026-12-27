@@ -29,6 +29,8 @@
 // All positions are world px; time is wall-clock seconds.
 // ============================================================================
 
+import { bigness } from "@/assets/bodies";
+import { SPLITS } from "@/engine/kits/rares/beats";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -48,7 +50,9 @@ export type Entrance =
   | "flung"
   | "split"
   | "lope"
-  | "bloom";
+  | "bloom"
+  /** There all at once: whoever calls it draws how (engine/rareFx/archmage). */
+  | "called";
 
 const ENTRANCE_BY_ID: Record<string, Entrance> = {
   skeleton: "grave",
@@ -63,6 +67,8 @@ const ENTRANCE_BY_ID: Record<string, Entrance> = {
   mirror_image: "split",
   dire_wolf: "lope",
   dryad: "bloom",
+  arcane_wisp: "called",
+  archmage_double: "called",
 };
 
 // --- geometry + timing (world px / seconds) ----------------------------------
@@ -109,7 +115,10 @@ const SETTLE: Record<Entrance, number> = {
   split: 0.2,
   lope: 0.34,
   bloom: 0.58,
+  called: 0.32,
 };
+/** Until the light out of which one of his pictures steps has flown there. */
+const DOUBLE_THERE = 0.24;
 
 // --- colours ("r,g,b") ---------------------------------------------------------
 const VIOLET = "167,139,250";
@@ -255,12 +264,15 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
 
   const byUid = new Map(snap.units.map((u) => [u.uid, u]));
   for (const u of snap.units) {
-    if (seen.has(u.uid)) continue;
+    // The vault's Archmage among his three pictures comes in just as they do: nobody
+    // shall tell him by that.
+    const splits = !!u.rare && u.bossMove?.id === "four_of_him" && u.bossMove.t >= SPLITS && !arrivals.has(u.uid);
+    if (seen.has(u.uid) && !splits) continue;
     seen.add(u.uid);
     if (baseline || reduced || u.state === "dead") continue;
     // Already seen climbing out or walking in (engine/EntranceFx).
-    if (entrances && u.entered) continue;
-    const kind = entranceOf(u, snap.phase);
+    if (entrances && u.entered && !splits) continue;
+    const kind = splits ? "called" : entranceOf(u, snap.phase);
     if (!kind) continue;
     const from = u.spawnedBy ? byUid.get(u.spawnedBy) : undefined;
     const src = from ? { x: from.pos.x, y: from.pos.y } : null;
@@ -276,7 +288,7 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
       srcUid: from?.uid ?? null,
       srcFacing: from?.facing || 1,
       srcSize: from
-        ? (getUnitDef(from.defId).battleScale ?? 1) * (from.defId === "dire_alpha" ? 1.2 : 1)
+        ? bigness(from) * (from.defId === "dire_alpha" ? 1.2 : 1)
         : 1,
       // From the far side of whoever made it (a Hunter's boar comes from
       // behind the Hunter); with nobody to go by, from behind itself.
@@ -457,6 +469,12 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
           band: { y: lerp(u.pos.y + FEET + 4, u.pos.y - 34, b), h: 9, rgb: ARCANE_WHITE },
         });
       }
+      break;
+    }
+    case "called": {
+      const from = u.defId === "arcane_wisp" ? 0.05 : DOUBLE_THERE;
+      if (s < from) out.hidden = true;
+      else if (s < from + 0.3) out.tints.push({ color: "#d8ecff", a: 0.85 * (1 - (s - from) / 0.3) });
       break;
     }
     case "bloom": {

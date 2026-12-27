@@ -334,7 +334,7 @@ function drawBed(c: Ctx, t: number, seed: number): void {
 
 /** The root from a sapling at `a` to him at `b`: how much of it is there (from him
  *  out), and whether anything runs in it. */
-function drawTie(c: Ctx, b: Vec2, seed: number, there: number, alive: boolean, now: number): void {
+export function drawTie(c: Ctx, b: Vec2, seed: number, there: number, alive: boolean, now: number, sap: readonly [string, string, string] = [SAP_DARK, SAP, SAP_HOT]): void {
   const len = Math.hypot(b.x, b.y);
   if (len < 8) return;
   const [nx, ny] = [-b.y / len, b.x / len];
@@ -354,13 +354,13 @@ function drawTie(c: Ctx, b: Vec2, seed: number, there: number, alive: boolean, n
   line(BARK[0], 5, 0);
   line(BARK[2], 3, 0);
   if (!alive) return;
-  line(SAP_DARK, 2, 0);
+  line(sap[0], 2, 0);
   // Life, a swallow at a time, on its way to him.
   const first = n - pts.length + 1;
   pts.forEach((p, i) => {
     const q = (((first + i) / 46 - now * 1.5) % 1 + 1) % 1;
     if (q > 0.36) return;
-    c.fillStyle = q > 0.1 && q < 0.26 ? SAP_HOT : SAP;
+    c.fillStyle = q > 0.1 && q < 0.26 ? sap[2] : sap[1];
     const w = q > 0.1 && q < 0.26 ? 3 : 2;
     c.fillRect(p.x - 1, p.y - 1, w, w);
   });
@@ -372,16 +372,16 @@ function drawTie(c: Ctx, b: Vec2, seed: number, there: number, alive: boolean, n
 const VINE = ["#120c0b", "#291a17", "#46302a", "#674a3b", "#7d5f4a"];
 const THORN = "#9c8464";
 const GREEN = ["#1b2f18", "#2a4a22", "#3d642b"];
-const CLUMP_W = 84;
+export const CLUMP_W = 84;
 const CLUMP_H = 62;
-const CLUMP_FOOT = 46;
+export const CLUMP_FOOT = 46;
 const KINDS = 7;
 /** How far up a clump is, in the pictures of it. */
 const SIZES = [0.24, 0.6, 1.1, 1] as const;
 const POP_MS = 70;
 
 const clumps = new Map<number, HTMLCanvasElement>();
-function clumpArt(kind: number, size: number): HTMLCanvasElement {
+export function clumpArt(kind: number, size: number): HTMLCanvasElement {
   const key = kind * 10 + size;
   let cv = clumps.get(key);
   if (cv) return cv;

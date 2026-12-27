@@ -222,9 +222,9 @@ describe("the real pictures", () => {
     const manifest = JSON.parse(readFileSync("public/sprites/pixel/manifest.json", "utf8"));
     for (const d of Object.values(DUNGEONS)) for (const id of dungeonBestiaryIds(d)) expect(manifest[id], id).toBeDefined();
     // (A sewn limb is always one of four; what the Elder Treant grows has no body, nor has a
-    // piece of the Rune Golem's plates.)
+    // piece of the Rune Golem's plates. Two sorts of picture of an Archmage are drawn as one.)
     const all = [...Object.keys(UNITS).filter((id) => !["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"].includes(id)), ...Object.values(OTHER_BODIES).flat()];
-    for (const id of all) expect(manifest[id === "mirror_image" ? "archmage" : id], id).toBeDefined();
+    for (const id of all) expect(manifest[{ mirror_image: "archmage", archmage_double: "archmage_rare" }[id] ?? id], id).toBeDefined();
   });
 });
 

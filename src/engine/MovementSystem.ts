@@ -23,6 +23,8 @@ import type { TeamMods } from "./CombatSystem";
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
 // crowd don't get shoved a sub-pixel amount every tick (which looked like jitter).
 const COLLISION_SLOP = 1.5;
+/** A rare is half again as tall: its head is not to be up in the wall. */
+const RARE_HEADROOM = 104;
 
 /** Count how many enemies are already in melee contact with `target`. */
 function meleeAttackerCount(
@@ -49,10 +51,10 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
  *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[]): void {
   const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
-  // (Nor does whoever the Bandit King holds in front of him.)
+  // (Nor does whoever the Bandit King holds in front of him, or sits in the Slime's belly.)
   const caged = new Set(
     units.flatMap((u) => {
-      const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" ? u.bossMove.preyUid : undefined);
+      const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" || u.bossMove?.id === "swallow" ? u.bossMove.preyUid : undefined);
       return held && u.state !== "dead" ? [held] : [];
     })
   );
@@ -90,7 +92,7 @@ function resolveCollisions(units: Unit[]): void {
   // Keep everyone inside the field.
   for (const u of units) {
     u.pos.x = clamp(u.pos.x, u.radius, FIELD_WIDTH - u.radius);
-    u.pos.y = clamp(u.pos.y, Math.max(u.radius, getUnitDef(u.defId).headroom ?? 0), FIELD_HEIGHT - u.radius);
+    u.pos.y = clamp(u.pos.y, Math.max(u.radius, getUnitDef(u.defId).headroom ?? 0, u.rare ? RARE_HEADROOM : 0), FIELD_HEIGHT - u.radius);
   }
 }
 

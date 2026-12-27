@@ -64,7 +64,7 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
       const since = m.since ?? 0;
       if (mv.t < since || mv.t >= m.at) return;
       // One that goes about: they pick a new way out now and again.
-      const key = `${u.uid}:${i}${m.follows ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
+      const key = `${u.uid}:${i}${m.follows || m.sweeps ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
       out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since });
     });
   }
@@ -274,7 +274,7 @@ export function stepBossMove(unit: Unit, ctx: KitCtx): boolean {
 export function stillHeld(unit: Unit, byUid: Map<string, Unit>): boolean {
   if (!unit.heldBy) return false;
   const holder = byUid.get(unit.heldBy);
-  if (holder && holder.state !== "dead" && (holder.bossMove?.preyUid ?? holder.growth?.holds) === unit.uid) return true;
+  if (holder && holder.state !== "dead" && ((holder.bossMove?.preyUid ?? holder.growth?.holds) === unit.uid || holder.bossMove?.holds?.includes(unit.uid))) return true;
   unit.heldBy = undefined;
   return false;
 }

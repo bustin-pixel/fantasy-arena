@@ -908,6 +908,48 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
   (`DUN= MOVE=belly_flop|… TIER= LV= GEAR= SEED=`), `check/play_tier.cjs` plays the real game in a
   mode (`TIER=Hard`), against much weaker monsters than the real Hard and Elite, so that it gets to the end.
 
+### 4n. The rares (2026-12-27) — half again as big, 33 big moves, in every mode
+The nine rare encounters were a slightly stronger monster that lived 8 to 21 seconds. The user picked
+new moves for each from a list ("I want them to be strong and hard to kill. They should be able to use
+them at all modes"), on top of what each could do before.
+- **What makes a rare:** `sendAsRare(unit, tier)` (`kits/rares/index.ts`), called by WaveController and
+  EndlessController. It stamps `unit.rare` and gives it the extra life in the `LIFE` table. Nothing goes
+  by the id alone: an Archmage in a warband, and the Slime's or Lich's kin elsewhere, have none of it.
+  The Archmage is the one rare that is also a playable unit, so ask `isVaultMage(u)` (`assets/bodies.ts`).
+- **`rareKit(base, moves, more, ends)`** (`kits/rares/moves.ts`) puts moves on top of a kit. They are
+  `BossMove`s and go through the same machine as a boss's (marks, "Stopped!", units stepping clear); they
+  take turns, each with its own wait (`every`), and a breath of 2.8 / 2.4 / 2.1 s lies between two.
+  `urgent` ones wait for neither. All numbers that differ by mode are triples (Normal, Hard, Elite) and
+  count in the rare's own blows. When things happen is in `beats.ts`, on its own, for the same reason as the
+  bosses' beats: sounds and pictures read it without pulling in the registry.
+- **Who does what** (`kits/rares/<rare>.ts` says it in full at its top):
+  *Slime* Swallow, Big Bounce, Pull Together. *Lich* Ring of the Dead (roots everybody, five skeletons in a circle),
+  Grave Hands, Soul Jar (once: 0.4 of his life in a jar, 6 s to break it, or he stands up with a third).
+  *Apex Beast* Blood Rage (at half and at a fifth of its life; twice as fast, takes 40 % less), Quake, Three Swipes.
+  *Wildheart* Open Heart (takes half, mends), Bramble Wave (one gap), Sapping Roots. *Archmage* three wisps, Gravity Well,
+  Time Stop, Meteor Rain, Four of Him. *Automaton* Sweeping Beam, Overclock (then it stands hot for 2.6 s and takes half as much
+  again), Rocket Fist. *Eclipse Herald* Sun and Moon, Trading Places, Dark Moon (no healing), Ring of Twilight.
+  *Penitent* calls a Zealot and a Chorister, Ash Feathers, Last Rites, Chains of Guilt, The Fall.
+  *Silencer* Red Thread, Smoke Bomb, Shadow Doubles, Hush.
+- **New small parts others can use:** the status `snare` (feet held, hands free), `ctx.callIn` (a monster comes in by
+  its own way), `ctx.revive`, `ctx.devour`, `unit.comesHome`, `unit.pictureOf`; and `heal` does nothing under `rare.moon`.
+- **Two old faults put right for the rares only:** the Silencer's Killing Spree never filled up in a dungeon,
+  whatever his panel said (monsters are not deployed, and only deploying armed it); and the Eclipse Herald set his
+  blow back to his level 1 figure at every change of face.
+- **How they are drawn:** `engine/RareFx.ts` joins one file per rare in `engine/rareFx/` (`clip` which picture of a move,
+  `lift`, `watch` what is left behind once, `ground` / `standing` / `over`). `observe`-style effects are keyed, so a
+  frame that is skipped loses nothing. Size: `battleScale` in `data/units.ts` is what the *old* art is enlarged by until
+  its own is installed; the new art is drawn at the larger size and carries `authoredScale`, so its pixels are
+  as big as everybody's. `bigness(u)` is the one place that answers "how big". Other bodies: `slime_grown`,
+  `apex_beast_rage`, `archmage_rare`, `soul_jar` (`OTHER_BODIES`). Where a hand, an eye or a wrist is in a move (`THROWN`, `KICKS`, …)
+  comes from the `<rare>_points.json` the drawing script writes next to its clips (`boss_moves/out_rare/`): redraw a clip and copy them again. A rare's bar goes up with it when a move makes it taller
+  (`moveHeight`). The Dark Moon hangs over that bar, and beside the Herald's head where the screen ends too soon (`moonAt`).
+  The mirror image an Archmage of the vault makes is as big as he is (`asBig`).
+- **Tuning:** ten bands of four, monsters at their level, before and after. The aim was a fight of about 25 s that a good
+  band wins and a thin one can lose; bands with a single tank lose most, on Normal above all. `LIFE` is the first thing to turn
+  (the Slime's goes by mode as well: on Hard and Elite it was over in a few seconds). Endless is where it was: the same bands
+  reach the same waves with the old rares and with the new.
+
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
 directly — no deck bookkeeping, no deployment records (waves rebuild

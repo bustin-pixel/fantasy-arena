@@ -737,7 +737,11 @@ def on_chest(x, z, off=0.012):
     return (x, min(ys) - off, z)
 
 
-def chain(name, x0, z0, z1, r, p=2.0, m="B"):
+ENDS = []          # the last pieces of all: glints and grain go by a piece's number, so nobody else's may change
+
+
+def chain(name, x0, z0, z1, r, p=2.0, m="B", under=()):
+    """`under`: where both ends run on to, up the chest and in under the fur (x, z)."""
     xs = np.linspace(-1, 1, 41)
     pts = np.array([on_chest(x0 * t, z1 + (z0 - z1) * abs(t) ** p) for t in xs])
     for _ in range(3):
@@ -745,16 +749,30 @@ def chain(name, x0, z0, z1, r, p=2.0, m="B"):
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))])
     g = sweep(pts.tolist(), r, 8, up=(0, -1, 0))
     part(name, g, m, "gold", caster=False, edge=0, attr=np.concatenate([np.repeat(s - s[-1] / 2, 8), [s[0] - s[-1] / 2, s[-1] / 2]]), bias=0.06)
+    if under:                             # the ends, pieces of their own: from behind they are left out (CHAIN_UP)
+        up_ = [tuple(pts[-1])]
+        for x, z in catmull([(pts[-4][0], pts[-4][2]), (x0, z0), *under], 5)[6:]:
+            try:
+                up_.append(on_chest(x, z))
+            except ValueError:            # past the shoulder there is no chest behind it: as deep as it was
+                up_.append((x, up_[-1][1], z))
+        up_ = np.array(up_)
+        q = s[-1] / 2 + np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(up_, axis=0), axis=1))])
+        for n_, s_ in (("l", 1), ("r", -1)):
+            ENDS.append(((f"{name}_up_{n_}", sweep((up_ * (s_, 1, 1)).tolist(), r, 8, up=(0, -1, 0)), m, "gold"),
+                         dict(caster=False, edge=0, attr=s_ * np.concatenate([np.repeat(q, 8), q[[0, -1]]]), bias=0.06, blk=name, fam=name)))
 
 
-chain("chain_s", 0.200, 1.075, 0.935, 0.0165)
-chain("chain_l", 0.245, 1.050, 0.815, 0.0190, 2.3)
+chain("chain_s", 0.200, 1.075, 0.935, 0.0165, under=[(0.250, 1.110), (0.320, 1.130)])
+chain("chain_l", 0.245, 1.050, 0.815, 0.0190, 2.3, under=[(0.295, 1.080), (0.360, 1.100)])
 MED = np.array(on_chest(0.0, 0.742, 0.018))
 part("medal", loft([ring(z, r, r, 0, 0, 2, 26) for z, r in ((-0.02, 0.086), (0.010, 0.088), (0.018, 0.080), (0.018, 0.060), (0.010, 0.058))], (True, False)), "Md", "gold", caster=False, edge=2, bias=0.02, fam="medal")
 part("medal_in", cyl(0.060, 0.060, -0.01, 0.011, 0, 22), "Md", "gold", caster=False, edge=0, bias=-0.20, fam="medal", blk="medal")
 part("medal_b", superellipsoid(0.056, 0.056, 0.040, 1, 1, 14, 8, (0, 0, 0.014)), "Md", "gold", caster=False, edge=0, bias=0.10, fam="medal")
 
 # --------------------------------------------- everything in one index space --
+for _a, _k in ENDS:
+    part(*_a, **_k)
 PN = {p["name"]: i for i, p in enumerate(PARTS)}
 _off = 0
 for _p in PARTS:
@@ -781,6 +799,7 @@ P_FAM = np.array([_fams.index(p["fam"]) for p in PARTS])
 P_THIN = np.array([p["m"] == "W" for p in PARTS])
 P_SKIRT, P_BLADE, P_MASK = PN["skirt"], PN["blade"], PN["mask"]
 P_CHAIN = np.array([p["name"].startswith("chain_") for p in PARTS])
+CHAIN_UP = np.array([p["name"].startswith("chain_") and "_up_" in p["name"] for p in PARTS])
 FINGERS = {n_: [PN[f"fing{j_}_{n_}"] for j_ in range(4)] for n_ in "rl"}
 
 # the projection; S_PX and AY are fitted below, once the model can be posed
@@ -1326,6 +1345,8 @@ def pose(anim, f, view_deg):
     # ---- the world
     W, TN = np.zeros((NV_ALL, 3)), T_NRM.copy()
     act = np.array([p["show"] is None or p["show"] in show for p in PARTS])
+    if float((ROOT[:3, :3] @ M["B"][:3, :3] @ np.array([0.0, -1.0, 0.0])) @ VIEW) < -0.25:         # his back to us
+        act &= ~CHAIN_UP
     for i, p in enumerate(PARTS):
         Vr = dyn_v[i] if i in dyn_v else xform(M[p["m"]], p["V"])
         if p["dyn"]:

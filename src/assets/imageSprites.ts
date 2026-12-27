@@ -648,6 +648,24 @@ export function getMoveFrame(defId: string, dir: number, clip: string, i: number
   return { img: strip.img, sx: at * m.cell, cell: m.cell, ax: m.anchor[0], ay: m.anchor[1], authoredScale: unit.authoredScale };
 }
 
+const reach = new WeakMap<HTMLImageElement, number>();
+/** The most of it there is above the ground in one of its moves (a head thrown back, arms
+ *  up), in sprite pixels; 0 if it has no such clip. */
+export function moveHeight(defId: string, dir: number, clip: string): number {
+  const f = getMoveFrame(defId, dir, clip, 0);
+  if (!f) return 0;
+  let high = reach.get(f.img);
+  if (high === undefined) {
+    try {
+      high = f.ay - firstRow(f.img);
+    } catch {
+      high = 0;
+    }
+    reach.set(f.img, high);
+  }
+  return high;
+}
+
 /** What there is of a unit whose set is not complete. */
 function soFar(defId: string): LoadedUnit | null {
   const some = partly.get(defId);

@@ -158,9 +158,13 @@ const GROUND = 8;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
-const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, silencer: 63, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
+const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
 export const plateFor = (id: string): number => TALL[id] ?? PLATE;
-export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, apex_beast: 84, elder_treant: 124, rune_golem: 134, forge_golem: 134, eclipse_warden: 128, fallen_seraph: 134, bandit_king: 134 };
+export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, slime: 96, lich: 96, archmage_rare: 92, ancient_automaton: 98, eclipse_herald: 100, penitent: 90, silencer: 88, apex_beast: 106, wildheart: 106, elder_treant: 124, rune_golem: 134, forge_golem: 134, eclipse_warden: 128, fallen_seraph: 134, bandit_king: 134 };
+
+/** The Sealed Vault's Archmage stands taller than the one in a warband. */
+const AS_RARE: Record<string, string> = { archmage: "archmage_rare" };
+const asRare = (id: string): string => AS_RARE[id] ?? id;
 
 const WASH = ["#6e5133", "#7e6040", "#957749"];
 const FILL: Record<Exclude<Tier, "defeated">, string> = { undiscovered: "#5c4229", encountered: "#20150f" };
@@ -170,7 +174,7 @@ export const isBust = (id: string, w: number): boolean => (BROAD[id] ?? 0) > w -
 
 /** A creature in its plate, washed in with thin ink: in full once slain, else
  *  the dark shape of it. */
-function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: number, h: number, mastered: boolean): void {
+function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: number, h: number, mastered: boolean, look = id): void {
   const rarity = RARITY_INK[getUnitDef(id).rarity];
   const known = tier === "defeated";
   // A boss on an ordinary creature's card (the Book of Tendencies names one) has
@@ -199,11 +203,11 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
     for (let j = 0; j < GROUND; j++) {
       for (let i = x + 2; i < x + w - 2; i++) if ((i * 3 + j * 5) % (j < 2 ? 7 : 4) < 2) g.fillRect(i, foot - 1 + j, 1, 1);
     }
-    const reach = reachOf(id);
+    const reach = reachOf(look);
     const at = reach && !bust ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
-    if (known) drawUnit(g, id, at, foot, 0);
-    else shadowOf(g, id, at, foot, FILL[tier]);
+    if (known) drawUnit(g, look, at, foot, 0);
+    else shadowOf(g, look, at, foot, FILL[tier]);
   });
   const edge: Ink = mastered ? "G" : known ? rarity.d : "y";
   rect(g, x + 1, y + 1, w - 2, 1, mastered ? "H" : edge);
@@ -371,12 +375,13 @@ function bossBlock(save: PlayerSave, id: string, w: number): Block {
   const c = card(save, id, Math.min(w, 116), false);
   const told = lettered(TOLD[c.tier], w, ["narrow"]);
   const under = 5 + rows(c.name) + rows(told) + 2 + (c.track ? trackRows(c.track) + 2 : 0);
-  const [plate, tx] = [BROAD[id] ? BROAD[id] + GROUND : 78, (w - Math.min(w, 116)) >> 1];
+  const broad = BROAD[asRare(id)];
+  const [plate, tx] = [broad ? broad + GROUND : 78, (w - Math.min(w, 116)) >> 1];
   return {
-    h: plate + under, most: plate + (BROAD[id] ? 24 : 38) + under, gap: 0,
+    h: plate + under, most: plate + (broad ? 24 : 38) + under, gap: 0,
     draw: (g, y, h) => {
       const foot = y + h - under;
-      drawPlate(g, id, c.tier, 0, y, w, h - under, !!c.track?.mastered);
+      drawPlate(g, id, c.tier, 0, y, w, h - under, !!c.track?.mastered, asRare(id));
       write(g, c.name, w >> 1, foot + 5, INK, "center");
       write(g, told, w >> 1, foot + 5 + rows(c.name), SOFT, "center");
       if (c.track) drawTrack(g, c.track, tx, foot + 7 + rows(c.name) + rows(told), Math.min(w, 116));
@@ -393,11 +398,11 @@ function halfBoss(save: PlayerSave, id: string, { w, h: page }: Room, fold: numb
   const under = 7 + (left ? rows(told) : c.track ? trackRows(c.track) : 0);
   const whole = (w + fold) * 2;
   // (Less air over the tallest where the page is short.)
-  const h = BROAD[id] + (page < 230 ? 24 : 30) + under;
+  const h = BROAD[asRare(id)] + (page < 230 ? 24 : 30) + under;
   return {
     h, gap: 0,
     draw: (g, y) => {
-      drawPlate(g, id, c.tier, left ? 0 : -(w + fold * 2), y, whole, h - under, !!c.track?.mastered);
+      drawPlate(g, id, c.tier, left ? 0 : -(w + fold * 2), y, whole, h - under, !!c.track?.mastered, asRare(id));
       if (left) write(g, told, w >> 1, y + h - under + 7, SOFT, "center");
       else if (c.track) drawTrack(g, c.track, 0, y + h - under + 7, w);
     },
@@ -522,7 +527,7 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
     }
     if (p.boss) {
       const id = p.boss.defId;
-      if (BROAD[id] > w - 4) {
+      if (BROAD[asRare(id)] > w - 4) {
         finish();
         if (leaves.length % 2) leaves.push(blank(p.heading));
         const name = tierIn(save, id) === "undiscovered" ? "???" : getUnitDef(id).name;

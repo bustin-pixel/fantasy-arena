@@ -547,6 +547,24 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 54,
     range: MELEE,
     ability: "slime_split",
+    traits: [
+      {
+        name: "Swallow",
+        description:
+          "It throws itself at whoever is closest and shuts over them. In its belly acid eats at them until it is hurt enough, or stunned, and spits them out.",
+      },
+      {
+        name: "Big Bounce",
+        description:
+          "It squashes flat and leaps three times. A shadow on the floor shows where each one lands.",
+      },
+      {
+        name: "Pull Together",
+        description:
+          "It calls its small slimes home. Each one that gets there heals it and makes it bigger for good. Cut them down on the way.",
+      },
+    ],
+    battleScale: 1.8, // the rare of its dungeon: over everybody but the boss
     color: "#16a34a",
     accent: "#86efac",
   },
@@ -946,6 +964,7 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     wardedAgainst: ["polymorph"],
     tags: ["undead"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#2a2140", // black-violet bone
     accent: "#a78bfa",
     traits: [
@@ -960,6 +979,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Terrify",
         description: "Wails to send nearby enemies fleeing in fear.",
+      },
+      {
+        name: "Ring of the Dead",
+        description:
+          "He snares the whole warband, and five skeletons rise in a circle round it.",
+      },
+      {
+        name: "Grave Hands",
+        description:
+          "Circles light up on the floor, and dead hands hold whoever is still standing in one.",
+      },
+      {
+        name: "Soul Jar",
+        description:
+          "Once, he falls and hides his soul in a jar on the floor. Smash it in time, or he stands up again with a third of his life.",
       },
     ],
   },
@@ -1067,6 +1101,24 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "apex_predator",
     wardedAgainst: ["polymorph"],
+    traits: [
+      {
+        name: "Blood Rage",
+        description:
+          "At half life its eyes burn red. For a few seconds it hits twice as fast and takes less damage, until a stun ends it.",
+      },
+      {
+        name: "Quake",
+        description:
+          "It rears up and slams the floor. Everybody in the circle is thrown back and dazed.",
+      },
+      {
+        name: "Three Swipes",
+        description:
+          "Left, right, then straight ahead. Each lights up before it comes.",
+      },
+    ],
+    battleScale: 1.27, // the rare of its dungeon: over everybody but the boss
     color: "#6b4a2a", // great brown bear
     accent: "#f5e0b8",
   },
@@ -1335,6 +1387,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "verdant_pulse",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#6b5327", // radiant heartwood
     accent: "#facc15", // golden sap-glow
     traits: [
@@ -1346,6 +1399,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Final Bloom",
         description: "When it falls, two dryads bud from the corpse.",
+      },
+      {
+        name: "Open Heart",
+        description:
+          "Its chest opens. It heals fast and takes half damage while it stands there.",
+      },
+      {
+        name: "Bramble Wave",
+        description:
+          "A wall of thorns rolls down the whole floor, with one gap in it.",
+      },
+      {
+        name: "Sapping Roots",
+        description:
+          "Roots drink from two of your units and heal it, until it is hurt enough to let go.",
       },
     ],
   },
@@ -1485,6 +1553,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "umbral_veil",
     school: "magic",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#0ea5e9", // dawn-blue
     accent: "#fde68a",
     traits: [
@@ -1492,6 +1561,26 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Duality",
         description:
           "Every 6s it turns from Radiant (mending itself) to Umbral (+30% attack damage) and back.",
+      },
+      {
+        name: "Sun and Moon",
+        description:
+          "A golden and a violet disc fly out along two lit lines, and come back.",
+      },
+      {
+        name: "Trading Places",
+        description:
+          "Two of your units swap places.",
+      },
+      {
+        name: "Dark Moon",
+        description:
+          "A black moon hangs over him for a few seconds. While it does, nobody in your warband can be healed. A stun brings it down early.",
+      },
+      {
+        name: "Ring of Twilight",
+        description:
+          "Two rings roll out from him: the golden one burns, the violet one slows.",
       },
     ],
   },
@@ -1603,6 +1692,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "sentry_protocol",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#78350f", // ancient bronze
     accent: "#fde68a", // gold filigree
     traits: [
@@ -1614,6 +1704,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Relic",
         description: "A construct from a forgotten age, built to outlast armies.",
+      },
+      {
+        name: "Sweeping Beam",
+        description:
+          "Its eye fills with light, and a beam sweeps slowly from one side of the room to the other.",
+      },
+      {
+        name: "Overclock",
+        description:
+          "It spins through the room three times, both fists out. Then it overheats, stands still and takes extra damage.",
+      },
+      {
+        name: "Rocket Fist",
+        description:
+          "Its fist flies at whoever stands farthest away and knocks them down.",
       },
     ],
   },
@@ -1734,6 +1839,7 @@ export const UNITS: Record<string, UnitDef> = {
     abilities: ["renew"],
     school: "magic",
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#cfc6b8", // ash-dusted alabaster
     accent: "#9db8ff", // cold votive light
     traits: [
@@ -1745,6 +1851,31 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Seeking Rest",
         description: "It does not flee the blade. It is waiting for the right one.",
+      },
+      {
+        name: "Call the Fallen",
+        description:
+          "He cries out, and others from the cathedral come to him.",
+      },
+      {
+        name: "Ash Feathers",
+        description:
+          "A fan of feathers sticks in the floor, then flies back through whoever is in the way.",
+      },
+      {
+        name: "Last Rites",
+        description:
+          "He kneels over two of the fallen. If nobody stuns him, they stand up with half their life.",
+      },
+      {
+        name: "Chains of Guilt",
+        description:
+          "He chains two of your units to himself, until he is hurt enough to let go.",
+      },
+      {
+        name: "The Fall",
+        description:
+          "He rises out of reach. Watch for his shadow: that is where he comes down.",
       },
     ],
   },
@@ -1872,6 +2003,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "killing_spree",
     tendency: "faithbane", // silences the prayers first
     wardedAgainst: ["polymorph"],
+    battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#1c1a22", // featureless black mask
     accent: "#b91c1c", // a single red thread
     traits: [
@@ -1884,6 +2016,26 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Killing Spree",
         description:
           "Builds toward an untouchable rampage, teleporting blade-first between victims.",
+      },
+      {
+        name: "Red Thread",
+        description:
+          "A red thread runs to one of your units. A moment later he stands behind it for one deadly stab, unless he is stunned or hurt enough first.",
+      },
+      {
+        name: "Smoke Bomb",
+        description:
+          "Smoke fills part of the room. Nobody can aim at him in there, and he strikes out of it from another side each time.",
+      },
+      {
+        name: "Shadow Doubles",
+        description:
+          "Three shadows stand up behind your units, and each stabs once.",
+      },
+      {
+        name: "Hush",
+        description:
+          "A black knife at your healer or a mage, who then cannot cast for a few seconds.",
       },
     ],
   },
@@ -1998,6 +2150,44 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#8b93a7",
     accent: "#fcd34d",
   },
+  // The jar with the Lich's soul in it (kits/rares/lich).
+  soul_jar: {
+    id: "soul_jar",
+    name: "Soul Jar",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    tags: ["undead"],
+    traits: [{ name: "His Soul", description: "Smash it before the Lich stands up again, and he is gone for good." }],
+    color: "#2a2140",
+    accent: "#a78bfa",
+  },
+  // One of the Archmage's pictures of himself (kits/rares/archmage). It carries his name:
+  // nobody is to know which is which.
+  archmage_double: {
+    id: "archmage_double",
+    name: "Archmage",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 6,
+    attackSpeed: 2.0,
+    moveSpeed: 52,
+    range: FIELD_WIDTH * 0.34,
+    ability: "lifesteal", // passive filler — never casts
+    school: "magic",
+    wardedAgainst: ["polymorph"],
+    traits: [{ name: "Not Him", description: "A picture of the Archmage. It breaks at the first touch." }],
+    color: "#1e3a8a",
+    accent: "#fcd34d",
+  },
   // A piece of the Rune Golem's armour on the floor, on Elite (kits/runeGolem).
   rune_plate: {
     id: "rune_plate",
@@ -2020,6 +2210,10 @@ export const UNITS: Record<string, UnitDef> = {
 
 export const UNIT_IDS = Object.keys(UNITS);
 
+/** What the Archmage of the Sealed Vault can do that the one in a warband cannot
+ *  (kits/rares/archmage). Shown when he is tapped in the fight. */
+export const VAULT_MAGE_MOVES = ["Call Wisps", "Gravity Well", "Time Stop", "Meteor Rain", "Four of Him"] as const;
+
 /** Units that only ever enter play as another unit's summon (Druid wolf,
  *  Necromancer skeletons, slime splits, Engineer turret, Hunter boar).
  *  This is the POLYMORPH-IMMUNITY set — sheep the master, not the minion.
@@ -2039,6 +2233,8 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "rune_plate",
   "dusk_warden",
   "choir_singer",
+  "soul_jar",
+  "archmage_double",
   "mirror_image",
   // The Warlock's pact imps. Deliberately its OWN def, not the Sealed Vault's
   // "imp": that monster must stay polymorph-fair (this set grants immunity).

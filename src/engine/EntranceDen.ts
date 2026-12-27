@@ -178,7 +178,7 @@ export function behind(t: number, tone: Rgb, seed: number): Stand {
   return {
     shake: { x: 0, y: t > GUARD_DOWN && t < GUARD_DOWN + 70 ? shiver(t) : 0 },
     under: (c) => {
-      if (rise > 0) shadow(c, 0, -1, 13, 4.4);
+      if (rise > 0) shadow(c, 0, -1, 20, 6.6);
       if (g < 5) shadow(c, 0, TOPPLES[g] - 1, 12, 4);
     },
     body: (c) => {
@@ -186,16 +186,16 @@ export function behind(t: number, tone: Rgb, seed: number): Stand {
         // Up out of his shadow, never seen before he is already there.
         c.save();
         c.beginPath();
-        c.rect(-60, -120, 120, 121);
+        c.rect(-90, -180, 180, 181);
         c.clip();
-        cell(c, "silencer_s_reveal", f, 0, 0, Math.round(26 * (1 - rise)));
+        cell(c, "silencer_s_reveal", f, 0, 0, Math.round(39 * (1 - rise)));
         c.restore();
       }
       if (!guardLies(t)) cell(c, "den_guard_s_fall", g, 0, 0, TOPPLES[g]);
       dust(c, t, { at: GUARD_DOWN, y: LIES, n: 8, r: 28, color: lit(tone, 1.5), seed, life: 460 });
       // The light runs down the blades and drips off as sparks.
       for (const [at, side] of [[BLADES_LIT, -1], [REVEAL_AT + lasts(REVEALS, 7), 1]] as const)
-        grit(c, t, { at: at + 90, x: side * 16, y: -14, n: 7, colors: [[255, 120, 100], [255, 59, 48], [185, 28, 28]], vx: 34, vy: 40, g: 240, seed: seed + side, spread: 4 });
+        grit(c, t, { at: at + 90, x: side * 24, y: -20, n: 7, colors: [[255, 120, 100], [255, 59, 48], [185, 28, 28]], vx: 34, vy: 40, g: 240, seed: seed + side, spread: 4 });
     },
   };
 }

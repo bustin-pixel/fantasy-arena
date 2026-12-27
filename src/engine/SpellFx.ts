@@ -19,6 +19,7 @@
 // All positions are world px; time is wall-clock seconds.
 // ============================================================================
 
+import { bigness } from "@/assets/bodies";
 import { getUnitDef } from "@/data/units";
 import type { BattleSnapshot, Projectile, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -176,9 +177,7 @@ export function resetSpells(): void {
 
 // --- helpers ------------------------------------------------------------------
 
-function bsOf(u: Unit): number {
-  return getUnitDef(u.defId).battleScale ?? 1;
-}
+const bsOf = bigness;
 /** A boss sprite grows UP from fixed feet, so its body centre rises. */
 function bodyYOf(u: Unit): number {
   return u.pos.y - FEET * (bsOf(u) - 1);

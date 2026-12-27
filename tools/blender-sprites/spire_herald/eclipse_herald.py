@@ -22,6 +22,11 @@ Output (./out, same contract as the game): cell 80 x 80 RGBA, alpha 0 or 255, an
 out/enter: eclipse_herald_light.png (4 x 80, facing w), eclipse_herald_dark.png (4 x 80, facing e), eclipse_herald_s_merge.png
 (16 x 112, anchor (56, 104)).
 
+  --scale 1.5      the same figure rendered larger (the rare as the dungeon meets him: cell 120, ground point (60, 112), the merge strip in
+                   168), for ./out_big; the pixels stay as big as everybody's. What is stamped in whole pixels (eyes, sun, moon, ring,
+                   flash) has a drawing of its own for that size. Without it nothing here changes: 51 pictures of 51 as they were.
+  --cell 160       another cell; the ground point is always (cell / 2, cell - 8)
+
 Model axes: X = side (+X is its LEFT), -Y = front, Z = up. Everything is written in sprite pixels; H(rows) is a height that shows as
 `rows` pixels.
 """
@@ -52,8 +57,18 @@ os.makedirs(VIEWS, exist_ok=True)
 QUICK = "--quick" in ARGV
 
 # ------------------------------------------------------- the sprite contract --
-CELL, AX, AY = 80, 40.0, 72.0      # the ground point is (cell / 2, cell - 8)
-BOT_ROW = 72
+SC = float(arg("--scale", 1))       # 1: the Herald as he was approved; 1.5: the rare, half again as big
+BIG = SC > 1
+
+
+def px(n):
+    """A count of whole pixels at this scale (halves go outwards)."""
+    return int(math.copysign(math.floor(abs(n) * SC + 0.5), n))
+
+
+CELL = int(arg("--cell", 8 * math.ceil(80 * SC / 8)))
+AX, AY = CELL / 2, CELL - 8.0       # the ground point is (cell / 2, cell - 8)
+BOT_ROW = CELL - 8
 FRAMES = 8
 K = int(arg("--ss", 4))
 ELEV = math.radians(30.0)
@@ -187,7 +202,7 @@ def xform(M, P):
 
 def project(P):
     P = np.asarray(P, dtype=float)
-    return np.stack([AX + P[..., 0], AY - P @ UPV], -1)
+    return np.stack([AX + SC * P[..., 0], AY - SC * (P @ UPV)], -1)
 
 
 # ------------------------------------------------------------ mesh builder ----
@@ -364,6 +379,23 @@ def arm_mesh(S, W, sgn, bell=1.0):
     return V, F, mouth, W, unitv(W - E)
 
 
+HALF_HID = {90: "l", 270: "r", 135: "r", 225: "l"}     # behind the wing or the body only its fingertips would show, loose in the air: left out as he stands and walks
+
+
+def hand_parts(f, sg, n=(0.0, 0.0, 1.0)):
+    """The larger figure's hand: a palm, the fingers laid together and curled a little up, a thumb. f: along the fingers, n: out of the palm."""
+    f = unitv(f)
+    n = unitv(np.asarray(n, dtype=float) - f * (np.asarray(n, dtype=float) @ f))
+    out_ = np.cross(f, n) * -sg                        # where the thumb is
+    parts = []
+    for c, r, along in (((0, 0, 0), (1.45, 1.6, 0.95), f), (f * 2.1 + n * 0.55 - out_ * 0.15, (1.15, 1.55, 0.60), unitv(f + 0.50 * n)),
+                        (out_ * 1.35 + f * 0.75 + n * 0.55, (0.55, 1.15, 0.55), unitv(f + 0.7 * out_ + 0.5 * n))):
+        V, F, _ = ellipsoid((0, 0, 0), r, 12, 8)
+        up = unitv(n - along * (n @ along))
+        parts.append((V @ np.stack([np.cross(along, up), along, up]) + c, F))
+    return parts
+
+
 # ------------------------------------------------------------------- wings ----
 W_ROOT = np.array([2.6, 4.4, H(38.0)])
 SW0, SW1, SW_L = 40.0, 14.0, 32.0                      # how far back the wing sweeps: at the root, at the tip, over which span
@@ -527,6 +559,9 @@ def heap(acc, R, tall, wide):
 
 
 # ------------------------------------------------------------ painted marks ----
+LINE_K = {90: 1.8, 270: 1.8}                           # a wing seen nearly edge-on: its lines must stay whole on the larger figure
+
+
 def decals(reg, A, g, backf):
     """Marks painted on the parts themselves, looked up ray by ray."""
     reg = reg.copy()
@@ -541,7 +576,7 @@ def decals(reg, A, g, backf):
         fl = tier < 0.5
         r[fl & (t < 0.60)] = RI["wB"]
         r[fl & (t > 0.86)] = RI["wT"]
-        lw = 1.00 / np.maximum(W * 0.5, 0.1)                  # one pixel, as a part of the half width
+        lw = 1.00 / np.maximum(W * 0.5, 0.1) / SC * (LINE_K.get(DEG, 1.15) if BIG else 1.0)                  # one pixel, as a part of the half width
         r[fl & (s < -1.0 + 1.35 * lw * np.where(t > 0.8, 0.6, 1.0)) & last & (t > np.where(idx < 6.5, 0.56, 0.50))] = RI["wL"]        # each feather's outer edge: the line to its neighbour
         cv = (tier > 0.5) & (tier < 1.5)
         r[cv] = RI["wC"]
@@ -558,12 +593,12 @@ def decals(reg, A, g, backf):
             q = np.full(x_.shape, RI["wA"])
             q[low & (h_ > 27)] = RI["wB"]
             q[low & (h_ < 12)] = RI["wT"]
-            q[low & (sc(1.9, 0.5) < 0.24) & (h_ < 33)] = RI["wL"]
+            q[low & (sc(1.9, 0.5) < (0.20 if BIG else 0.24)) & (h_ < 33)] = RI["wL"]
             q[mid] = RI["wC"]
-            q[mid & (h_ < 37.5 + 2.6 * sc(1.6, 0.0))] = RI["wL"]
+            q[mid & (h_ < 36.0 + 1.5 / SC + 2.6 * sc(1.6, 0.0))] = RI["wL"]
             q[mid & (h_ > 44.5)] = RI["wB"]
             q[top] = RI["wC"]
-            q[top & (h_ < 48.5 + 2.2 * sc(1.6, 0.5))] = RI["wL"]
+            q[top & (h_ < 47.0 + 1.5 / SC + 2.2 * sc(1.6, 0.5))] = RI["wL"]
             q[top & (h_ > 56.0 - 3.0 * x_)] = RI["wE"]
             r = np.where(coc, q, r)
         one = (tier > 2.5) & (tier < 8)                       # a loose feather: its quill is the line
@@ -600,11 +635,13 @@ def base_pose():
         stream=0.0, sway=0.0, wph=0.0, wave=0.35, squash=0.0,
         open=1.0, lift=0.0, sweep=0.0, droop=0.0, wsize=0.95, w_off=np.zeros(3), w_lay=0.0, coverts=True, keep=None, wings="lr",
         halo=2, halo_at=None, eyes=2, sun=1.0, moon=1.0, sun_d=(0, 0), moon_d=(0, 0), orbs=None, flash=0,
-        cocoon=False, heap=None, loose=None, body=True, f=0)
+        tidy=0, cocoon=False, heap=None, loose=None, body=True, f=0)
 
 
 BOB_I = [0, 0, 1, 2, 2, 2, 1, 0]
 BOB_W = [0, 1, 1, 2, 2, 1, 1, 0]
+if BIG:                                                # always whole pixels, and never two at a time
+    BOB_I, BOB_W = [n / SC for n in (0, 1, 2, 3, 3, 3, 2, 1)], [n / SC for n in (0, 1, 2, 3, 3, 2, 1, 1)]
 
 
 def channels(anim, f, deg=0):
@@ -612,14 +649,16 @@ def channels(anim, f, deg=0):
     ph = 2 * math.pi * f / FRAMES
     s, c = math.sin(ph), math.cos(ph)
     C["f"] = f
+    if BIG and anim in ("idle", "walk"):
+        C["tidy"] = 18
     if anim == "idle":
         C.update(b=HOVER + BOB_I[f], wph=ph, open=1.0 + 0.10 * s, lift=5.0 * s, sweep=-5.0 * s, sway=0.5 * math.sin(ph - 0.8), wave=0.35,
-                 sun_d=(0, round(1.6 * s)), moon_d=(0, round(-1.6 * s)))
+                 sun_d=(0, round(1.6 * SC * s)), moon_d=(0, round(-1.6 * SC * s)))
     elif anim == "walk":
         C.update(b=HOVER + BOB_W[f], pitch=12.0, h_pitch=-7.0, stream=8.0 + 1.0 * c, wph=ph, wave=0.9, sway=0.4 * s,
                  open=0.92 + 0.10 * s, lift=-1.0 + 6.0 * s, sweep=(8.0 if deg in (0, 90, 180, 270) else 0.0) - 4.0 * s, bell=0.7,
                  rh=HAND_REST * (-1, 1, 1) + (0.5, 1.5, 2.0), lh=HAND_REST + (-0.5, 1.5, 2.0),
-                 sun_d=(0, round(1.0 * s)), moon_d=(0, round(-1.0 * s)))
+                 sun_d=(0, round(1.0 * SC * s)), moon_d=(0, round(-1.0 * SC * s)))
     elif anim == "attack":
         if f in (0, 7):
             return channels("idle", 0)
@@ -639,7 +678,7 @@ def channels(anim, f, deg=0):
             return channels("death", 6, deg)
         if f == 1:                    # struck: thrown back, the ring jumps, the wings start
             C.update(b=HOVER + 1, pitch=-9, h_pitch=-10, lh=HAND_REST + (2.4, 1.0, 3.0), rh=HAND_REST * (-1, 1, 1) + (-2.4, 1.0, 3.0),
-                     open=1.12, lift=6, sweep=-5, halo_at=("tilt", 3, 0, 24), sun_d=(1, 1), moon_d=(-1, 1), stream=-1.5, wph=1.0, wave=0.6)
+                     open=1.12, lift=6, sweep=-5, halo_at=("tilt", 3, 0, 24), sun_d=(px(1), px(1)), moon_d=(px(-1), px(1)), stream=-1.5, wph=1.0, wave=0.6)
         elif f == 2:                  # it sinks to the floor; the ring slides off the head; the lights fall out of the hands
             C.update(b=-3, pitch=7, h_pitch=16, lh=HAND_REST + (0.5, 1, -4), rh=HAND_REST * (-1, 1, 1) + (-0.5, 1, -4),
                      open=0.92, lift=-12, sweep=4, droop=-10, squash=0.10, halo_at=("tilt", 9, 8, 58), eyes=1, orbs="fall1", wph=2.0, wave=0.8)
@@ -664,7 +703,7 @@ def build(C, deg):
     global DEG
     DEG = deg
     ROOT = R4(rot("z", deg))
-    lift_px = T((0, 0, H(C["b"])))
+    lift_px = T((0, 0, H(round(C["b"] * SC) / SC)))
     B = T((C["off"][0], C["off"][1], 0)) @ lift_px @ T((0, 0, H(WAIST))) @ R4(ypr(C["yaw"], C["pitch"], C["roll"])) @ T((0, 0, -H(WAIST)))
     HM = B @ T((0, 0.5, H(NECKH + C["h_up"]))) @ R4(ypr(C["h_yaw"] + HEAD_YAW[deg], C["h_pitch"], C["h_roll"])) @ T((0, -0.5, -H(NECKH)))
     acc = Acc()
@@ -711,8 +750,8 @@ def build(C, deg):
             acc.add(sink(xform(B, V)), F, rf, rf, "arm_" + nm)
             flat_ = unitv(np.array([fw[0], fw[1], fw[2] * 0.35]))
             hc = W_ + flat_ * 1.5 + (0, 0, 0.5)
-            Vh, Fh, Ah = ellipsoid((0, 0, 0), (1.7, 1.7, 1.2), 12, 8)
-            acc.add(sink(xform(B, Vh + hc)), Fh, "hand", "hand", "hand_" + nm, caster=False)
+            for Vh, Fh in ([ellipsoid((0, 0, 0), (1.7, 1.7, 1.2), 12, 8)[:2]] if not BIG else hand_parts(flat_, sg)[:1 if HALF_HID.get(deg) == nm and C["tidy"] else 3]):
+                acc.add(sink(xform(B, Vh + hc)), Fh, "hand", "hand", "hand_" + nm, caster=False)
             hands[nm] = sink(xform(B, hc[None]))[0]
     if C["cocoon"]:
         cocoon(acc, lift_px)
@@ -735,7 +774,7 @@ def build(C, deg):
         M["F"] = np.concatenate([M["F"], fm["F"] + off])
     lo = float((M["V"] @ UPV).min())
     if C["heap"] or C["squash"] > 0.2:          # what lies on the floor lies ON the ground row: moved back whole, never squashed
-        M["V"][:, 1] += (1.05 - lo) / math.sin(ELEV)
+        M["V"][:, 1] += (1.05 / SC - lo) / math.sin(ELEV)
     P = dict(M=M, C=C, deg=deg)
     P["face"] = xform(ROOT, sink(xform(HM, FACE_P[None])))[0]
     if arg("--face"):
@@ -802,13 +841,13 @@ def cast(M):
     x0, x1 = max(0, int(scr[:, 0].min()) - 1), min(CELL, int(scr[:, 0].max()) + 2)
     y0, y1 = max(0, int(scr[:, 1].min()) - 1), min(CELL, int(scr[:, 1].max()) + 2)
     h, w = (y1 - y0) * K, (x1 - x0) * K
-    xs = [(x0 + (i + 0.5) / K) - AX for i in range(w)]
+    xs = [((x0 + (i + 0.5) / K) - AX) / SC for i in range(w)]
     idx = np.full(h * w, -1, dtype=np.int64)
     dist = np.zeros(h * w)
     rc = bvh.ray_cast
     n = 0
     for j in range(h):
-        t = AY - (y0 + (j + 0.5) / K)
+        t = (AY - (y0 + (j + 0.5) / K)) / SC
         oy, oz = UPV[1] * t + VIEW[1] * FAR, UPV[2] * t + VIEW[2] * FAR
         for i in range(w):
             hit = rc((xs[i], oy, oz), _DIR)
@@ -818,8 +857,8 @@ def cast(M):
             n += 1
     hi = np.nonzero(idx >= 0)[0]
     jj, ii = hi // w, hi % w
-    tt = AY - (y0 + (jj + 0.5) / K)
-    org = np.stack([(x0 + (ii + 0.5) / K) - AX, UPV[1] * tt + VIEW[1] * FAR, UPV[2] * tt + VIEW[2] * FAR], 1)
+    tt = (AY - (y0 + (jj + 0.5) / K)) / SC
+    org = np.stack([((x0 + (ii + 0.5) / K) - AX) / SC, UPV[1] * tt + VIEW[1] * FAR, UPV[2] * tt + VIEW[2] * FAR], 1)
     loc = org - VIEW * dist[hi][:, None]
     f = idx[hi]
     tri = TR[f]
@@ -927,7 +966,7 @@ A_CUT, A_HYST, T_HYST = 0.50, 0.08, 0.07
 
 
 def disc_px(size):
-    rows = {3: [1, 3, 1], 4: [2, 4, 4, 2], 5: [3, 5, 5, 5, 3], 7: [3, 5, 7, 7, 7, 5, 3]}[size]
+    rows = {3: [1, 3, 1], 4: [2, 4, 4, 2], 5: [3, 5, 5, 5, 3], 6: [2, 4, 6, 6, 4, 2], 7: [3, 5, 7, 7, 7, 5, 3]}[size]
     return [(j - size // 2, i - w // 2) for j, w in enumerate(rows) for i in range(w)]
 
 
@@ -935,6 +974,11 @@ SUN = ["..LLG..", ".LWWLG.", "LWWWLGG", "LWWLLGG", "GLLLGGO", ".GGGGO.", "..GOO.
 MOON = ["..EEE..", ".EEEMN.", "EEMNDDD", "EENDDDD", "EMNDDDD", ".MNDDD.", "..NDD.."]
 SUN_S = [".LG.", "LWGO", "GGGO", ".OO."]
 MOON_S = [".EE.", "EMND", "ENDD", ".DD."]
+if BIG:                                                # the same two lights, drawn for the larger figure
+    SUN = ["...LLLLG...", "..LLWWLLGG.", ".LLWWWWLLGG", "LLWWWWWLLGG", "LLWWWWLLLGG", "LLLWWLLLGGG", "GLLLLLLGGGO", "GGLLLLGGGGO", ".GGGGGGGGO.", "..GGGGGOO..", "...GOOO...."]
+    MOON = ["...EEEE....", "..EEEEEMN..", ".EEEEMNNDD.", "EEEEMNDDDDD", "EEEMNDDDDDD", "EEEMNDDDDDD", "EEMNDDDDDDD", "EEMNDDDDDDD", ".EMNNDDDDD.", "..MNNDDDD..", "...NNDD...."]
+    SUN_S = [".LLG..", "LWWLG.", "LWLGGO", "GLGGGO", ".GGGO.", "..OO.."]
+    MOON_S = [".EEE..", "EEMND.", "EMNDDD", "EMNDDD", ".NDDD.", "..DD.."]
 STAMP_COL = {"W": WHITE, "L": G1, "G": G2, "O": G3, "K": G4, "E": N5, "M": N4_, "N": N3, "D": N2, "X": N1, "o": C_OUT}
 
 
@@ -982,6 +1026,48 @@ def ring_layer(c, M, r, cols):
     return out
 
 
+def pieces(m):
+    """The separate pieces of a mask (corners touch) -> lists of (row, column)."""
+    m, out = m.copy(), []
+    for y, x in zip(*np.nonzero(m)):
+        if m[y, x]:
+            todo, one = [(y, x)], []
+            m[y, x] = False
+            while todo:
+                a, b = todo.pop()
+                one.append((a, b))
+                for p in range(max(a - 1, 0), min(a + 2, m.shape[0])):
+                    for q in range(max(b - 1, 0), min(b + 2, m.shape[1])):
+                        if m[p, q]:
+                            m[p, q] = False
+                            todo.append((p, q))
+            out.append(one)
+    return out
+
+
+def tidy(B, solid, reg, most):
+    """Crumbs that peep out for a frame or two (a sleeve behind a wing, a stitch of the gold hem past an arm): off the outline they go,
+    inside the figure they take on what lies next to them. most: how big a bit of arm counts as a crumb."""
+    solid, reg = solid.copy(), reg.copy()
+    B = dict(B, grp=B["grp"].copy(), nrm=B["nrm"].copy(), shad=B["shad"].copy(), dep=B["dep"].copy())
+    g = B["grp"]
+    air = grow(~solid)
+    crumbs = [(c, True) for sd in "lr" for c in pieces(solid & ((g == GI["arm_" + sd]) | (g == GI["hand_" + sd]))) if len(c) <= most]
+    crumbs += [(c, False) for k_, n_ in (("cord", 5), ("inside", 2)) for c in pieces(solid & (reg == RI[k_])) if len(c) <= n_]
+    for c, off in crumbs:
+        ys, xs = np.array(c).T
+        if off and air[ys, xs].any():
+            solid[ys, xs] = False
+            continue
+        rest = solid.copy()
+        rest[ys, xs] = False
+        ry, rx = np.nonzero(rest)
+        near = ((ry[:, None] - ys) ** 2 + (rx[:, None] - xs) ** 2).argmin(0)
+        for a in (reg, g, B["nrm"], B["shad"], B["dep"]):
+            a[ys, xs] = a[ry[near], rx[near]]
+    return B, solid, reg
+
+
 def shade(B, P, state=None):
     """Buffers of one frame -> (index image (-1 = transparent), state)."""
     C, prev, deg = P["C"], state, P["deg"]
@@ -1000,6 +1086,8 @@ def shade(B, P, state=None):
     solid &= reg >= 0
     nb = sum(shifted(solid, dy, dx, False).astype(int) for dy, dx in N4)
     solid &= ~((nb <= 1) & ((reg == RI["face"]) | (reg == RI["veil"]) | (reg == RI["seam"])))      # no single pixel sticks out of the face
+    if C["tidy"]:
+        B, solid, reg = tidy(B, solid, reg, C["tidy"])
     r = np.maximum(reg, 0)
     g = B["grp"]
     wingm = r >= W0
@@ -1079,6 +1167,15 @@ EYES = {
     270: [(1, 0, "e"), (1, -1, "d"), (2, -1, "d")],
     315: [(1, 0, "e"), (0, 0, "e"), (-3, 0, "e"), (1, -1, "d"), (0, -1, "d"), (-3, -1, "d")],
 }
+if BIG:                                                # an eye of two pixels becomes one of three: the lid over it, the white, the gold under it
+    EYES = {
+        0: [(-4, 0, "e"), (-3, 0, "e"), (-2, 0, "e"), (1, 0, "e"), (2, 0, "e"), (3, 0, "e"), (-3, 1, "g"), (-2, 1, "g"), (1, 1, "g"), (2, 1, "g"),
+            (-4, -1, "d"), (-3, -1, "d"), (-2, -1, "d"), (1, -1, "d"), (2, -1, "d"), (3, -1, "d")],
+        45: [(-3, 0, "e"), (-2, 0, "e"), (-1, 0, "e"), (-2, 1, "g"), (-1, 1, "g"), (-3, -1, "d"), (-2, -1, "d"), (-1, -1, "d")],
+        90: [(-2, 0, "e"), (-1, 0, "e"), (-1, 1, "g"), (-3, -1, "d"), (-2, -1, "d"), (-1, -1, "d")],
+        270: [(2, 0, "e"), (1, 0, "e"), (1, 1, "g"), (3, -1, "d"), (2, -1, "d"), (1, -1, "d")],
+        315: [(2, 0, "e"), (1, 0, "e"), (0, 0, "e"), (1, 1, "g"), (0, 1, "g"), (2, -1, "d"), (1, -1, "d"), (0, -1, "d")],
+    }
 
 
 def orb_at(P, side):
@@ -1097,7 +1194,7 @@ def fx_draw(img, B, P, solid):
     if P["hands"] and st in (None, "fall1") and (C["sun"] or C["moon"]):
         todo = [("l", SUN, C["sun"]), ("r", MOON, C["moon"])]
         for x, y, dep, rows in sorted(((*orb_at(P, s_), rows) for s_, rows, on in todo if on), key=lambda q: -q[2]):
-            stamp(img, rows, x, y + (9 if st == "fall1" else 0), ~(solid & (B["dep"] < dep - 1.0)))
+            stamp(img, rows, x, y + (px(9) if st == "fall1" else 0), ~(solid & (B["dep"] < dep - 1.0)))
     if st in ("near", "one") and P["hands"]:
         mid = 0.5 * (P["hands"]["l"] + P["hands"]["r"]) + front * 0.6 + np.array([0, 0, H(5.2)])
         dep = float(FAR - mid @ VIEW)
@@ -1107,19 +1204,19 @@ def fx_draw(img, B, P, solid):
             pair = sorted([("l", SUN), ("r", MOON)], key=lambda q: (lat @ VIEW) * (1 if q[0] == "l" else -1))
             for s_, rows in pair:
                 sg = 1 if s_ == "l" else -1
-                stamp(img, rows, mx + int(round(lat[0] * 4.4 * sg)), my + int(round(-(lat @ UPV) * 4.4 * sg)), clear)
+                stamp(img, rows, mx + int(round(lat[0] * 4.4 * SC * sg)), my + int(round(-(lat @ UPV) * 4.4 * SC * sg)), clear)
         else:
-            flash(img, mx, my, C["flash"], clear, 1.75 if deg == 180 else 1.0)      # from right behind it is larger, or the body hides all of it
+            flash(img, mx, my, C["flash"], clear, SC * (1.75 if deg == 180 else 1.0))      # from right behind it is larger, or the body hides all of it
     if st in ("fall2", "fall3"):
         for s_, rows in (("l", SUN_S), ("r", MOON_S)):
             sg = 1 if s_ == "l" else -1
             p = lat * sg * (15 if st == "fall2" else 18) + front * 7
             x, y = (int(q) for q in project(p))
-            y = min(y, BOT_ROW - 2) - (6 if st == "fall2" else 1)
+            y = min(y, BOT_ROW - px(2)) - (px(6) if st == "fall2" else 1)
             if st == "fall2":
                 stamp(img, rows, x, y, ~(solid & (B["dep"] < FAR - p @ VIEW - 1)))
             else:                                        # gone out: two crumbs
-                for dx, c_ in ((0, G3 if s_ == "l" else N4_), (1, G4 if s_ == "l" else N3)):
+                for dx, c_ in ((0, G3 if s_ == "l" else N4_), (1, G4 if s_ == "l" else N3), (2, G4 if s_ == "l" else N3))[:px(2)]:
                     if not solid[y, x + dx]:
                         img[y, x + dx] = c_
     # ---- the ring over the head
@@ -1146,6 +1243,17 @@ def fx_draw(img, B, P, solid):
     for y in np.nonzero(m.any(1))[0]:
         row = np.nonzero(m[y])[0]
         inner[y, row.min():row.max() + 1] = True
+    if BIG:                                              # the near half of the ring shows its shaded side: a band, not a wire
+        ys = np.nonzero(m.any(1))[0]
+        xs = np.nonzero(m.any(0))[0]
+        up_ = ys[-1] - ys[0] > xs[-1] - xs[0]              # standing on its edge: its side is to the right
+        half_ = np.arange(CELL)[None, :] >= 0.5 * (xs[0] + xs[-1]) if up_ else np.arange(CELL)[:, None] >= 0.5 * (ys[0] + ys[-1])
+        dy_, dx_ = (0, 1) if up_ else (1, 0)
+        under = shifted(m & half_, dy_, dx_, False) & ~m
+        dk = np.zeros(len(PAL), dtype=np.int64)
+        dk[[WHITE, G1, G2, G3, G4]] = [G2, G2, G3, G4, G4]
+        ly = np.where(under, dk[np.maximum(shifted(ly, dy_, dx_, 0), 0)], ly)
+        m |= under
     img[grow(m) & ~m & ~inner] = C_OUT
     img[m] = ly[m]
 
@@ -1163,10 +1271,10 @@ def flash(img, x, y, lvl, clear, big=1.0):
         for k in range(8):
             a = math.radians(45 * k)
             n = (11 if k % 2 == 0 else 8) * big
-            if big > 1 and k == 2:                   # not through the halo
+            if big > SC and k == 2:                   # not through the halo
                 continue
             for t in np.arange(0, n + 0.01, 0.5):
-                w = max(1.2 * (1 - t / n), 0.5)
+                w = max(1.2 * SC * (1 - t / n), 0.5)
                 px, py = x + math.cos(a) * t, y - math.sin(a) * t
                 near = np.maximum(np.abs(xx - px), np.abs(yy - py)) <= w if k % 2 == 0 else np.hypot(xx - px, yy - py) <= max(w, 0.55)
                 lay[near] = G1 if t > n * 0.55 else WHITE
@@ -1307,8 +1415,8 @@ def merge_strip(still):
     mid = CELL // 2
 
     def pair(f, dist, reach, lean=9.0):
-        d_ = move(remap(frame(half_pose(f, reach, 0.85, "r", lean), 90)[0], "dark"), -dist)
-        l_ = move(remap(frame(half_pose(f, reach, 0.85, "l", lean), 270)[0], "light"), dist)
+        d_ = move(remap(frame(half_pose(f, reach, 0.85, "r", lean), 90)[0], "dark"), -px(dist))
+        l_ = move(remap(frame(half_pose(f, reach, 0.85, "l", lean), 270)[0], "light"), px(dist))
         return d_, l_
 
     def split(im):
@@ -1322,7 +1430,9 @@ def merge_strip(still):
     im = over(*pair(0, 22, 1.0, 7.0))
     y = int(math.floor(project(build(half_pose(0, 1.0, 0.85, "l", 7.0), 270)["hands"]["l"])[1]))
     for dx, dy, c in [(0, 0, WHITE), (-1, 0, WHITE), (0, -1, WHITE), (-1, -1, WHITE), (-3, 0, G1), (2, -1, G1), (0, -3, G1), (-1, 2, G1), (-3, -3, WHITE), (2, 2, WHITE), (2, -4, G1), (-4, 2, N5)]:
-        im[y + dy, mid + dx] = c
+        im[y + px(dy), mid + px(dx)] = c
+    if BIG:
+        im[y - 2:y + 2, mid - 2:mid + 2] = np.where(np.add.outer(np.abs(np.arange(4) - 1.5), np.abs(np.arange(4) - 1.5)) > 2.5, im[y - 2:y + 2, mid - 2:mid + 2], WHITE)
     out.append(im)
     for dist, reach in ((12, 0.45), (6, 0.0)):
         d_, l_ = pair(0, dist, reach, 3.0)
@@ -1341,12 +1451,14 @@ def merge_strip(still):
     a = split(fig(open=0.9, lift=2, **near))
     ys = np.nonzero((a[:, mid] >= 0) & (a[:, mid - 1] >= 0))[0]
     b = a.copy()
+    if BIG:
+        b[ys[0] + 1:ys[-1], mid - 2], b[ys[0] + 1:ys[-1], mid + 1] = N5, G1
     b[ys[0] + 1:ys[-1], mid - 1:mid + 1] = WHITE
     out.append(b)
     b = a.copy()
-    for y in range(ys[0] - 5, ys[-1] + 4):
-        t = min((y - (ys[0] - 5)) / 9.0, ((ys[-1] + 3) - y) / 9.0, 1.0)
-        w = int(round(1 + 3 * t))
+    for y in range(ys[0] - px(5), ys[-1] + px(3) + 1):
+        t = min((y - (ys[0] - px(5))) / (9.0 * SC), ((ys[-1] + px(3)) - y) / (9.0 * SC), 1.0)
+        w = int(round(1 + 3 * t)) if not BIG else max(1, int(round(SC * 4 * t)))
         b[y, mid - w:mid + w] = G1
         if w > 1:
             b[y, mid - w + 1:mid + w - 1] = WHITE
@@ -1355,9 +1467,9 @@ def merge_strip(still):
     out += [c0, c4]
     b = c4.copy()
     ys = np.nonzero((c4[:, mid] >= 0) & (c4[:, mid - 1] >= 0))[0]
-    b[ys[0] + 5:ys[-1] - 2, mid - 1:mid + 1] = B4
-    b[ys[0] + 9:ys[-1] - 6, mid - 2] = B3
-    b[ys[0] + 9:ys[-1] - 6, mid + 1] = B3
+    b[ys[0] + px(5):ys[-1] - px(2), mid - 1:mid + 1] = B4
+    b[ys[0] + px(9):ys[-1] - px(6), mid - 2] = B3
+    b[ys[0] + px(9):ys[-1] - px(6), mid + 1] = B3
     out.append(b)
     out.append(fig(b=HOVER + 4, open=1.32, lift=16, sweep=-20, wsize=1.10, lh=HAND_REST + (3, 0, 5), rh=HAND_REST * (-1, 1, 1) + (-3, 0, 5)))
     out.append(fig(b=HOVER + 1, open=1.08, lift=5, sweep=-6))
@@ -1367,14 +1479,15 @@ def merge_strip(still):
     P = build(channels("idle", 0), 0)
     for side, col in (("l", (WHITE, G1)), ("r", (N5, N4_))):
         x, y, _ = orb_at(P, side)
-        for dy, dx in disc_px(4):
+        for dy, dx in disc_px(px(4)):
             im[y + dy, x + dx] = col[0]
-        for dx, dy in ((-4, 0), (3, 0), (0, -4), (0, 3)):
+        for dx, dy in ((-px(4), 0), (px(4) - 1, 0), (0, -px(4)), (0, px(4) - 1)):
             im[y + dy, x + dx] = col[1]
     out.append(im)
     last = blank.copy()
-    o = (CELL - still.shape[0]) // 2
-    last[CELL - 80:, o:o + 80] = still
+    n = still.shape[0]
+    o = (CELL - n) // 2
+    last[CELL - n:, o:o + n] = still
     out.append(last)
     return out
 
@@ -1383,7 +1496,7 @@ enter = {}
 if ENTER_ON:
     for kind, side, deg in (("light", "l", 270), ("dark", "r", 90)):
         enter[kind] = [remap(frame(half_pose(2 * f, 0.0, 1.0, side), deg)[0], kind) for f in range(4)]
-    enter["s_merge"] = in_cell(112, lambda: merge_strip(cells[("s", "idle", 0)]))
+    enter["s_merge"] = in_cell(8 * math.ceil(112 * SC / 8), lambda: merge_strip(cells[("s", "idle", 0)]))
     os.makedirs(os.path.join(OUT, "enter"), exist_ok=True)
     for k_, seq in enter.items():
         save_rgba(os.path.join(OUT, "enter", f"{UNIT}_{k_}.png"), np.concatenate([to_rgba(i) for i in seq], 1))
@@ -1393,7 +1506,7 @@ if ENTER_ON:
             if m < 3 or ys.max() > im.shape[0] - 8:
                 print(f"[{UNIT}] WARNING enter {k_} {f}: cols {xs.min()}..{xs.max()} rows {ys.min()}..{ys.max()}")
         print(f"[{UNIT}] enter {k_}: {len(seq)} frames of {seq[0].shape[0]}, colours {len(set(np.unique(np.concatenate(seq))) - {-1})}")
-    pad = lambda i: np.pad(i, ((32, 0), (16, 16)), constant_values=-1)
+    pad = lambda i: np.pad(i, ((px(32), 0), (px(16), px(16))), constant_values=-1)
     save_rgba(os.path.join(OUT, "enter_contact_3x.png"),
               np.concatenate([sheet([pad(i) for i in enter["light"]], 4, 3, "404040"), sheet([pad(i) for i in enter["dark"]], 4, 3, "805030"),
                               sheet(enter["s_merge"][:8], 4, 3, "202040"), sheet(enter["s_merge"][8:], 4, 3, "404040")], 0))
@@ -1423,7 +1536,8 @@ for dname, _ in DIRS:
     if "death" in ANIMS:
         save_rgba(os.path.join(OUT, f"{UNIT}_corpse_{dname}.png"), to_rgba(cells[(dname, "death", 7)]))
 names = [d for d, _ in DIRS]
-crop = (3, 3, 77, 75)
+crop_ = lambda *v: tuple(int(q * CELL / 80) for q in v)
+crop = crop_(3, 3, 77, 75)
 save_rgba(os.path.join(VIEWS, "stills.png"), sheet([cells[(d, "idle", 0)] for d in names], 4, 5, arg("--bg", "202040"), crop))
 if len(names) == 8:
     save_rgba(os.path.join(OUT, "eight.png"), sheet([cells[(d, "idle", 0)] for d in names], 4, 4, "303040"))
@@ -1433,9 +1547,9 @@ if not QUICK:
     for a in ANIMS:
         for part_, ds in (("a", names[:4]), ("b", names[4:])):
             if ds:
-                save_rgba(os.path.join(VIEWS, f"{a}_{part_}.png"), sheet([cells[(d, a, f)] for d in ds for f in range(FRAMES)], 8, 3, arg("--bg", "404040"), (6, 3, 74, 75)))
+                save_rgba(os.path.join(VIEWS, f"{a}_{part_}.png"), sheet([cells[(d, a, f)] for d in ds for f in range(FRAMES)], 8, 3, arg("--bg", "404040"), crop_(6, 3, 74, 75)))
     if "death" in ANIMS and len(names) == 8:
-        save_rgba(os.path.join(OUT, "corpses.png"), np.concatenate([sheet([cells[(d, "death", 7)] for d in names], 4, 4, bg, (6, 40, 74, 76)) for bg in ("202040", "805030")], 0))
+        save_rgba(os.path.join(OUT, "corpses.png"), np.concatenate([sheet([cells[(d, "death", 7)] for d in names], 4, 4, bg, crop_(6, 40, 74, 76)) for bg in ("202040", "805030")], 0))
 if not PARTIAL and "--no-gif" not in ARGV:
     res = subprocess.run(["node", os.path.join(HERE, "..", "sheets", "gif-all.cjs"), os.path.join(OUT, "all.gif"), f"--unit={UNIT}", f"--cell={CELL}", "--scale=3",
                           "--bg=404040", "--dirs=s,se,e,ne,n,nw,w,sw", OUT], capture_output=True, text=True, timeout=180)

@@ -236,6 +236,8 @@ export interface SimState {
     /** Creator's uid, stamped on the spawn as `spawnedBy` (presentation only). */
     from?: string;
     init?: (u: Unit) => void;
+    /** However many there are already. */
+    sure?: boolean;
   }[];
   /** Monsters still on their way in — not in the fight, not targetable. Filled
    *  by the wave directors, stepped by engine/Arrivals. */
@@ -809,6 +811,8 @@ function makeHealer(
   // number so the Renderer can give it a soft glow); the heal itself is identical.
   return function heal(target: Unit, amount: number, tick = false): void {
     if (target.state === "dead" || amount <= 0) return;
+    // Under the Eclipse Herald's black moon nothing heals (kits/rares/herald).
+    if (state.units.some((u) => u.rare?.moon && u.team !== target.team && u.state !== "dead")) return;
     const kit = getKit(target.defId);
     // [seam] kit incoming-heal modifier (Druid bear form 1.5x). Identity while
     // un-migrated.
@@ -1112,7 +1116,7 @@ function flushSpawns(
       (u) => u.team === spawn.team && u.state !== "dead"
     ).length;
     // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
-    if (teamCount >= cap && !BOSS_PARTS.has(spawn.defId)) continue;
+    if (teamCount >= cap && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1198,7 +1202,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init) =>
+      spawnUnit: (defId, team, pos, init, sure) =>
         (damageContext ? state.damageSpawns : pendingSpawns).push({
           defId,
           team,
@@ -1208,6 +1212,7 @@ export function stepSimulation(state: SimState): void {
           sigilPct: subject.itemMods?.summonStatPct,
           from: subject.uid,
           init,
+          sure,
         }),
       callIn: callFor(subject),
       spawnTrap: (t) => state.traps.push(t),
@@ -1521,7 +1526,7 @@ export function stepSimulation(state: SimState): void {
       heal,
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
-      spawnUnit: (defId, team, pos, init) =>
+      spawnUnit: (defId, team, pos, init, sure) =>
         pendingSpawns.push({
           defId,
           team,
@@ -1531,6 +1536,7 @@ export function stepSimulation(state: SimState): void {
           sigilPct: unit.itemMods?.summonStatPct,
           from: unit.uid,
           init,
+          sure,
         }),
       callIn: callFor(unit),
       spawnTrap: (t) => state.traps.push(t),

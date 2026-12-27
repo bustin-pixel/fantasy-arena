@@ -11,13 +11,14 @@
 //   • The Forge Golem's fire, his lava and the heat in him (ForgeFx).
 //   • The Eclipse Warden's arrows, the floor in two halves, and the two of him (WardenFx).
 //   • Seraphiel's light, his prayer, his choir and his last flight (SeraphFx).
+//   • What the rares do (RareFx).
 //   • What is left behind: cracks and dust, or goo all over half the room.
 //
 // Presentation only: it reads snapshots. Moves run on the fight's own ticks, what
 // they leave behind on the wall clock. All of it is drawn in the units' pixels.
 // ============================================================================
 
-import type { BattleSnapshot, BossMove, FloorMark, Unit, Vec2 } from "@/types";
+import type { BattleSnapshot, BossMove, FloorMark, RareMoveId, Unit, Vec2 } from "@/types";
 import { dir8Index } from "@/assets/imageSprites";
 import { APART_FLY, BLAST } from "@/engine/kits/abomination";
 import { drawHookGround, drawHookOver, drawPulls, drawSewing, hanging, hookFrame } from "@/engine/AbominationFx";
@@ -30,6 +31,7 @@ import { disc, pixelLine } from "@/engine/pixels";
 import { drawArrowMark, drawWardenGround, drawWardenOver, halfShown, observeWarden, wardenClip } from "@/engine/WardenFx";
 import { drawBeamMark, drawPillarMark, drawSeraphGround, drawSeraphOver, flightLift, observeSeraph, seraphClip } from "@/engine/SeraphFx";
 import { drawForgeGround, drawForgeOver, drawVentMark, forgeClip, observeForge } from "@/engine/ForgeFx";
+import { drawRareGround, drawRareOver, inBelly, isRareMove, observeRares, rareClip, rareDead, rareLift, swallowed } from "@/engine/RareFx";
 import { drawGolemGround, drawGolemOver, drawPlateMark, golemClip, observeGolem } from "@/engine/RuneFx";
 import { drawTreantGround, observeTreant, treantClip, type Floor } from "@/engine/TreantFx";
 import { TICK_RATE } from "@/utils/constants";
@@ -74,7 +76,7 @@ const tremble = (t: number, each: number, a: number, n: number): number => a + (
 const FELL = 14;
 const LIES = 4;
 
-const CLIPS: Record<BossMove["id"], (mv: BossMove) => [clip: string, frame: number]> = {
+const CLIPS: Record<Exclude<BossMove["id"], RareMoveId>, (mv: BossMove) => [clip: string, frame: number]> = {
   belly_flop: (mv) => {
     const [up, down] = mv.air!;
     const { t } = mv;
@@ -155,10 +157,18 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
   if (!mv) return null;
   if (u.state === "dead") {
     if (mv.id === "comes_apart") return { clip: "apart", frame: LIES, lift: 0 };
+    if (isRareMove(u, mv.id)) {
+      const lies = rareDead(u, mv);
+      return { clip: lies?.[0] ?? null, frame: lies?.[1] ?? 0, lift: rareLift(u, mv, mv.t) * Math.max(0, 1 - (deadFor(u, now) / DROP_SEC) ** 2) };
+    }
     if (mv.id !== "belly_flop") return null;
     const p = flown(mv, 0);
     if (p <= 0 || p >= 1) return null;
     return { clip: null, frame: 0, lift: height(p) * Math.max(0, 1 - (deadFor(u, now) / DROP_SEC) ** 2) };
+  }
+  if (isRareMove(u, mv.id)) {
+    const [clip, frame] = rareClip(u, mv);
+    return { clip, frame, lift: rareLift(u, mv, mv.t + frac) };
   }
   const [clip, frame] = CLIPS[mv.id](mv);
   return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : 0, half: halfShown(u, frac) ?? undefined };
@@ -182,6 +192,7 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
   const mv = by.bossMove!;
   if (mv.id === "in_his_jaws") return inTeeth(u, by, frac, ratio);
   if (mv.id === "hostage") return inHisArm(u, by, frac, ratio);
+  if (inBelly(by)) return swallowed(by, ratio, frac);
   const h = HOLD[dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y)] ?? HOLD[0]!;
   const p = clamp01((mv.t + frac) / PULL_TICKS);
   const kick = p < 1 ? 0 : tremble(mv.t, 3, -1, 2) * 2 + 1;
@@ -345,6 +356,7 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   observeWarden(snap.units, now, fresh, (snap.tick + frac) / TICK_RATE);
   observeSeraph(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
   observeBandit(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
+  observeRares(snap.units, now, px, fresh, snap.tick, frac);
   if (fresh) {
     left.length = 0;
     seen.clear();
@@ -454,13 +466,16 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
   drawWardenGround(ctx, k, snap.units, frac, ratio, floor);
   drawSeraphGround(ctx, k, snap.units, frac, ratio);
   drawBanditGround(ctx, k, snap.units, frac, ratio, floor);
+  drawRareGround(ctx, k, snap.units, frac, now, floor);
   for (const a of left) {
     if (a.kind !== "burst" && a.kind !== "flop") continue;
     inSpritePixels(ctx, k, a.x, a.y, (g) => (a.kind === "burst" ? drawPuddles : drawCracks)(g, a, a.r * ratio, now - a.at));
   }
   for (const m of marksOf(snap.units)) {
     if (m.kind === "brambles" || m.kind === "rune" || m.kind === "breath" || m.kind === "lava" || m.kind === "half" || m.kind === "light" || m.kind === "knife") continue; // (TreantFx, RuneFx, ForgeFx, WardenFx, SeraphFx, BanditFx)
-    const mv = snap.units.find((u) => u.uid === m.ownerUid)?.bossMove;
+    const by = snap.units.find((u) => u.uid === m.ownerUid);
+    const mv = by?.bossMove;
+    if (by && mv && isRareMove(by, mv.id)) continue;
     inSpritePixels(ctx, k, m.pos.x, m.pos.y + FEET, (g) => {
       if (m.to) return drawLane(g, m, frac, ratio);
       if (m.kind === "beam") return drawBeamMark(g, m, frac, ratio);
@@ -489,6 +504,7 @@ export function drawBossOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: nu
   drawWardenOver(ctx, k, snap.units, frac, ratio, floor);
   drawSeraphOver(ctx, k, snap.units, frac, ratio);
   drawBanditOver(ctx, k, snap.units, frac, ratio, floor);
+  drawRareOver(ctx, k, snap.units, frac, now, floor);
   for (const u of snap.units) {
     const mv = u.bossMove;
     if (!mv || u.state === "dead" || (mv.id !== "hook_and_drag" && mv.id !== "fresh_parts")) continue;

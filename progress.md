@@ -549,6 +549,12 @@ sprite is rendered headless from a Blender script, in **eight real facings**
   (a wanted poster over one unit, two cutpurses off the roof), Hostage (he holds whoever is closest in front of him as a shield). His
   Fan of Knives now lights up five lines first. NOTES §4m.
 
+- **The nine rares (built 2026-12-27, not merged yet):** redrawn half again as big (the Slime a little more, the Apex Beast
+  as big as a boss) and with 33 big moves the user picked, three to five each, in every mode and on top of what each did before. A fight
+  with one lasts about 25 to 35 seconds instead of 12 to 20. NOTES §4n. Two old faults put right for them: the Silencer's Killing
+  Spree never filled up in a dungeon, and the Eclipse Herald's blows ignored his level. Same day: the Bandit King's gold
+  chains run up under his fur.
+
 **Still open:**
 - Nobody has signed off the resized units or The Depths' monsters in a real
   battle. The big bosses' health bar crossed their eyes and they were half size on a

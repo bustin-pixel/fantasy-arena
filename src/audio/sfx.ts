@@ -16,7 +16,8 @@
 // about any of this.
 // ============================================================================
 
-import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, Unit, VfxLook } from "@/types";
+import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, RareMoveId, Unit, VfxLook } from "@/types";
+import { rareBeats, rareHeard, type MoveBeats } from "@/audio/rareBeats";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { CHAIN_LANDS, CORE_IN, CRATE_LANDS, MELT_OUT, MELT_ROARS, MELT_TEARS, PARTS, SCRAP_LANDS, SCRAP_STIRS } from "@/engine/EntranceForge";
 import { ARROW_HITS, BEAM_FULL, BLOOMS, SUN_LIT, TOUCH, WARDEN_UP, WRAITH_UP } from "@/engine/EntranceSpire";
@@ -611,6 +612,7 @@ const DEATH_SOUND: Record<string, SfxKey> = {
   skeleton: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
   bloater: "slimeSquish", bloatling: "slimeSquish",
   slime_knight: "slimeSquish", slime_squire: "slimeSquish",
+  soul_jar: "bottleBreaks", archmage_double: "frostShatter",
   root_cage: "cageBreaks", sapling: "treeFalls", rune_plate: "pieceBreaks", choir_singer: "voiceStops",
 };
 
@@ -657,7 +659,7 @@ const BEATS: Partial<Record<EntranceKind, Beats>> = {
 
 /** What a boss's big move sounds like, by the tick of it. Where it strikes there is
  *  a vfx, and that has its own (LANDS_LIKE). */
-const MOVE_BEATS: Record<BossMoveId, readonly (readonly [tick: number, sound: SfxKey])[]> = {
+const MOVE_BEATS: Record<Exclude<BossMoveId, RareMoveId>, MoveBeats> = {
   belly_flop: [[0, "roar"], [22, "leap"]],
   feast: [[0, "slimeSquish"], [40, "leap"], [49, "chomp"], [53, "chomp"], [57, "gulp"]],
   bursting: [[0, "swell"]],
@@ -810,6 +812,8 @@ export class SfxObserver {
   private priced = new Map<string, string>();
   /** Seraphiel, guarded: how lately a blow has slid off him. */
   private told = new Map<string, number>();
+  /** What has happened in the middle of the rares' moves. */
+  private rares = new Map<string, Map<string, number>>();
   private projectiles = new Set<string>();
   private vfx = new Set<string>();
   private texts = new Set<string>();
@@ -923,6 +927,15 @@ export class SfxObserver {
       if (beat > was && !first) play(now!.burning ? "halfBurns" : "halfLights", now!.side === "left" ? 1.12 : 0.84);
     }
 
+    // --- what happens in the middle of a rare's -------------------------------
+    for (const u of snap.units) {
+      if (!u.rare) continue;
+      const was = this.rares.get(u.uid);
+      const now = rareHeard(u);
+      this.rares.set(u.uid, new Map(now.map(([what, n]) => [what, n])));
+      if (was && !first) for (const [what, n, sound, pitch] of now) if (n > (was.get(what) ?? 0)) play(sound, pitch);
+    }
+
     // --- bosses' big moves --------------------------------------------------
     for (const u of snap.units) {
       const mv = u.state === "dead" ? undefined : u.bossMove;
@@ -937,7 +950,7 @@ export class SfxObserver {
       const heat = mv.heat === undefined || mv.t < HEAT_RISES ? 0 : Math.ceil(mv.heat * 5);
       if (heat > m.heat) play("heatRises", 0.8 + heat * 0.06);
       m.heat = heat;
-      if (mv.hitAt !== m.hitAt) play("heatHiss");
+      if (mv.hitAt !== m.hitAt && !u.rare) play("heatHiss");
       m.hitAt = mv.hitAt;
       const held = holdBeat(mv);
       if (held > m.held) play(held === 1 ? "kingSeizes" : held < 9 ? "bladeNearer" : mv.over!.how === "hurt" ? "kingGrunts" : "clawRip", held === 1 || held === 9 ? 1 : 0.86 + held * 0.06);
@@ -956,7 +969,7 @@ export class SfxObserver {
         m.cracks = cracks;
       }
       m.t = mv.t;
-      const beats = MOVE_BEATS[mv.id];
+      const beats = rareBeats(mv) ?? MOVE_BEATS[mv.id as Exclude<BossMoveId, RareMoveId>];
       if (m.done < beats.length && mv.t >= beats[m.done][0]) play(beats[m.done++][1], rateFor(u.defId));
     }
 
