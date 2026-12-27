@@ -18,7 +18,7 @@
 // protection. Absent tendency = "brawler" = the exact loops below.
 // ============================================================================
 
-import type { Unit } from "@/types";
+import type { Growth, Unit } from "@/types";
 import { distSq } from "@/utils/math";
 import { getKit } from "./kits/UnitKit";
 import { getUnitDef } from "@/data/units";
@@ -40,24 +40,31 @@ const TO_THE_PREY = 60;
 /** …and to cut somebody out of a cage of roots. */
 const TO_THE_CAGE = 150;
 
-/** What a boss has grown and this one ought to cut down, if any: the nearest cage,
- *  else the nearest sapling, or piece of the Rune Golem's armour. Whoever keeps him busy
- *  hand to hand stays on him while there are others to see to those, and a healer goes
- *  for none out of reach. */
+/** What a boss has grown, or called, and this one ought to cut down, if any. */
+function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter"; by: string } | null {
+  return e.growth ?? (e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
+}
+
+/** The nearest cage, else the nearest sapling, piece of the Rune Golem's armour, singer, or
+ *  one of the Bandit King's men. Whoever keeps him busy hand to hand stays on him while
+ *  there are others to see to those, and a healer goes for none out of reach. */
 function toCut(unit: Unit, unitsByUid: Map<string, Unit>, enemies: readonly Unit[]): Unit | undefined {
   let best: Unit | undefined;
   const reach = unit.range + unit.radius;
   for (const e of enemies) {
-    const g = e.growth;
+    const g = cuts(e);
     if (!g || !targetable(e) || unit.damage <= 0 || unit.moveSpeed <= 0) continue;
+    // They stand between him and whoever has to get at him; the others shoot past them.
+    if (g.kind === "guard" && unit.range > 80) continue;
     const d = distSq(unit.pos, e.pos);
-    if (g.kind === "cage" ? d > (reach + TO_THE_CAGE) ** 2 : best?.growth!.kind === "cage") continue;
+    if (g.kind === "cage" ? d > (reach + TO_THE_CAGE) ** 2 : best?.growth?.kind === "cage") continue;
     if (g.kind !== "cage" && d > reach * reach) {
       if (getKit(unit.defId)?.roleClass === "support") continue;
-      const busy = unit.range <= 80 && unitsByUid.get(g.by)?.targetUid === unit.uid;
+      // (Nobody can hurt Seraphiel while they sing: no use in staying on him.)
+      const busy = g.kind !== "singer" && g.kind !== "guard" && unit.range <= 80 && unitsByUid.get(g.by)?.targetUid === unit.uid;
       if (busy && [...unitsByUid.values()].some((o) => o !== unit && o.team === unit.team && alive(o) && !o.heldBy && o.moveSpeed > 0 && o.damage > 0)) continue;
     }
-    if (!best || (g.kind === "cage" && best.growth!.kind !== "cage") || d < distSq(unit.pos, best.pos)) best = e;
+    if (!best || (g.kind === "cage" && best.growth?.kind !== "cage") || d < distSq(unit.pos, best.pos)) best = e;
   }
   return best;
 }
@@ -251,6 +258,13 @@ export function updateTarget(
       unit.targetUid = taunter.uid;
       return;
     }
+  }
+
+  // Gold on somebody's head: no other will do.
+  const wanted = unit.hunts ? unitsByUid.get(unit.hunts) : undefined;
+  if (targetable(wanted) && wanted.team !== unit.team) {
+    unit.targetUid = wanted.uid;
+    return;
   }
 
   const cut = toCut(unit, unitsByUid, enemies);

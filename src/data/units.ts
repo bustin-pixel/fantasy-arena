@@ -1410,6 +1410,7 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Eclipse Warden",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    headroom: 114,
     rarity: "epic",
     role: "Warden of Dusk",
     hp: 680,
@@ -1417,7 +1418,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.2,
     moveSpeed: 55,
     range: FIELD_WIDTH * 0.34,
-    ability: "momentum",
+    ability: "three_arrows", // and on Hard and Elite two more moves (kits/eclipseWarden)
     school: "magic",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#3730a3", // deep indigo
@@ -1432,7 +1433,41 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Momentum",
         description: "Every form shift makes it permanently faster.",
       },
+      {
+        name: "Eclipse",
+        only: "Hard",
+        description:
+          "On Hard and Elite the floor turns half gold, half violet. One half lights up and burns, then the other. Your units run across by themselves.",
+      },
+      {
+        name: "Two Wardens",
+        only: "Elite",
+        description:
+          "On Elite, once, at half his life, he comes apart into a golden and a violet Warden, each with a life of his own. When one falls, the other takes in his light: faster, and hits harder.",
+      },
     ],
+  },
+  // The violet one of the Two Wardens, on Elite (kits/eclipseWarden): his numbers are
+  // the Eclipse Warden's, and his life a share of it. Never in a deck.
+  dusk_warden: {
+    id: "dusk_warden",
+    name: "Eclipse Warden",
+    battleScale: 2.1,
+    immovable: true,
+    headroom: 114,
+    rarity: "epic",
+    role: "Summoned",
+    hp: 200,
+    damage: 13,
+    attackSpeed: 1.2,
+    moveSpeed: 55,
+    range: FIELD_WIDTH * 0.34,
+    ability: "three_arrows", // once both lights are in him
+    school: "magic",
+    wardedAgainst: ["polymorph", "fear"],
+    traits: [{ name: "The Violet Half", description: "Calls the eclipse. When the golden one falls, he takes in his light: faster, and hits harder." }],
+    color: "#2e1065",
+    accent: "#a78bfa",
   },
   // Eclipse Herald — the rare Spire catalyst (the fusion quest's spawn). A herald
   // of twin light that looses arcane volleys and blinks from melee (reuses the
@@ -1643,6 +1678,7 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Seraphiel the Forsworn",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    headroom: 114,
     rarity: "epic",
     role: "Fallen Radiance",
     hp: 640,
@@ -1650,9 +1686,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.2,
     moveSpeed: 50,
     range: FIELD_WIDTH * 0.3,
-    ability: "divine_light",
-    // No "resurrection" here: the kit's rez only targets fallen deckable
-    // HEROES, and the boss's wave-mates are monsters — it can never fire.
+    ability: "judgement", // and on Hard and Elite two more moves (kits/fallenSeraph)
     abilities: ["sanctuary"],
     school: "magic",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
@@ -1660,14 +1694,26 @@ export const UNITS: Record<string, UnitDef> = {
     accent: "#e8b04b", // tarnished halo gold
     traits: [
       {
-        name: "Sanctuary",
+        name: "Prayer",
         description:
-          "Wraps itself in absorb bubbles and mends its wounds with Divine Light — outlast the halo or be outlasted.",
+          "Kneels to mend himself and his own, and a golden ring round him slowly fills. Hit him hard enough before it is full and it shatters: he staggers and heals nothing.",
       },
       {
         name: "Burned Wings",
         description:
           "What it once shielded armies with, it now spends only on itself.",
+      },
+      {
+        name: "Choir",
+        only: "Hard",
+        description:
+          "On Hard and Elite two dead choristers climb out of the floor beside him. While either of them sings, nothing can hurt him. Your units go and silence both.",
+      },
+      {
+        name: "Last Flight",
+        only: "Elite",
+        description:
+          "On Elite, once, at half his life, he flies up out of reach and pours burning light down lanes that light up first. Then he crashes down in the middle and lies there dazed for a moment.",
       },
     ],
   },
@@ -1762,14 +1808,16 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#5b4632", // scarred hide vest
     accent: "#c98a3d", // brass knuckles
   },
-  // The Bandit King — the Den boss. A crowned cutthroat who fights dirty: a
-  // poisoned Fan of Knives and a Smoke Bomb that cloaks him and stabs your
-  // weakest as he's chipped down (kits/banditKing).
+  // The Bandit King — the Den boss. A crowned cutthroat who fights dirty: knives,
+  // smoke, and two big guards to drink behind; a price on a head and a hostage on
+  // the harder tiers (kits/banditKing).
   bandit_king: {
     id: "bandit_king",
     name: "The Bandit King",
     battleScale: 2.1, // boss — towers over rank-and-file on the battlefield
     immovable: true,
+    // (Where he comes to stand on his way in: any higher and a computer's screen cuts his crown.)
+    headroom: 148,
     rarity: "epic",
     role: "Crowned Cutthroat",
     hp: 780,
@@ -1777,7 +1825,7 @@ export const UNITS: Record<string, UnitDef> = {
     attackSpeed: 1.4,
     moveSpeed: 62,
     range: MELEE,
-    ability: "fan_of_knives",
+    ability: "fan_of_knives", // and his guards, and on Hard and Elite two more moves (kits/banditKing)
     tendency: "executioner",
     wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
     color: "#4a2c3a", // wine-stained leathers
@@ -1787,6 +1835,23 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Smoke Bomb",
         description:
           "At 60% and 30% HP he vanishes in smoke for 1.2s — breaking your target lock — and buries a parting knife in the nearest foe.",
+      },
+      {
+        name: "Call the Guards",
+        description:
+          "He whistles, and two Den Bruisers kick the door in, run to his side and shove everybody back. Behind them he drinks and his wounds close, until both guards are down, he is hurt enough to spill it or a stun knocks the bottle out of his hand.",
+      },
+      {
+        name: "Price on a Head",
+        only: "Hard",
+        description:
+          "On Hard and Elite he throws down a bag of gold, and a wanted poster hangs over whoever has hurt him the most. Two Cutpurses jump off the roof, and everybody goes for that one until your units cut the two down.",
+      },
+      {
+        name: "Hostage",
+        only: "Elite",
+        description:
+          "On Elite, once, when he is badly hurt, he grabs whoever is closest and holds a blade to its throat. Half of what hits him hurts the hostage instead, until he is stunned or hurt enough to let go.",
       },
     ],
   },
@@ -1914,6 +1979,25 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#5b4327",
     accent: "#6fcf3f",
   },
+  // One of Seraphiel's dead choir, on Hard and Elite (kits/fallenSeraph).
+  choir_singer: {
+    id: "choir_singer",
+    name: "Dead Chorister",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 50,
+    damage: 0,
+    attackSpeed: 2,
+    moveSpeed: 0,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts, never attacks
+    immovable: true,
+    wardedAgainst: ["fear", "polymorph"],
+    tags: ["undead"],
+    traits: [{ name: "Sings for Him", description: "Nothing can hurt Seraphiel while it sings. A stun or a silence shuts it up for a moment, a few good blows for good." }],
+    color: "#8b93a7",
+    accent: "#fcd34d",
+  },
   // A piece of the Rune Golem's armour on the floor, on Elite (kits/runeGolem).
   rune_plate: {
     id: "rune_plate",
@@ -1953,6 +2037,8 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "root_cage",
   "sapling",
   "rune_plate",
+  "dusk_warden",
+  "choir_singer",
   "mirror_image",
   // The Warlock's pact imps. Deliberately its OWN def, not the Sealed Vault's
   // "imp": that monster must stay polymorph-fair (this set grants immunity).

@@ -387,12 +387,13 @@ function bossBlock(save: PlayerSave, id: string, w: number): Block {
   };
 }
 /** Half of a picture that runs across the fold: the left or the right page's. */
-function halfBoss(save: PlayerSave, id: string, { w }: Room, fold: number, left: boolean): Block {
+function halfBoss(save: PlayerSave, id: string, { w, h: page }: Room, fold: number, left: boolean): Block {
   const c = card(save, id, w, false);
   const told = lettered(TOLD[c.tier], w, ["narrow"]);
   const under = 7 + (left ? rows(told) : c.track ? trackRows(c.track) : 0);
   const whole = (w + fold) * 2;
-  const h = BROAD[id] + 30 + under;
+  // (Less air over the tallest where the page is short.)
+  const h = BROAD[id] + (page < 230 ? 24 : 30) + under;
   return {
     h, gap: 0,
     draw: (g, y) => {

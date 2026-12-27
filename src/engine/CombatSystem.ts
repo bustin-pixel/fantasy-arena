@@ -58,6 +58,7 @@ import {
   runSwingEffects,
 } from "./items/swingEffects";
 import { marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, threatTo, wayRound } from "./BossMoves";
+import { callIn } from "./Arrivals";
 import { follows, stepMovement } from "./MovementSystem";
 import { updateTarget } from "./TargetingSystem";
 import {
@@ -1095,7 +1096,7 @@ function stepKillingSpree(
 // ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
 // summons (the Slime Knight's blobs) before the win/loss check runs.
-const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate"]);
+const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"]);
 function flushSpawns(
   state: SimState,
   byUid: Map<string, Unit>,
@@ -1175,6 +1176,13 @@ export function stepSimulation(state: SimState): void {
   // ever invoked from a guarded call site, so it costs nothing while no unit is
   // migrated (the registry is empty).
   let eating = false;
+  const callFor =
+    (caller: Unit): KitCtx["callIn"] =>
+    (defId, who, ticks, init) => {
+      const u = createUnit(defId, caller.team, { x: 0, y: 0 }, caller.level);
+      init(u);
+      callIn(state, u, who, ticks);
+    };
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
     return {
@@ -1201,6 +1209,7 @@ export function stepSimulation(state: SimState): void {
           from: subject.uid,
           init,
         }),
+      callIn: callFor(subject),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1448,6 +1457,12 @@ export function stepSimulation(state: SimState): void {
       continue;
     }
 
+    // Whoever has a post goes there first, and holds it.
+    if (unit.post && dist(unit.pos, unit.post) > 8) {
+      transitionTo(unit, "moving");
+      continue;
+    }
+
     const enemies = alive.filter((e) => e.team !== unit.team);
     updateTarget(unit, byUid, enemies);
 
@@ -1517,6 +1532,7 @@ export function stepSimulation(state: SimState): void {
           from: unit.uid,
           init,
         }),
+      callIn: callFor(unit),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1646,8 +1662,8 @@ export function stepSimulation(state: SimState): void {
     const ahead = { x: unit.pos.x + v.x * 8, y: unit.pos.y + v.y * 8 };
     const barred = marks.length > 0 && stepsInto(unit.team, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
     if (d > reach) {
-      transitionTo(unit, barred ? "idle" : "moving");
-    } else if (unit.attackCooldown > 0 && !barred && follows(unit, target, state.units, d, reach)) {
+      transitionTo(unit, barred || unit.post ? "idle" : "moving");
+    } else if (unit.attackCooldown > 0 && !barred && !unit.post && follows(unit, target, state.units, d, reach)) {
       transitionTo(unit, "moving");
     } else {
       // In range: attack if off cooldown.

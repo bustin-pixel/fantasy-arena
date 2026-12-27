@@ -101,7 +101,7 @@ function lockCasting(unit: Unit): void {
 // fields; the seam reads castTicks > 0 to decide whether the unit is locked
 // this tick. Resurrection outranks Divine Light — a dead hero is more urgent
 // than topping up the living.
-function seraphCast(unit: Unit, ctx: KitCtx): void {
+function seraphCast(unit: Unit, ctx: KitCtx, prays: boolean): void {
   if (unit.castTicks > 0) {
     unit.castTicks--;
     if (unit.castTicks <= 0) {
@@ -153,7 +153,7 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
   }
 
   // Divine Light — only wind up when someone on the team is actually hurt.
-  if (unit.abilityCooldown <= 0 && team(ctx).some((u) => u.hp < u.maxHp)) {
+  if (prays && unit.abilityCooldown <= 0 && team(ctx).some((u) => u.hp < u.maxHp)) {
     unit.castTicks = abilityCastTimeTicks("divine_light");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = null; // team-wide → Divine Light on completion
@@ -163,6 +163,25 @@ function seraphCast(unit: Unit, ctx: KitCtx): void {
   }
 }
 
+/** One turn of its magic. `prays`: with Divine Light (Seraphiel has a prayer of his own:
+ *  kits/fallenSeraph). */
+export function seraphTurn(unit: Unit, ctx: KitCtx, prays = true): void {
+  // Sanctuary — proactive team-wide bubble; top up whenever it's ready. Never
+  // mid-cast (matches the old behavior), and a silence/stun blocks it.
+  if (unit.castTicks <= 0 && !isStunned(unit) && !isSilenced(unit)) {
+    if (unit.sanctuaryCooldown <= 0) {
+      for (const ally of team(ctx)) {
+        ally.shieldHp = Math.min(SANCTUARY_CAP, ally.shieldHp + SANCTUARY_SHIELD);
+        ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
+        healVfx(ctx, ally);
+      }
+      unit.sanctuaryCooldown = abilityCooldownTicks("sanctuary");
+    }
+  }
+
+  seraphCast(unit, ctx, prays);
+}
+
 export const seraphKit: UnitKit = {
   roleClass: "support",
 
@@ -170,20 +189,7 @@ export const seraphKit: UnitKit = {
   // runs the Sanctuary instant, then returns true so the engine bypasses its
   // standard cast-handling chain (the seam derives "locked" from castTicks > 0).
   onActTick(unit, ctx) {
-    // Sanctuary — proactive team-wide bubble; top up whenever it's ready. Never
-    // mid-cast (matches the old behavior), and a silence/stun blocks it.
-    if (unit.castTicks <= 0 && !isStunned(unit) && !isSilenced(unit)) {
-      if (unit.sanctuaryCooldown <= 0) {
-        for (const ally of team(ctx)) {
-          ally.shieldHp = Math.min(SANCTUARY_CAP, ally.shieldHp + SANCTUARY_SHIELD);
-          ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
-          healVfx(ctx, ally);
-        }
-        unit.sanctuaryCooldown = abilityCooldownTicks("sanctuary");
-      }
-    }
-
-    seraphCast(unit, ctx);
+    seraphTurn(unit, ctx);
     return true;
   },
 };

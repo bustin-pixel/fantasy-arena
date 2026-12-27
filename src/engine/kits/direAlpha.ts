@@ -62,7 +62,7 @@ const wall = (side: -1 | 1): number => (side < 0 ? EDGE : FIELD_WIDTH - EDGE);
 const nearer = (p: Vec2): -1 | 1 => (p.x < FIELD_WIDTH / 2 ? -1 : 1);
 
 /** Can he get his teeth into this one? */
-const catchable = (e: Unit | undefined): e is Unit =>
+export const catchable = (e: Unit | undefined): e is Unit =>
   !!e && e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
 
 /** Whom he goes for: whoever taunts him; else the one with the least life left, but
@@ -178,7 +178,7 @@ function rake(unit: Unit, lane: MarkShape, k: number, run: number, bite: number,
 
 /** Of these lanes the one that would catch the most of them; of two as good, the one
  *  that passes nearer to somebody; ties to the first. */
-function fullest(lanes: readonly Vec2[], from: (to: Vec2) => Vec2, r: number, foes: readonly Unit[]): Vec2 {
+export function fullest(lanes: readonly Vec2[], from: (to: Vec2) => Vec2, r: number, foes: readonly Unit[]): Vec2 {
   let best = lanes[0];
   let most = -Infinity;
   for (const to of lanes) {

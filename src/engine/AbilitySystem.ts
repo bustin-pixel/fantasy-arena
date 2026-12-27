@@ -15,6 +15,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import type { RNG } from "@/utils/rng";
+import type { CalledIn } from "./Arrivals";
 import { applyEffect, isStealthed, makeEffect } from "./StatusEffectSystem";
 
 export interface AbilityContext {
@@ -44,6 +45,9 @@ export interface AbilityContext {
     pos: { x: number; y: number },
     init?: (u: Unit) => void
   ) => void;
+  /** Call one of its own in from outside: it makes an entrance like any other monster
+   *  (engine/Arrivals) and is in the fight in `ticks`. */
+  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void) => void;
   /** Lay a ground trap into the sim (Hunter's Scatter Trap). The generic trigger
    *  (stun on step-on) stays in CombatSystem; the kit just places them. */
   spawnTrap: (trap: Trap) => void;

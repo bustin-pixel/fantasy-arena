@@ -85,6 +85,8 @@ export type AbilityId =
   | "root_cage"
   | "rune_slam"
   | "furnace_breath"
+  | "three_arrows"
+  | "judgement"
   | "fan_of_knives"
   | "apex_predator"
   | "verdant_pulse"
@@ -184,6 +186,9 @@ export interface UnitDef {
   /** Stands its ground: a crowd never shoves it (whoever bumps into it gives way)
    *  and a hit does not rock it back. The dungeon bosses. */
   immovable?: boolean;
+  /** How near the far wall it goes (field y): a tall one that keeps its distance would
+   *  back its head off the top of a computer screen. Absent = right up to it. */
+  headroom?: number;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
   /** `only`: a big move the boss has from this mode up (its tag in the panel). */
   traits?: { name: string; description: string; only?: "Hard" | "Elite" }[];
@@ -333,8 +338,9 @@ export interface Unit {
   stride?: Vec2;
   /** Ticks from its last blow to the next, as set when it struck. */
   swingEvery?: number;
-  /** Blown off its feet and on its way through the air (BossMoves.throwClear). */
-  thrown?: { from: Vec2; to: Vec2; t: number; ticks: number };
+  /** Blown off its feet and on its way through the air (BossMoves.throwClear); `high`:
+   *  how far over the floor it was when it went (somebody had it in his arm). */
+  thrown?: { from: Vec2; to: Vec2; t: number; ticks: number; high?: number };
   /** Eaten whole: nothing of it is left to see. */
   eaten?: boolean;
   /** Which piece of the Abomination this one is (kits/abomination). */
@@ -349,6 +355,25 @@ export interface Unit {
   /** The Forge Golem's: the lava on the floor (ticks since each opened), and ticks to
    *  the next. */
   forge?: { pools: { x: number; y: number; t: number }[]; next: number };
+  /** The Eclipse Warden's: ticks to his next eclipse, and the one that is on. Once he has
+   *  come apart: which of the two this is ("both" = the last one, with all the light in
+   *  him), uid of the other, and how hard he hit while he was whole. */
+  warden?: { next: number; sky?: Eclipse; half?: "light" | "dark" | "both"; other?: string; whole?: number };
+  /** Seraphiel's: ticks to his next prayer, how long he leaves his big moves be, and
+   *  until he says again that nothing gets through. */
+  seraph?: { pray: number; rest: number; told: number };
+  /** The Bandit King's: how many turns his knives and his guards have had, ticks to his
+   *  next price and how long he leaves his big moves be; who has hurt him how much;
+   *  ticks since he whistled for his guards, while they are on their way or on watch;
+   *  and whose head has a price on it, and since when. */
+  king?: { turns: number; price: number; rest: number; hurt: Record<string, number>; watch?: number; bounty?: { uid: string; t: number } };
+  /** One of his guards (uid of him), and where it has to stand just now. */
+  guards?: string;
+  post?: Vec2;
+  /** One of the two who came for the gold (uid of him). */
+  hunter?: string;
+  /** uid of the one with a price on its head: no other will do. */
+  hunts?: string;
   /** The Elder Treant's: the forest is closing in on this room. */
   brambles?: Brambles;
   /** Somebody fell near the Abomination while it was busy: who, and until when they
@@ -486,15 +511,26 @@ export type BossMoveId =
   | "in_his_jaws" | "into_the_dark" | "too_fast" // the Dire Alpha
   | "root_cage" | "saplings" | "forest" // the Elder Treant
   | "rune_slam" | "plate_breaks" | "reforge" // the Rune Golem
-  | "furnace_breath" | "molten_floor" | "meltdown" | "boils_over" | "cools_off"; // the Forge Golem
+  | "furnace_breath" | "molten_floor" | "meltdown" | "boils_over" | "cools_off" // the Forge Golem
+  | "three_arrows" | "eclipse" | "two_wardens" | "last_light" // the Eclipse Warden
+  | "judgement" | "prayer" | "prayer_breaks" | "choir" | "last_flight" // Seraphiel
+  | "fan_of_knives" | "call_guards" | "drinks" | "bottle_drops" | "price" | "hostage"; // the Bandit King
+
+/** The floor in two halves, gold and violet, and one after the other burns: ticks since
+ *  it began, which half is first, and how many times one burns. */
+export interface Eclipse {
+  t: number;
+  first: "left" | "right";
+  turns: number;
+}
 
 /** What the Abomination falls into. */
 export type Limb = "arm" | "hook" | "head" | "leg";
 
 /** A cage of roots with somebody in it, or a sapling that feeds him; or a piece of the
- *  Rune Golem's armour that he will want back. */
+ *  Rune Golem's armour that he will want back; or one of Seraphiel's dead choir. */
 export interface Growth {
-  kind: "cage" | "sapling" | "plate";
+  kind: "cage" | "sapling" | "plate" | "singer";
   /** uid of the one who grew it: it goes when he goes. */
   by: string;
   /** Ticks since it broke the floor. */
@@ -520,15 +556,17 @@ export interface Brambles {
 
 /** The floor a big move is going to hit. */
 export interface MarkShape {
-  kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava";
+  kind: "flop" | "burst" | "hook" | "lane" | "rip" | "brambles" | "rune" | "plate" | "breath" | "vent" | "lava" | "arrow" | "half" | "beam" | "pillar" | "light" | "crash" | "knife";
   pos: Vec2;
-  /** Brambles: everything but this. */
+  /** Brambles, and half the floor in an eclipse: everything but this. */
   but?: Box;
   /** A lane: from `pos` to here, `r` to either side of the line between. */
   to?: Vec2;
   /** A cone: from `pos`, `r` long, this way round from the right and so far to either
    *  side of it (radians, on the floor itself and not as it is seen, at a slant). */
   arc?: { way: number; half: number };
+  /** It goes about with this one, who does not run from it: the others do. */
+  follows?: string;
   /** It is there for good: whoever has to get past it walks round. */
   stays?: true;
   /** Half its width; its depth is MARK_DEPTH of that. */
@@ -583,6 +621,8 @@ export interface BossMove {
   heat?: number;
   /** …and when he was last hit. */
   hitAt?: number;
+  /** How near the ring round Seraphiel's prayer is to breaking: at 1 it does. */
+  cracks?: number;
   /** Life it is about to win back, or has so far. */
   gain?: number;
   /** When it caught somebody, and how much life it had then. */

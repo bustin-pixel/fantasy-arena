@@ -9,6 +9,8 @@
 //   • What the Elder Treant grows, and the brambles he calls (TreantFx).
 //   • The Rune Golem's lines of runes, his plates and his ward (RuneFx).
 //   • The Forge Golem's fire, his lava and the heat in him (ForgeFx).
+//   • The Eclipse Warden's arrows, the floor in two halves, and the two of him (WardenFx).
+//   • Seraphiel's light, his prayer, his choir and his last flight (SeraphFx).
 //   • What is left behind: cracks and dust, or goo all over half the room.
 //
 // Presentation only: it reads snapshots. Moves run on the fight's own ticks, what
@@ -20,10 +22,13 @@ import { dir8Index } from "@/assets/imageSprites";
 import { APART_FLY, BLAST } from "@/engine/kits/abomination";
 import { drawHookGround, drawHookOver, drawPulls, drawSewing, hanging, hookFrame } from "@/engine/AbominationFx";
 import { isAirborne, MARK_DEPTH, marksOf } from "@/engine/BossMoves";
+import { banditClip, drawBanditGround, drawBanditOver, inHisArm, observeBandit } from "@/engine/BanditFx";
 import { alphaClip, drawAlphaGround, drawAlphaOver, drawLane, inTeeth, letFall, observeAlpha } from "@/engine/DireAlphaFx";
 import { deadFor, shakeRoom } from "@/engine/MotionFx";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { disc, pixelLine } from "@/engine/pixels";
+import { drawArrowMark, drawWardenGround, drawWardenOver, halfShown, observeWarden, wardenClip } from "@/engine/WardenFx";
+import { drawBeamMark, drawPillarMark, drawSeraphGround, drawSeraphOver, flightLift, observeSeraph, seraphClip } from "@/engine/SeraphFx";
 import { drawForgeGround, drawForgeOver, drawVentMark, forgeClip, observeForge } from "@/engine/ForgeFx";
 import { drawGolemGround, drawGolemOver, drawPlateMark, golemClip, observeGolem } from "@/engine/RuneFx";
 import { drawTreantGround, observeTreant, treantClip, type Floor } from "@/engine/TreantFx";
@@ -45,6 +50,8 @@ export interface BossPose {
   lift: number;
   /** Lying across somebody's jaws. */
   turned?: boolean;
+  /** Only the one side of it is there: up to so far past its middle. */
+  half?: { side: -1 | 1; past: number };
 }
 
 const LEAP_PX = 92;
@@ -58,7 +65,7 @@ const height = (p: number): number => LEAP_PX * 4 * p * (1 - p);
 type Thrown = NonNullable<Unit["thrown"]>;
 /** How high somebody goes who is thrown: the farther, the higher. */
 const tossed = (th: Thrown, p: number): number =>
-  (8 + 0.22 * Math.hypot(th.to.x - th.from.x, th.to.y - th.from.y)) * 4 * p * (1 - p);
+  (8 + 0.22 * Math.hypot(th.to.x - th.from.x, th.to.y - th.from.y)) * 4 * p * (1 - p) + (th.high ?? 0) * (1 - p);
 
 /** Two frames in turn, `each` ticks apiece. */
 const tremble = (t: number, each: number, a: number, n: number): number => a + (Math.floor(t / each) % n);
@@ -105,6 +112,21 @@ const CLIPS: Record<BossMove["id"], (mv: BossMove) => [clip: string, frame: numb
   meltdown: forgeClip,
   boils_over: forgeClip,
   cools_off: forgeClip,
+  three_arrows: wardenClip,
+  eclipse: wardenClip,
+  two_wardens: wardenClip,
+  last_light: wardenClip,
+  judgement: seraphClip,
+  prayer: seraphClip,
+  prayer_breaks: seraphClip,
+  choir: seraphClip,
+  last_flight: seraphClip,
+  fan_of_knives: banditClip,
+  call_guards: banditClip,
+  drinks: banditClip,
+  bottle_drops: banditClip,
+  price: banditClip,
+  hostage: banditClip,
 };
 
 /** Where a boss's hand is while he holds somebody, by the way he looks: the feet of
@@ -139,8 +161,11 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
     return { clip: null, frame: 0, lift: height(p) * Math.max(0, 1 - (deadFor(u, now) / DROP_SEC) ** 2) };
   }
   const [clip, frame] = CLIPS[mv.id](mv);
-  return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : 0 };
+  return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : 0, half: halfShown(u, frac) ?? undefined };
 }
+
+/** Whoever holds this one, if anybody does. */
+export const holderOf = (u: Unit): Unit | undefined => holders.get(u.uid);
 
 /** Caught by the Abomination's hook, not in anybody's hand. */
 const onHook = (by: Unit): boolean => by.bossMove?.id === "hook_and_drag";
@@ -156,6 +181,7 @@ export function heldFacing(u: Unit): number {
 function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turned?: boolean } {
   const mv = by.bossMove!;
   if (mv.id === "in_his_jaws") return inTeeth(u, by, frac, ratio);
+  if (mv.id === "hostage") return inHisArm(u, by, frac, ratio);
   const h = HOLD[dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y)] ?? HOLD[0]!;
   const p = clamp01((mv.t + frac) / PULL_TICKS);
   const kick = p < 1 ? 0 : tremble(mv.t, 3, -1, 2) * 2 + 1;
@@ -186,7 +212,7 @@ export function onItsWay(u: Unit, frac: number): Unit {
 
 // --- the marks ----------------------------------------------------------------
 
-const FILL: Partial<Record<FloorMark["kind"], string>> = { flop: "214,62,34", hook: "214,62,34", burst: "168,196,52", plate: "72,168,232", vent: "236,108,30" };
+const FILL: Partial<Record<FloorMark["kind"], string>> = { flop: "214,62,34", hook: "214,62,34", burst: "168,196,52", plate: "72,168,232", vent: "236,108,30", arrow: "252,200,77", pillar: "252,200,77", crash: "252,200,77" };
 
 function drawMark(g: Ctx, m: FloorMark, frac: number): void {
   const R = m.r * ratio;
@@ -316,6 +342,9 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   observeTreant(snap.units, now, fresh);
   observeGolem(snap.units, now, fresh);
   observeForge(snap.units, now, fresh, (snap.tick + frac) / TICK_RATE);
+  observeWarden(snap.units, now, fresh, (snap.tick + frac) / TICK_RATE);
+  observeSeraph(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
+  observeBandit(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
   if (fresh) {
     left.length = 0;
     seen.clear();
@@ -422,18 +451,24 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
   drawTreantGround(ctx, k, snap.units, frac, now, ratio, floor);
   drawGolemGround(ctx, k, snap.units, frac, now, ratio, floor);
   drawForgeGround(ctx, k, snap.units, frac, now, ratio, floor);
+  drawWardenGround(ctx, k, snap.units, frac, ratio, floor);
+  drawSeraphGround(ctx, k, snap.units, frac, ratio);
+  drawBanditGround(ctx, k, snap.units, frac, ratio, floor);
   for (const a of left) {
     if (a.kind !== "burst" && a.kind !== "flop") continue;
     inSpritePixels(ctx, k, a.x, a.y, (g) => (a.kind === "burst" ? drawPuddles : drawCracks)(g, a, a.r * ratio, now - a.at));
   }
   for (const m of marksOf(snap.units)) {
-    if (m.kind === "brambles" || m.kind === "rune" || m.kind === "breath" || m.kind === "lava") continue; // (TreantFx, RuneFx, ForgeFx)
+    if (m.kind === "brambles" || m.kind === "rune" || m.kind === "breath" || m.kind === "lava" || m.kind === "half" || m.kind === "light" || m.kind === "knife") continue; // (TreantFx, RuneFx, ForgeFx, WardenFx, SeraphFx, BanditFx)
     const mv = snap.units.find((u) => u.uid === m.ownerUid)?.bossMove;
     inSpritePixels(ctx, k, m.pos.x, m.pos.y + FEET, (g) => {
       if (m.to) return drawLane(g, m, frac, ratio);
+      if (m.kind === "beam") return drawBeamMark(g, m, frac, ratio);
       drawMark(g, m, frac);
       if (m.kind === "plate") drawPlateMark(g, m, frac, ratio);
       if (m.kind === "vent") drawVentMark(g, m, frac, ratio);
+      if (m.kind === "arrow") drawArrowMark(g, m, frac, ratio);
+      if (m.kind === "pillar") drawPillarMark(g, m, frac, ratio);
       if (mv?.air) drawFallShadow(g, mv, frac);
     });
   }
@@ -447,10 +482,13 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
 }
 
 /** Over everybody: what flies. */
-export function drawBossOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: number, now: number, edges: (side: -1 | 1, y: number) => Vec2): void {
+export function drawBossOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: number, now: number, edges: (side: -1 | 1, y: number) => Vec2, floor: Floor): void {
   drawAlphaOver(ctx, k, snap.units, frac, ratio, edges);
   drawGolemOver(ctx, k, snap.units, frac, now, ratio);
   drawForgeOver(ctx, k, snap.units, frac, ratio);
+  drawWardenOver(ctx, k, snap.units, frac, ratio, floor);
+  drawSeraphOver(ctx, k, snap.units, frac, ratio);
+  drawBanditOver(ctx, k, snap.units, frac, ratio, floor);
   for (const u of snap.units) {
     const mv = u.bossMove;
     if (!mv || u.state === "dead" || (mv.id !== "hook_and_drag" && mv.id !== "fresh_parts")) continue;

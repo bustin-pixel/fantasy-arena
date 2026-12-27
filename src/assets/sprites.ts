@@ -12,6 +12,7 @@ import { getUnitDef } from "@/data/units";
 import { bodyOf } from "@/assets/bodies";
 import { burnsOrange, inOrange } from "@/engine/RuneFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
+import { bodyLeft } from "@/engine/WardenFx";
 import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
 
 type Ctx = CanvasRenderingContext2D;
@@ -52,6 +53,8 @@ interface DrawOpts {
   move?: { clip: string; frame: number } | null;
   /** Lying across somebody's jaws: a quarter turn about its middle. */
   turned?: boolean;
+  /** No shadow: a piece of a body that is drawn already. */
+  bare?: boolean;
 }
 
 /** Ground-shadow ellipse at the humanoid foot line — the default for most units. */
@@ -215,9 +218,9 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
 
   // Drawn BEFORE the lift below, so it stays on the ground under a hop. It is
   // also all there is of a unit whose pictures are still on their way.
-  const shrink = Math.max(0.4, 1 - opts.lift / 80);
+  const shrink = opts.bare ? 0 : Math.max(0.4, 1 - opts.lift / 80);
   ctx.save();
-  ctx.globalAlpha = 0.25 * shrink;
+  ctx.globalAlpha = 0.25 * shrink * bodyLeft(unit);
   ctx.fillStyle = "#000";
   ctx.beginPath();
   ctx.ellipse(0, sh.y, sh.rx * shrink, sh.ry * shrink, 0, 0, Math.PI * 2);

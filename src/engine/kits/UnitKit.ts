@@ -37,9 +37,11 @@ import { clericKit } from "./cleric";
 import { direAlphaKit } from "./direAlpha";
 import { druidKit } from "./druid";
 import { eclipseHeraldKit } from "./eclipseHerald";
+import { eclipseWardenKit } from "./eclipseWarden";
 import { elderTreantKit, rootCageKit, saplingKit } from "./elderTreant";
 import { electricMageKit } from "./electricMage";
 import { engineerKit } from "./engineer";
+import { choirSingerKit, fallenSeraphKit } from "./fallenSeraph";
 import { fireMageKit } from "./fireMage";
 import { forgeGolemKit } from "./forgeGolem";
 import { holyKnightKit } from "./holyKnight";
@@ -200,11 +202,13 @@ export const UNIT_KITS: UnitKitRegistry = {
   dire_alpha: direAlphaKit, // The Wilds boss: Call of the Wild + Savage Bite (bespoke)
   dryad: clericKit, // The Overgrowth: Mend (grove healer, reused)
   eclipse_herald: eclipseHeraldKit, // Eclipse Spire catalyst: Umbral Veil + Duality (bespoke)
-  eclipse_warden: mysticArcherKit, // Eclipse Spire boss: Light/Dark + Momentum (reused)
+  dusk_warden: eclipseWardenKit, // …and his violet half, on Elite
+  eclipse_warden: eclipseWardenKit, // Eclipse Spire boss: Three Arrows, the eclipse, two of him
   elder_treant: elderTreantKit, // The Overgrowth boss: Regrowth, and his big moves
   electric_mage: electricMageKit,
   engineer: engineerKit,
-  fallen_seraph: seraphKit, // Fallen Cathedral boss: Sanctuary + Divine Light (reused)
+  choir_singer: choirSingerKit, // Seraphiel's, on Hard and Elite
+  fallen_seraph: fallenSeraphKit, // Fallen Cathedral boss: Judgement, his choir, his last flight
   fire_mage: fireMageKit,
   forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
   healer: clericKit,

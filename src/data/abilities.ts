@@ -343,11 +343,25 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       "The grate in his chest goes white and a wide cone lights up on the floor before him. Then he pours fire over all of it: heavy damage, and whoever is hit burns. Your units step out to the sides by themselves. A stun before the fire comes stops him.",
     cooldown: 10,
   },
+  three_arrows: {
+    id: "three_arrows",
+    name: "Three Arrows",
+    description:
+      "Three circles light up on the floor under your units. He shoots three arrows straight up, and they crash down in the circles one after another for heavy damage. Your units step out by themselves. A stun before he looses them stops him.",
+    cooldown: 10,
+  },
+  judgement: {
+    id: "judgement",
+    name: "Judgement",
+    description:
+      "A beam of light falls on one of your units and follows it, while the others get out of its way. Then it stops, the floor lights up, and a pillar of golden fire strikes the spot. Your units step out by themselves. A stun before it strikes stops him.",
+    cooldown: 10,
+  },
   fan_of_knives: {
     id: "fan_of_knives",
     name: "Fan of Knives",
     description:
-      "Flings five poisoned knives, split across the nearest enemies — a lone target eats all five.",
+      "Five lines light up on the floor, fanned out from his hand; then five poisoned knives fly along them. In turn with it he calls his guards.",
     cooldown: 9,
   },
   apex_predator: {

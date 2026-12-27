@@ -23,6 +23,7 @@ import { clamp, dist } from "@/utils/math";
 import { brambleStep, clearing, inClearing, wayIn } from "./Brambles";
 import { getKit, type KitCtx } from "./kits/UnitKit";
 import { BRAMBLES_LIT } from "./kits/elderTreantBeats";
+import { eclipseNow, SAFE } from "./kits/eclipseWardenBeats";
 import { LAVA_R } from "./kits/forgeGolemBeats";
 import { isFeared, isPolymorphed, isStunned } from "./StatusEffectSystem";
 
@@ -52,11 +53,19 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
     }
     // So has lava.
     u.forge?.pools.forEach((p, i) => out.push({ kind: "lava", pos: p, r: LAVA_R, stays: true, at: NOTICE_TICKS, key: `${u.uid}:lava:${i}`, ownerUid: u.uid, team: u.team, t: NOTICE_TICKS }));
+    // Half the floor: it is as bad while it burns.
+    const sky = u.warden?.sky && eclipseNow(u.warden.sky);
+    if (sky) {
+      const [t, goes] = sky.burning ? [NOTICE_TICKS, NOTICE_TICKS] : [sky.since, sky.of];
+      out.push({ kind: "half", pos: { x: SAFE[sky.side].x0, y: 0 }, r: 0, but: SAFE[sky.side], at: goes, key: `${u.uid}:half:${sky.turn}`, ownerUid: u.uid, team: u.team, t });
+    }
     if (!mv) continue;
     (mv.marks ?? (mv.mark ? [mv.mark] : [])).forEach((m, i) => {
       const since = m.since ?? 0;
       if (mv.t < since || mv.t >= m.at) return;
-      out.push({ ...m, at: m.at - since, key: `${u.uid}:${i}`, ownerUid: u.uid, team: u.team, t: mv.t - since });
+      // One that goes about: they pick a new way out now and again.
+      const key = `${u.uid}:${i}${m.follows ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
+      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since });
     });
   }
   return out;
@@ -98,14 +107,14 @@ const inOrBy = (m: FloorMark, p: Vec2): boolean => inMark(m, p, comfort(m));
 const noticed = (m: FloorMark): boolean => m.t >= NOTICE_TICKS;
 /** Whom it is meant for. (Brambles hurt none of his own, but they keep out of them all
  *  the same: nobody could get at them in there.) */
-const minds = (m: FloorMark, team: Unit["team"]): boolean => m.team !== team || !!m.but;
+const minds = (m: FloorMark, team: Unit["team"]): boolean => m.team !== team || m.kind === "brambles";
 
 /** The mark `unit` has to get out of, if any: the one that goes off first. */
 export function threatTo(unit: Unit, marks: readonly FloorMark[]): FloorMark | null {
   if (unit.moveSpeed <= 0 || unit.homeAnchor || unit.brambles) return null;
   let worst: FloorMark | null = null;
   for (const m of marks) {
-    if (!minds(m, unit.team) || !noticed(m) || !inOrBy(m, unit.pos)) continue;
+    if (!minds(m, unit.team) || m.follows === unit.uid || !noticed(m) || !inOrBy(m, unit.pos)) continue;
     if (!worst || m.at - m.t < worst.at - worst.t) worst = m;
   }
   return worst;
@@ -182,7 +191,7 @@ export const THROW_TICKS = secToTicks(0.55);
 
 /** Blow `unit` off its feet, straight away from `from`, to land `far` from there: or
  *  as near to straight as there is floor to land on. It can do nothing on the way. */
-export function throwClear(unit: Unit, from: Vec2, far: number): void {
+export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void {
   const x = unit.pos.x - from.x;
   const y = unit.pos.y - from.y;
   const away = x === 0 && y === 0 ? Math.PI / 2 : Math.atan2(y, x);
@@ -196,7 +205,7 @@ export function throwClear(unit: Unit, from: Vec2, far: number): void {
     if (p.x >= unit.radius && p.x <= FIELD_WIDTH - unit.radius && p.y >= top && p.y <= FIELD_HEIGHT - unit.radius) to = p;
   }
   if (!to) return;
-  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS };
+  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
   unit.heldBy = undefined;
   unit.runTo = undefined;
   unit.chargeTicks = 0;

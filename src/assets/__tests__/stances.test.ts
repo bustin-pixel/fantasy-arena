@@ -223,7 +223,7 @@ describe("the real pictures", () => {
     for (const d of Object.values(DUNGEONS)) for (const id of dungeonBestiaryIds(d)) expect(manifest[id], id).toBeDefined();
     // (A sewn limb is always one of four; what the Elder Treant grows has no body, nor has a
     // piece of the Rune Golem's plates.)
-    const all = [...Object.keys(UNITS).filter((id) => !["sewn_limb", "root_cage", "sapling", "rune_plate"].includes(id)), ...Object.values(OTHER_BODIES).flat()];
+    const all = [...Object.keys(UNITS).filter((id) => !["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"].includes(id)), ...Object.values(OTHER_BODIES).flat()];
     for (const id of all) expect(manifest[id === "mirror_image" ? "archmage" : id], id).toBeDefined();
   });
 });

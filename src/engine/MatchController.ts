@@ -153,7 +153,8 @@ function matchClockSec(mode: MatchMode): number {
  *  Arena/Depths/dungeon corpses persist in the unit list, so this final scan sees
  *  every kill; Endless prunes corpses mid-run and keeps its own running kill log
  *  (see EndlessController.ledger), which the hook prefers over this scan. What a
- *  boss grew (a cage, a sapling) is nobody's kill. */
+ *  boss grew (a cage, a sapling) is nobody's kill, and an Eclipse Warden is not slain
+ *  while the other of the two still stands. */
 export function battleEnemyLedger(
   units: readonly Unit[]
 ): { seen: string[]; slain: string[] } {
@@ -162,7 +163,7 @@ export function battleEnemyLedger(
   for (const u of units) {
     if (u.team !== "enemy" || u.growth) continue;
     seen.add(u.defId);
-    if (u.state === "dead") slain.push(u.defId);
+    if (u.state === "dead" && !units.some((o) => o.state !== "dead" && o.warden?.other === u.uid)) slain.push(u.defId);
   }
   return { seen: [...seen], slain };
 }

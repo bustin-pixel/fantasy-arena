@@ -28,13 +28,13 @@ module.exports = async (a) => {
     deck.forEach((id,i)=>mc.deploy('player',id,{x:90+i*100,y:560}));
     // The painter's clock, a frame at a time.
     const real=performance.now.bind(performance); let clock=real(); performance.now=()=>clock;
-    const boss=()=>mc.state.units.find(u=>u.defId===who);
+    const boss=()=>mc.state.units.find(u=>u.bossMove&&u.bossMove.id===e.MOVE)??mc.state.units.find(u=>u.defId===who);
     const shots=[]; let nth=0, was=null, started=-1, over=-1, n=0; const pre=[];
     const step=1000/+e.FPS, sfx=new SfxObserver();
     let acc=0;
     const paint=()=>{R.renderBattle(g,mc.snapshot(),{stage,entrances:ent,tickFrac:Math.min(1,acc/50)});};
     // Moves he makes once, and the life he has left when he does (a little more).
-    const ONCE={plate_breaks:0.79,bursting:0.08,comes_apart:0.08,into_the_dark:0.54,too_fast:0.38,saplings:0.63,forest:0.37,molten_floor:2,meltdown:0.52};
+    const ONCE={plate_breaks:0.79,bursting:0.08,comes_apart:0.08,into_the_dark:0.54,too_fast:0.38,saplings:0.63,forest:0.37,molten_floor:2,meltdown:0.52,eclipse:2,two_wardens:0.52,last_light:0.03,choir:0.74,last_flight:0.54,prayer:0.9,prayer_breaks:0.9,call_guards:0.92,drinks:0.92,bottle_drops:0.92,price:2,hostage:0.47};
     // Fast to where the move begins: painted at each tick, so nothing is new when it starts.
     while(n<12000){
       mc.tick(); n++; clock+=50/ +e.SPEED;

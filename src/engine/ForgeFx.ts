@@ -150,7 +150,7 @@ export function drawHeatBar(c: Ctx, mv: BossMove, cold: boolean, w: number): voi
 /** Smooth noise, 128 by 128 and without a seam: made once, and only looked up. */
 const N = 128;
 let noise: Float32Array | null = null;
-function noises(): Float32Array {
+export function noises(): Float32Array {
   if (noise) return noise;
   noise = new Float32Array(N * N);
   const layer = (cells: number, seed: number, x: number, y: number) => {
@@ -164,8 +164,8 @@ function noises(): Float32Array {
   return noise;
 }
 /** A colour as one whole point of a picture's data (the lowest byte is its red). */
-const point = (r: number, g: number, b: number, a = 1): number => ((Math.round(a * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0;
-const ofHex = (c: string): number => point(parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16));
+export const point = (r: number, g: number, b: number, a = 1): number => ((Math.round(a * 255) << 24) | (b << 16) | (g << 8) | r) >>> 0;
+export const ofHex = (c: string): number => point(parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16));
 const FIRES = FIRE.map(ofHex);
 /** Where one colour of a fire ends and the next begins, by how hot it is there. */
 const STEPS = [0.2, 0.32, 0.5, 0.7, 0.9];
@@ -202,7 +202,7 @@ function blaze(key: string, w: number, h: number, ms: number, paint: (set: (i: n
   b.c.putImageData(b.px, 0, 0);
   return b.cv;
 }
-const look = (n: Float32Array, x: number, y: number): number => n[((y & (N - 1)) << 7) | (x & (N - 1))];
+export const look = (n: Float32Array, x: number, y: number): number => n[((y & (N - 1)) << 7) | (x & (N - 1))];
 
 // --- Furnace Breath -------------------------------------------------------------------------------
 
