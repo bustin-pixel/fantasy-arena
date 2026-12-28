@@ -19,7 +19,7 @@
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, standsFirm } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { shown } from "./BossStrength";
@@ -176,7 +176,7 @@ function wayOut(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units:
   if (mark.but) return wayIn(mark.but, unit.pos, unit.radius + past);
   const others = marks.filter((m) => m.key !== mark.key && m.team !== unit.team);
   // Lava stays, so a way out that ends under a boss would be pushed at for ever.
-  const firm = mark.stays ? units.filter((u) => u.state !== "dead" && u.team !== unit.team && getUnitDef(u.defId).immovable) : [];
+  const firm = mark.stays ? units.filter((u) => u.state !== "dead" && u.team !== unit.team && standsFirm(u)) : [];
   const R = mark.r + past + (mark.stays ? comfort(mark) : 0);
   const px = unit.pos.x - mark.pos.x;
   const py = (unit.pos.y - mark.pos.y) / MARK_DEPTH;

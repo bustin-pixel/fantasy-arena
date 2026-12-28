@@ -1,4 +1,4 @@
-import type { StatusEffectType, UnitDef } from "@/types";
+import type { StatusEffectType, Unit, UnitDef } from "@/types";
 import { FIELD_THIRD, FIELD_WIDTH } from "@/utils/constants";
 
 // ============================================================================
@@ -553,6 +553,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "slime_split",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
       {
         name: "Swallow",
@@ -571,7 +572,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
     battleScale: 1.8, // the rare of its dungeon: over everybody but the boss
@@ -973,6 +974,7 @@ export const UNITS: Record<string, UnitDef> = {
     abilities: ["fear_aura"], // Terrify — its AoE second cast
     school: "magic",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     tags: ["undead"],
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#2a2140", // black-violet bone
@@ -1007,7 +1009,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1099,7 +1101,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1118,6 +1120,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "apex_predator",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
       {
         name: "Blood Rage",
@@ -1136,7 +1139,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
     battleScale: 1.27, // the rare of its dungeon: over everybody but the boss
@@ -1257,7 +1260,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "grand_grimoire",
     school: "magic",
     wardedAgainst: ["polymorph"],
-    rareWards: BOSS_WARDS, // (the player's own is held like anybody)
+    rareWards: BOSS_WARDS, // (the player's own is held like anybody, and pushed: standsFirm)
     color: "#1e3a8a", // deep arcane blue
     accent: "#fcd34d", // gold filigree
     traits: [
@@ -1409,6 +1412,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "verdant_pulse",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#6b5327", // radiant heartwood
     accent: "#facc15", // golden sap-glow
@@ -1439,7 +1443,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
   },
@@ -1541,7 +1545,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1583,6 +1587,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "umbral_veil",
     school: "magic",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#0ea5e9", // dawn-blue
     accent: "#fde68a",
@@ -1614,7 +1619,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1727,6 +1732,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "sentry_protocol",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#78350f", // ancient bronze
     accent: "#fde68a", // gold filigree
@@ -1757,7 +1763,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
   },
@@ -1861,7 +1867,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1882,6 +1888,7 @@ export const UNITS: Record<string, UnitDef> = {
     abilities: ["renew"],
     school: "magic",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#cfc6b8", // ash-dusted alabaster
     accent: "#9db8ff", // cold votive light
@@ -1922,7 +1929,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -2033,7 +2040,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -2054,6 +2061,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "killing_spree",
     tendency: "faithbane", // silences the prayers first
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#1c1a22", // featureless black mask
     accent: "#b91c1c", // a single red thread
@@ -2090,7 +2098,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Unstoppable",
-        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him.",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -2237,13 +2245,14 @@ export const UNITS: Record<string, UnitDef> = {
     range: 58, // those arms
     ability: "false_bottom",
     wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
       { name: "Tongue Lash", description: "Its tongue shoots out along a line and drags whoever is farthest away into its teeth. Tap them fast to pull them loose." },
       { name: "Snap Shut", description: "Hides under its lid, bursts open and bites everybody round it. After that it hangs open and is hurt more." },
       { name: "Coin Spit", description: "Spits a fan of sharp gold." },
       { name: "Spider Crawl", description: "Hard and Elite: scuttles round the room on all fours and jumps the weakest of your units from the other side." },
       { name: "Too Many Arms", description: "Elite: four more arms grab whoever is near, and it brings them to its mouth one by one. Tap them out of its hand, or hurt it enough and it lets go." },
-      { name: "Unstoppable", description: "Nothing stuns, slows, roots, silences, scares or polymorphs it." },
+      { name: "Unstoppable", description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back." },
     ],
     color: "#6b4a2c",
     accent: "#c9a24a",
@@ -2426,6 +2435,13 @@ export function getUnitDef(id: string): UnitDef {
   if (!def) throw new Error(`Unknown unit def: ${id}`);
   return def;
 }
+
+/** Whether nothing pushes it: the bosses, every rare and the mimic (`UnitDef.immovable`). The Archmage
+ *  only when he comes as one; the player's own gives way like anybody. */
+export const standsFirm = (u: Pick<Unit, "defId" | "rare">): boolean => {
+  const def = getUnitDef(u.defId);
+  return def.immovable === true || (!!u.rare && def.rareWards !== undefined);
+};
 
 /** A unit is "melee" if its range is short. Used by AI / kiting logic. */
 export function isMelee(def: UnitDef): boolean {

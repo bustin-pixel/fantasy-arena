@@ -91,7 +91,9 @@ function leap(unit: Unit, foes: readonly Unit[], hop: number): Begins | null {
 function bounce(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   const [off, down] = mv.air!;
   if (mv.t >= off && mv.t < down) unit.pos = onAir(mv);
-  if (mv.t === down) {
+  // The blow counts as he touches down, a tick before he is solid again: he stands his
+  // ground, so from then on whoever is under him is pushed out from under him.
+  if (mv.t === down - 1) {
     for (const e of ctx.enemies) {
       if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
       ctx.dealDamage(e, blow(unit, BOUNCE), unit);

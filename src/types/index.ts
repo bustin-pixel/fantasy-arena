@@ -172,7 +172,7 @@ export interface UnitDef {
    *  `school` — StatusEffectSystem drops a warded effect at application. */
   wardedAgainst?: StatusEffectType[];
   /** Immune to these as well when it comes as a rare (`Unit.rare`), for the one that is
-   *  also somebody's own unit: the Archmage. */
+   *  also somebody's own unit: the Archmage. He stands his ground then too. */
   rareWards?: StatusEffectType[];
   /** Frost still leaves its chill on it, though it is immune to being slowed. */
   feelsCold?: boolean;
@@ -193,7 +193,8 @@ export interface UnitDef {
    *  apply to the fixed-size hub portrait, so unit cards stay uniform. Absent = 1. */
   battleScale?: number;
   /** Stands its ground: a crowd never shoves it (whoever bumps into it gives way)
-   *  and a hit does not rock it back. The dungeon bosses. */
+   *  and a hit does not rock it back. The dungeon bosses, the rares and the mimic. Ask
+   *  `standsFirm` (data/units), which knows the Archmage as well. */
   immovable?: boolean;
   /** How near the far wall it goes (field y): a tall one that keeps its distance would
    *  back its head off the top of a computer screen. Absent = right up to it. */

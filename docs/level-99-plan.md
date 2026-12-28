@@ -1,4 +1,4 @@
-# The road to level 99: plan (2026-12-27; all five steps built by 2026-12-28, in PR #87, not merged yet)
+# The road to level 99: plan (2026-12-27; all five steps built by 2026-12-28, merged in PR #87 on 2026-12-28)
 
 Asked for by the user: rebalance all dungeons, unit levels up to 99, a longer road, bosses and rares that live
 long enough to use everything they have, and taps that matter in those fights. Picks were made in three question forms.

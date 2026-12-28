@@ -7,7 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, standsFirm } from "@/data/units";
 import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -46,11 +46,11 @@ function meleeAttackerCount(
  *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it. */
 const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
 
-/** Resolve overlap between all living units by pushing them apart. A boss
- *  (`UnitDef.immovable`) stays put and the other one gives way all the way;
+/** Resolve overlap between all living units by pushing them apart. A boss or
+ *  a rare (`standsFirm`) stays put and the other one gives way all the way;
  *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
-  const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
+  const firm = units.map(standsFirm);
   // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
   // hangs in one of the mimic's arms; nor the mimic itself while it sits on somebody.)
   const caged = new Set(

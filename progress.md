@@ -595,7 +595,7 @@ Ideas offered and not picked: what goes up or down before a swap in the info pan
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
 
-### The road to level 99 (all five steps built 2026-12-27 and 28, in PR #87, not merged yet)
+### The road to level 99 (all five steps built 2026-12-27 and 28, merged in PR #87 on 2026-12-28)
 
 Step 1: levels to 99, everything a unit does grows with it (the Berserker and the Druid's bear too),
 ability ranks at 20/40/60/80/99, every dungeon with its own monster levels (Normal 1-34, Hard 35-59, Elite 60-84) and a
@@ -613,7 +613,7 @@ Levels to 99 in about 60 hours, all dungeons rebalanced, bosses of 90 s that sho
 leap clear, XP Stones, keystones after Elite. The user's picks, what was measured, every number and the order of building:
 `docs/level-99-plan.md`. Unit talents are wanted later and are not part of it.
 
-**The gear ladder (built 2026-12-28, in PR #87, not merged yet).** "I want legendaries to be really rare": one step of gear per mode
+**The gear ladder (built 2026-12-28, merged in PR #87 on 2026-12-28).** "I want legendaries to be really rare": one step of gear per mode
 (Epic ★ at the end of Normal, ★★ after Hard, ★★★ after Elite), Legendaries only from the boss of a key, the forge (1,000 Soul Shards)
 and Endless wave 100. Rooms past Normal mostly pay gold and XP; every boss leaves a piece. Hard, Elite and the keys were set again for
 bands in that gear. Picks, numbers and tables: `docs/gear-ladder.md`; code: NOTES §4o. Added the same day: Uncommon
@@ -641,34 +641,36 @@ Starmetal keeps its rarity and stands in for the missing twin in a merge that ma
 Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
 width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
 
-### Changing gear at the fire (built 2026-12-27, in PR #87, not merged yet)
+### Changing gear at the fire (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
 Between two rooms of a dungeon, while the band sits at the fire, their gear can be swapped: on a computer a click on a
 unit's party box opens its Info panel, as in the Collection; on phones and tablets a BAG button opens a bag. What the
 last chest gave is already there. Counts from the next room. NOTES §11b, "Changing gear at the fire".
 
-### Party boxes on a computer (built 2026-12-27, in PR #87, not merged yet)
+### Party boxes on a computer (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
 On a full-screen computer window each of the player's units has a box under the clock on the left: portrait, health
 and shield, what ails it, a cast bar, a bar for every ability with a cooldown, and its pets with a small bar each. Phones and tablets are as they
 were. NOTES §11b, "The party boxes".
 
-### Boon pets leave room for the warband's own (built 2026-12-27, in PR #87, not merged yet)
+### Boon pets leave room for the warband's own (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
 In Endless the wolves and turrets of Kennel Master and War Machine took up the places for summons: with both boons and
 all four units alive a Druid, Warlock, Necromancer, Engineer or Hunter could call up nothing. They no longer count.
 Warbands with a summoner and both boons get about one to two waves further. NOTES, "Summon caps".
 
-### Nothing holds a boss, a rare or the mimic (built 2026-12-27, in PR #87, not merged yet)
+### Nothing holds a boss, a rare or the mimic (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
 The nine dungeon bosses, the nine rares and the mimic are immune to stuns, slows, snares, silence, fear and the sheep (asked for: "unstunnable and
 immune to all cc"). A Taunt still turns them, fire and poison still hurt them, frost still cools the Forge Golem's
 meltdown. Their texts say so. Costs little on average (Normal 87 → 85 %, Hard 89 → 86, Elite 79 → 75) but a lot for
 warbands built on control; no boss's numbers were changed for it. Rares lose the band a few
 points (Elite 92 → 89), the mimic more (Hard 95 → 85, Elite 81 → 69). The player's own Archmage and the treasure goblin
-can still be held. NOTES §11.
+can still be held. NOTES §11. The nine rares and the mimic cannot be pushed either since 2026-12-28 (asked for): a crowd gives way
+and a hit does not rock them, as with the bosses. 15,000 fights before and after: wins 90 → 89 % on Normal, 63 → 61 on Hard, 37 → 36 on Elite
+with nobody tapping; the Slime on Hard moved the most (59 → 48). The mimic's 7,000 fights stayed the same (Hard 63 → 65 %, Elite 59 → 62).
 
-### Everybody shoots something of their own (built 2026-12-27, in PR #87, not merged yet)
+### Everybody shoots something of their own (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
 The user's wish: "like an arrow for an archer a fire ball for a mage etc and have it tie in to their attack animations".
 Until then everybody shot the same small coloured dart from the middle of the body. Now 46 projectiles, painted to match
@@ -759,7 +761,10 @@ gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were no
   one safe road, one ominous floor and one treasure room.
 - **First Collection visit, one run:** tap a unit → tap Info → the panel
   (tendency, XP, stats, abilities, gear slots) → the Bag guide (equip the piece)
-  → Remove / three warbands / All → "Tap Home" back to the hub.
+  → "Tap Home" back to the hub (the cards on Remove, the three warbands and
+  the All filter were taken out 2026-12-28, asked for).
+  Tapping All in the Collection now also puts out Rare, Epic or Legendary
+  (`pickScope` in HubScreen, asked for the same day); Owned keeps them on.
 - **Legendaries:** plays the first time any locked Legendary is tapped, and ends
   on that unit's own rumor.
 - **Everything else:** one introduction per battle and a short guide inside each

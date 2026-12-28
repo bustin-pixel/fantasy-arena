@@ -1955,12 +1955,12 @@ the screens:
   visit its run: Your warband (tap a unit, tap Equip) → Unit details (the
   panel: tendency, XP, stats, abilities, gear slots) → Gear, when a piece is
   owned (the panel's last card is about gear slots, so the Bag comes next) →
-  Warbands and recruits (`roster`: Remove and drag, three warbands, the All
-  chip, then a tap on the Home tab that sends the player back for the next
-  battle). Each follows the one before; `roster` also follows `unit` for a
+  Back to Home (`roster`: one card, a tap on the Home tab that sends the
+  player back for the next battle; its cards on Remove and drag, the three
+  warbands and the All chip were taken out on 2026-12-28, asked for: leave them
+  out. `noReplay` keeps it off the list in Settings). Each follows the one before; `roster` also follows `unit` for a
   player with nothing to equip, and Gear is listed first so it wins when
-  both could. `roster`'s first card selects a unit itself when none is
-  selected (after Gear), so the bar it points at is up. `GuideLayer` keeps
+  both could. `GuideLayer` keeps
   the last finished guide in `lastDone` until another starts.
 - **Legendaries (`legend`) is not part of that run** (the user's call): it
   plays when the player taps ANY Legendary that is still a rumor, and
@@ -2063,12 +2063,16 @@ GameStateProvider" once. Reload the page; it is not a real error.
   blow. A blow struck on the run stays in the picture for 5 ticks (`Renderer.justStruck`), and
   the sword sound now comes with the blow (`audio/sfx.ts`). Spec: `meleeFollow.test.ts`; film
   an ordinary fight with `check/fightfilm.cjs` (`DECK= THEM= FROM= SEC=`).
-- **Bosses cannot be pushed** (`UnitDef.immovable`, the nine dungeon bosses).
-  Collisions are the only thing in the sim that shoves a unit; whoever overlaps a
-  boss gives way entirely. MotionFx also skips his hit slide and hop. A new boss
-  needs the flag (`__tests__/immovable.test.ts` checks every dungeon's). Nor
+- **Bosses, rares and the mimic cannot be pushed** (the nine dungeon bosses since 2026-12-25,
+  the nine rares and the mimic since 2026-12-28, all asked for). Ask `standsFirm(u)` (`data/units.ts`):
+  `UnitDef.immovable`, or the Archmage when he comes as a rare; the player's own gives way.
+  Collisions are the only thing in the sim that shoves a unit; whoever overlaps
+  one of them gives way entirely. MotionFx also skips the hit slide and hop. **Whoever
+  leaps must land the blow while still `isAirborne` (`t === air[1] - 1`)**: a tick later it is
+  solid and pushes its target out from under itself (the Slime's bounce hit nobody). A new
+  boss or rare needs the flag (`__tests__/immovable.test.ts` checks every dungeon's). Nor
   can anything hold them (`BOSS_WARDS`, same spec), and the Necromancer does not spend
-  Terrify when only a boss is in reach. Rare spawns can be pushed, but not held either.
+  Terrify when only a boss is in reach.
 - **The renderer only reads state, never mutates it.** Presentation-only fields
   (hitFlash, animTime, deathFade) are advanced by AnimationSystem.
 - **Battle motion lives in `engine/MotionFx.ts`** (hit-stop, white hit flash,

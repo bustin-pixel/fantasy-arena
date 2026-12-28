@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { bigness } from "@/assets/bodies";
-import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
+import { getUnitDef, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -198,7 +198,7 @@ function registerHit(
   // Spark on the side that was struck, at chest height.
   sparks.push({ x: u.pos.x - t.kx * 10, y: u.pos.y - 4 - t.ky * 6, at: now });
   // A boss takes it standing: no slide (and no hop, in unitMotion).
-  if (isFirm(u)) t.kx = t.ky = 0;
+  if (standsFirm(u)) t.kx = t.ky = 0;
   if (kill) addShake(now, SHAKE_KILL);
 }
 
@@ -334,7 +334,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !reduced && !isFirm(u)) {
+    if (k < HOP_SEC && !reduced && !standsFirm(u)) {
       lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }
@@ -367,7 +367,6 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
 }
 
 const isBig = (u: Unit): boolean => bigness(u) > 1;
-const isFirm = (u: Unit): boolean => getUnitDef(u.defId).immovable === true;
 const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
 
 /** How far through its fall a dead unit is, 0..1. On the wall clock and not the

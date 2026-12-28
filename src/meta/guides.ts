@@ -219,6 +219,8 @@ export interface GuideDef {
   steps: (s: GuideSaveSlice) => GuideStep[];
   /** First launch: starts on a plain Home, and is not in the replay list. */
   firstLaunch?: boolean;
+  /** Nothing in it worth seeing twice: not offered in Settings. */
+  noReplay?: boolean;
 }
 
 const seen = (s: GuideSaveSlice, id: string) => s.guides.seen.includes(id);
@@ -231,8 +233,6 @@ const EQUIP_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child"
 /** Info on the bar under a tapped grid card (always its first button;
  *  on a pedestal the same button is called Equip). */
 const CARD_INFO_BUTTON = ".armoury-card.big .armoury-bar-row > button:first-child";
-/** The first pedestal unit, only while none is selected (no bar is up). */
-const NO_SELECTION_STAND = ".armoury:not(:has(.armoury-bar-anchor)) .armoury-stand";
 /** The Home tab on the page bar. */
 const HOME_TAB = ".pager-tab:nth-child(2)";
 /** The ✕ of an open unit panel. */
@@ -601,37 +601,21 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
-    // What "Your warband" used to end on, before it handed over to the unit's
-    // panel. It runs straight on from Gear, or from the panel when the
-    // player has nothing to equip yet.
+    // The end of the Collection's run: back to Home for the next battle. It runs
+    // straight on from Gear, or from the unit's panel when the player has
+    // nothing to equip yet. (Its cards on Remove, the three warbands and the All
+    // chip went on 2026-12-28: asked for.)
     id: "roster",
-    title: "Warbands and recruits",
+    title: "Back to Home",
+    noReplay: true,
     place: "collection",
     root: PLACES.collection,
     settle: 650,
     follows: ["gear", "unit"],
     steps: () => [
       {
-        text: "<b>Remove</b> takes it off the pedestal. Hold and drag to swap two.",
-        // The bar under a selected unit. Arriving from "Unit details" the
-        // unit tapped earlier is still selected: put its panel away. After
-        // Gear nothing is selected, so select the first unit to bring it up.
-        anchor: ".armoury-bar-anchor .armoury-bar",
-        fallback: ".armoury-stand",
-        pre: [UNIT_PANEL_CLOSE, NO_SELECTION_STAND],
-        settle: 350,
-      },
-      {
-        text: "You can keep <b>three warbands</b>. The lit number is the one that goes to battle.",
-        anchor: ".armoury-wbsel",
-      },
-      {
-        text: "<b>Owned</b> shows only your own units. Tap <b>All</b> to see who else you can recruit.",
-        anchor: '[data-guide="chip-all"]',
-        tap: true,
-      },
-      {
-        // The end of the Collection's run: back to Home for the next battle.
+        // Arriving from "Unit details" its panel is still open: put it away.
+        pre: [UNIT_PANEL_CLOSE],
         text: "That's your Collection. Tap <b>Home</b> and start your next battle. I have pages to fill.",
         anchor: HOME_TAB,
         tap: true,
@@ -1336,7 +1320,7 @@ const REPLAY_ORDER = [
 
 /** The guides offered in Settings (everything but the first launch). */
 export const REPLAYABLE_GUIDES: readonly GuideDef[] = GUIDES.filter(
-  (g) => !g.firstLaunch
+  (g) => !g.firstLaunch && !g.noReplay
 ).sort((a, b) => {
   const at = (id: string) => {
     const i = REPLAY_ORDER.indexOf(id);

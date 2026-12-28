@@ -387,6 +387,8 @@ export function HubScreen() {
   const pickScope = (s: "owned" | "all") => {
     playSfx("uiTap");
     setScope(s);
+    // All means everybody: it puts out Rare, Epic or Legendary too (asked for).
+    if (s === "all") setRarity(null);
   };
   const pickRarity = (r: Rarity) => {
     playSfx("uiTap");
