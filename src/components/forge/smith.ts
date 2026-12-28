@@ -5,8 +5,8 @@
 // ============================================================================
 
 import type { SmithAct, SmithActKind } from "./act";
-import { parseItemKey, type ItemQuality } from "@/data/items";
-import type { ForgeOutcome } from "@/meta/blacksmith";
+import { nextItemKey, parseItemKey, type ItemQuality } from "@/data/items";
+import { cameOut, type ForgeOutcome } from "@/meta/blacksmith";
 import { HEAD, POSE, SHAKE, STRIKE } from "./sheets";
 
 export const FPS = 20;
@@ -46,8 +46,9 @@ export function strikeFrame(a: number, n: number, wind = 0): number {
 
 /** Better work takes longer: how many blows, how long he gathers himself before
  *  the last, and how long the piece is held up. From the first tap to its
- *  alcove that is about 4½, 7 and 10 seconds. */
+ *  alcove that is about 4, 4½, 7 and 10 seconds. */
 export const WORK: Record<ItemQuality, { blows: number; wind: number; show: number }> = {
+  uncommon: { blows: 2, wind: 0, show: 1.05 },
   rare: { blows: 3, wind: 0, show: 1.05 },
   epic: { blows: 5, wind: 0.4, show: 1.5 },
   legendary: { blows: 8, wind: 0.8, show: 1.9 },
@@ -94,11 +95,16 @@ export function beatsOf(kind: SmithActKind, count = 1, quality: ItemQuality = "r
   const free = Math.max(landed, last + TAIL);
   return { swing, hits, wind, gather: last - wind - (GAP - TOP), reveal, home, landed, free, end: free + 1.7 };
 }
+/** The quality of the work as he sets out on it. A masterwork is one by luck, so until it
+ *  shows he works at it, and it glows, like the piece that was ordered. */
+export function orderedQuality(act: Omit<SmithAct, "nonce">): ItemQuality | undefined {
+  const key = act.outcome === "master" && act.fromKey ? nextItemKey(act.fromKey) : act.toKey;
+  return key ? parseItemKey(key)?.quality : undefined;
+}
 /** What an act's own beats are. With motion reduced nothing is worth ten
  *  seconds of waiting, so everything takes as long as the plainest work. */
 export function beatsFor(act: Omit<SmithAct, "nonce">, still = false): Beats {
-  const made = act.toKey ? parseItemKey(act.toKey)?.quality : undefined;
-  return beatsOf(act.kind, act.pieces?.length ?? act.count ?? 1, still ? "rare" : made);
+  return beatsOf(act.kind, act.pieces?.length ?? act.count ?? 1, still ? "uncommon" : orderedQuality(act));
 }
 /** When the screen's reveal sound should play, in milliseconds. */
 export const revealMs = (act: Omit<SmithAct, "nonce">, still = false): number => Math.round(beatsFor(act, still).reveal * 1000);
@@ -141,7 +147,7 @@ export function moodAt(kind: SmithActKind, beats: Beats, a: number, outcome: For
   if (kind === "salvage") return a < MELT + 0.2 ? "look" : "glad";
   if (a < beats.swing) return "look";
   if (a < beats.hits[beats.hits.length - 1] + TAIL) return "swing";
-  return outcome === "made" ? "glad" : "sorry";
+  return cameOut(outcome) ? "glad" : "sorry";
 }
 
 /** Which of `all` to show coming off the anvil when there are more than he has

@@ -157,6 +157,9 @@ export interface UnitKit {
    *  putting it on `unit.bossMove`; from then on it is the unit's whole turn, stun
    *  or no stun, until its ticks are up. `move.t` is the tick being done. */
   stepMove?(unit: Unit, move: BossMove, ctx: KitCtx): void;
+  /** Whoever it has hold of has been tapped loose (engine/Taps): it lets go. A kit
+   *  without this one holds on, whatever the player does. */
+  tornFree?(unit: Unit, prey: Unit, ctx: KitCtx): void;
 
   // --- basic-attack timing split (open contract 2) ---
   /** Before the swing resolves (Assassin Ambush: opening stun + reveal). */
@@ -216,7 +219,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   elder_treant: elderTreantKit, // The Overgrowth boss: Regrowth, and his big moves
   electric_mage: electricMageKit,
   engineer: engineerKit,
-  choir_singer: choirSingerKit, // Seraphiel's, on Hard and Elite
+  choir_singer: choirSingerKit, // Seraphiel's
   fallen_seraph: fallenSeraphKit, // Fallen Cathedral boss: Judgement, his choir, his last flight
   fire_mage: fireMageKit,
   forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
@@ -241,7 +244,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   root_cage: rootCageKit, // the Elder Treant's, round somebody
   rune_golem: runeGolemKit, // Sealed Vault boss: Rune Slam, plates that burst, wards
   rune_plate: runePlateKit, // a piece of one, on Elite
-  sapling: saplingKit, // the Elder Treant's, on Hard and Elite
+  sapling: saplingKit, // the Elder Treant's
   seraph: seraphKit,
   silencer: rareSilencerKit, // Rogue's Den catalyst: dodge + stealth + Killing Spree (reused)
   slime: rareSlimeKit,

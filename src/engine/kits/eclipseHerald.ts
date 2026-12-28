@@ -10,6 +10,7 @@ import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { whole } from "../BossStrength";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 
 const SWAP_INTERVAL_SEC = 6;
@@ -33,17 +34,17 @@ export const eclipseHeraldKit: UnitKit = {
       });
     }
     // Umbral bites harder; Radiant mends. Recompute damage from base each tick.
-    const def = getUnitDef(unit.defId);
+    unit.baseDamage ??= unit.damage;
     unit.damage =
       unit.mysticForm === "dark"
-        ? Math.round(def.damage * (1 + UMBRAL_DMG))
-        : def.damage;
+        ? Math.round(unit.baseDamage * (1 + UMBRAL_DMG))
+        : unit.baseDamage;
     if (
       unit.mysticForm === "light" &&
       ctx.tick % secToTicks(1) === 0 &&
       unit.hp < unit.maxHp
     ) {
-      ctx.heal(unit, Math.round(unit.maxHp * RADIANT_REGEN_PCT));
+      ctx.heal(unit, Math.round(whole(unit) * RADIANT_REGEN_PCT));
     }
   },
 

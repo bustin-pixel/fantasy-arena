@@ -2,12 +2,12 @@
 // seed) baked into hp/damage at createUnit. Covers the bake itself, the two
 // summon-inheritance queue paths (pendingSpawns via the Necromancer's Raise
 // Dead, damageSpawns via the Slime's split), the arena AI level mirror, and
-// dungeon monster levels (fodder at Dungeon.monsterLevel mapped through the
-// difficulty-tier band, elites +1 — data/tiers.ts).
+// dungeon monster levels (fodder at Dungeon.levels, elites +1).
 import { describe, it, expect } from "vitest";
 import { createSimState, stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { MatchController } from "@/engine/MatchController";
 import { WaveController } from "@/engine/WaveController";
+import { STRENGTH } from "@/engine/BossStrength";
 import { createUnit, resetUidCounter } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import {
@@ -145,7 +145,7 @@ describe("arena AI level mirror", () => {
   });
 });
 
-describe("dungeon monster levels — fodder at Dungeon.monsterLevel, elites +1", () => {
+describe("dungeon monster levels — fodder at Dungeon.levels, elites +1", () => {
   /** Drain a dungeon floor with an unlimited-cap dummy state, recording every
    *  spawn's stats at spawn time (each is killed so gated phases advance). */
   function drainFloorSpawns(
@@ -201,18 +201,20 @@ describe("dungeon monster levels — fodder at Dungeon.monsterLevel, elites +1",
     for (const p of players) expect(p.level).toBe(10);
   });
 
-  it("Bonefields fodder spawns at the dungeon's monster level (Lv 4)", () => {
+  it("Bonefields fodder spawns at the dungeon's monster level ", () => {
     const bonefields = getDungeon("bonefields");
-    expect(monsterLevelFor(bonefields, "fodder")).toBe(4);
-    // Floor 1: the floor multiplier is identity, so stats are the pure Lv-4 bake.
+    expect(monsterLevelFor(bonefields, "fodder")).toBe(5);
+    // Floor 1: the floor multiplier is identity, so stats are the Lv-5 bake times the
+    // dungeon's might.
     const spawns = drainFloorSpawns(31, "bonefields", 1);
     expect(spawns.length).toBeGreaterThan(0);
-    const mult = levelStatMultipliers(4);
+    const mult = levelStatMultipliers(5);
+    const might = bonefields.might.normal;
     for (const spawn of spawns) {
       const def = getUnitDef(spawn.defId);
-      expect(spawn.level).toBe(4);
-      expect(spawn.maxHp).toBe(Math.round(def.hp * mult.hp));
-      expect(spawn.damage).toBe(Math.round(def.damage * mult.dmg));
+      expect(spawn.level).toBe(5);
+      expect(spawn.maxHp).toBe(Math.round(Math.round(def.hp * mult.hp) * might));
+      expect(spawn.damage).toBe(Math.round(Math.round(def.damage * mult.dmg) * might));
     }
   });
 
@@ -222,13 +224,15 @@ describe("dungeon monster levels — fodder at Dungeon.monsterLevel, elites +1",
       (u) => u.defId === "abomination"
     )!;
     expect(boss).toBeDefined();
-    expect(boss.level).toBe(5); // monsterLevel 4 + elite bonus
-    const lvl = levelStatMultipliers(5);
+    expect(boss.level).toBe(6); // 5 + elite bonus
+    const lvl = levelStatMultipliers(6);
     const mult = floorStatMultipliersIn(bonefields, 5);
     const def = getUnitDef("abomination");
-    expect(boss.maxHp).toBe(Math.round(Math.round(def.hp * lvl.hp) * mult.hp));
+    // His own strength comes last (BossStrength).
+    const { life, blow } = STRENGTH.abomination;
+    expect(boss.maxHp).toBe(Math.round(Math.round(Math.round(def.hp * lvl.hp) * mult.hp * bonefields.might.normal) * life[0]));
     expect(boss.damage).toBe(
-      Math.round(Math.round(def.damage * lvl.dmg) * mult.dmg)
+      Math.round(Math.round(Math.round(def.damage * lvl.dmg) * mult.dmg * bonefields.might.normal) * blow[0])
     );
   });
 
@@ -244,39 +248,40 @@ describe("dungeon monster levels — fodder at Dungeon.monsterLevel, elites +1",
       (u) => u.defId === "lich"
     )!;
     expect(lich).toBeDefined();
-    expect(lich.level).toBe(5);
+    expect(lich.level).toBe(6);
   });
 
-  it("the Eclipse Warden tops the Normal chain's back stretch at Lv 18 (17+1)", () => {
+  it("the Eclipse Warden stands at Lv 29 on Normal (28+1)", () => {
     const spire = getDungeon("eclipse_spire");
-    expect(monsterLevelFor(spire, "boss")).toBe(18);
+    expect(monsterLevelFor(spire, "boss")).toBe(29);
     const warden = drainFloorSpawns(9, "eclipse_spire", 5).find(
       (u) => u.defId === "eclipse_warden"
     )!;
     expect(warden).toBeDefined();
-    expect(warden.level).toBe(18);
+    expect(warden.level).toBe(29);
   });
 
-  it("Elite re-bands the same fight: Spire fodder Lv 38, Warden Lv 39 — past the player cap, nested under floor scaling", () => {
+  it("Elite is the same fight higher up: Spire fodder Lv 79, Warden Lv 80, nested under floor scaling", () => {
     const spire = getDungeon("eclipse_spire");
-    expect(monsterLevelFor(spire, "boss", "elite")).toBe(39);
+    expect(monsterLevelFor(spire, "boss", "elite")).toBe(80);
     const spawns = drainFloorSpawns(9, "eclipse_spire", 5, "elite");
     const warden = spawns.find((u) => u.defId === "eclipse_warden")!;
     expect(warden).toBeDefined();
-    expect(warden.level).toBe(39);
-    const lvl = levelStatMultipliers(39);
+    expect(warden.level).toBe(80);
+    const lvl = levelStatMultipliers(80);
     const mult = floorStatMultipliersIn(spire, 5);
     const def = getUnitDef("eclipse_warden");
-    expect(warden.maxHp).toBe(Math.round(Math.round(def.hp * lvl.hp) * mult.hp));
+    const { life, blow } = STRENGTH.eclipse_warden;
+    expect(warden.maxHp).toBe(Math.round(Math.round(Math.round(def.hp * lvl.hp) * mult.hp * spire.might.elite) * life[2]));
     expect(warden.damage).toBe(
-      Math.round(Math.round(def.damage * lvl.dmg) * mult.dmg)
+      Math.round(Math.round(Math.round(def.damage * lvl.dmg) * mult.dmg * spire.might.elite) * blow[2])
     );
     // Fodder rides the band without the elite bonus.
     const fodder = spawns.find(
       (u) => u.defId !== "eclipse_warden" && u.defId !== "eclipse_herald"
     )!;
     expect(fodder).toBeDefined();
-    expect(fodder.level).toBe(38);
+    expect(fodder.level).toBe(79);
   });
 
   it("tier shifts LEVELS only: same seed spawns the identical boss-floor plan at every tier", () => {

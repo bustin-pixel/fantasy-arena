@@ -99,14 +99,12 @@ describe("Root Cage", () => {
     expect(b.targetUid).toBe(near.uid);
   });
 
-  it("a stun while he reaches down stops it", () => {
+  it("no stun stops it as he reaches down", () => {
     const { s, b, near } = scene();
     until(s, doing(b, "root_cage"));
     for (let i = 0; i < CAGE_SHUTS - 8; i++) stepSimulation(s);
     stun(b, 1);
-    until(s, () => !b.bossMove, 5);
-    for (let i = 0; i < 40; i++) stepSimulation(s);
-    expect(near.heldBy).toBeUndefined();
+    until(s, () => !!near.heldBy, 12);
   });
 
   it("the last one standing is through by itself in half the time", () => {

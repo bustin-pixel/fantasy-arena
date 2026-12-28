@@ -17,6 +17,7 @@ import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
 import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
 import { aboutBlocks, footing, footPlan, pickOrder, skillBlocks } from "../KeepUnit";
 import { effectRow, holderLines, PICK_BUTTON, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
+import { stoneBlocks } from "../KeepStones";
 import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
 import { pages, reach, size } from "./helpers";
@@ -51,6 +52,30 @@ const about = (id: string, loadout?: ItemLoadout, slot: ItemSlot | null = null) 
     grab: () => ({ onPointerDown: nobody, "data-carry": "" }),
     gear: { items: Object.fromEntries(KEYS.map((k) => [k, 1])), loadouts: loadout ? { [id]: loadout } : {}, onEquip: nobody, onUnequip: nobody },
   });
+
+describe("XP Stones on a unit's page", () => {
+  const bag = { small: 12, large: 1, great: 104, double: 3 };
+  const store = (unitXp: Record<string, number>, boost = {}, own: typeof bag | Record<string, never> = bag) => ({ bag: own, unitXp, boost, onUse: nobody });
+  const keys = (s: ReturnType<typeof store>) => stoneBlocks("rogue", s, null, nobody).map((b) => b.key);
+
+  it("says nothing to whoever has none, and offers them only where they work", () => {
+    expect(keys(store({ knight: 90_000, rogue: 0 }, {}, {}))).toEqual([]);
+    expect(keys(store({ knight: 90_000, rogue: 0 }))).toEqual(["title stones", "stones"]);
+    expect(keys(store({ knight: 90_000, rogue: 90_000 }))).toEqual(["title stones", "no stones"]);
+    expect(keys(store({ rogue: 0 }))).toEqual(["title stones", "no stones"]);
+    expect(keys(store({ knight: 90_000, rogue: 0 }, { rogue: 7 }, {}))).toEqual(["boost"]);
+  });
+
+  it("can write every word, inside the column", () => {
+    for (const s of [store({ rogue: 90_000 }), store({ rogue: 0 }), store({ knight: 90_000 }, { rogue: 1 }), store({ knight: 90_000 }, { rogue: 9990 })])
+      for (const { say } of stoneBlocks("rogue", s, null, nobody)) {
+        if (!say) continue;
+        expect(canWrite(say), say).toBe(true);
+        for (const l of wrapText(say, BODY.w)) expect(textWidth(l), l).toBeLessThanOrEqual(BODY.w);
+      }
+    expect(4 * 42 - 2).toBeLessThanOrEqual(BODY.w); // all four stones in one row
+  });
+});
 
 describe("a unit's Info", () => {
   it("stands inside any window with room to read in", () => {
@@ -96,7 +121,7 @@ describe("a unit's Info", () => {
       const deckable = DECKABLE_UNIT_IDS.includes(id);
       for (const loadout of [undefined, ...(deckable ? LOADOUTS : [])]) {
         const facts = unitFacts(id, deckable ? MAXED : undefined, loadout);
-        for (const s of facts.stats) expect(statEnd(s), `${id} ${s.label} ${s.value} ${s.bonus}`).toBeLessThanOrEqual(STAT_ROOM + 1);
+        for (const s of facts.stats) expect(statEnd(s), `${id} ${s.label} ${s.value} ${s.bonus}`).toBeLessThan(STAT_ROOM);
         for (const s of facts.skills) {
           const plan = skillPlan(s, BODY.w);
           expect(14 + textWidth(s.name, "bold") + textWidth(s.kind, "narrow") + 6, s.name).toBeLessThanOrEqual(BODY.w - 2);

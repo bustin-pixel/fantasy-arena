@@ -13,10 +13,10 @@ const BOSSES = DUNGEON_IDS.flatMap((id) => getDungeon(id).tiers.flatMap((t) => t
 describe("bosses cannot be pushed", () => {
   beforeEach(() => resetMotion());
 
-  it("covers the boss of every dungeon, and none of them can be scared off", () => {
+  it("covers the boss of every dungeon, and nothing holds any of them", () => {
     for (const id of BOSSES) {
       expect([id, getUnitDef(id).immovable]).toEqual([id, true]);
-      expect([id, getUnitDef(id).wardedAgainst]).toEqual([id, ["polymorph", "fear"]]);
+      expect([id, getUnitDef(id).wardedAgainst]).toEqual([id, ["stun", "slow", "snare", "silence", "fear", "polymorph"]]);
     }
   });
 

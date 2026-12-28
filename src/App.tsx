@@ -61,11 +61,12 @@ function Shell() {
 
   // Start a fresh dungeon run at floor 1, at the picked difficulty tier (the
   // atlas "Enter Dungeon" button). The tier is frozen into the run.
-  const enterDungeon = (dungeonId: string, tier: TierId) => {
+  // `key`: the key it is run at, on top of Elite (data/keys).
+  const enterDungeon = (dungeonId: string, tier: TierId, key = 0) => {
     dungeonFirst(dungeonId);
     setActiveDeck(save.deck.slice(0, 4));
     setBattleMode("depths");
-    setRun(makeRun(dungeonId, getDungeon(dungeonId), generateSeed(), tier));
+    setRun(makeRun(dungeonId, getDungeon(dungeonId), generateSeed(), tier, key));
     setView("battle");
   };
 
@@ -85,13 +86,15 @@ function Shell() {
             // Re-key per floor (and tier, belt-and-braces) so React mounts a
             // FRESH sim each descent — the seamless walk-off → next-arena
             // hand-off, with no atlas in between.
-            key={`${run.dungeonId}:${run.tier}:${run.depth}`}
+            key={`${run.dungeonId}:${run.tier}:${run.key}:${run.depth}`}
             deck={activeDeck}
             mode="depths"
             floor={run.depth}
             dungeonId={run.dungeonId}
             encounter={run.encounter}
             tier={run.tier}
+            keystone={run.key}
+            bandHurt={run.fallen}
             isBoss={isBossDepth(run)}
             nextIsBoss={isBossDepth(run, run.depth + 1)}
             // On the boss floor, skip the fusion-quest rare if the run already
@@ -104,10 +107,10 @@ function Shell() {
             roomsSeen={run.rooms}
             mimicMet={run.mimicMet}
             bossNear={bossNearness(run)}
-            onContinueDeeper={(_dungeonId, way, formation, map, mimic) =>
+            onContinueDeeper={(_dungeonId, way, formation, map, mimic, fell) =>
               // Advance in place (data/dungeonRun.goDeeper): the key change above
               // remounts the battle on the next floor.
-              setRun((r) => (r ? goDeeper(r, way, { formation, map, mimic }) : r))
+              setRun((r) => (r ? goDeeper(r, way, { formation, map, mimic, fell }) : r))
             }
             onExit={leaveBattle}
             onDungeonCleared={() => {

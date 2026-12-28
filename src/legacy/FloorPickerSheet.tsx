@@ -82,7 +82,7 @@ export function FloorPickerSheet({
             textAlign: "center",
           }}
         >
-          Recommended warband: Lv {Math.min(LEVEL_CAP, dungeon.monsterLevel + 1)}+
+          Recommended warband: Lv {Math.min(LEVEL_CAP, dungeon.levels.normal + 1)}+
         </p>
 
         <ul className="floor-list">
@@ -109,7 +109,7 @@ export function FloorPickerSheet({
                   </span>
                   <span className="floor-reward">
                     {cleared
-                      ? `✓ Replay · ${replayGoldFor(dungeon.monsterLevel)}g`
+                      ? `✓ Replay · ${replayGoldFor(dungeon.levels.normal)}g`
                       : `${firstClearGold}g + ${boss ? bossChest : "wooden"} chest`}
                   </span>
                 </button>

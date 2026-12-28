@@ -17,6 +17,8 @@ import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
 import { armOver } from "@/engine/BanditFx";
 import { drawClawMarks } from "@/engine/ClawMarks";
+import { drawTapFeet, drawTaps } from "@/engine/TapFx";
+import { drawFires, drawShielding } from "@/engine/TwistFx";
 import { bossPose, drawBossGround, drawBossOver, heldFacing, holderOf, observeBossMoves, onItsWay } from "@/engine/BossFx";
 import { outOfSight } from "@/engine/DireAlphaFx";
 import { PIECE_DOWN } from "@/engine/kits/runeGolemBeats";
@@ -232,7 +234,11 @@ function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   if (own !== null) return own;
   if (mv?.id === "last_flight") return dir8Index(flightLooks(mv).x, flightLooks(mv).y);
   if (mv) return mv.untouchable ? looking.get(u.uid) ?? DIR_S : dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y);
-  if (u.thrown) return dir8Index(u.thrown.from.x - u.thrown.to.x, u.thrown.from.y - u.thrown.to.y);
+  // Blown away it still faces what hit it; of its own will it looks where it leaps.
+  if (u.thrown) {
+    const { from, to, leap } = u.thrown;
+    return leap ? dir8Index(to.x - from.x, to.y - from.y) : dir8Index(from.x - to.x, from.y - to.y);
+  }
   if (u.heldBy) return heldFacing(u);
   if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
   if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
@@ -1171,6 +1177,12 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // Where a boss is about to strike, and what his last one left (engine/BossFx).
   drawBossGround(ctx, inPixels, snap, tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
 
+  // What a key puts on it (engine/Twists).
+  drawFires(ctx, inPixels, snap, tickFrac, now, pixelRatio);
+  drawShielding(ctx, inPixels, snap.units, now);
+
+  drawTapFeet(ctx, inPixels, snap.units, tickFrac, now);
+
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
 
@@ -1330,6 +1342,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   }
   drawBossOver(ctx, inPixels, snap, tickFrac, now, (side, y) => arena?.edge(side, y) ?? { x: side < 0 ? 0 : FIELD_WIDTH, y }, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
   overLayer.draw(ctx, inPixels, high, now, drawOver);
+  drawTaps(ctx, inPixels, snap.units, tickFrac, now, pixelRatio, (u) => barTop(onItsWay(u, tickFrac)));
   if (getSettings().damageNumbers) {
     for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
   }

@@ -50,6 +50,7 @@ export function HubScreen() {
     purchaseUnit,
     equipItem,
     unequipItem,
+    spendStone,
     giveItemTo,
   } = useGameState();
   const deck = save.deck;
@@ -435,6 +436,7 @@ export function HubScreen() {
           loadouts={save.loadouts}
           onEquip={(key) => equipItem(detailId, key)}
           onUnequip={(slot) => unequipItem(detailId, slot)}
+          stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, detailId) }}
         />
       )}
     </>

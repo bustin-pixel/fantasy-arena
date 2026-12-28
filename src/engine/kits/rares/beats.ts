@@ -26,7 +26,7 @@ export const RING_BONES = 5;
 export const RING_R = 92;
 export const HANDS_GRAB = secToTicks(1.1);
 export const HANDS_R = 40;
-export const HANDS_HOLD = secToTicks(1.4);
+export const HANDS_HOLD = secToTicks(2.6);
 export const HANDS_TICKS = HANDS_GRAB + secToTicks(0.7);
 /** He falls in on himself, his soul flies, and lies in the jar this long. */
 export const SOUL_FLIES = 12;
@@ -170,13 +170,16 @@ export const WAKE_AT = [0, 2, 9, 12, 19, 23, 27, 31, 35, 39, 43, 53] as const;
 export const WAKE_BITES = WAKE_AT[3];
 export const WAKE_STANDS = WAKE_AT[9];
 export const WAKE_TICKS = 56;
-/** Its tongue: out, wound round somebody, and home with him into the teeth. */
+/** Its tongue: out, wound round somebody, and home with him into the teeth: slowly, there is
+ *  time to tap him loose (engine/Taps). */
 export const TONGUE_GOES = secToTicks(1);
 export const TONGUE_OUT = 5;
-export const TONGUE_HAULS = 13;
+export const TONGUE_HAULS = 40;
 export const TONGUE_BITES = TONGUE_GOES + TONGUE_OUT + TONGUE_HAULS;
 export const TONGUE_TICKS = TONGUE_BITES + 10;
 export const TONGUE_MISSED = TONGUE_GOES + TONGUE_OUT + 9;
+/** Tapped out of it: so long until it has it in again. */
+export const TONGUE_LETS_GO = 10;
 export const TONGUE_R = 17;
 export const TONGUE_LONG = 440;
 /** Lid down; the floor round it lights up; it bursts open, and hangs open panting. */
@@ -196,14 +199,15 @@ export const CRAWL_LANDS = CRAWL_LEAPS + 7;
 export const CRAWL_TICKS = CRAWL_LANDS + 20;
 export const CRAWL_R = 42;
 /** Four more arms: out they come from behind it and haul in whoever they get. Then its
- *  meal, one after another: up to its mouth, the bite, and spat out again. */
+ *  meal, one after another: up to its mouth (he can be tapped out of its hand), the bite,
+ *  and spat out again. */
 export const ARMS_BURST = secToTicks(1.2);
 export const ARMS_HAUL = 7;
 export const ARMS_WAITS = 8;
-export const MEAL_UP = 9;
-export const MEAL_BITE = 13;
-export const MEAL_OUT = 22;
-export const MEAL_NEXT = 27;
+export const MEAL_UP = 34;
+export const MEAL_BITE = 40;
+export const MEAL_OUT = 49;
+export const MEAL_NEXT = 54;
 export const ARMS_MOST = ARMS_BURST + ARMS_HAUL + ARMS_WAITS + MEAL_NEXT * 4 + 4;
 export const ARMS_LEFT = 10;
 export const ARMS_R = 170;

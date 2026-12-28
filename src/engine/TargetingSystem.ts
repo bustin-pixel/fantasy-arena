@@ -28,10 +28,11 @@ function alive(u: Unit | undefined): u is Unit {
 }
 
 /** A unit can be targeted if it's alive and not stealthed (untargetable), nor a
- *  boss about to burst, whom nothing can hurt any more. (Nor somebody in a cage of
+ *  boss about to burst, whom nothing can hurt any more, nor one whose bodyguards still
+ *  stand (engine/Twists). (Nor somebody in a cage of
  *  roots: updateTarget.) */
 export function targetable(u: Unit | undefined): u is Unit {
-  return alive(u) && !u.bossMove?.untouchable && !u.effects.some((e) => e.type === "stealth");
+  return alive(u) && !u.bossMove?.untouchable && !u.guarded && !u.effects.some((e) => e.type === "stealth");
 }
 
 /** How much farther than its reach a unit goes to save a boss's prey. */

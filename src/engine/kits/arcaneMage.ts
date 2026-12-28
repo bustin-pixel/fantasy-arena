@@ -18,6 +18,7 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { isStealthed } from "../StatusEffectSystem";
+import { rankedTicks } from "../Growth";
 
 const BLINK_RANGE = 170;
 const BLINK_COOLDOWN_SEC = 5;
@@ -64,7 +65,7 @@ export function blink(unit: Unit, ctx: KitCtx): boolean {
 export function reactiveBlink(unit: Unit, ctx: KitCtx): void {
   if (unit.blinkCooldown > 0) return;
   if (blink(unit, ctx)) {
-    unit.blinkCooldown = secToTicks(BLINK_COOLDOWN_SEC);
+    unit.blinkCooldown = rankedTicks(unit, BLINK_COOLDOWN_SEC);
   }
 }
 

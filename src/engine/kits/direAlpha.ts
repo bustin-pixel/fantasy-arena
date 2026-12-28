@@ -7,8 +7,8 @@
 //     its target (onAfterAttack, keyed on the engine-bumped attackCount).
 // His big moves (engine/BossMoves; the user picked them, 2026-12-26):
 //   In His Jaws — every mode. He crouches and stares at the weakest of them, rushes
-//     it, picks it up and shakes it, until he is hurt enough or stunned.
-//   Into the Dark — Hard and Elite, once, at half his life. The dark creeps in from
+//     it, picks it up and shakes it, until he is hurt enough or it is tapped loose.
+//   Into the Dark — every mode, once, at half his life. The dark creeps in from
 //     the side walls; he slips into it, two wolves come out of it, and he charges
 //     across the room from the one side and then the other, down a marked lane.
 //   Too Fast to See — Elite, once, at a third. His way into the room as an attack:
@@ -17,11 +17,13 @@
 import type { BossMove, MarkShape, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
-import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
+import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { along, inMark, midOf, onAir, throwClear } from "../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../StatusEffectSystem";
+import { along, inMark, leapTo, midOf, onAir, throwClear } from "../BossMoves";
+import { whole } from "../BossStrength";
+import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { DARK_BACK, DARK_GOES, DARK_GONE, DARK_WOLVES, FAST_GOES, FAST_HALTS, FAST_LIT, FAST_PASSES, FAST_RUN, FAST_SKIDS, JAWS_SPRINGS, LANE_LIT, LANE_RUN, LANES, passAt, SHAKE_EVERY } from "./direAlphaBeats";
+import { grownHit } from "../Growth";
 
 const HOWL_FEAR_RADIUS = 220;
 // A brief recoil, not a lock — a full 1s fear per howl chain-stunned the player
@@ -32,19 +34,21 @@ const PACK_HASTE_SEC = 4;
 const BLEED_EVERY = 3; // every Nth melee strike bleeds
 
 /** The bite that catches, each shake (in times his own blow), the part of his life
- *  he has to lose before he lets go, and how long he shakes it at most. */
+ *  he has to lose before he lets go, and how long he shakes it at most, if nobody taps
+ *  it loose. */
 const JAWS = {
-  normal: { bite: 0.6, shake: 0.35, drop: 0.07, most: secToTicks(3) },
-  hard: { bite: 0.8, shake: 0.45, drop: 0.08, most: secToTicks(3.5) },
-  elite: { bite: 0.9, shake: 0.5, drop: 0.09, most: secToTicks(4) },
+  normal: { bite: 0.6, shake: 0.2, drop: 0.07, most: secToTicks(6) },
+  hard: { bite: 0.8, shake: 0.4, drop: 0.08, most: secToTicks(7) },
+  elite: { bite: 0.9, shake: 0.4, drop: 0.09, most: secToTicks(8) },
 };
 /** How far before him whoever is in his mouth is. */
 const MOUTH = 48;
 const RUSH_PER_TICK = 34;
 const FLUNG_TO = 170;
+const TORN_TO = 96;
 const AFTER = 10;
 
-const DARK = { hard: { bite: 1.7, r: 44 }, elite: { bite: 1.9, r: 48 } };
+const DARK = { normal: { bite: 1.5, r: 42 }, hard: { bite: 1.7, r: 44 }, elite: { bite: 1.9, r: 48 } };
 const DARK_TICKS = DARK_BACK + AFTER;
 const HURLED_TO = 110;
 
@@ -84,7 +88,7 @@ function crouch(ctx: KitCtx): boolean {
   const { unit } = ctx;
   const prey = weakest(unit, ctx);
   if (!prey) return false;
-  unit.bossMove = { id: "in_his_jaws", t: 0, ticks: JAWS_SPRINGS + 100, stopBefore: JAWS_SPRINGS, from: at(unit.pos), aim: at(prey.pos), wants: prey.uid };
+  unit.bossMove = { id: "in_his_jaws", t: 0, ticks: JAWS_SPRINGS + 200, stopBefore: JAWS_SPRINGS, from: at(unit.pos), aim: at(prey.pos), wants: prey.uid };
   return true;
 }
 
@@ -148,7 +152,7 @@ function stepJaws(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   }
   const v = dir(mv.from, mv.aim);
   prey.pos = { x: unit.pos.x + v.x * MOUTH, y: unit.pos.y + v.y * MOUTH };
-  if (isStunned(unit) || isPolymorphed(unit) || mv.life! - unit.hp >= unit.maxHp * drop) {
+  if (mv.life! - unit.hp >= whole(unit) * drop) {
     ctx.spawnFloatingText(prey, "Let go!", "crit");
     letGo(mv, prey, "hurt");
     return;
@@ -169,7 +173,7 @@ function stepJaws(unit: Unit, mv: BossMove, ctx: KitCtx): void {
 /** Everybody on this stretch of the lane he is on, `k` ticks into a run of `run`. */
 function rake(unit: Unit, lane: MarkShape, k: number, run: number, bite: number, ctx: KitCtx, hit?: (e: Unit) => void): void {
   for (const e of ctx.enemies) {
-    if (e.state === "dead" || e.spreeTicks > 0 || !inMark(lane, e.pos)) continue;
+    if (e.state === "dead" || e.spreeTicks > 0 || e.thrown?.leap || !inMark(lane, e.pos)) continue;
     if (Math.min(run - 1, Math.floor(along(lane, e.pos) * run)) !== k) continue;
     ctx.dealDamage(e, Math.round(unit.damage * bite), unit);
     if (e.hp > 0) hit?.(e);
@@ -319,7 +323,7 @@ export const direAlphaKit: UnitKit = {
   // What he does once: as soon as he is hurt enough and has his paws free. Stopped
   // while he winds up, he does it again.
   onTick(unit, ctx) {
-    if (!unit.bossTier || unit.bossMove || isStunned(unit) || isPolymorphed(unit)) return;
+    if (!unit.bossTier || unit.bossMove) return;
     if (!ctx.enemies.some((e) => e.state !== "dead")) return;
     const left = unit.hp / unit.maxHp;
     const from = at(unit.pos);
@@ -337,6 +341,14 @@ export const direAlphaKit: UnitKit = {
     else if (mv.id === "into_the_dark") stepDark(unit, mv, ctx);
     else stepFast(unit, mv, ctx);
     if (mv.t === mv.ticks - 1 && mv.id !== "in_his_jaws") unit.abilityCooldown = Math.max(unit.abilityCooldown, secToTicks(3));
+  },
+
+  // Tapped loose: it drops out of his jaws onto its feet, a step away from him.
+  tornFree(unit, prey) {
+    const mv = unit.bossMove!;
+    letGo(mv, prey, "hurt");
+    const v = dir(mv.from, mv.aim);
+    leapTo(prey, { x: clamp(unit.pos.x + v.x * TORN_TO, prey.radius, FIELD_WIDTH - prey.radius), y: clamp(unit.pos.y + v.y * TORN_TO, 100, FIELD_HEIGHT - prey.radius) });
   },
 
   onWouldTakeDamage(unit) {
@@ -359,7 +371,7 @@ export const direAlphaKit: UnitKit = {
       makeEffect("poison", {
         source: unit.uid,
         durationSec: 3,
-        damagePerTick: 3,
+        damagePerTick: grownHit(unit, 3),
         tickIntervalSec: 0.5,
       })
     );

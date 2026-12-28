@@ -5,8 +5,8 @@
 // drops (acquisition numbers live in meta/economy.ts — power lives HERE).
 //
 // Model: an item is a (line, quality, star) triple packed into an ItemKey
-// string "lineId:quality:star". A LINE keeps its name and look across all three
-// qualities (rare → epic → legendary, palette-swapped); stars run 1–3 within
+// string "lineId:quality:star". A LINE keeps its name and look across all four
+// qualities (uncommon → rare → epic → legendary); stars run 1–3 within
 // a quality. Two identical items merge into +1 star; two 3★ merge into the
 // next quality at 1★; legendary 3★ is the cap (see meta/inventory.ts).
 // Each line's SIGNATURE effect switches on only at legendary quality; every
@@ -15,6 +15,7 @@
 // picks stay distinct. Trinkets have none (already unique per tier).
 // ============================================================================
 
+import { grown } from "@/meta/leveling";
 import type {
   ItemEffect,
   ItemLoadout,
@@ -25,12 +26,21 @@ import type {
   ShotRider,
 } from "@/types";
 
-export type ItemQuality = Rarity;
+/** Gear has one quality more than units have rarities: Uncommon, the green one, the same
+ *  pieces a step below Rare (asked for by the user, 2026-12-28). */
+export type ItemQuality = "uncommon" | Rarity;
 export const ITEM_QUALITIES: readonly ItemQuality[] = [
+  "uncommon",
   "rare",
   "epic",
   "legendary",
 ];
+export const QUALITY_LABEL: Record<ItemQuality, string> = {
+  uncommon: "Uncommon",
+  rare: "Rare",
+  epic: "Epic",
+  legendary: "Legendary",
+};
 export const MAX_STARS = 3;
 export const ITEM_SLOTS: readonly ItemSlot[] = ["weapon", "armor", "trinket"];
 
@@ -45,7 +55,7 @@ export interface ItemLineDef {
   desc: string;
   /** Accent color of its identifying detail (quality drives the rest). */
   color: string;
-  /** This line's modifiers at (qualityIndex 0–2, starIndex 0–2). Partial —
+  /** This line's modifiers at (qualityIndex 0–3, starIndex 0–2). Partial —
    *  resolveItemMods merges it onto identityItemMods(). */
   mods: (q: number, s: number) => Partial<ItemMods>;
 }
@@ -59,76 +69,89 @@ export interface ItemLineDef {
 
 /** Weapon +damage% / armor +health% (the slot-standard primaries). */
 const PRIMARY_PCT = [
+  [3, 4, 5],
   [6, 8, 10],
   [14, 17, 20],
   [28, 34, 40],
 ];
 /** Twinfang runs a slightly lower damage ladder (its legendary hits twice). */
 const TWINFANG_PCT = [
+  [2, 3, 4],
   [5, 6, 8],
   [11, 14, 16],
   [22, 27, 32],
 ];
 /** Windlash Saber: +attack speed% instead of damage (the flat AS weapon). */
 const WINDLASH_AS_PCT = [
+  [2, 3, 4],
   [5, 6, 7],
   [10, 12, 14],
   [18, 21, 24],
 ];
 /** Quicksilver Band: trinket attack speed, a notch under the Windlash. */
 const QUICKSILVER_AS_PCT = [
+  [1, 2, 3],
   [4, 5, 6],
   [8, 10, 12],
   [14, 17, 20],
 ];
 /** Chrono Amulet cooldown reduction %. */
 const CHRONO_CDR_PCT = [
+  [4, 5, 6],
   [8, 10, 12],
   [12, 14, 16],
   [20, 22, 24],
 ];
 /** Giant Slayer / Summoner's Sigil bonus fractions. */
 const SLAYER_FRAC = [
+  [0.05, 0.06, 0.08],
   [0.1, 0.12, 0.15],
   [0.15, 0.18, 0.2],
   [0.25, 0.3, 0.35],
 ];
 /** Runeward magic-damage reduction %. */
 const RUNEWARD_PCT = [
+  [3, 4, 5],
   [6, 8, 10],
   [12, 15, 18],
   [20, 22, 25],
 ];
 /** Elemental trinket rider magnitudes. */
 const EMBER_DPT = [
+  [1, 2, 3],
   [3, 4, 5],
   [6, 7, 8],
   [8, 9, 10],
 ];
 const FROST_SLOW = [
+  [0.12, 0.15, 0.18],
   [0.2, 0.22, 0.25],
   [0.28, 0.3, 0.32],
   [0.35, 0.38, 0.4],
 ];
 const VENOM_DPT = [
+  [1, 1, 2],
   [2, 3, 3],
   [4, 5, 5],
   [6, 7, 8],
 ];
 /** Heartwood regen (% max HP per second). */
 const HEARTWOOD_REGEN = [
+  [0.1, 0.2, 0.3],
   [0.4, 0.5, 0.6],
   [0.7, 0.8, 0.9],
   [1.2, 1.4, 1.6],
 ];
 /** Eclipse Pendant every-4th-hit bonus shadow damage. */
 const ECLIPSE_BONUS = [
+  [4, 5, 6],
   [8, 10, 12],
   [16, 20, 24],
   [30, 36, 42],
 ];
 /** Lucky Coin battle-gold bonus % (meta-layer only). */
 const LUCKY_GOLD_PCT = [
+  [2, 3, 4],
   [5, 6, 7],
   [8, 10, 12],
   [15, 18, 21],
@@ -138,6 +161,7 @@ const LUCKY_UPGRADE_CHANCE = [0.1, 0.15, 0.2];
 /** Arena-mirror allowance for an equipped trinket (% on both hp and dmg) —
  *  trinket effects don't reduce to a stat, so the enemy bump approximates. */
 const TRINKET_MIRROR_PCT = [
+  [1, 1, 2],
   [2, 3, 4],
   [5, 6, 7],
   [9, 11, 13],
@@ -145,6 +169,7 @@ const TRINKET_MIRROR_PCT = [
 
 /** Fallen Halo absorb-bubble size, % of max HP (legendary re-forms it). */
 const HALO_SHIELD_PCT = [
+  [3, 4, 5],
   [6, 8, 10],
   [12, 15, 18],
   [22, 26, 30],
@@ -158,27 +183,29 @@ const HALO_SHIELD_PCT = [
  *  shared field would silently overwrite via spread, not fold; it stays below
  *  the same-stat trinket primary at equal quality/star and well below any
  *  same-field legendary signature; and every ladder is non-decreasing along
- *  the 9-step merge path (flat seams allowed — the sub-stats spec in
+ *  the 12-step merge path (flat seams allowed — the sub-stats spec in
  *  items.test.ts walks it). Values are %, indexed [q][s], except
  *  guildmasters_dirk (flat HP). Wanderer's crit cadence is inline in its line
  *  (quality-only, like alphas_pelt's move speed). */
 const SUB: Record<string, number[][]> = {
-  soldiers_blade: [[3, 4, 5], [6, 7, 8], [10, 12, 14]], // +health%
-  bloodletter_axe: [[5, 6, 8], [9, 11, 13], [15, 17, 20]], // +execute%
-  stormpiercer: [[4, 5, 6], [8, 9, 10], [12, 14, 16]], // +giant slayer%
-  hexblade: [[4, 5, 6], [8, 9, 10], [12, 14, 16]], // magic resist%
-  twinfang_daggers: [[3, 4, 5], [6, 7, 8], [8, 10, 12]], // +attack speed%
-  windlash_saber: [[2, 3, 4], [4, 5, 6], [6, 7, 8]], // +move speed%
-  gravewhisper_blade: [[2, 3, 4], [5, 6, 7], [8, 9, 10]], // lifesteal%
-  forgemasters_hammer: [[1, 2, 3], [3, 4, 5], [5, 6, 7]], // damage reduction%
-  guildmasters_dirk: [[4, 5, 6], [8, 10, 12], [12, 15, 18]], // kill heal (flat HP)
-  squires_plate: [[2, 3, 4], [5, 6, 7], [9, 10, 12]], // +damage%
-  bulwark_shield: [[3, 4, 5], [6, 7, 8], [10, 12, 14]], // magic resist%
-  golem_core: [[5, 6, 8], [10, 12, 14], [18, 21, 24]], // +summon stats%
-  phasecloak: [[3, 4, 5], [6, 7, 8], [10, 11, 12]], // cooldown reduction%
+  soldiers_blade: [[1, 2, 2], [3, 4, 5], [6, 7, 8], [10, 12, 14]], // +health%
+  bloodletter_axe: [[2, 3, 4], [5, 6, 8], [9, 11, 13], [15, 17, 20]], // +execute%
+  stormpiercer: [[1, 2, 3], [4, 5, 6], [8, 9, 10], [12, 14, 16]], // +giant slayer%
+  hexblade: [[1, 2, 3], [4, 5, 6], [8, 9, 10], [12, 14, 16]], // magic resist%
+  twinfang_daggers: [[1, 1, 2], [3, 4, 5], [6, 7, 8], [8, 10, 12]], // +attack speed%
+  windlash_saber: [[1, 1, 2], [2, 3, 4], [4, 5, 6], [6, 7, 8]], // +move speed%
+  gravewhisper_blade: [[1, 1, 2], [2, 3, 4], [5, 6, 7], [8, 9, 10]], // lifesteal%
+  forgemasters_hammer: [[1, 1, 1], [1, 2, 3], [3, 4, 5], [5, 6, 7]], // damage reduction%
+  guildmasters_dirk: [[1, 2, 3], [4, 5, 6], [8, 10, 12], [12, 15, 18]], // kill heal (flat HP)
+  squires_plate: [[1, 1, 2], [2, 3, 4], [5, 6, 7], [9, 10, 12]], // +damage%
+  bulwark_shield: [[1, 2, 2], [3, 4, 5], [6, 7, 8], [10, 12, 14]], // magic resist%
+  golem_core: [[2, 3, 4], [5, 6, 8], [10, 12, 14], [18, 21, 24]], // +summon stats%
+  phasecloak: [[1, 2, 2], [3, 4, 5], [6, 7, 8], [10, 11, 12]], // cooldown reduction%
 };
 
-const LEG = 2; // legendary quality index
+const LEG = 3; // legendary quality index
+/** An elemental trinket works on every Nth hit: 5th at Uncommon, 4th, 4th, 3rd at Legendary. */
+const riderEvery = (q: number): number => [5, 4, 4, 3][q];
 
 const pct = (table: number[][], q: number, s: number) => table[q][s] / 100;
 const dmgOf = (table: number[][]) => (q: number, s: number) => ({
@@ -409,7 +436,7 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
       ...hpOf(PRIMARY_PCT)(q, s),
       // Sub-stat: crit cadence, quality-only. foldMods keeps the SMALLEST N,
       // so this goes inert next to a legendary Forgemaster's Hammer (5).
-      critEveryNth: [10, 9, 8][q],
+      critEveryNth: [12, 10, 9, 8][q],
       ...(q === LEG ? { moveSpeedMult: [1.08, 1.11, 1.15][s] } : {}),
     }),
   },
@@ -459,7 +486,7 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
     color: "#d6a75c",
     mods: (q, s) => ({
       ...hpOf(PRIMARY_PCT)(q, s),
-      moveSpeedMult: [1.04, 1.05, 1.06][q],
+      moveSpeedMult: [1.02, 1.04, 1.05, 1.06][q],
       ...(q === LEG
         ? {
             effects: [
@@ -498,7 +525,7 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
       effects: [
         {
           kind: "onHitRider",
-          everyNth: q === LEG ? 3 : 4,
+          everyNth: riderEvery(q),
           rider: burnRider(q, s),
         },
         ...(q === LEG
@@ -528,7 +555,7 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
       effects: [
         {
           kind: "onHitRider",
-          everyNth: q === LEG ? 3 : 4,
+          everyNth: riderEvery(q),
           rider: slowRider(q, s),
         },
         ...(q === LEG
@@ -556,7 +583,7 @@ export const ITEM_LINES: Record<string, ItemLineDef> = {
       effects: [
         {
           kind: "onHitRider",
-          everyNth: q === LEG ? 3 : 4,
+          everyNth: riderEvery(q),
           rider: poisonRider(q, s),
         },
         ...(q === LEG
@@ -762,6 +789,15 @@ export function nextItemKey(key: ItemKey): ItemKey | null {
   return makeItemKey(p.lineId, ITEM_QUALITIES[qi + 1], 1);
 }
 
+/** One step down again: −1 star, or the quality below at 3★. Null at the very bottom. */
+export function prevItemKey(key: ItemKey): ItemKey | null {
+  const p = parseItemKey(key);
+  if (!p) return null;
+  if (p.star > 1) return makeItemKey(p.lineId, p.quality, p.star - 1);
+  const qi = ITEM_QUALITIES.indexOf(p.quality);
+  return qi > 0 ? makeItemKey(p.lineId, ITEM_QUALITIES[qi - 1], MAX_STARS) : null;
+}
+
 // ---------------------------------------------------------------------------
 // Resolution — (line, quality, star) → ItemMods, and a unit's three slots
 // merged into one. The engine only ever sees resolved ItemMods.
@@ -862,12 +898,13 @@ const p100 = (f: number) => Math.round(f * 100);
 const nth = (n: number) =>
   `${n}${n === 2 ? "nd" : n === 3 ? "rd" : "th"}`;
 
-function describeRider(r: ShotRider): string {
+function describeRider(r: ShotRider, level: number): string {
+  const perSec = grown("dmg", r.damagePerTick ?? 0, level);
   switch (r.effectType) {
     case "burn":
-      return `burn (${r.damagePerTick} dmg/s for ${r.durationSec}s)`;
+      return `burn (${perSec} dmg/s for ${r.durationSec}s)`;
     case "poison":
-      return `poison (${r.damagePerTick} dmg/s for ${r.durationSec}s)`;
+      return `poison (${perSec} dmg/s for ${r.durationSec}s)`;
     case "slow":
       return `slow (${p100(r.magnitude ?? 0)}% for ${r.durationSec}s)`;
     case "silence":
@@ -877,8 +914,9 @@ function describeRider(r: ShotRider): string {
   }
 }
 
-/** Human-readable lines for a resolved ItemMods (Bag + detail panel). */
-export function describeItemMods(mods: ItemMods): string[] {
+/** Human-readable lines for a resolved ItemMods (Bag + detail panel). `level` is the
+ *  wearer's: gear's own damage and healing grow with whoever has it on (engine/Growth). */
+export function describeItemMods(mods: ItemMods, level = 1): string[] {
   const out: string[] = [];
   if (mods.dmgMult !== 1) out.push(`+${p100(mods.dmgMult - 1)}% damage`);
   if (mods.hpMult !== 1) out.push(`+${p100(mods.hpMult - 1)}% health`);
@@ -896,7 +934,7 @@ export function describeItemMods(mods: ItemMods): string[] {
     out.push(`Reflects ${p100(mods.thornsFrac)}% of damage taken`);
   if (mods.executeBonus > 0)
     out.push(`+${p100(mods.executeBonus)}% damage vs enemies below 25% HP`);
-  if (mods.killHeal > 0) out.push(`Kills heal the wearer ${mods.killHeal} HP`);
+  if (mods.killHeal > 0) out.push(`Kills heal the wearer ${grown("hp", mods.killHeal, level)} HP`);
   if (mods.critEveryNth > 0)
     out.push(`Every ${nth(mods.critEveryNth)} attack crits for double damage`);
   if (mods.cooldownMult !== 1)
@@ -908,13 +946,13 @@ export function describeItemMods(mods: ItemMods): string[] {
   for (const e of mods.effects) {
     switch (e.kind) {
       case "onHitRider":
-        out.push(`Every ${nth(e.everyNth)} hit applies ${describeRider(e.rider)}`);
+        out.push(`Every ${nth(e.everyNth)} hit applies ${describeRider(e.rider, level)}`);
         break;
       case "detonateOnDeath":
         out.push(
           e.element === "slow"
             ? `Slowed victims detonate on death, chilling nearby enemies`
-            : `${e.element === "burn" ? "Burning" : "Poisoned"} victims detonate on death (${e.damage} dmg nova)`
+            : `${e.element === "burn" ? "Burning" : "Poisoned"} victims detonate on death (${grown("dmg", e.damage, level)} dmg nova)`
         );
         break;
       case "spreadPoisonOnAttack":
@@ -930,7 +968,7 @@ export function describeItemMods(mods: ItemMods): string[] {
         break;
       case "nthBonusDamage":
         out.push(
-          `Every ${nth(e.everyNth)} hit deals +${e.bonus} shadow damage${e.stunSec ? ` and stuns ${e.stunSec}s` : ""}`
+          `Every ${nth(e.everyNth)} hit deals +${grown("dmg", e.bonus, level)} shadow damage${e.stunSec ? ` and stuns ${e.stunSec}s` : ""}`
         );
         break;
       case "hasteOnKill":
@@ -991,11 +1029,11 @@ export function describeLuckyCoin(quality: ItemQuality, star: number): string[] 
 
 /** Effect lines for an item KEY — the one panel-text entry point (Shop /
  *  Forge / unit detail), so the Lucky Coin special case lives in one place. */
-export function describeItemKey(key: ItemKey): string[] {
+export function describeItemKey(key: ItemKey, level = 1): string[] {
   const p = parseItemKey(key);
   if (!p) return [];
   if (p.lineId === "lucky_coin") return describeLuckyCoin(p.quality, p.star);
-  return describeItemMods(resolveItemMods(key));
+  return describeItemMods(resolveItemMods(key), level);
 }
 
 // ---------------------------------------------------------------------------

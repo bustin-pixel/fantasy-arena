@@ -10,8 +10,9 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, isStealthed, isWarded, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
+import { grownHit, rankedTicks } from "../Growth";
 
 // Shadow Step is a reactive interrupt: a large reaction radius so it polices casts
 // across most of the board, a short interrupting stun, light damage (its value is
@@ -36,6 +37,7 @@ function shadowStep(unit: Unit, ctx: KitCtx): boolean {
   for (const e of ctx.enemies) {
     if (e.state === "dead" || e.castTicks <= 0) continue; // only mid-cast foes
     if (isStealthed(e)) continue; // can't react to an unseen caster
+    if (isWarded(e, "stun")) continue; // a boss casts on: keep the kick for one it stops
     const d = dist(unit.pos, e.pos);
     if (d <= TRICKSTER_REACH && d < bestD) {
       bestD = d;
@@ -55,7 +57,7 @@ function shadowStep(unit: Unit, ctx: KitCtx): boolean {
   unit.facing = victim.pos.x >= unit.pos.x ? 1 : -1;
 
   // Kick: light damage + a short stun (the stun fizzles the in-flight cast).
-  ctx.dealDamage(victim, TRICKSTER_KICK_DAMAGE, unit);
+  ctx.dealDamage(victim, grownHit(unit, TRICKSTER_KICK_DAMAGE), unit);
   applyEffect(victim, makeEffect("stun", { source: unit.uid, durationSec: TRICKSTER_STUN_SEC }));
 
   // Revealed by the strike; start the re-cloak countdown so it vanishes again.
@@ -111,7 +113,7 @@ export const tricksterKit: UnitKit = {
   onReactTick(unit, ctx) {
     if (unit.shadowCooldown > 0) return;
     if (shadowStep(unit, ctx)) {
-      unit.shadowCooldown = secToTicks(TRICKSTER_COOLDOWN_SEC);
+      unit.shadowCooldown = rankedTicks(unit, TRICKSTER_COOLDOWN_SEC);
     }
   },
 };

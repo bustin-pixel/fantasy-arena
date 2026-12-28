@@ -10,6 +10,7 @@ import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHeal, grownHit } from "../Growth";
 
 const PULSE_INTERVAL_SEC = 6;
 const PULSE_HEAL = 20;
@@ -24,9 +25,9 @@ export const wildheartKit: UnitKit = {
     if (ctx.tick % secToTicks(PULSE_INTERVAL_SEC) !== 0) return;
     for (const ally of ctx.allies) {
       if (ally.state === "dead") continue;
-      ctx.heal(ally, PULSE_HEAL);
+      ctx.heal(ally, grownHeal(unit, PULSE_HEAL));
     }
-    ctx.heal(unit, PULSE_HEAL);
+    ctx.heal(unit, grownHeal(unit, PULSE_HEAL));
     ctx.spawnVfx({
       kind: "shield_pop",
       pos: { x: unit.pos.x, y: unit.pos.y },
@@ -40,7 +41,7 @@ export const wildheartKit: UnitKit = {
   onDamaged(unit, _amount, source, ctx) {
     if (source.state === "dead" || source.uid === unit.uid) return;
     if (dist(unit.pos, source.pos) <= THORN_REACH) {
-      ctx.dealDamage(source, THORN_DAMAGE, unit);
+      ctx.dealDamage(source, grownHit(unit, THORN_DAMAGE), unit);
     }
   },
 

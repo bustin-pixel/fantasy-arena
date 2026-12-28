@@ -11,6 +11,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit } from "../Growth";
 
 const MAX_TARGETS = 5;
 const JUMP_RADIUS = 130;
@@ -37,7 +38,7 @@ export function castChainLightning(ctx: KitCtx): boolean {
   }
   if (!origin) return false; // no enemies left — the cast fizzles harmlessly
 
-  let dmg = 30;
+  let dmg = grownHit(unit, 30);
   const hit = new Set<string>();
   let current: Unit | null = origin;
   let from = { x: unit.pos.x, y: unit.pos.y - unit.radius * 0.4 };

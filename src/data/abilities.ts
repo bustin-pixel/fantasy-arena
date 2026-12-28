@@ -8,7 +8,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   crushing_slam: {
     id: "crushing_slam",
     name: "Crushing Slam",
-    description: "Slams the target for +25 damage and stuns it for 1.5s.",
+    description: "Slams the target for +{d25} damage and stuns it for 1.5s.",
     cooldown: 5,
   },
   lifesteal: {
@@ -33,7 +33,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "taunt_roar",
     name: "Taunting Roar",
     description:
-      "Forces nearby enemies to attack it for 2.5s and raises a shield that absorbs 45 damage, +10 per foe taunted.",
+      "Forces nearby enemies to attack it for 2.5s and raises a shield that absorbs {h45} damage, +{h10} per foe taunted.",
     cooldown: 8,
   },
   aegis: {
@@ -46,14 +46,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   fireball: {
     id: "fireball",
     name: "Fireball",
-    description: "Hurls a fireball for 25 burst damage.",
+    description: "Hurls a fireball for {d25} burst damage.",
     cooldown: 4,
     castTimeSec: 0.8,
   },
   frost_blast: {
     id: "frost_blast",
     name: "Frost Blast",
-    description: "Blasts the target for 20 damage and slows it 50% for 2.5s.",
+    description: "Blasts the target for {d20} damage and slows it 50% for 2.5s.",
     cooldown: 5,
     castTimeSec: 0.8,
   },
@@ -61,13 +61,13 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "ambush",
     name: "Ambush",
     description:
-      "Passive: starts the battle hidden. Its first strike stuns the target for 3s and reveals it.",
+      "Passive: starts the battle hidden. Its first strike stuns the target for {r3}s and reveals it.",
     cooldown: 0,
   },
   mend: {
     id: "mend",
     name: "Mend",
-    description: "Heals the most-wounded ally in range for 32.",
+    description: "Heals the most-wounded ally in range for {h32}.",
     cooldown: 5,
     castTimeSec: 1.5,
   },
@@ -89,7 +89,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "curse",
     name: "Curse",
     description:
-      "Afflicts an enemy with a withering curse — damage over time (22 over 5.5s). Long cooldown.",
+      "Afflicts an enemy with a withering curse — damage over time ({d2*11} over 5.5s). Long cooldown.",
     cooldown: 14,
     castTimeSec: 1.5,
   },
@@ -112,14 +112,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "rejuvenation",
     name: "Rejuvenation",
     description:
-      "Instant: lays a healing-over-time on an injured ally — 6 HP every 2s for 8s (24 total).",
+      "Instant: lays a healing-over-time on an injured ally — {h6} HP every 2s for 8s ({h6*4} total).",
     cooldown: 16,
   },
   flash_heal: {
     id: "flash_heal",
     name: "Flash Heal",
     description:
-      "A 1s prayer that restores 22 HP to the most-wounded ally in range (itself included).",
+      "A 1s prayer that restores {h22} HP to the most-wounded ally in range (itself included).",
     cooldown: 3,
     castTimeSec: 1,
   },
@@ -127,14 +127,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "renew",
     name: "Renew",
     description:
-      "Instant: lays a healing-over-time on the most-wounded ally in range — 5 HP every 1s for 6s (30 total).",
+      "Instant: lays a healing-over-time on the most-wounded ally in range — {h5} HP every 1s for 6s ({h5*6} total).",
     cooldown: 6,
   },
   divine_light: {
     id: "divine_light",
     name: "Divine Light",
     description:
-      "A 1.5s prayer that pours 100 HP into EVERY teammate (itself included), then blankets them all in a renewing glow — 6 HP every 1s for 6s (36 more each).",
+      "A 1.5s prayer that pours {h100} HP into EVERY teammate (itself included), then blankets them all in a renewing glow — {h6} HP every 1s for 6s ({h6*6} more each).",
     cooldown: 10,
     castTimeSec: 1.5,
   },
@@ -142,7 +142,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "sanctuary",
     name: "Sanctuary",
     description:
-      "Instant: bathes the whole team in a +55 absorb bubble (itself included), stacking on any existing shield, capped at 150 per ally.",
+      "Instant: bathes the whole team in a +{h55} absorb bubble (itself included), stacking on any existing shield, capped at {h150} per ally.",
     cooldown: 11,
   },
   resurrection: {
@@ -158,7 +158,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "polymorph",
     name: "Polymorph",
     description:
-      "Transforms a non-summoned enemy into a harmless sheep for 7s — it can't act until it reverts. Long cooldown.",
+      "Transforms a non-summoned enemy into a harmless sheep for {r7}s — it can't act until it reverts. Long cooldown.",
     cooldown: 20,
     castTimeSec: 1,
   },
@@ -166,7 +166,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "mend_beast",
     name: "Mend Beast",
     description:
-      "Instant: heals its boar over time — 5 HP every 1s for 6s (30 total).",
+      "Instant: heals its boar over time — {h5} HP every 1s for 6s ({h5*6} total).",
     cooldown: 10,
   },
   scatter_trap: {
@@ -201,7 +201,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "gelatinous_guard",
     name: "Gelatinous Guard",
     description:
-      "Sheathes itself in a rubbery ooze that absorbs the next 45 damage. Refreshes off cooldown while it fights.",
+      "Sheathes itself in a rubbery ooze that absorbs the next {h45} damage. Refreshes off cooldown while it fights.",
     cooldown: 8,
   },
   divide_reconvene: {
@@ -215,7 +215,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "killing_spree",
     name: "Killing Spree",
     description:
-      "Charges up over its first 10s alive (a gold bar fills under its health — it still moves and fights while it charges). At full it erupts into a 5s spree, blinking between enemies and striking each one, all while immune to every source of damage and crowd control — stuns included. 60s cooldown.",
+      "Charges up over its first {w10}s alive (a gold bar fills under its health — it still moves and fights while it charges). At full it erupts into a 5s spree, blinking between enemies and striking each one, all while immune to every source of damage and crowd control — stuns included. {w60}s cooldown.",
     cooldown: 60,
   },
   // The Mystic Archer's headline passive is now `momentum`; `mystic_shift` is kept
@@ -233,7 +233,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "whirlwind",
     name: "Whirlwind",
     description:
-      "In melee it spins its claymore in a full circle — striking every enemy in reach for its damage and leaving them bleeding for 12 more over 2s (3 every 0.5s, refreshes each spin).",
+      "In melee it spins its claymore in a full circle — striking every enemy in reach for its damage and leaving them bleeding for {d3*4} more over 2s ({d3} every 0.5s, refreshes each spin).",
     cooldown: 0,
   },
   multishot: {
@@ -268,7 +268,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   blessing: {
     id: "blessing",
     name: "Blessing",
-    description: "Shields itself and nearby allies for 40 absorb and heals them for 15.",
+    description: "Shields itself and nearby allies for {h40} absorb and heals them for {h15}.",
     cooldown: 8,
   },
   deploy_turret: {
@@ -298,14 +298,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "in_his_jaws",
     name: "In His Jaws",
     description:
-      "Crouches and stares at the weakest of your warband, never the same one twice running. Then he rushes it, picks it up in his teeth and shakes it. Hurt him enough and he drops it. A stun stops him at any time.",
+      "Crouches and stares at the weakest of your warband, never the same one twice running. Then he rushes it, picks it up in his teeth and shakes it. Tap it fast to pull it loose. Hurt enough, he drops it by himself.",
     cooldown: 11,
   },
   belly_flop: {
     id: "belly_flop",
     name: "Belly Flop",
     description:
-      "Leaps onto the thickest of your warband and lands on his belly: heavy damage and a short stun for everyone in the marked circle. They run clear by themselves, if they are quick enough. A stun while he crouches stops him.",
+      "Leaps onto the thickest of your warband and lands on his belly: heavy damage and a short stun for everyone in the marked circle. They run clear by themselves, if they are quick enough.",
     cooldown: 9,
   },
   putrid_spew: {
@@ -319,42 +319,42 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "hook_and_drag",
     name: "Hook and Drag",
     description:
-      "Whirls the hook on its chain and throws it at the unit farthest away. Whoever is still in the marked circle is hurt and dragged into its stench. A stun while the hook whirls stops it.",
+      "Whirls the hook on its chain and throws it at the unit farthest away. Whoever is still in the marked circle is hurt and dragged into its stench. Tap them fast to pull them off it.",
     cooldown: 7,
   },
   root_cage: {
     id: "root_cage",
     name: "Root Cage",
     description:
-      "Cracks close in round the nearest unit, and roots weave shut over it. It can do nothing and is squeezed until the others hack the cage apart. A stun while he reaches down stops it.",
+      "Cracks close in round the nearest unit, and roots weave shut over it. It can do nothing and is squeezed until the others hack the cage apart, or you tap it loose.",
     cooldown: 10,
   },
   rune_slam: {
     id: "rune_slam",
     name: "Rune Slam",
     description:
-      "Lines of runes light up from him to the walls, like the spokes of a wheel. Then both fists come down and every line goes off: heavy damage and a short stun. Your units step into the gaps by themselves. A stun while his fists are up stops him.",
+      "Lines of runes light up from him to the walls, like the spokes of a wheel. Then both fists come down and every line goes off: heavy damage and a short stun. Your units step into the gaps by themselves.",
     cooldown: 10,
   },
   furnace_breath: {
     id: "furnace_breath",
     name: "Furnace Breath",
     description:
-      "The grate in his chest goes white and a wide cone lights up on the floor before him. Then he pours fire over all of it: heavy damage, and whoever is hit burns. Your units step out to the sides by themselves. A stun before the fire comes stops him.",
+      "The grate in his chest goes white and a wide cone lights up on the floor before him. Then he pours fire over all of it: heavy damage, and whoever is hit burns. Your units step out to the sides by themselves.",
     cooldown: 10,
   },
   three_arrows: {
     id: "three_arrows",
     name: "Three Arrows",
     description:
-      "Three circles light up on the floor under your units. He shoots three arrows straight up, and they crash down in the circles one after another for heavy damage. Your units step out by themselves. A stun before he looses them stops him.",
+      "Three circles light up on the floor under your units. He shoots three arrows straight up, and they crash down in the circles one after another for heavy damage. Your units step out by themselves.",
     cooldown: 10,
   },
   judgement: {
     id: "judgement",
     name: "Judgement",
     description:
-      "A beam of light falls on one of your units and follows it, while the others get out of its way. Then it stops, the floor lights up, and a pillar of golden fire strikes the spot. Your units step out by themselves. A stun before it strikes stops him.",
+      "A beam of light falls on one of your units and follows it, while the others get out of its way. Then it stops, the floor lights up, and a pillar of golden fire strikes the spot. Your units step out by themselves.",
     cooldown: 10,
   },
   fan_of_knives: {

@@ -3,7 +3,7 @@
 import type { BossMove, Unit } from "@/types";
 import { getPixelFrame } from "@/assets/imageSprites";
 import { cry } from "@/engine/EntranceWilds";
-import { HANDS_GRAB, JAR_MOST, RING_BONES, RING_R, RING_RISES, SOUL_FLIES, SOUL_LANDS } from "@/engine/kits/rares/beats";
+import { HANDS_GRAB, HANDS_HOLD, JAR_MOST, RING_BONES, RING_R, RING_RISES, SOUL_FLIES, SOUL_LANDS } from "@/engine/kits/rares/beats";
 import { inRoom, reach } from "@/engine/kits/rares/moves";
 import { atFeet, clamp01, css, disc, dust, ease, FEET, FLOOR_DUST, grit, hash, inPixels, kept, links, MARK_DEPTH, offset, ring, roundMark, seedOf, stamp, TAU, timeRing, TICK, turn, type Ctx, type Left, type RareLook, type Rgb } from "./core";
 
@@ -42,8 +42,11 @@ function hand(c: Ctx, x: number, y: number, up: number, shut: boolean, left: boo
   c.fillStyle = css(EARTH[2]);
   c.fillRect(X - 6, Y, 2, 1);
 }
-/** Six round somebody they have, or a clump of them that has caught nothing. */
-function graspers(seed: number, caught: boolean, R: number): NonNullable<Left["stand"]> {
+/** How long they are up, seconds. */
+const [HAVE_HIM, HAVE_NOBODY] = [HANDS_HOLD * TICK, 0.75];
+/** Six round somebody they have, or a clump of them that has caught nothing; `from` seconds
+ *  after they broke the floor. */
+function graspers(seed: number, caught: boolean, R: number, from = 0): NonNullable<Left["stand"]> {
   return Array.from({ length: caught ? 6 : 5 }, (_, i) => {
     const a = (i / (caught ? 6 : 5)) * TAU + 0.3 + hash(seed + i) * 0.4;
     const d = caught ? 17 : R * (0.15 + 0.5 * hash(seed + i * 3));
@@ -51,8 +54,9 @@ function graspers(seed: number, caught: boolean, R: number): NonNullable<Left["s
     const late = 0.05 * hash(seed + i * 5);
     return {
       dy: caught ? Math.sin(a) * 9 : y * 0.8,
-      draw: (c, s) => {
-        const lasts = caught ? 1.5 : 0.75;
+      draw: (c, age) => {
+        const s = age + from;
+        const lasts = caught ? HAVE_HIM : HAVE_NOBODY;
         const up = Math.min(ease((s - late) / 0.12), ease((lasts - s) / 0.25));
         // (Pulling at him.)
         const pull = caught && s > 0.25 ? Math.round(Math.sin(s * 14 + i) * 0.7) : 0;
@@ -122,7 +126,18 @@ export function drawJar(ctx: Ctx, k: number, u: Unit, frac: number, gone: number
   return true;
 }
 
+/** The hold of his hands on this one, if they have it. */
+const graspOn = (e: Unit, u: Unit) => (e.state === "dead" || e.thrown ? undefined : e.effects.find((f) => f.type === "stun" && f.taps && f.source === u.uid));
+
 export const lichLook: RareLook = {
+  standing: (s, u) =>
+    s.units.flatMap((e) => {
+      const has = graspOn(e, u);
+      if (!has) return [];
+      const age = Math.max(0, HANDS_HOLD - has.ticksLeft + s.frac) * TICK;
+      return graspers(seedOf(e.uid), true, 0).map((h) => ({ y: e.pos.y + h.dy, draw: () => atFeet(s, e.pos, (c) => h.draw(c, age, 1)) }));
+    }),
+
   clip({ id, t }) {
     if (id === "ring_of_dead") return ["raise", t < 4 ? 0 : t < RING_RISES - 1 ? turn(t, 4, 1, 2) : 3];
     if (id === "grave_hands") return ["strike", t < 5 ? 0 : t < HANDS_GRAB - 1 ? turn(t, 4, 1, 2) : t < HANDS_GRAB + 8 ? 3 : 4];
@@ -147,9 +162,13 @@ export const lichLook: RareLook = {
     });
     on.once("grabs", mv?.id === "grave_hands" && mv.t >= HANDS_GRAB, () => {
       for (const m of mv!.marks!) on.leave(m.pos, 0.8, { stand: graspers(seed + m.pos.x, false, m.r * ratio) });
-      for (const e of on.units) if (mv!.struck?.includes(e.uid)) on.leave(e.pos, 1.55, { stand: graspers(seed + e.pos.x, true, 0) });
       on.shake(4);
     });
+    // Tapped loose, or dead in their hands: they sink back.
+    for (const e of on.units)
+      on.ends(`has${e.uid}`, !!graspOn(e, u), () => {
+        if (e.thrown || e.state === "dead") on.leave(e.thrown?.from ?? e.pos, 0.3, { stand: graspers(seedOf(e.uid), true, 0, HAVE_HIM - 0.25) });
+      });
     on.once("fell", mv?.id === "soul_jar" && mv.t >= 12, () => {
       on.leave(u.pos, 1, { over: (c, s) => dust(c, s * 1000, { at: 0, n: 12, r: 46, color: FLOOR_DUST, life: 700, seed }) });
       on.shake(4);

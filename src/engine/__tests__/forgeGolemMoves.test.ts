@@ -87,16 +87,14 @@ describe("Furnace Breath", () => {
     expect(alight(quick)).toBe(false);
   });
 
-  it("a stun before the fire comes stops it", () => {
+  it("no stun stops it before the fire comes", () => {
     const s = battleState(1);
     const b = boss(s);
     const on = post(s, 240, 400);
     until(s, doing(b, "furnace_breath"));
     for (let i = 0; i < BREATH_BLOWS - 6; i++) stepSimulation(s);
     stop(b, on);
-    until(s, () => !b.bossMove, 4);
-    for (let i = 0; i < 20; i++) stepSimulation(s);
-    expect(alight(on)).toBe(false);
+    until(s, () => alight(on), 30);
   });
 
   it("is all he does on Normal and in Endless", () => {
@@ -131,16 +129,14 @@ describe("Molten Floor", () => {
     expect(marksOf(s.units)).toEqual([]);
   });
 
-  it("a stun while his fists are up stops it", () => {
+  it("no stun stops it while his fists are up", () => {
     const s = battleState(1);
     const b = boss(s, "hard");
     const on = post(s, 240, 420);
     until(s, doing(b, "molten_floor"));
     for (let i = 0; i < 8; i++) stepSimulation(s);
     stop(b, on);
-    until(s, () => !b.bossMove, 4);
-    for (let i = 0; i < 30; i++) stepSimulation(s);
-    expect(b.forge!.pools).toEqual([]);
+    until(s, () => b.forge!.pools.length > 0, 40);
   });
 
   it("always leaves a path between the pools, and to the walls", () => {

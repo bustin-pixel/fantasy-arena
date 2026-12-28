@@ -74,16 +74,14 @@ describe("Rune Slam", () => {
     expect(marks.some((m) => inMark(m, quick.pos))).toBe(false);
   });
 
-  it("a stun while his fists are up stops it", () => {
+  it("no stun stops it while his fists are up", () => {
     const s = battleState(1);
     const b = boss(s);
     const on = post(s, 240, 500);
     until(s, doing(b, "rune_slam"));
     for (let i = 0; i < SLAM_FALLS - 6; i++) stepSimulation(s);
     applyEffect(b, makeEffect("stun", { source: on.uid, durationSec: 1 }));
-    until(s, () => !b.bossMove, 4);
-    for (let i = 0; i < 12; i++) stepSimulation(s);
-    expect(stunned(on)).toBe(false);
+    until(s, () => stunned(on), 20);
   });
 });
 
@@ -174,13 +172,13 @@ describe("Reforge", () => {
     expect(b.bossPhase).toBe(1);
   });
 
-  it("smashed in time there is nothing to call, and a stun makes him start over", () => {
+  it("smashed in time there is nothing to call, and no stun makes him start over", () => {
     const { s, b, one } = scene();
     until(s, doing(b, "reforge"), 120);
     applyEffect(b, makeEffect("stun", { source: one.uid, durationSec: 0.5 }));
-    until(s, () => !b.bossMove, 4);
+    stepSimulation(s);
+    expect(b.bossMove?.id).toBe("reforge");
     expect(pieces(s)).toHaveLength(3);
-    until(s, doing(b, "reforge"), 30);
     for (const u of pieces(s)) {
       u.hp = 0;
       u.state = "dead";

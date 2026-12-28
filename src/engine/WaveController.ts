@@ -26,6 +26,7 @@ import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import type { SimState } from "./CombatSystem";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
+import { strengthen } from "./BossStrength";
 import { sendAsRare } from "./kits/rares";
 import {
   BOSS_BANNER_SEC,
@@ -50,6 +51,8 @@ import {
   type EncounterKind,
 } from "@/data/encounters";
 import type { TierId } from "@/data/tiers";
+import { keyCrowd } from "@/data/keys";
+import { sendGuards } from "./Twists";
 
 /** Spend `budget` on a cost-weighted monster pool (cheap fodder dominates). Pure
  *  + deterministic in `rng`'s call order — shared by the WaveController's floor
@@ -101,6 +104,8 @@ export class WaveController {
   /** Difficulty tier — shifts monster LEVELS only (the band map inside
    *  monsterLevelFor); composition, budget, and floor scaling are untouched. */
   private readonly tier: TierId;
+  /** The key it is fought at (data/keys), 0 = none: higher monsters, more of them. */
+  private readonly key: number;
   /** Runs the phased plan (boss floors AND rare-quarry floors) vs the trickle. */
   private isPhased = false;
   /** Whether the phased plan ends in a boss (false for a rare-quarry floor). */
@@ -136,12 +141,14 @@ export class WaveController {
      *  its rare on a rare-quarry encounter). Ignored off the boss floor. */
     suppressQuestRare: boolean = false,
     /** Difficulty tier — Normal keeps every existing caller byte-identical. */
-    tier: TierId = "normal"
+    tier: TierId = "normal",
+    key = 0
   ) {
     this.floor = floor;
     this.dungeon = dungeon;
     this.encounter = encounter;
     this.tier = tier;
+    this.key = key;
     // Mix the floor into the seed so every floor of one run rolls fresh.
     this.rng = new RNG((seed ^ 0x5eed50a1 ^ Math.imul(floor, 0x9e3779b9)) >>> 0);
     this.isBoss = isBoss ?? isBossFloorIn(dungeon, floor);
@@ -176,7 +183,7 @@ export class WaveController {
    *  the shared pure builder — identical RNG call order to the old inline loop. */
   private buildFodder(budget: number): string[] {
     const tier = tierForFloorIn(this.dungeon, this.floor);
-    return buildFodderQueue(this.rng, tier.monsters, budget);
+    return buildFodderQueue(this.rng, tier.monsters, this.key > 0 ? Math.round(budget * keyCrowd(this.key)) : budget);
   }
 
   /** Compose the boss floor: one fodder pool, roll the rare catalyst, then the
@@ -383,7 +390,7 @@ export class WaveController {
     // Monsters carry the dungeon's tier-banded unit level (elites +1) through
     // the same createUnit bake as player units — level consumes no RNG, so a
     // floor's composition and positions are identical at every tier.
-    const level = monsterLevelFor(this.dungeon, kind, this.tier);
+    const level = monsterLevelFor(this.dungeon, kind, this.tier, this.key);
     const unit = createUnit(defId, "enemy", { x, y: SPAWN_Y }, level);
     // Depth pressure: monsters (bosses included) spawn pre-scaled by floor,
     // layered ON TOP of the level bake (nested rounding — see NOTES §8).
@@ -391,16 +398,20 @@ export class WaveController {
     // Cursed floors also thicken/harden every monster (no RNG draw — a plain
     // floor's spawned stats are unchanged).
     const cursed = this.encounter === "cursed";
-    const hpMult = cursed ? mult.hp * CURSED_HP_MULT : mult.hp;
-    const dmgMult = cursed ? mult.dmg * CURSED_DMG_MULT : mult.dmg;
+    const might = this.dungeon.might[this.tier];
+    const hpMult = mult.hp * might * (cursed ? CURSED_HP_MULT : 1);
+    const dmgMult = mult.dmg * might * (cursed ? CURSED_DMG_MULT : 1);
     unit.maxHp = Math.round(unit.maxHp * hpMult);
     unit.hp = unit.maxHp;
     unit.damage = Math.round(unit.damage * dmgMult);
-    // Hard and Elite give the boss more big moves (engine/BossMoves).
-    if (kind === "boss" && this.tier !== "normal") unit.bossTier = this.tier;
+    // How strong he is, and the marks on his health bar.
+    if (kind === "boss" || kind === "rare") strengthen(unit, this.tier);
+    // The mode decides which big moves the boss has (engine/BossMoves).
+    if (kind === "boss") unit.bossTier = this.tier;
     // A rare is bigger, tougher, and has big moves of its own (engine/kits/rares).
     if (kind === "rare") sendAsRare(unit, this.tier);
     sendIn(state, unit, x);
+    if (kind === "boss" && state.twists.includes("bodyguards")) sendGuards(state, unit, this.dungeon, this.floor, this.key);
     if (this.isPhased) this.spawned++;
     this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
   }

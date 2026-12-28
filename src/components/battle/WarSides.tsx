@@ -1,10 +1,12 @@
 // ============================================================================
 // On a computer the arena takes the whole height, and what stands over and
 // under it elsewhere hangs at its sides, where the dungeon goes on but nobody
-// walks: the clock, the counts and the way out on the left, the reserves on the
-// right. fit.ts says which windows have the room (sidesOf) and where they hang.
+// walks: the clock, the counts and the way out on the left with the party under
+// them (WarParty), the reserves on the right. fit.ts says which windows have the
+// room (sidesOf) and where they hang.
 // ============================================================================
 
+import { useMemo } from "react";
 import type { BattleMode, BattleUiState, HandCard } from "@/hooks/useBattleEngine";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { dot, rect, text, textWidth, type Ctx } from "@/components/pixel/kit";
@@ -14,7 +16,9 @@ import { iron } from "@/components/keep/sheetArt";
 import { cast, GOLD, greatWidth } from "./art";
 import { Leave, Sound } from "./controls";
 import { SIDE_W, sideHand, SLIM_H, type Sides } from "./fit";
+import type { Party } from "./party";
 import { timeOf } from "./WarBar";
+import { WarParty } from "./WarParty";
 import { Plate } from "./WarTray";
 
 /** Rows of chain a panel hangs on. */
@@ -24,19 +28,34 @@ export const SCORE_H = 63;
 export const RESERVES_HEAD = 29;
 export const PLATE_ROWS = SLIM_H + 3;
 
+/** What an Endless run's boons have built up, one under the other here (WarHud). */
+export const ENGINE_STEP = 16;
+export const enginesOf = (ui: BattleUiState): number[] => [ui.momentumStacks, ui.rhythmBonus].filter((n) => n != null);
+
 interface Props {
   ui: BattleUiState;
   mode: BattleMode;
   sides: Sides;
+  /** Rows of the whole window. */
+  rows: number;
+  partyNow: () => Party;
   /** A treasure room has nobody to place. */
   hand: HandCard[];
   onSelect: (index: number) => void;
   onExit: () => void;
+  /** At the fire: a unit's box opens its Info. */
+  onOpenUnit?: (defId: string) => void;
 }
-export function WarSides({ ui, mode, sides, hand, onSelect, onExit }: Props) {
+export function WarSides({ ui, mode, sides, rows, partyNow, hand, onSelect, onExit, onOpenUnit }: Props) {
+  const ids = useMemo(() => ui.party.split(",").filter(Boolean), [ui.party]);
+  // Under what the Endless boons have built up, and over the commander's spell.
+  const engines = mode === "endless" && ui.phase === "battle" ? enginesOf(ui).length : 0;
+  const under = CHAIN + SCORE_H + 1 + (engines ? engines * ENGINE_STEP + 4 : 0);
+  const foot = ui.commanderSpell ? 32 : 4;
   return (
     <>
       <Score ui={ui} mode={mode} x={sides.left} onExit={onExit} />
+      {ids.length > 0 && <WarParty ids={ids} now={partyNow} x={sides.left} y={under} room={rows - under - foot} onOpen={onOpenUnit} />}
       {hand.length > 0 && <Reserves ui={ui} x={sides.right} hand={hand} onSelect={onSelect} />}
     </>
   );

@@ -14,6 +14,7 @@
 // ============================================================================
 
 import type { ItemEffect, ShotRider, Unit, Vfx } from "@/types";
+import { grownRider, levelHit } from "@/engine/Growth";
 import type { KitCtx } from "@/engine/kits/UnitKit";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
@@ -148,7 +149,7 @@ const eclipsePendant: SwingEffect<"nthBonusDamage"> = {
       maxLife: secToTicks(0.35),
       color: "#facc15",
     });
-    ctx.dealDamage(target, e.bonus, unit);
+    ctx.dealDamage(target, levelHit(unit.level, e.bonus), unit);
     if (e.stunSec) {
       applyEffect(
         target,
@@ -167,7 +168,7 @@ const venomFang: SwingEffect<"spreadPoisonOnAttack"> = {
     for (const foe of ctx.enemies) {
       if (foe === target || foe.state === "dead") continue;
       if (dist(foe.pos, target.pos) > e.radius) continue;
-      applyItemRider(foe, unit.uid, e.rider, ctx.spawnVfx);
+      applyItemRider(foe, unit.uid, grownRider(unit, e.rider), ctx.spawnVfx);
     }
   },
 };

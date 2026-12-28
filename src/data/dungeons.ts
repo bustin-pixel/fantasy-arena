@@ -12,7 +12,9 @@
 
 import type { ArenaThemeId } from "@/assets/arenaThemes";
 import type { ChestTier } from "@/meta/economy"; // leaf constants module — no cycle
-import { TIER_BANDS, tierMonsterLevel, type TierId } from "./tiers";
+import type { TierId } from "./tiers";
+import { keyLevel } from "./keys";
+import { LEVEL_CAP } from "@/meta/leveling"; // leaf module - no cycle
 import {
   BOSS_FLOOR_FODDER_SHARE,
   BOSS_FLOOR_INTERVAL,
@@ -45,12 +47,14 @@ export interface Dungeon {
   /** Linear per-floor stat scaling past floor 1 (the difficulty dial). */
   hpPerFloor: number;
   dmgPerFloor: number;
-  /** NORMAL-tier fodder level (the same +5% HP / +3% dmg per-level curve
-   *  players get — see meta/leveling), spanning 1..NORMAL_BAND_TOP across the
-   *  gate chain. Hard/Elite map this chain position into their own bands
-   *  (tierMonsterLevel, data/tiers.ts). Bosses and rare quest spawns come in
-   *  at +ELITE_LEVEL_BONUS. */
-  monsterLevel: number;
+  /** The fodder's unit level in each mode, on the same ladder as the players' (meta/leveling).
+   *  Bosses and rares come in at +ELITE_LEVEL_BONUS. Written out rather than worked out from
+   *  the place in the chain: a new dungeon takes any three numbers and moves nobody else's. */
+  levels: Record<TierId, number>;
+  /** How strong everything in it is over and above its level, health and blows alike:
+   *  what the band wears by then, and who lives here, is worth more than the levels say.
+   *  Measured, not guessed (NOTES §8, "Tuning a dungeon's rooms"). */
+  might: Record<TierId, number>;
   /** The rare-spawn fusion quest hosted here (its `floor` = this dungeon's boss
    *  floor). Absent = no quest. */
   quest?: RareSpawnQuest;
@@ -70,6 +74,11 @@ export interface Dungeon {
   gate?: { dungeonId: string; floor: number };
   /** Lore blurb shown on the dungeon-select card. */
   entryHint: string;
+  /** Its boss takes hold of somebody (his kit has a `tornFree`): only then does Iron Grip
+   *  turn up among its keys' twists (data/keys). */
+  bossGrips?: true;
+  /** Which of its monsters stands beside the boss under Bodyguards. Absent: the dearest. */
+  bodyguard?: string;
   /** Chest tier this dungeon's boss pays on its first kill. Absent = "gold"
    *  (an ordinary deep boss); the chain's capstones pay the top tiers, the only
    *  place arcane/dragon chests drop. Read via bossChestTierFor. */
@@ -82,17 +91,22 @@ export interface Dungeon {
   milestoneUnlocks?: Record<number, string>;
 }
 
+/** How a run gets harder from floor to floor, in every dungeon but the first: half as
+ *  steep as the Depths. With levels and might set for each mode (the road to 99), a run is
+ *  lost to its length and its boss, not to a wall at the fifth floor. */
+const BUDGET_PER_FLOOR = 1;
+const HP_PER_FLOOR = 0.03;
+const DMG_PER_FLOOR = 0.02;
+
 // ---------------------------------------------------------------------------
 // The registry, in gate-chain order (each dungeon requires the previous one's
 // floor 5): Depths → Bonefields → Wilds → Overgrowth → Sealed Vault →
 // Deep Forge → Eclipse Spire, where the chain FORKS: the Fallen Cathedral and
-// the Rogue's Den both open off Eclipse Spire floor 5 (both Lv 20 — the
+// the Rogue's Den both open off Eclipse Spire floor 5 (both Lv 34 — the
 // player picks their path). The Depths wraps the legacy tuning from depths.ts
 // unchanged. The themed dungeons are shorter self-contained trials whose boss
-// floor hosts the legendary rare-spawn quest; their monsterLevel ladder
-// (1/4/7/9/11/14/17, then 20/20 past the fork) IS the Normal band — it tracks
-// the player's expected warband level walking the chain toward the Lv-30 cap.
-// Hard/Elite re-band the same chain to 25–30 / 30–40 (data/tiers.ts).
+// floor hosts the legendary rare-spawn quest; their `levels`
+// climb with the warband's own: Normal 1 to 34, Hard 35 to 59, Elite 60 to 84.
 // ---------------------------------------------------------------------------
 
 /** Fire Mage + Lich = Necromancer: end the rare Lich in The Bonefields with a
@@ -207,7 +221,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     budgetPerFloor: 2,
     hpPerFloor: DEPTHS_HP_PER_FLOOR,
     dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 1,
+    levels: { normal: 1, hard: 35, elite: 60 },
+    might: { normal: 1, hard: 1.4, elite: 1.55 },
     quest: RARE_SPAWN_QUESTS[0], // Slime Knight
     entryHint:
       "The endless descent beneath the arena — a rising horde, floor after floor.",
@@ -236,12 +251,15 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5, // boss on the last floor
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 4,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 5, hard: 38, elite: 63 },
+    might: { normal: 1.1, hard: 1.25, elite: 1.5 },
     quest: BONEFIELDS_QUEST,
     gate: { dungeonId: "depths", floor: 5 },
+    bossGrips: true,
+    bodyguard: "skeleton", // (a Bonecaller hides behind others)
     entryHint:
       "A haunted barrow of the restless dead — and something older still commanding them.",
     milestoneUnlocks: { 5: "holy_knight" }, // light vs undead
@@ -261,12 +279,14 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 7,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 10, hard: 41, elite: 66 },
+    might: { normal: 1, hard: 1.25, elite: 1.25 },
     quest: WILDS_QUEST,
     gate: { dungeonId: "bonefields", floor: 5 },
+    bossGrips: true,
     entryHint:
       "Untamed hunting grounds where the whole pack answers to one apex beast.",
     // The Deep Forge quest needs the Ogre (arrives a few dungeons early).
@@ -287,12 +307,14 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 9,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 14, hard: 44, elite: 69 },
+    might: { normal: 1.15, hard: 1.35, elite: 1.45 },
     quest: OVERGROWTH_QUEST,
     gate: { dungeonId: "wilds", floor: 5 },
+    bossGrips: true,
     entryHint:
       "A blighted grove run wild — brambles, spores, and an ancient heart beating at its center.",
     milestoneUnlocks: { 5: "ranger" }, // woodland archer
@@ -312,10 +334,11 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 11,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 18, hard: 47, elite: 72 },
+    might: { normal: 1.1, hard: 1.2, elite: 1.25 },
     quest: SEALED_VAULT_QUEST,
     gate: { dungeonId: "overgrowth", floor: 5 },
     entryHint:
@@ -337,10 +360,11 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 14,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 23, hard: 50, elite: 75 },
+    might: { normal: 1, hard: 1.15, elite: 1.25 },
     quest: DEEP_FORGE_QUEST,
     gate: { dungeonId: "sealed_vault", floor: 5 },
     entryHint:
@@ -364,10 +388,11 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 17,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 28, hard: 54, elite: 79 },
+    might: { normal: 1.1, hard: 1.25, elite: 1.3 },
     quest: ECLIPSE_QUEST,
     gate: { dungeonId: "deep_forge", floor: 5 },
     entryHint:
@@ -391,14 +416,13 @@ export const DUNGEONS: Record<string, Dungeon> = {
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
     // Endgame fork — a true long-term project that expects a leveled,
-    // legendary-geared warband. monsterLevel 20 caps the Normal band; at every
-    // tier its bosses/rares ride the +1 elite bump one notch over the band top
-    // (Normal 21, Hard 31, Elite 41 — past the Lv-30 player cap on purpose).
+    // legendary-geared warband.
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 20,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 34, hard: 59, elite: 84 },
+    might: { normal: 1.05, hard: 1.2, elite: 1.25 },
     quest: FALLEN_CATHEDRAL_QUEST,
     gate: { dungeonId: "eclipse_spire", floor: 5 },
     entryHint:
@@ -422,15 +446,16 @@ export const DUNGEONS: Record<string, Dungeon> = {
     ],
     bossFloorInterval: 5,
     bossFloorFodderShare: BOSS_FLOOR_FODDER_SHARE,
-    // Endgame fork (twin of the Cathedral). monsterLevel 20 caps the Normal
-    // band; bosses/rares ride the +1 elite bump one notch over each band's top.
+    // Endgame fork (twin of the Cathedral).
     budgetBase: 20,
-    budgetPerFloor: 2,
-    hpPerFloor: DEPTHS_HP_PER_FLOOR,
-    dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
-    monsterLevel: 20,
+    budgetPerFloor: BUDGET_PER_FLOOR,
+    hpPerFloor: HP_PER_FLOOR,
+    dmgPerFloor: DMG_PER_FLOOR,
+    levels: { normal: 34, hard: 59, elite: 84 },
+    might: { normal: 1.05, hard: 1.15, elite: 1.25 },
     quest: ROGUES_DEN_QUEST,
     gate: { dungeonId: "eclipse_spire", floor: 5 },
+    bossGrips: true,
     entryHint:
       "A lantern-lit warren of cutthroats and coin — the guild does not welcome guests.",
     bossChestTier: "arcane", // fork boss, like the Cathedral
@@ -472,35 +497,36 @@ export function milestoneUnlocksFor(dungeonId: string): Record<number, string> {
 }
 
 /** Bosses and telegraphed rare quest catalysts spawn this many levels above the
- *  tier's fodder (uniform rule: the Depths Bloater is Lv 2 on Normal, the
- *  Eclipse Warden Lv 18). At every tier the fork bosses land one notch over
- *  the band's top — Normal 21, Hard 31, Elite 41, that last one 11 levels past
- *  a maxed Lv-30 warband, which is the point of Elite. */
+ *  dungeon's fodder, in every mode. */
 export const ELITE_LEVEL_BONUS = 1;
-
-/** Ceiling on a spawned monster's level = the Elite band's top plus the elite
- *  bonus (the fork Elite bosses at Lv 41). NO LONGER derived from the player's
- *  LEVEL_CAP — monsters run far past it on purpose (Elite is the over-cap
- *  challenge band), so a future player-cap change must retune TIER_BANDS, not
- *  this. levelStatMultipliers is pure math with no clamp: Lv 31–41 spawns
- *  scale linearly like everything else. */
-export const MONSTER_LEVEL_CAP = TIER_BANDS.elite[1] + ELITE_LEVEL_BONUS;
 
 export type MonsterSpawnKind = "fodder" | "rare" | "boss";
 
-/** The unit level a monster of `kind` spawns at in this dungeon at `tier`
- *  (the dungeon's chain position mapped into the tier's band — data/tiers.ts).
- *  Defaults to Normal so tier-unaware callers keep their exact old levels. */
+/** The level of this dungeon's monsters: its own at `tier`, or the key's (data/keys). */
+export const dungeonLevel = (dungeon: Dungeon, tier: TierId, key = 0): number => (key > 0 ? keyLevel(key) : dungeon.levels[tier]);
+
+/** The unit level a monster of `kind` spawns at in this dungeon at `tier`. */
 export function monsterLevelFor(
   dungeon: Dungeon,
   kind: MonsterSpawnKind,
-  tier: TierId = "normal"
+  tier: TierId = "normal",
+  key = 0
 ): number {
-  return Math.min(
-    MONSTER_LEVEL_CAP,
-    tierMonsterLevel(dungeon.monsterLevel, tier) +
-      (kind === "fodder" ? 0 : ELITE_LEVEL_BONUS)
-  );
+  return dungeonLevel(dungeon, tier, key) + (kind === "fodder" ? 0 : ELITE_LEVEL_BONUS);
+}
+
+/** Who stands beside the boss under Bodyguards (data/keys). */
+export function bodyguardOf(dungeon: Dungeon): string {
+  const { monsters } = dungeon.tiers[dungeon.tiers.length - 1];
+  return dungeon.bodyguard ?? Object.keys(monsters).reduce((a, b) => (monsters[b] > monsters[a] ? b : a));
+}
+
+/** The warband level a dungeon is made for: three over its monsters, where its rooms were
+ *  measured. At one under it a run is a gamble, at five over it a stroll. (High keys are
+ *  over what any warband can reach.) */
+export function recommendedLevel(dungeon: Dungeon, tier: TierId, key = 0): number {
+  const level = dungeonLevel(dungeon, tier, key);
+  return level === 1 ? 1 : Math.min(LEVEL_CAP, level + 3);
 }
 
 /** Gate check for the dungeon-select map. `clearedFloorOf` abstracts the save

@@ -21,20 +21,25 @@ import { amount, Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { useCarry, type Carry } from "@/components/armoury/useCarry";
 import { piece, usePieces, type Pieces } from "@/components/forge/art";
+import { useStoneArt } from "@/components/shop/stones";
+import type { StoneId } from "@/meta/economy";
 import { FPS, paintAlcove, useAlcove } from "./art";
 import { useClock, useMotion } from "./clock";
 import { Overlay, Scroll } from "./Overlay";
 import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, PICK_BUTTON, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
 import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
-import { usePage } from "./parts";
+import { stoneBlocks, StoneSheet, type StoneStore } from "./KeepStones";
+import { Paper, usePage } from "./parts";
 import { drawUnit, heightOf } from "./sprites";
 import { knob, wornPlate } from "./ui";
 
 export interface UnitDetailProps {
   defId: string;
   deck: string[];
-  onToggle: (id: string) => void;
+  /** Takes it into the warband or out. Without it that is not offered: at the
+   *  fire of a dungeon the band is what it is. */
+  onToggle?: (id: string) => void;
   onClose: () => void;
   /** Compendium mode: pure lore page — hides the deck count and the
    *  add/remove footer (monsters can't join a warband anyway). */
@@ -61,6 +66,8 @@ export interface UnitDetailProps {
   loadouts?: ItemLoadouts;
   onEquip?: (key: string) => void;
   onUnequip?: (slot: ItemSlot) => void;
+  /** The XP Stones owned, to be used on it. Omit (Compendium, locked units) for none. */
+  stones?: StoneStore;
 }
 
 export function KeepUnit(p: UnitDetailProps) {
@@ -69,9 +76,13 @@ export function KeepUnit(p: UnitDetailProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const page = usePage(pageRef);
   const pieces = usePieces();
+  const stoneArt = useStoneArt();
   // Which slot's list is open, and the piece from it being read.
   const [slot, setSlot] = useState<ItemSlot | null>(null);
   const [reading, setReading] = useState<ItemKey | null>(null);
+  // The XP Stone being held up to it.
+  const [stone, setStone] = useState<StoneId | null>(null);
+  const stones = p.readonly || p.locked ? undefined : p.stones;
   // What the slot held when its list was opened: that piece stays on top of the list,
   // so taking it off and putting it back are the same spot.
   const [first, setFirst] = useState<ItemKey | undefined>();
@@ -96,7 +107,7 @@ export function KeepUnit(p: UnitDetailProps) {
   };
   // A piece is dragged onto the unit to wear it, and off it to take it away.
   const carry = useCarry<Lug>({
-    enabled: !!gear && !reading,
+    enabled: !!gear && !reading && !stone,
     over: (x, y) => {
       const r = panel.current?.getBoundingClientRect();
       if (!r) return null;
@@ -112,7 +123,7 @@ export function KeepUnit(p: UnitDetailProps) {
   const { held } = carry;
 
   const foot = footPlan(p);
-  const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff });
+  const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff, stones: stones && stoneBlocks(defId, stones, stoneArt, (id) => { playSfx("uiTap"); setStone(id); }) });
   const skills = skillBlocks(facts);
   useSpriteEpoch();
   const niche = nicheFor(heightOf(defId));
@@ -157,7 +168,7 @@ export function KeepUnit(p: UnitDetailProps) {
             onTap={() => { playSfx("uiTap"); setFirst(loadout?.[s]); setSlot(slot === s ? null : s); setReading(null); }}
           />
         ))}
-        <NamePlate x={at.left} y={3 + niche} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly ? null : p.deck.length} />
+        <NamePlate x={at.left} y={3 + niche} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly || !p.onToggle ? null : p.deck.length} />
         <Scroll x={at.left} y={body.y} w={COL} h={body.h} tall={about.h + (at.two ? 0 : skills.h)} from={slot} inner={carry.list}>
           {about.show(0)}
           {!at.two && skills.show(about.h)}
@@ -168,12 +179,13 @@ export function KeepUnit(p: UnitDetailProps) {
       {held && <Lugged lug={held} carry={carry} pieces={pieces} />}
       {gear && slot && reading && (
         <Sheet
-          itemKey={reading} slot={slot} defId={defId} {...gear} pieces={pieces} page={page}
+          itemKey={reading} slot={slot} defId={defId} level={facts.level} {...gear} pieces={pieces} page={page}
           onEquip={() => wear(reading)}
           onUnequip={() => takeOff(slot)}
           onClose={() => { playSfx("uiClose"); setReading(null); }}
         />
       )}
+      {stones && stone && <StoneSheet id={stone} defId={defId} store={stones} art={stoneArt} page={page} onClose={() => { playSfx("uiClose"); setStone(null); }} />}
     </Overlay>
   );
 }
@@ -325,7 +337,7 @@ interface Blocks {
   h: number;
   show: (y: number) => ReactNode;
 }
-interface Block {
+export interface Block {
   key: string;
   className?: string;
   h: number;
@@ -366,11 +378,13 @@ export function pickOrder(all: ItemKey[], worn?: ItemKey, first?: ItemKey): Item
 }
 
 /** What it wears (or the open slot's list), who it is, how far it has come. */
-export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onRead, onWear, onTakeOff }: {
+export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onRead, onWear, onTakeOff, stones }: {
   defId: string; facts: UnitFacts; gear: Gear | null; slot: ItemSlot | null; pieces: Pieces | null; grab: Grab;
   /** The piece that stays on top of the list: what the slot held when it was opened. */
   first?: ItemKey;
   onRead: (key: ItemKey) => void; onWear: (key: ItemKey) => void; onTakeOff: (slot: ItemSlot) => void;
+  /** Double XP and XP Stones, under its XP bar. */
+  stones?: Block[];
 }): Blocks {
   const { w } = BODY;
   const def = getUnitDef(defId);
@@ -389,7 +403,7 @@ export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onR
     }
     for (const key of keys) {
       const on = key === worn;
-      const plan = pickPlan(key, w, on);
+      const plan = pickPlan(key, w, on, facts.level);
       const p = parseItemKey(key)!;
       const { y: by, h: bh, ...room } = PICK_BUTTON;
       const b = on ? room.remove : room.equip;
@@ -399,7 +413,7 @@ export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onR
           <Fragment key={key}>
             <Tap
               className="keep-pick" x={BODY.x} y={y} w={w} h={plan.h} hold={grab({ key, slot, worn: on }, true)}
-              label={`${p.line.name}, ${p.quality}, ${p.star} star. ${describeItemKey(key).join(". ")}. ${on ? "Equipped" : "View"}`} onTap={() => onRead(key)}
+              label={`${p.line.name}, ${p.quality}, ${p.star} star. ${describeItemKey(key, facts.level).join(". ")}. ${on ? "Equipped" : "View"}`} onTap={() => onRead(key)}
             >
               <PixelCanvas w={w} h={plan.h} deps={[pieces, key, on]} draw={(g) => drawPick(g, pieces, w, plan, on)} />
             </Tap>
@@ -430,6 +444,7 @@ export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onR
       draw: (g) => drawXp(g, w, into, need, facts.level),
     });
   }
+  if (stones) blocks.push(...stones);
   return stack(blocks, 7, 0);
 }
 
@@ -445,7 +460,7 @@ export function skillBlocks(facts: UnitFacts): Blocks {
     const plan = skillPlan(s, w);
     blocks.push({
       key: s.name, className: "detail-section px-label", h: plan.h, gap: 3, deps: [facts],
-      say: `${s.name}, ${s.kind.toLowerCase()}. ${plan.meta.map((m) => m.s).join(", ")} ${s.text}`,
+      say: `${s.name}, ${s.kind.toLowerCase()}. ${plan.meta.map((m) => m.s).join(", ")} ${s.text}${s.rank ? ` ${s.rank}` : ""}`,
       draw: (g) => drawSkill(g, w, s, plan),
     });
   }
@@ -466,7 +481,7 @@ export function footPlan(p: UnitDetailProps): FootPlan {
 
 function Foot({ plan: { h, hint }, x, y, ...p }: UnitDetailProps & { plan: FootPlan; x: number; y: number }) {
   const price = p.unlockPrice ?? UNLOCK_PRICES[getUnitDef(p.defId).rarity];
-  const alone = !!p.readonly || hint.length > 0;
+  const alone = !!p.readonly || !p.onToggle || hint.length > 0;
   const [bx, bw] = [60, COL - 63];
   const offer = deckOffer(p.deck, p.defId);
   const buy = (p.gold ?? 0) >= price;
@@ -497,7 +512,7 @@ function Foot({ plan: { h, hint }, x, y, ...p }: UnitDetailProps & { plan: FootP
           className="keep-act" x={bx} y={h - 21} w={bw} h={18} label={say} disabled={kind === "off"}
           onTap={() => {
             if (p.locked) return p.onBuy?.();
-            p.onToggle(p.defId);
+            p.onToggle?.(p.defId);
             p.onClose();
           }}
         >
@@ -520,8 +535,8 @@ function Foot({ plan: { h, hint }, x, y, ...p }: UnitDetailProps & { plan: FootP
 // --- reading a piece before wearing it --------------------------------------
 
 const SHEET_W = 175;
-function Sheet({ itemKey, slot, defId, items, loadouts, pieces, page, onEquip, onUnequip, onClose }: {
-  itemKey: ItemKey; slot: ItemSlot; defId: string; items: Record<string, number>; loadouts: ItemLoadouts; pieces: Pieces | null;
+function Sheet({ itemKey, slot, defId, level, items, loadouts, pieces, page, onEquip, onUnequip, onClose }: {
+  itemKey: ItemKey; slot: ItemSlot; defId: string; level: number; items: Record<string, number>; loadouts: ItemLoadouts; pieces: Pieces | null;
   page: { view: number; rows: number }; onEquip: () => void; onUnequip: () => void; onClose: () => void;
 }) {
   const p = parseItemKey(itemKey)!;
@@ -533,7 +548,7 @@ function Sheet({ itemKey, slot, defId, items, loadouts, pieces, page, onEquip, o
   const old = !on && worn ? parseItemKey(worn) : null;
   const wearers = holdersOf(loadouts, itemKey).filter((id) => id !== defId).map((id) => getUnitDef(id).name);
   const have = `Owned \u00d7${items[itemKey] ?? 0}${wearers.length ? ` \u00b7 worn by ${wearers.join(", ")}` : ""}`;
-  const effects = describeItemKey(itemKey);
+  const effects = describeItemKey(itemKey, level);
 
   const side = w - 62 - 8;
   const name = wrapText(p.line.name, side, "bold");
@@ -549,38 +564,34 @@ function Sheet({ itemKey, slot, defId, items, loadouts, pieces, page, onEquip, o
   const h = noteY + (tail ? tail * LINE + 5 : 0) + 28;
 
   return (
-    <div className="keep-sheet" onClick={(e) => { e.stopPropagation(); onClose(); }}>
-      <div className="keep-sheet-in" style={{ height: `calc(${Math.max(page.rows, h + 8)} * var(--u))` }}>
-        <div className="px-box" role="dialog" aria-label={`${p.line.name} details`} style={boxStyle({ x: (page.view - w) >> 1, y: Math.max(4, (page.rows - h) >> 1), w, h })} onClick={(e) => e.stopPropagation()}>
-          <Box className="px-label" x={-1} y={-1} w={w + 2} h={h + 2}>
-            <PixelCanvas
-              w={w + 2} h={h + 2} deps={[pieces, itemKey, have, worn]}
-              draw={(g) => {
-                g.save();
-                g.translate(1, 1);
-                frame(g, 0, 0, w, h, p.quality);
-                nails(g, 6, 4, w - 12, 12);
-                boxed(g, pieces, itemKey, 8, 9, 48, 47, 37, "full");
-                stars(g, 32, 48, p.star);
-                name.forEach((l, i) => text(g, l, 62, 11 + i * 10, "D", { face: "bold", shadow: "K" }));
-                facts.forEach(({ s, ink }, i) => text(g, s, 62, 12 + name.length * 10 + i * LINE, ink, { shadow: "K" }));
-                lines(g, desc, 9, descY, "C");
-                drawList(g, does, 11, doesY, 2);
-                lines(g, note, 9, noteY, "B");
-                if (swap) drawStarred(g, swap, 9, noteY, "E");
-                g.restore();
-              }}
-            />
-          </Box>
-          <p className="px-sr">{`${have}. ${p.line.desc} ${effects.join(". ")}. ${note.join(" ")}${old ? `Replaces ${old.line.name}.` : ""}`}</p>
-          <Tap className="keep-act" x={8} y={h - 26} w={58} h={19} label="Close" onTap={onClose}>
-            <PixelCanvas w={58} h={19} deps={[]} draw={(g) => button(g, 0, 0, 58, 18, "CLOSE", "iron")} />
-          </Tap>
-          <Tap className="keep-act" x={71} y={h - 26} w={w - 79} h={19} label={on ? "Remove" : "Equip"} onTap={on ? onUnequip : onEquip}>
-            <PixelCanvas w={w - 79} h={19} deps={[on]} draw={(g) => button(g, 0, 0, w - 79, 18, on ? "REMOVE" : "EQUIP", on ? "iron" : "gold")} />
-          </Tap>
-        </div>
-      </div>
-    </div>
+    <Paper w={w} h={h} page={page} label={`${p.line.name} details`} onClose={onClose}>
+      <Box className="px-label" x={-1} y={-1} w={w + 2} h={h + 2}>
+        <PixelCanvas
+          w={w + 2} h={h + 2} deps={[pieces, itemKey, have, worn]}
+          draw={(g) => {
+            g.save();
+            g.translate(1, 1);
+            frame(g, 0, 0, w, h, p.quality);
+            nails(g, 6, 4, w - 12, 12);
+            boxed(g, pieces, itemKey, 8, 9, 48, 47, 37, "full");
+            stars(g, 32, 48, p.star);
+            name.forEach((l, i) => text(g, l, 62, 11 + i * 10, "D", { face: "bold", shadow: "K" }));
+            facts.forEach(({ s, ink }, i) => text(g, s, 62, 12 + name.length * 10 + i * LINE, ink, { shadow: "K" }));
+            lines(g, desc, 9, descY, "C");
+            drawList(g, does, 11, doesY, 2);
+            lines(g, note, 9, noteY, "B");
+            if (swap) drawStarred(g, swap, 9, noteY, "E");
+            g.restore();
+          }}
+        />
+      </Box>
+      <p className="px-sr">{`${have}. ${p.line.desc} ${effects.join(". ")}. ${note.join(" ")}${old ? `Replaces ${old.line.name}.` : ""}`}</p>
+      <Tap className="keep-act" x={8} y={h - 26} w={58} h={19} label="Close" onTap={onClose}>
+        <PixelCanvas w={58} h={19} deps={[]} draw={(g) => button(g, 0, 0, 58, 18, "CLOSE", "iron")} />
+      </Tap>
+      <Tap className="keep-act" x={71} y={h - 26} w={w - 79} h={19} label={on ? "Remove" : "Equip"} onTap={on ? onUnequip : onEquip}>
+        <PixelCanvas w={w - 79} h={19} deps={[on]} draw={(g) => button(g, 0, 0, w - 79, 18, on ? "REMOVE" : "EQUIP", on ? "iron" : "gold")} />
+      </Tap>
+    </Paper>
   );
 }

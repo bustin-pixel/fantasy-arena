@@ -132,7 +132,13 @@ describe("a dungeon's own page", () => {
     ...DEFAULT_SAVE,
     dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: [...TIER_IDS] }])) as unknown as PlayerSave["dungeons"],
   };
-  const cards = IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))));
+  /** Everything done, and a key held for each. */
+  const holder = (key: number): PlayerSave => ({
+    ...DEFAULT_SAVE,
+    dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: { hard: true, elite: true }, key }])),
+  });
+  const keyed = IDS.flatMap((id) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28].map((key) => ({ id, lv: 99, f: dungeonFacts(holder(key), getDungeon(id), "key", 99), who: `${id} at +${key}` })));
+  const cards = [...keyed, ...IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))))];
 
   it("has every word of its card, inside the card", () => {
     for (const { f, lv, who } of cards) {
@@ -141,12 +147,14 @@ describe("a dungeon's own page", () => {
       const lead = f.cleared ? 10 : 0;
       for (const l of [...p.level, ...p.bonus, ...p.gift]) expect(canWrite(l) && textWidth(l) <= w, `${who}: ${l}`).toBe(true);
       for (const l of p.reward) expect(canWrite(l) && textWidth(l) <= w - lead, `${who}: ${l}`).toBe(true);
+      expect(p.twists.length, who).toBe(f.twists.length); // a line each
+      for (const l of p.twists) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
       for (const l of p.secret) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
       expect(canWrite(f.enter) && textWidth(f.enter.toUpperCase(), "bold") <= CARD_W - 20, `${who}: ${f.enter}`).toBe(true);
       expect((p.foe + 3) * f.foes.length - 3, who).toBeLessThanOrEqual(w);
       expect(p.foe, who).toBeGreaterThanOrEqual(20);
-      // Every difficulty done: three ticks still fit in a row.
-      expect(f.tiers.reduce((n, t) => n + textWidth(t.label) + 23, -3), who).toBeLessThanOrEqual(w);
+      // Every difficulty done: three ticks still fit in a row, with the key beside them too.
+      expect(f.tiers.reduce((n, t) => n + textWidth(t.label) + (f.tiers.length > 3 ? 21 : 23), -3), who).toBeLessThanOrEqual(w);
     }
   });
 

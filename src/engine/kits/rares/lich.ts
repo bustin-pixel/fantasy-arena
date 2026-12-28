@@ -10,6 +10,7 @@ import type { KitCtx } from "../UnitKit";
 import { secToTicks } from "@/utils/constants";
 import { necromancerKit } from "../necromancer";
 import { inMark } from "../../BossMoves";
+import { whole } from "../../BossStrength";
 import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import { HANDS_GRAB, HANDS_HOLD, HANDS_R, HANDS_TICKS, JAR_MOST, RETURN_TICKS, RING_BONES, RING_R, RING_RISES, RING_TICKS, SOUL_FLIES } from "./beats";
 import { at, band, blow, by, inReach, inRoom, middle, rareKit, reach, up, type Power } from "./moves";
@@ -23,13 +24,13 @@ const JAR = { life: 0.4, back: 0.33, out: 128 };
 function ringOfDead(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t !== RING_RISES) return;
   for (const e of ctx.enemies) {
-    if (inReach(e)) applyEffect(e, makeEffect("snare", { source: unit.uid, durationSec: by(unit, SNARE_SEC) }));
+    if (inReach(e)) applyEffect(e, makeEffect("snare", { source: unit.uid, durationSec: by(unit, SNARE_SEC), taps: true }));
   }
   const mid = mv.aim;
   for (let i = 0; i < RING_BONES; i++) {
     const p = inRoom(reach(mid, -Math.PI / 2 + (i / RING_BONES) * Math.PI * 2, RING_R));
     ctx.spawnUnit("skeleton", unit.team, p, (u) => {
-      u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * BONES.life));
+      u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * BONES.life));
       u.damage = Math.max(1, Math.round(unit.damage * BONES.hits));
     }, true);
   }
@@ -42,7 +43,7 @@ function graveHands(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     if (!inReach(e) || !mv.marks!.some((m) => inMark(m, e.pos))) continue;
     mv.struck.push(e.uid);
     ctx.dealDamage(e, blow(unit, HANDS), unit);
-    if (up(e)) applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: HANDS_HOLD / secToTicks(1) }));
+    if (up(e)) applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: HANDS_HOLD / secToTicks(1), taps: true }));
   }
 }
 
@@ -51,7 +52,7 @@ const jarOf = (unit: Unit, ctx: KitCtx): Unit | undefined => ctx.allies.find((a)
 function soulJar(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === SOUL_FLIES) {
     ctx.spawnUnit("soul_jar", unit.team, mv.aim, (u) => {
-      u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * JAR.life));
+      u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * JAR.life));
       u.growth = { kind: "jar", by: unit.uid, t: 0 };
     }, true);
     return;

@@ -32,6 +32,7 @@ import {
 import {
   ITEM_PITY_THRESHOLD,
   QUEST_ACTIVE_MAX,
+  SAGA_FINALE_CHEST,
   WEEKLY_SWEEP_CHEST_TIER,
   type ChestTier,
   type QuestDifficulty,
@@ -216,19 +217,20 @@ export function useQuestBoard() {
   const claimStage = () => {
     if (ceremony || !stage || saga.progress < stage.goal) return;
     if (!isFinalStage(saga)) {
-      // Non-final stages pay fixed gold/shards — nothing to roll, no chest.
+      // Fixed gold and shards — nothing to roll, no chest.
       claimSagaStage(cycles, []);
       playSfx("questSting");
       return;
     }
-    const contents = rollFor("legendary");
+    const contents = rollFor(SAGA_FINALE_CHEST);
     claimSagaStage(cycles, contents);
     playSfx("coinShower");
     setCeremony({
       title: `${theme.title} — complete!`,
-      gold: 0,
-      chestTier: "legendary",
-      contents,
+      gold: stage.gold,
+      chestTier: SAGA_FINALE_CHEST,
+      // (The stage's own shards are shown with what was in the chest.)
+      contents: [...contents, { kind: "shards", amount: stage.shards }],
       phase: "closed",
     });
   };

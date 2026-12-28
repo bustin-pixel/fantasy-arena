@@ -16,7 +16,7 @@ import { SHEET_MARK } from "@/components/keep/sheetArt";
 import { band, cast, EMBER, GOLD, greatWidth, slab } from "./art";
 import { Regroup, REGROUP_W, Speeds, SPEEDS_W, Spell, spellWidth } from "./controls";
 import { SIDE_W, WAR_W, type Sides } from "./fit";
-import { CHAIN, SCORE_H } from "./WarSides";
+import { CHAIN, ENGINE_STEP, SCORE_H } from "./WarSides";
 import { useSize } from "./parts";
 
 interface Props {
@@ -90,7 +90,7 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
   const wide = said.map((c) => textWidth(c.s) + 10);
   // Side by side over the field; at its side, one under the other.
   const w = sides ? SIDE_W : wide.reduce((n, v) => n + v + 3, -3);
-  const h = sides ? said.length * 16 - 3 : 13;
+  const h = sides ? said.length * ENGINE_STEP - 3 : 13;
   return (
     <Box className="px-label" x={sides ? sides.left : (view - w) >> 1} y={sides ? CHAIN + SCORE_H + 7 : 4} w={w} h={h}>
       <PixelCanvas
@@ -99,7 +99,7 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
           let x = 0;
           said.forEach((c, i) => {
             g.save();
-            if (sides) g.translate((w - wide[i]) >> 1, i * 16);
+            if (sides) g.translate((w - wide[i]) >> 1, i * ENGINE_STEP);
             else g.translate(x, 0);
             slab(g, wide[i], 13, c.edge);
             text(g, c.s, 5, 3, c.ink, { shadow: "K" });

@@ -8,6 +8,7 @@ import type { UnitKit } from "./UnitKit";
 import { MATCH_TIME_SEC } from "@/utils/constants";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
+import { grownHit } from "../Growth";
 
 export const rogueKit: UnitKit = {
   roleClass: "melee",
@@ -35,7 +36,7 @@ export const rogueKit: UnitKit = {
       makeEffect("poison", {
         source: unit.uid,
         durationSec: 3,
-        damagePerTick: 3,
+        damagePerTick: grownHit(unit, 3),
         tickIntervalSec: 0.5,
       })
     );

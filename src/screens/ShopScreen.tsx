@@ -21,6 +21,8 @@ import {
 import {
   SHOP_REROLL_COST,
   SHOP_REROLLS_PER_DAY,
+  XP_STONES,
+  type StoneId,
 } from "@/meta/economy";
 import { playSfx, type SfxKey } from "@/audio/sfx";
 import { BARKS, type BarkKind } from "./shopBarks";
@@ -43,7 +45,7 @@ const BARK_VOICE: Record<BarkKind, SfxKey> = {
 };
 
 export function ShopScreen({ onExit }: Props) {
-  const { save, visitShop, purchaseShopItem, rerollShop } = useGameState();
+  const { save, visitShop, purchaseShopItem, rerollShop, buyStone } = useGameState();
 
   // Today's shelf, derived exactly like the purchase fold derives it.
   const todayIdx = dayIndexLocal();
@@ -85,15 +87,18 @@ export function ShopScreen({ onExit }: Props) {
 
   // Slot index of the item whose detail panel is open (null = closed).
   const [inspect, setInspect] = useState<number | null>(null);
+  // Or the XP Stone's; never both.
+  const [stone, setStone] = useState<StoneId | null>(null);
+  const open = useRef(false);
+  open.current = inspect !== null || stone !== null;
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Escape peels one layer: the detail panel first, then the shop itself.
-      setInspect((cur) => {
-        if (cur === null) onExit();
-        return null;
-      });
+      if (!open.current) return onExit();
+      setInspect(null);
+      setStone(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -139,6 +144,24 @@ export function ShopScreen({ onExit }: Props) {
     if (!barkCounts.current.inspect) say("inspect");
   };
 
+  const openStone = (id: StoneId) => {
+    playSfx("uiOpen");
+    setStone(id);
+    if (!barkCounts.current.inspect) say("inspect");
+  };
+  /** The panel stays open, for the next one. */
+  const buyOneStone = (id: StoneId) => {
+    if (save.gold < XP_STONES[id].price) {
+      playSfx("uiDeny");
+      say("broke");
+      return;
+    }
+    buyStone(id);
+    playSfx("coinSpend");
+    setReactNonce((n) => n + 1);
+    say("purchase");
+  };
+
   const rerollUsed = shopView.rerolls >= SHOP_REROLLS_PER_DAY;
   const rerollBlocked =
     rerollUsed || shopView.bought.length > 0 || save.gold < SHOP_REROLL_COST;
@@ -169,6 +192,7 @@ export function ShopScreen({ onExit }: Props) {
       firstFree={firstFree}
       justBought={justBought}
       inspect={inspect}
+      stone={stone}
       rerollBlocked={rerollBlocked}
       rerollNote={rerollNote}
       bark={bark}
@@ -176,9 +200,11 @@ export function ShopScreen({ onExit }: Props) {
       onHome={goHome}
       onReroll={reroll}
       onInspect={openInspect}
-      onCloseInspect={() => setInspect(null)}
+      onCloseInspect={() => { setInspect(null); setStone(null); }}
       onBuy={buy}
       onPack={() => say("mint")}
+      onStone={openStone}
+      onBuyStone={buyOneStone}
     />
   );
 }

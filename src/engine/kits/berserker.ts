@@ -10,6 +10,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { rankPower } from "../Growth";
 
 export const berserkerKit: UnitKit = {
   roleClass: "melee",
@@ -17,7 +18,9 @@ export const berserkerKit: UnitKit = {
   onTick(unit) {
     const def = getUnitDef(unit.defId);
     const missing = 1 - unit.hp / unit.maxHp; // 0 at full, ~1 near death
-    unit.damage = Math.round(def.damage * (1 + missing * 0.9)); // up to +90% damage
+    // From the blow it came with: level, gear and a summoner's bonus are in that.
+    unit.baseDamage ??= unit.damage;
+    unit.damage = Math.round(unit.baseDamage * (1 + missing * 0.9 * rankPower(unit))); // up to +90% damage
     unit.attackSpeed = def.attackSpeed * (1 - missing * 0.4); // up to 40% faster
   },
 

@@ -157,7 +157,7 @@ function ring(rx: number, ry: number, plot: (x: number, y: number, u: number) =>
     plot(x, y, i / n);
   }
 }
-function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
+export function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
   c.fillStyle = color;
   for (let v = -Math.floor(ry); v <= ry; v++) {
     const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (v / ry) ** 2)));
@@ -166,7 +166,8 @@ function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
 }
 
 /** A small flame, its foot at x, y. */
-function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: number): void {
+const GRAVE_FIRE = { edge: "#7a1fb8", tip: "#b03cf0", core: "#ffd9ff" };
+export function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: number, inks = GRAVE_FIRE): void {
   if (size <= 0) return;
   const beat = (Math.floor(t / 80) + seed) % 4;
   const h = Math.round((7 + [0, 1, 2, 1][beat]) * size);
@@ -174,10 +175,10 @@ function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: numb
     const u = v / h;
     const w = Math.max(1, Math.round((u < 0.35 ? 3 + 4 * u : 4.6 * (1 - u)) * size));
     const lean = u > 0.5 ? [0, 1, 0, -1][beat] : 0;
-    c.fillStyle = u > 0.75 ? "#7a1fb8" : "#b03cf0";
+    c.fillStyle = u > 0.75 ? inks.edge : inks.tip;
     c.fillRect(x - (w >> 1) + lean, y - v, w, 1);
     if (w > 2 && u < 0.55) {
-      c.fillStyle = "#ffd9ff";
+      c.fillStyle = inks.core;
       c.fillRect(x - ((w - 2) >> 1) + lean, y - v, w - 2, 1);
     }
   }

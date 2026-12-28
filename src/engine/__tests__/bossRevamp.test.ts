@@ -59,7 +59,8 @@ describe("Dire Alpha — Call of the Wild + Savage Bite", () => {
     const alpha = place(s, "dire_alpha", "enemy", 240, 300);
     const prey = makeDummy(place(s, "skeleton", "player", 240, 330)); // in melee
     let guard = 0;
-    while (alpha.attackCount < 3 && guard < 300) {
+    // (With nobody to tap it loose he has it in his jaws for six seconds of these.)
+    while (alpha.attackCount < 3 && guard < 500) {
       stepSimulation(s);
       guard++;
     }

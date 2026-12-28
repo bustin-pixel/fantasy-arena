@@ -52,7 +52,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(21);
+    expect(save.version).toBe(24);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -460,7 +460,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(21);
+    expect(save.version).toBe(24);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -656,11 +656,36 @@ describe("migrateSave", () => {
     expect(DEFAULT_SAVE.loadouts).toEqual({});
   });
 
+  it("v22: XP Stones and double XP start at none, and only real ones load", () => {
+    const old = migrateSave({ version: 21 });
+    expect([old.stones, old.xpBoost]).toEqual([{}, {}]);
+    const save = migrateSave({
+      version: 24,
+      stones: { small: 2, great: 1.9, large: -3, double: "x", pebble: 9 } as never,
+      xpBoost: { knight: 7, rogue: 0, giant_rat: 4 },
+    });
+    expect(save.stones).toEqual({ small: 2, great: 1 });
+    expect(save.xpBoost).toEqual({ knight: 7 });
+  });
+
   it("v21: Starmetal starts at none and only ever loads as a whole number", () => {
     expect(migrateSave({ version: 20 }).starmetal).toBe(0);
     expect(migrateSave({ version: 21, starmetal: 3 }).starmetal).toBe(3);
     expect(migrateSave({ version: 21, starmetal: -2.5 }).starmetal).toBe(0);
     expect(migrateSave({ version: 21, starmetal: "lots" as unknown as number }).starmetal).toBe(0);
+  });
+
+  it("v24: an older save meets a smith who has yet to learn; a newer one keeps his", () => {
+    expect(migrateSave({ version: 23 }).smith).toEqual({ xp: 0, talents: {}, streak: {}, cracked: {} });
+    const smith = { xp: 700, talents: { steady_hand: 3 }, streak: { epic: 2 }, cracked: { "hexblade:rare:3": 1 } };
+    expect(migrateSave({ version: 24, smith, items: { "hexblade:rare:3": 1 } }).smith).toEqual(smith);
+    expect(migrateSave({ version: 24, smith: "gone" as never }).smith.xp).toBe(0);
+  });
+
+  it("v23: an older save has found whatever is in its bag, and finds outlive the pieces", () => {
+    expect(migrateSave({ version: 22, items: { "hexblade:rare:3": 1, "hexblade:uncommon:1": 4 } }).found).toEqual({ hexblade: "rare" });
+    expect(migrateSave({ version: 23, found: { hexblade: "epic" }, items: { "hexblade:rare:1": 1 } }).found).toEqual({ hexblade: "epic" });
+    expect(migrateSave({ version: 23, found: { nonsense: "epic", hexblade: 7 } as never }).found).toEqual({});
   });
 
   // ---- v9: soulShards + items + loadouts ----------------------------------

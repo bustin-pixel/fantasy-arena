@@ -6,8 +6,7 @@
 
 import { useContext } from "react";
 import type { ChestContent } from "@/meta/rewards";
-import { ITEM_LINES, makeItemKey, type ItemKey } from "@/data/items";
-import type { Rarity } from "@/types";
+import { ITEM_LINES, makeItemKey, type ItemKey, type ItemQuality } from "@/data/items";
 import { getUnitDef } from "@/data/units";
 import { useCountUp } from "@/hooks/useCountUp";
 import { CHEST_CELL } from "@/assets/chestPixels";
@@ -29,7 +28,7 @@ const TILE = { w: 52, h: 66 };
 export interface LootPlan {
   items: { key: ItemKey; x: number; y: number }[];
   /** Lines of words, centred. */
-  said: { s: string; ink: Rarity | "note" | "shards"; y: number }[];
+  said: { s: string; ink: ItemQuality | "note" | "shards"; y: number }[];
   gold: { n: number; y: number } | null;
   h: number;
 }
@@ -146,7 +145,7 @@ export function Loot({ plan, w, h, bare = false }: { plan: LootPlan; w: number; 
         draw={(g) => {
           const ring = bare ? ({ outline: "k" } as const) : ({ shadow: "K" } as const);
           for (const { key, x, y } of plan.items) {
-            const [line, quality] = key.split(":") as [string, Rarity];
+            const [line, quality] = key.split(":") as [string, ItemQuality];
             boxed(g, pieces, key, x + 6, y, 40, 42, 36, "small");
             stars(g, x + 26, y + 36, 1);
             const n = cardName(ITEM_LINES[line]?.name ?? line, TILE.w);

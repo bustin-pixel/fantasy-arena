@@ -183,6 +183,11 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   rogue: { up: 34 },
   trickster: { up: 34 },
   engineer: { up: 33, x: -1 },
+  // What they call up.
+  boar: { up: 10, x: -1 },
+  wolf: { up: 28, x: -1 },
+  void_imp: { up: 21 },
+  turret: { up: 38 },
   // Monsters.
   grizzly: { up: 23 },
   razorback: { up: 16 },
@@ -212,8 +217,9 @@ const HEAD = 9;
 /** Its face, `size` square, for a small frame: in the middle where `FACES` says
  *  it is, else the top of the sprite, centred on the head. `more` columns either
  *  side of the square show the shoulders too. */
-/** Too broad a face for any small square: its little one's, which is the same. */
-const LENDS: Record<string, string> = { slime: "slime_clone" };
+/** Too broad a face for any small square: its little one's, which is the same. And a
+ *  mirror image has no other than the Archmage's. */
+const LENDS: Record<string, string> = { slime: "slime_clone", mirror_image: "archmage" };
 
 export function drawFace(g: Ctx, who: string, x: number, y: number, size: number, more = 0): boolean {
   const id = LENDS[who] ?? who;

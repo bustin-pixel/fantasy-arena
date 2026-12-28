@@ -13,6 +13,7 @@ export const WAR_MARK = {
   close: ["66...66", "666.666", ".66666.", "..666..", ".66666.", "666.666", "66...66"],
   again: ["..DDD.D", ".D...DD", "D...DDD", "D......", "D.....D", ".D...D.", "..DDD.."],
   crown: ["G...G...G", "GG.GGG.GG", "GHGGHGGHG", "GHHHHHHHG", ".hhhhhhh.", ".GRGuGRG.", ".hhhhhhh."],
+  bag: ["....zzzz....", "...z....x...", ".zzzzzzzzzz.", "zCzzzzzzzzzx", "zzzzzzzzzzzx", "xxzzzGGzzzxx", "yxxxxGFxxxxy", "yyyyyGGyyyyw", "yyyyyyyyyyyw", ".wwwwwwwwww."],
   chest: [".xxxxxxx.", "xzzzzzzzx", "xzzzGzzzx", "GGGGFGGGG", "xyyyGyyyx", "xyyyyyyyx", "xxxxxxxxx"],
   map: [".zCDDDCDDDCz.", "zCDDDDDDDQDQz", ".DDDDDDDDDQDC", "zDDDyDyDDQDQC", "zDDyDDDDyDDDz", "zDyDDDDDDDDC.", "zCDDDDDDDDDCz", ".zCDDzCDDCzz."],
   spark: ["...H...", "...H...", "..HFH..", "HHFDFHH", "..HFH..", "...H...", "...H..."],

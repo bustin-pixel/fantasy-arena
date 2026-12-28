@@ -28,6 +28,7 @@ import {
   UNIT_RADIUS,
 } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
+import { grownHeal, grownHit, rankPower } from "../Growth";
 
 const GUARD_SHIELD = 45; // Gelatinous Guard absorb granted per cast
 // Caustic Aura + Absorb Bones — the anti-horde package (built as the skeleton
@@ -82,7 +83,7 @@ export const slimeKnightKit: UnitKit = {
   onTick(unit, ctx) {
     if (unit.state === "dead" || isIncapacitated(unit)) return;
     if (ctx.tick % AURA_INTERVAL_TICKS !== 0) return;
-    const acid = Math.max(1, Math.round(unit.damage * AURA_DMG_FRAC));
+    const acid = Math.max(1, Math.round(unit.damage * AURA_DMG_FRAC * rankPower(unit)));
     for (const e of ctx.enemies) {
       if (e.state === "dead") continue;
       if (dist(unit.pos, e.pos) > AURA_RADIUS) continue;
@@ -105,7 +106,7 @@ export const slimeKnightKit: UnitKit = {
     if (victim.team === unit.team) return;
     if (!getUnitDef(victim.defId).tags?.includes("skeleton")) return;
     if (dist(unit.pos, victim.pos) > AURA_RADIUS) return;
-    ctx.heal(unit, ABSORB_HEAL);
+    ctx.heal(unit, grownHeal(unit, ABSORB_HEAL));
     ctx.spawnVfx({
       kind: "shield_pop",
       pos: { x: unit.pos.x, y: unit.pos.y - 4 },
@@ -120,7 +121,7 @@ export const slimeKnightKit: UnitKit = {
   // while it has a live target. Doesn't stack past the cap.
   fireAbility(ctx) {
     const { unit } = ctx;
-    unit.shieldHp = Math.max(unit.shieldHp, GUARD_SHIELD);
+    unit.shieldHp = Math.max(unit.shieldHp, grownHeal(unit, GUARD_SHIELD));
     unit.shieldHpMax = Math.max(unit.shieldHpMax, unit.shieldHp);
     ctx.spawnVfx({
       kind: "shield_pop",
@@ -136,7 +137,7 @@ export const slimeKnightKit: UnitKit = {
   // each stamped with the corpse anchor and the NEXT rebirth stage. At the final
   // stage there are no blobs left to fling — the knight is simply, finally dead.
   onDeath(unit, ctx) {
-    burst(unit, ctx, KNIGHT_BURST, KNIGHT_BURST_RADIUS);
+    burst(unit, ctx, grownHit(unit, KNIGHT_BURST), KNIGHT_BURST_RADIUS);
 
     const count = Math.max(0, BASE_BLOBS - unit.rebornStage);
     if (count === 0) return;
@@ -214,6 +215,6 @@ export const slimeBlobKit: UnitKit = {
   // Killed en route → weak burst. A blob consumed by a rebirth had its state set to
   // "dead" directly (above), bypassing the funnel, so this never fires for those.
   onDeath(unit, ctx) {
-    burst(unit, ctx, BLOB_BURST, BLOB_BURST_RADIUS);
+    burst(unit, ctx, grownHit(unit, BLOB_BURST), BLOB_BURST_RADIUS);
   },
 };

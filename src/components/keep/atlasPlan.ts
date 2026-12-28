@@ -204,26 +204,29 @@ export interface CardPlan {
   level: string[];
   /** Side of a foe's box. */
   foe: number;
+  twists: string[];
   reward: string[];
   bonus: string[];
   gift: string[];
   secret: string[];
   /** The row each block starts on. */
-  at: { tiers: number; level: number; foes: number; reward: number; secret: number; enter: number };
+  at: { tiers: number; level: number; foes: number; twists: number; reward: number; secret: number; enter: number };
 }
 export const CARD_PAD = 7;
 export function cardPlan(f: DungeonFacts, warbandLv: number): CardPlan {
   const w = CARD_W - CARD_PAD * 2;
   const level = [`Recommended: Lv ${f.recommended}+`, ...(f.underleveled ? [`Your warband is Lv ${warbandLv}`] : [])];
   const foe = Math.min(32, Math.floor((w + 3) / f.foes.length) - 3);
+  const twists = f.twists.flatMap((t) => wrapText(t, w, "narrow"));
   const reward = wrapText(f.reward, w - (f.cleared ? 10 : 0));
   const bonus = f.bonus ? wrapText(f.bonus, w) : [];
   const gift = f.gift ? wrapText(f.gift, w) : [];
   const secret = f.secret ? wrapText(f.secret, w, "narrow") : [];
-  const at = { tiers: 20, level: 38, foes: 0, reward: 0, secret: 0, enter: 0 };
+  const at = { tiers: 20, level: 38, foes: 0, twists: 0, reward: 0, secret: 0, enter: 0 };
   at.foes = at.level + 3 + level.length * 9;
-  at.reward = at.foes + foe + 14;
+  at.twists = at.foes + foe + 14;
+  at.reward = at.twists + (twists.length ? twists.length * 8 + 3 : 0);
   at.secret = at.reward + (reward.length + bonus.length + gift.length) * 9 + 1;
   at.enter = at.secret + secret.length * 8 + 2;
-  return { h: at.enter + 25, level, foe, reward, bonus, gift, secret, at };
+  return { h: at.enter + 25, level, foe, twists, reward, bonus, gift, secret, at };
 }

@@ -5,8 +5,8 @@
 // the layout and the drawing can't disagree.
 // ============================================================================
 
-import type { ItemSlot, Rarity } from "@/types";
-import { describeItemKey, parseItemKey, type ItemKey } from "@/data/items";
+import type { ItemSlot } from "@/types";
+import { describeItemKey, parseItemKey, type ItemKey, type ItemQuality } from "@/data/items";
 import type { SkillFact, StatFact, StatId } from "@/meta/unitFacts";
 import { clipped, dither, dot, icon, plate, RARITY_INK, rarityFrame, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import type { Face } from "@/components/pixel/font";
@@ -106,7 +106,7 @@ export function drawList(g: Ctx, L: string[][], x: number, y: number, gap = 1): 
 
 /** The iron a panel is framed in, its line in a quality. (x, y, w, h) is the
  *  frame; its shadow stands one pixel outside. */
-export function frame(g: Ctx, x: number, y: number, w: number, h: number, q: Rarity): void {
+export function frame(g: Ctx, x: number, y: number, w: number, h: number, q: ItemQuality): void {
   const { c, d } = RARITY_INK[q];
   rect(g, x + 1, y - 1, w - 2, h + 2, "K");
   rect(g, x - 1, y + 1, w + 2, h - 2, "K");
@@ -152,7 +152,7 @@ export function drawXp(g: Ctx, w: number, into: number, need: number | null, lev
 export const STAT_H = 12;
 /** Columns before a stat's bar, and after it for the number. */
 const STAT_X = 62;
-const STAT_END = 52;
+const STAT_END = 58;
 const STAT_INK: Record<StatId, [body: Ink, light: Ink, dark: Ink]> = {
   hp: ["J", "l", "L"],
   dmg: ["f", "E", "e"],
@@ -184,6 +184,8 @@ export function drawStat(g: Ctx, w: number, y: number, s: StatFact): void {
 
 export interface SkillPlan {
   L: string[];
+  /** What its rank does, under its words. */
+  R: string[];
   /** Cast time and cooldown, and whether they need a line of their own. */
   meta: { mark: readonly string[]; s: string }[];
   apart: boolean;
@@ -196,9 +198,10 @@ export function skillPlan(s: SkillFact, w: number): SkillPlan {
   if (s.cooldown) meta.push({ mark: MARK.cooldown, s: `${s.cooldown}s` });
   const L = wrapText(s.text, w - 14);
   const apart = meta.length > 0 && 8 + textWidth(s.name, "bold") + 6 + tagWidth(s.kind) + 4 + metaWidth(meta) > w - 4;
-  return { L, meta, apart, h: 21 + (apart ? 10 : 0) + L.length * LINE };
+  const R = s.rank ? wrapText(s.rank, w - 14) : [];
+  return { L, R, meta, apart, h: 21 + (apart ? 10 : 0) + L.length * LINE + (R.length ? R.length * LINE + 2 : 0) };
 }
-export function drawSkill(g: Ctx, w: number, s: SkillFact, { L, meta, apart, h }: SkillPlan): void {
+export function drawSkill(g: Ctx, w: number, s: SkillFact, { L, R, meta, apart, h }: SkillPlan): void {
   const on = s.kind === "Active";
   plate(g, 0, 0, w, h, "1", "3", "K");
   rect(g, 1, 1, 2, h - 2, on ? "f" : "c");
@@ -210,7 +213,9 @@ export function drawSkill(g: Ctx, w: number, s: SkillFact, { L, meta, apart, h }
     x += m.mark[0].length + 3;
     x += text(g, m.s, x, apart ? 15 : 5, "6", { face: "narrow" }) + 6;
   }
-  lines(g, L, 8, 17 + (apart ? 10 : 0), "C");
+  const y = 17 + (apart ? 10 : 0);
+  lines(g, L, 8, y, "C");
+  lines(g, R, 8, y + L.length * LINE + 2, "E");
 }
 
 // --- a slot's list ----------------------------------------------------------
@@ -226,11 +231,11 @@ export interface PickPlan {
   effects: string[];
   h: number;
 }
-export function pickPlan(key: ItemKey, w: number, worn = false): PickPlan {
+export function pickPlan(key: ItemKey, w: number, worn = false, level = 1): PickPlan {
   const p = parseItemKey(key)!;
   // The button stands beside the name too.
   const name = starred(p.line.name, p.star, w - ROW_X - (worn ? ROW_END.remove : ROW_END.equip));
-  const all = describeItemKey(key);
+  const all = describeItemKey(key, level);
   // Beside the button (and the "Equipped" under it) lines are shorter than below it.
   const clear = worn ? 34 : PICK_BUTTON.y + PICK_BUTTON.h;
   const room = (i: number) => w - ROW_X - (effectRow(name, i) < clear ? (worn ? ROW_END.remove : ROW_END.equip) : 5);

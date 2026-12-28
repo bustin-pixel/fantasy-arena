@@ -253,20 +253,23 @@ export function sendIn(state: SimState, unit: Unit, roll: number): void {
 /** Those a boss calls in the middle of the fight: the first guard kicks the far gate in,
  *  the second comes through behind him; two thieves jump off the wall. (The Penitent's:
  *  one bursts through the doors, one rises from the grave.) */
-export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister";
-const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number }> = {
+export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister" | "guard_west" | "guard_east";
+const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number; from?: Arrival["from"] }> = {
   guard: { kind: "kick", at: { x: FIELD_WIDTH / 2 - 34, y: 104 } },
   second_guard: { kind: "north", at: { x: FIELD_WIDTH / 2 + 34, y: 104 }, shown: secToTicks(1.2) },
   hunter: { kind: "rooftop", at: { x: 130, y: 146 } },
   second_hunter: { kind: "rooftop", at: { x: FIELD_WIDTH - 130, y: 146 } },
   zealot: { kind: "storm", at: { x: FIELD_WIDTH / 2, y: 136 } },
   chorister: { kind: "wail", at: { x: 128, y: 168 } },
+  // A key's bodyguards (engine/Twists): one by each side way, whoever they are.
+  guard_west: { kind: "west", at: { x: SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "w" },
+  guard_east: { kind: "east", at: { x: FIELD_WIDTH - SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "e" },
 };
 export function callIn(state: SimState, unit: Unit, who: CalledIn, ticks: number): void {
   const c = CALLED_IN[who];
   unit.pos = { x: c.at.x, y: c.at.y };
   unit.entered = true;
-  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: c.shown ?? ticks, from: "n" });
+  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: Math.min(ticks, c.shown ?? ticks), from: c.from ?? "n" });
 }
 
 /** One tick for everybody still on the way in; those who have arrived join the

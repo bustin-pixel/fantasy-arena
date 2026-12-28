@@ -14,6 +14,7 @@ import type { StatusEffectType } from "@/types";
 import { MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
+import { rankedTicks } from "../Growth";
 
 const ULT_CHARGE_SEC = 10; // the first spree charges after 10s alive
 const ULT_COOLDOWN_SEC = 60; // and every 60s thereafter
@@ -45,7 +46,7 @@ export const outlawKit: UnitKit = {
     // Killing Spree begins charging toward its first cast after 10s alive; the
     // Renderer draws ultChargeMax > 0 as a gold meter under the HP bar.
     unit.ultCharge = 0;
-    unit.ultChargeMax = secToTicks(ULT_CHARGE_SEC);
+    unit.ultChargeMax = rankedTicks(unit, ULT_CHARGE_SEC);
   },
 
   // Reveal on the first strike (a no-op once already visible).
@@ -65,7 +66,7 @@ export const outlawKit: UnitKit = {
 
     // Charge full — erupt into the spree.
     unit.ultCharge = 0;
-    unit.ultChargeMax = secToTicks(ULT_COOLDOWN_SEC); // next one is on the 60s cooldown
+    unit.ultChargeMax = rankedTicks(unit, ULT_COOLDOWN_SEC); // next one is on the 60s cooldown
     unit.spreeTicks = secToTicks(SPREE_DURATION_SEC);
     unit.spreeJumpTimer = 0; // first blink lands immediately
     unit.spreeIndex = 0;

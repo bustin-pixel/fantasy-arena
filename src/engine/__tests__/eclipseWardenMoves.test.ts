@@ -78,8 +78,8 @@ describe("Three Arrows", () => {
     for (const p of spots) expect(Math.hypot(p.x - 240, p.y - 400)).toBeLessThan(100);
   });
 
-  it("is stopped by a stun before they leave the bow, and not after", () => {
-    for (const [when, stopped] of [[ARROWS_LEAVE - 4, true], [ARROWS_LEAVE + 2, false]] as const) {
+  it("no stun stops it, before they leave the bow or after", () => {
+    for (const when of [ARROWS_LEAVE - 4, ARROWS_LEAVE + 2]) {
       const s = battleState(1);
       const b = boss(s);
       const u = post(s, 240, 360);
@@ -88,7 +88,7 @@ describe("Three Arrows", () => {
       applyEffect(b, makeEffect("stun", { source: u.uid, durationSec: 1 }));
       stepSimulation(s);
       stepSimulation(s);
-      expect(!b.bossMove).toBe(stopped);
+      expect(b.bossMove?.id).toBe("three_arrows");
     }
   });
 

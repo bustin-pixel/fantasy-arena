@@ -1,6 +1,6 @@
 // The Slime, as the rare of the Depths: it splits and it bursts as before (kits/slime).
 //   Swallow — it throws itself at whoever is closest and shuts over it. In the belly the
-//     acid works, until it has been hurt enough, is stunned, or has had enough of it.
+//     acid works, until it has been hurt enough or has had enough of it.
 //   Big Bounce — three leaps, a shadow on the floor for each.
 //   Pull Together — it calls its small ones back (and sheds a few if it has too few).
 //     Each one that gets there mends it and makes it bigger, for good.
@@ -9,8 +9,9 @@ import type { KitCtx } from "../UnitKit";
 import { dir, dist } from "@/utils/math";
 import { catchable } from "../direAlpha";
 import { slimeKit } from "../slime";
-import { inMark, onAir, thickest, throwClear } from "../../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
+import { inMark, leapFree, onAir, thickest, throwClear } from "../../BossMoves";
+import { whole } from "../../BossStrength";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import { ACID_EVERY, BELLY_HOLDS, BOUNCE_AIR, BOUNCE_CROUCH, BOUNCE_FLAT, BOUNCE_R, BOUNCES, CALL_GOES, CALL_MOST, GULP_LEAPS, GULP_SHUTS, SPIT_TICKS } from "./beats";
 import { at, blow, by, called, inReach, inRoom, lost, nearest, rareKit, up, type Begins, type Power } from "./moves";
 
@@ -64,7 +65,7 @@ function swallow(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   const prey = ctx.unitsByUid.get(mv.preyUid);
   const held = mv.t - mv.caughtAt!;
   const gone = !prey || !up(prey);
-  const hurt = isStunned(unit) || isPolymorphed(unit) || lost(unit, mv) >= by(unit, SPITS_AT);
+  const hurt = lost(unit, mv) >= by(unit, SPITS_AT);
   if (gone || hurt || held >= BELLY_HOLDS) {
     if (prey && up(prey)) {
       ctx.spawnFloatingText(prey, "Spat out!", "heal");
@@ -134,7 +135,7 @@ function callHome(unit: Unit, mv: BossMove, ctx: KitCtx): void {
       continue;
     }
     ctx.devour(a);
-    ctx.heal(unit, Math.round(unit.maxHp * by(unit, HOME)));
+    ctx.heal(unit, Math.round(whole(unit) * by(unit, HOME)));
     mv.gain!++;
     mv.hitAt = mv.t;
     if ((rare.grown ?? 0) >= GROWS.most) continue;
@@ -170,5 +171,13 @@ export const rareSlimeKit = rareKit(
       if (unit.bossMove?.id !== "pull_together") letRun(unit, ctx);
     },
     onDeath: letRun,
+    // Tapped loose: it is spat out at once.
+    tornFree(unit, prey) {
+      const mv = unit.bossMove!;
+      mv.preyUid = undefined;
+      mv.over = { t: mv.t, how: "hurt" };
+      mv.ticks = mv.t + SPIT_TICKS;
+      leapFree(prey, { x: unit.pos.x, y: unit.pos.y - 8 }, 104);
+    },
   }
 );

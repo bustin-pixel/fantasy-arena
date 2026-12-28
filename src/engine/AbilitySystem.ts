@@ -16,6 +16,7 @@ import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import type { RNG } from "@/utils/rng";
 import type { CalledIn } from "./Arrivals";
+import { grownHit } from "./Growth";
 import { applyEffect, isStealthed, makeEffect } from "./StatusEffectSystem";
 
 export interface AbilityContext {
@@ -197,7 +198,7 @@ export function applyCurse(ctx: AbilityContext): boolean {
     makeEffect("curse", {
       source: ctx.unit.uid,
       durationSec: CURSE_DURATION_SEC,
-      damagePerTick: CURSE_DAMAGE_PER_TICK,
+      damagePerTick: grownHit(ctx.unit, CURSE_DAMAGE_PER_TICK),
       tickIntervalSec: CURSE_TICK_SEC,
     })
   );

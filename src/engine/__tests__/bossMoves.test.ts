@@ -3,7 +3,7 @@
 // Point on Elite. Then the Abomination: Hook and Drag, Fresh Parts, Comes Apart.
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { inMark, marksOf, NOTICE_TICKS } from "@/engine/BossMoves";
+import { inMark, marksOf, NOTICE } from "@/engine/BossMoves";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { WaveController } from "@/engine/WaveController";
 import { DUNGEONS } from "@/data/dungeons";
@@ -81,12 +81,12 @@ describe("Belly Flop", () => {
     while (b.bossMove && b.bossMove.t < mark.at) {
       const out = !inMark(mark, late.pos);
       stepSimulation(s);
-      if (b.bossMove && b.bossMove.t <= NOTICE_TICKS) expect(u.runTo).toBeUndefined();
+      if (b.bossMove && b.bossMove.t <= NOTICE.normal) expect(u.runTo).toBeUndefined();
       else if (out && b.bossMove && b.bossMove.t < mark.at) expect(inMark(mark, late.pos)).toBe(false);
     }
   });
 
-  it("a stun while he crouches stops it; in the air nothing does", () => {
+  it("no stun stops it, neither as he crouches nor in the air", () => {
     const s = battleState(1);
     const b = boss(s);
     const u = makeDummy(place(s, "skeleton", "player", 240, 430));
@@ -95,12 +95,8 @@ describe("Belly Flop", () => {
     expect(b.castTicks).toBeGreaterThan(0);
     applyEffect(b, makeEffect("stun", { source: u.uid, durationSec: 1 }));
     stepSimulation(s);
-    expect(b.bossMove).toBeUndefined();
-    expect(b.castTicks).toBe(0);
-    expect(s.floatingTexts.some((t) => t.value === "Stopped!")).toBe(true);
-    for (let i = 0; i < 60; i++) stepSimulation(s);
-    expect(u.hp).toBe(u.maxHp);
-
+    expect(b.bossMove?.id).toBe("belly_flop");
+    expect(s.floatingTexts.some((t) => t.value === "Stopped!")).toBe(false);
     until(s, () => (b.bossMove?.t ?? 0) > b.bossMove?.stopBefore! + 2);
     applyEffect(b, makeEffect("stun", { source: u.uid, durationSec: 1 }));
     until(s, () => u.hp < u.maxHp, 30);
@@ -226,16 +222,12 @@ describe("the Abomination", () => {
       });
     });
 
-    it("a stun while it whirls stops it, and nobody is held by a dead hand", () => {
+    it("no stun stops it as it whirls, and nobody is held by a dead hand", () => {
       const s = battleState(1);
       const b = stitched(s);
       const u = makeDummy(place(s, "skeleton", "player", 240, 560));
       until(s, doing(b, "hook_and_drag"));
       applyEffect(b, makeEffect("stun", { source: u.uid, durationSec: 1 }));
-      stepSimulation(s);
-      expect(b.bossMove).toBeUndefined();
-      b.abilityCooldown = 0;
-      b.effects = [];
       until(s, () => !!u.heldBy);
       b.state = "dead";
       stepSimulation(s);
@@ -267,12 +259,12 @@ describe("the Abomination", () => {
       expect(b.bossStacks).toBe(1);
     });
 
-    it("a stun while the threads pull leaves him without", () => {
+    it("a stun while the threads pull changes nothing", () => {
       const { s, b, u } = fallen("hard");
       until(s, doing(b, "fresh_parts"), 5);
       applyEffect(b, makeEffect("stun", { source: u.uid, durationSec: 0.5 }));
       for (let i = 0; i < 120; i++) stepSimulation(s);
-      expect(b).toMatchObject({ hp: 2000, bossStacks: 0, bossMove: undefined });
+      expect(b).toMatchObject({ hp: 2600, bossStacks: 1 });
     });
 
     it("never on Normal, nor from too far away", () => {
@@ -332,6 +324,7 @@ describe("the Abomination", () => {
       b.abilityCooldown = 100000;
       const near = ([["knight", 240, 264], ["orc", 178, 214], ["berserker", 300, 180], ["turret", 240, 140]] as const)
         .map(([id, x, y]) => makeDummy(place(s, id, "player", x, y)));
+      near[2].damage = 22; // the blow that takes him apart
       const rat = makeDummy(place(s, "giant_rat", "enemy", 330, 260));
       const far = makeDummy(place(s, "knight", "player", 420, 600));
       const w = place(s, "archer", "player", 200, 440);
@@ -359,7 +352,7 @@ describe("the Abomination", () => {
 });
 
 describe("the modes", () => {
-  it("only a dungeon's boss on Hard or Elite is told which", () => {
+  it("only a dungeon's boss is told which", () => {
     const { depths } = DUNGEONS;
     for (const tier of ["normal", "hard", "elite"] as const) {
       const s = battleState(1);
@@ -373,7 +366,7 @@ describe("the modes", () => {
           if (u.defId !== "bloater") u.state = "dead";
         }
       }
-      expect(seen.get("bloater")!.bossTier).toBe(tier === "normal" ? undefined : tier);
+      expect(seen.get("bloater")!.bossTier).toBe(tier);
       for (const [id, u] of seen) if (id !== "bloater") expect(u.bossTier).toBeUndefined();
     }
   });

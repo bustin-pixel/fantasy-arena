@@ -2,7 +2,7 @@
 // mode, Into the Dark on Hard and Elite, Too Fast to See on Elite.
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { inMark, isAirborne, marksOf, NOTICE_TICKS, runClear } from "@/engine/BossMoves";
+import { inMark, isAirborne, marksOf, NOTICE, runClear } from "@/engine/BossMoves";
 import { DARK_GOES, DARK_GONE, FAST_GOES, FAST_HALTS, FAST_PASSES, JAWS_SPRINGS } from "@/engine/kits/direAlphaBeats";
 import { targetable } from "@/engine/TargetingSystem";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
@@ -78,18 +78,18 @@ describe("In His Jaws", () => {
     until(o.s, () => !o.b.bossMove && !o.weak.thrown);
   });
 
-  it("a stun stops him as he crouches, and makes him drop it when he has it", () => {
+  it("no stun stops him as he crouches, nor makes him drop it when he has it", () => {
     const { s, b } = scene();
     until(s, doing(b, "in_his_jaws"));
     stun(b, 1);
     stepSimulation(s);
-    expect(b.bossMove).toBeUndefined();
+    expect(b.bossMove?.id).toBe("in_his_jaws");
 
     const o = scene();
     until(o.s, () => o.weak.heldBy === o.b.uid);
     stun(o.b, 1);
     stepSimulation(o.s);
-    expect(o.weak.heldBy).toBeUndefined();
+    expect(o.weak.heldBy).toBe(o.b.uid);
   });
 
   it("whoever taunts him is the one he goes for", () => {
@@ -174,14 +174,11 @@ describe("Into the Dark", () => {
     expect(b.pos.x).toBeCloseTo(first.pos.x);
   });
 
-  it("a stun while the dark creeps in only puts it off", () => {
+  it("a stun while the dark creeps in does not put it off", () => {
     const { s, b } = scene();
     b.hp = b.maxHp * 0.5;
     until(s, doing(b, "into_the_dark"));
     stun(b, 1);
-    stepSimulation(s);
-    expect(b.bossMove).toBeUndefined();
-    until(s, doing(b, "into_the_dark"), 40);
     until(s, () => b.bossMove!.t > DARK_GOES);
   });
 
@@ -195,7 +192,7 @@ describe("Into the Dark", () => {
     until(s, () => marksOf(s.units).length === 1);
     const [lane] = marksOf(s.units);
     s.units.find((u) => u.uid === quick.uid)!.pos = { x: 200, y: lane.pos.y + 4 };
-    for (let i = 0; i < NOTICE_TICKS + 14; i++) stepSimulation(s);
+    for (let i = 0; i < NOTICE.normal + 14; i++) stepSimulation(s);
     expect(inMark(lane, quick.pos)).toBe(false);
   });
 });
@@ -247,7 +244,7 @@ describe("Too Fast to See", () => {
   it("whoever runs from one line does not run into the next", () => {
     const { s, b } = scene();
     const u = place(s, "archer", "player", 240, 400);
-    const line = { ownerUid: b.uid, team: b.team, kind: "rip" as const, r: 34, at: 27, t: 12 };
+    const line = { ownerUid: b.uid, team: b.team, kind: "rip" as const, r: 34, at: 27, t: 12, notice: NOTICE.elite };
     const one = { ...line, key: "a", pos: { x: 34, y: 400 }, to: { x: 446, y: 410 } };
     const two = { ...line, key: "b", pos: { x: 446, y: 470 }, to: { x: 34, y: 460 } };
     u.pos = { x: 240, y: 415 }; // nearer to the lower edge, but there the next one runs

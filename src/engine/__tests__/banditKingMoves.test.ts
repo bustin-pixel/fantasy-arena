@@ -99,7 +99,7 @@ describe("Fan of Knives", () => {
     expect(u.hp).toBe(had);
   });
 
-  it("a stun stops it", () => {
+  it("no stun stops it", () => {
     const s = battleState(3);
     const b = boss(s);
     const u = post(s, 240, 420);
@@ -107,9 +107,8 @@ describe("Fan of Knives", () => {
     until(s, () => b.bossMove!.t > 8);
     stun(b, 1);
     step(s);
-    expect(b.bossMove).toBeUndefined();
-    for (let i = 0; i < 30; i++) step(s);
-    expect(u.hp).toBe(u.maxHp);
+    expect(b.bossMove?.id).toBe("fan_of_knives");
+    until(s, () => u.hp < u.maxHp, 60);
   });
 });
 
@@ -168,11 +167,13 @@ describe("Call the Guards", () => {
     expect(bow.targetUid).toBe(b.uid);
   });
 
-  it.each(["stun", "hurt"])("the bottle goes when he is %s", (how) => {
+  it("the bottle goes when he is hurt enough, and not for a stun", () => {
     const { s, b, us } = drinking(7);
     until(s, () => b.bossMove!.t > FIRST_GULP + 2);
-    if (how === "stun") stun(b, 0.5);
-    else b.hp -= b.maxHp * 0.09;
+    stun(b, 0.5);
+    step(s);
+    expect(b.bossMove?.id).not.toBe("bottle_drops");
+    b.hp -= b.maxHp * 0.09;
     step(s);
     expect(b.bossMove?.id).toBe("bottle_drops");
     expect(guards(s).every((g) => !g.post)).toBe(true);
@@ -290,7 +291,7 @@ describe("Price on a Head", () => {
     expect(b.king.bounty).toBeUndefined();
   });
 
-  it("a stun as he winds up saves the lot", () => {
+  it("no stun saves them as he winds up", () => {
     const s = battleState(19);
     const b = boss(s, "hard");
     post(s, 240, 310);
@@ -300,9 +301,7 @@ describe("Price on a Head", () => {
     until(s, doing(b, "price"));
     until(s, () => b.bossMove!.t === BAG_THROWN - 3);
     stun(b, 0.5);
-    for (let i = 0; i < 20; i++) step(s);
-    expect(b.king.bounty).toBeUndefined();
-    expect(s.arrivals).toHaveLength(0);
+    until(s, () => !!b.king!.bounty, 20);
   });
 });
 
@@ -338,10 +337,12 @@ describe("Hostage", () => {
     expect(its - near.hp).toBe(50);
   });
 
-  it.each(["stunned", "hurt enough"])("lets go when he is %s, and never does it again", (how) => {
+  it("lets go when he is hurt enough, not for a stun, and never does it again", () => {
     const { s, b, near } = held(22);
-    if (how === "stunned") stun(b, 0.5);
-    else b.hp -= b.maxHp * 0.07;
+    stun(b, 0.5);
+    step(s);
+    expect(near.heldBy).toBe(b.uid);
+    b.hp -= b.maxHp * 0.07;
     step(s);
     expect(near.heldBy).toBeUndefined();
     // …and it springs clear, out of the height of his arm.

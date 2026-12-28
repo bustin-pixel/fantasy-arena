@@ -23,12 +23,14 @@ export declare const process: { env: Record<string, string | undefined> };
 /** Gear tiers, coarse rungs of the item ladder mapped to a whole-deck loadout.
  *  Weapon = raw damage%, armor = raw HP% — the two that bake into stats, so they
  *  move the winrate the most. "none" is the byte-identical bare build. */
-export type GearTier = "none" | "rare2" | "epic1" | "leg1" | "leg2" | "leg3";
+export type GearTier = "none" | "rare2" | "epic1" | "epic2" | "epic3" | "leg1" | "leg2" | "leg3";
 
 export const GEAR_LADDER: GearTier[] = [
   "none",
   "rare2",
   "epic1",
+  "epic2",
+  "epic3",
   "leg1",
   "leg2",
   "leg3",
@@ -36,20 +38,13 @@ export const GEAR_LADDER: GearTier[] = [
 
 export function gearFor(deck: string[], tier: GearTier): ItemLoadouts {
   if (tier === "none") return {};
-  const [q, s] =
-    tier === "rare2"
-      ? (["rare", 2] as const)
-      : tier === "epic1"
-        ? (["epic", 1] as const)
-        : tier === "leg1"
-          ? (["legendary", 1] as const)
-          : tier === "leg2"
-            ? (["legendary", 2] as const)
-            : (["legendary", 3] as const);
+  const q = tier.startsWith("rare") ? "rare" : tier.startsWith("epic") ? "epic" : "legendary";
+  const s = Number(tier.slice(-1)) as 1 | 2 | 3;
   const loadout = {
     weapon: makeItemKey("soldiers_blade", q, s),
     armor: makeItemKey("squires_plate", q, s),
-    ...(q === "legendary" ? { trinket: makeItemKey("ember_charm", q, s) } : {}),
+    // (By Epic ★★ a band has found its trinkets too.)
+    ...(q === "legendary" || tier === "epic2" || tier === "epic3" ? { trinket: makeItemKey("ember_charm", q, s) } : {}),
   };
   return Object.fromEntries(deck.map((id) => [id, loadout]));
 }
@@ -116,6 +111,7 @@ const COMMANDER_FULL: CommanderMods = {
 export const POWER_TIERS: PowerTier[] = [
   { id: "fresh", level: 12, gear: "none", slayer: 1, commander: null },
   { id: "mid", level: 22, gear: "epic1", slayer: 1.05, commander: COMMANDER_MID },
+  // 30, not 99: past 30 the horde grows with the warband, so the waves mean the same.
   { id: "maxed", level: 30, gear: "leg3", slayer: 1.1, commander: COMMANDER_FULL },
 ];
 

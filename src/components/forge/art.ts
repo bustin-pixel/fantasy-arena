@@ -45,36 +45,43 @@ export function piece(g: Ctx, art: Pieces | null, lineId: string, x: number, foo
   g.drawImage(art.items, i * PIECE, ROW[cut] * PIECE, PIECE, PIECE, Math.round(x) - PIECE / 2, Math.round(foot) - FOOT, PIECE, PIECE);
 }
 
-/** How long a piece takes to crack, and then for the bits to be gone. */
+const veiled = new Map<string, HTMLCanvasElement>();
+/** A piece nobody has found yet: it lies in deep shadow, its shape and no more than a hint of
+ *  what is on it (as the faces of monsters not met yet do). */
+export function veiledPiece(g: Ctx, art: Pieces | null, lineId: string, x: number, foot: number, cut: Cut = "full"): void {
+  if (!art || pieceAt(lineId) < 0) return;
+  const key = `${lineId} ${cut}`;
+  let c = veiled.get(key);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = c.height = PIECE;
+    const v = c.getContext("2d")!;
+    piece(v, art, lineId, PIECE / 2, FOOT, cut);
+    v.globalCompositeOperation = "source-atop";
+    v.fillStyle = "rgba(38, 42, 52, 0.86)";
+    v.fillRect(0, 0, PIECE, PIECE);
+    veiled.set(key, c);
+  }
+  g.drawImage(c, Math.round(x) - PIECE / 2, Math.round(foot) - FOOT);
+}
+
+/** How long a piece takes to crack. */
 export const CRACK = 0.4;
-const BITS = 0.85;
-/** A piece breaking on (x, foot), `a` seconds ago: a crack runs down it, then it
- *  flies apart. Nothing else may be drawn where the crack runs yet. */
-export function shatter(g: Ctx, art: ForgeArt | null, lineId: string, x: number, foot: number, a: number, seed: number): void {
+/** A piece cracking on (x, foot), `a` seconds ago: it shakes, a hot crack runs down
+ *  it, and the crack stays, gone cold. Nothing else may be drawn there yet. */
+export function crackOpen(g: Ctx, art: ForgeArt | null, lineId: string, x: number, foot: number, a: number, seed: number): void {
   const i = pieceAt(lineId);
-  if (!art || i < 0 || a >= CRACK + BITS) return;
+  if (!art || i < 0 || a < 0) return;
   const r = noise(seed);
   const [x0, y0] = [Math.round(x) - PIECE / 2, Math.round(foot) - FOOT];
-  if (a < CRACK) {
-    piece(g, art, lineId, x + (a > 0.2 ? (Math.floor(a * 20) % 2 ? 1 : -1) : 0), foot);
-    // Only over the piece itself, however thin it is.
-    g.globalCompositeOperation = "source-atop";
-    let at = x0 + 20 + (r() - 0.5) * 6;
-    for (let y = 0; y < PIECE * Math.min(1, a / 0.25); y++) {
-      at += Math.floor(r() * 3) - 1 + (y % 7 === 0 ? (r() - 0.5) * 6 : 0);
-      rect(g, at, y0 + y, 2, 1, "k");
-      rect(g, at + 1, y0 + y, 1, 1, "F");
-    }
-    g.globalCompositeOperation = "source-over";
-    return;
+  piece(g, art, lineId, x + (a > 0.2 && a < CRACK ? (Math.floor(a * 20) % 2 ? 1 : -1) : 0), foot);
+  // Only over the piece itself, however thin it is.
+  g.globalCompositeOperation = "source-atop";
+  let at = x0 + 20 + (r() - 0.5) * 6;
+  for (let y = 0; y < PIECE * Math.min(1, a / 0.25); y++) {
+    at += Math.floor(r() * 3) - 1 + (y % 7 === 0 ? (r() - 0.5) * 6 : 0);
+    rect(g, at, y0 + y, 2, 1, "k");
+    rect(g, at + 1, y0 + y, 1, 1, a < CRACK ? "F" : a < CRACK + 0.5 ? "f" : "K");
   }
-  const b = a - CRACK;
-  for (let v = 0; v < 8; v++) {
-    for (let u = 0; u < 8; u++) {
-      const vx = (u - 3.5) * 13 + (r() - 0.5) * 34;
-      const vy = -28 - 70 * r();
-      if (b > 0.4 + (BITS - 0.4) * r()) continue;
-      g.drawImage(art.items, i * PIECE + u * 5, v * 5, 5, 5, Math.round(x0 + u * 5 + vx * b), Math.round(y0 + v * 5 + vy * b + 130 * b * b), 5, 5);
-    }
-  }
+  g.globalCompositeOperation = "source-over";
 }

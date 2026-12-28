@@ -32,7 +32,7 @@ import {
   type WeeklyBoardCtx,
   type WeeklyQuest,
 } from "@/meta/questCycles";
-import { WEEKLY_QUEST_COUNT } from "@/meta/economy";
+import { SAGA_FINALE_CHEST, WEEKLY_QUEST_COUNT } from "@/meta/economy";
 import { resolvePendingPick } from "@/meta/rewards";
 import type { ActiveQuest } from "@/meta/quests";
 import { ITEM_LINES } from "@/data/items";
@@ -408,7 +408,18 @@ describe("the monthly saga", () => {
     expect(applyClaimSagaStage(finished, CYCLES, [])).toBe(finished);
   });
 
-  it("the finale folds the Reliquary and banks the relic CHOICE, not an item", () => {
+  it("the finale pays its shards and its chest, and that is no Reliquary", () => {
+    expect(SAGA_FINALE_CHEST).not.toBe("legendary");
+    const save = makeSave({
+      monthlySaga: { month: MONTH, stage: lastIdx, progress: theme.stages[lastIdx].goal },
+    });
+    const next = applyClaimSagaStage(save, CYCLES, [{ kind: "gold", amount: 700 }]);
+    expect(next.gold).toBe(save.gold + theme.stages[lastIdx].gold + 700);
+    expect(next.soulShards).toBe(save.soulShards + theme.stages[lastIdx].shards);
+    expect(theme.stages[lastIdx].shards).toBeGreaterThan(0);
+  });
+
+  it("a Reliquary banks the relic CHOICE, not an item", () => {
     const save = makeSave({
       monthlySaga: {
         month: MONTH,
@@ -427,7 +438,7 @@ describe("the monthly saga", () => {
       },
     ]);
     expect(next.gold).toBe(save.gold + 2500);
-    expect(next.soulShards).toBe(250);
+    expect(next.soulShards).toBe(250 + theme.stages[lastIdx].shards);
     expect(next.items).toEqual({}); // nothing granted until the player picks
     expect(next.pendingPicks).toHaveLength(1);
     // The choice IS the chest's item — it must not bump the dry-streak counter.

@@ -29,11 +29,13 @@ import {
   talentPointsForLevel,
   type TalentAllocation,
 } from "./commander";
+import { COMMISSION_PRICE } from "./economy";
 import {
   WELCOME_QUEST_ID,
   type ActiveQuest,
   type QuestSaveState,
 } from "./quests";
+import { smithPoints, smithPointsSpent, type SmithSave } from "./smith";
 
 // ---------------------------------------------------------------------------
 // Save state (save v20)
@@ -73,6 +75,8 @@ export interface GuideSaveSlice {
   talents: TalentAllocation;
   dungeons: Record<string, { highestClearedFloor: number } | undefined>;
   quests: QuestSaveState;
+  /** Optional so plain slices and tests need not carry it; PlayerSave does. */
+  smith?: SmithSave;
 }
 
 /** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
@@ -324,6 +328,31 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
+    id: "lessons",
+    title: "What the smith learns",
+    speaker: "smith",
+    place: "forge",
+    root: ".smith-badge",
+    // Told when there is something to do about it: his first point.
+    when: (s) => seen(s, "forge") && !!s.smith && smithPoints(s.smith.xp) > smithPointsSpent(s.smith.talents),
+    steps: () => [
+      {
+        text: "I've picked something up. <b>Every merge</b> teaches me, a failed one twice as much. Tap here.",
+        anchor: ".smith-badge",
+        tap: true,
+      },
+      {
+        text: "Each level is a point, and <b>you</b> choose what I get better at: failing less, failures that hurt less, or finer work.",
+        anchor: ".smith-talent-branches",
+        settle: 350,
+      },
+      {
+        text: "Tap one to read it, then <b>Teach</b>. I've points for about two of the three. Starting over costs a little gold.",
+        anchor: ".smith-talent-node",
+      },
+    ],
+  },
+  {
     id: "anvil",
     title: "At the anvil",
     speaker: "smith",
@@ -447,12 +476,12 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".book-page .book-cards",
       },
       {
-        text: "Tap any piece, found or not.",
+        text: "Tap any piece. The dark ones you have yet to find.",
         anchor: ".book-page .comp-card.item",
         tap: true,
       },
       {
-        text: "How it grows as the smith merges it, from a one-star Rare to a three-star Legendary. The last line is how many are in your Bag.",
+        text: "How it grows as the smith merges it. A quality shows what it does once you've had one that good. The last line is how many are in your Bag.",
         anchor: ".item-pane-ladder",
         settle: 350,
       },
@@ -719,7 +748,7 @@ export const GUIDES: readonly GuideDef[] = [
           anchor: ".smith-actions > .smith-service:first-child",
         },
         {
-          text: "<b>Commission</b>: pick any basic piece and I'll make it. 500 gold.",
+          text: `<b>Commission</b>: pick any basic piece you've found and I'll make you another, Uncommon. ${COMMISSION_PRICE.toLocaleString("en-US")} gold.`,
           anchor: ".smith-actions > .smith-service:last-child",
         },
       ];
@@ -1295,6 +1324,7 @@ const REPLAY_ORDER = [
   "gear",
   "forge",
   "anvil",
+  "lessons",
   "shelf",
   "book",
   "book-heroes",

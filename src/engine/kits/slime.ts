@@ -8,6 +8,7 @@ import type { Unit } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHit } from "../Growth";
 
 const BURST_RADIUS = 90;
 
@@ -53,13 +54,13 @@ export const slimeKit: UnitKit = {
   },
 
   onDeath(unit, ctx) {
-    slimeBurst(unit, ctx, 40);
+    slimeBurst(unit, ctx, grownHit(unit, 40));
   },
 };
 
 // Slimeling (clone): terminal — never splits, but still bursts (weaker) on death.
 export const slimeCloneKit: UnitKit = {
   onDeath(unit, ctx) {
-    slimeBurst(unit, ctx, 20);
+    slimeBurst(unit, ctx, grownHit(unit, 20));
   },
 };

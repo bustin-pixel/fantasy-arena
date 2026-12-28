@@ -31,6 +31,7 @@ import { SUMMONED_UNIT_IDS, getUnitDef } from "@/data/units";
 import { abilityCastTimeTicks, abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
+import { grownHeal, rankWait } from "../Growth";
 
 const DIVINE_LIGHT_AMOUNT = 100;
 
@@ -116,12 +117,12 @@ function seraphCast(unit: Unit, ctx: KitCtx, prays: boolean): void {
         // Divine Light: 100 HP into every living teammate, then the renewing
         // glow on each (re-evaluated at completion — the team may have changed).
         for (const ally of team(ctx)) {
-          ctx.heal(ally, DIVINE_LIGHT_AMOUNT);
+          ctx.heal(ally, grownHeal(unit, DIVINE_LIGHT_AMOUNT));
           applyEffect(
             ally,
             makeEffect("regen", {
               source: unit.uid,
-              healPerTick: RENEWING_HEAL_PER_TICK,
+              healPerTick: grownHeal(unit, RENEWING_HEAL_PER_TICK),
               tickIntervalSec: RENEWING_TICK_SEC,
               durationSec: RENEWING_DURATION_SEC,
             })
@@ -157,7 +158,7 @@ function seraphCast(unit: Unit, ctx: KitCtx, prays: boolean): void {
     unit.castTicks = abilityCastTimeTicks("divine_light");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = null; // team-wide → Divine Light on completion
-    unit.abilityCooldown = abilityCooldownTicks("divine_light");
+    unit.abilityCooldown = Math.round(abilityCooldownTicks("divine_light") * rankWait(unit));
     lockCasting(unit);
     return;
   }
@@ -171,11 +172,11 @@ export function seraphTurn(unit: Unit, ctx: KitCtx, prays = true): void {
   if (unit.castTicks <= 0 && !isStunned(unit) && !isSilenced(unit)) {
     if (unit.sanctuaryCooldown <= 0) {
       for (const ally of team(ctx)) {
-        ally.shieldHp = Math.min(SANCTUARY_CAP, ally.shieldHp + SANCTUARY_SHIELD);
+        ally.shieldHp = Math.min(grownHeal(unit, SANCTUARY_CAP), ally.shieldHp + grownHeal(unit, SANCTUARY_SHIELD));
         ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
         healVfx(ctx, ally);
       }
-      unit.sanctuaryCooldown = abilityCooldownTicks("sanctuary");
+      unit.sanctuaryCooldown = Math.round(abilityCooldownTicks("sanctuary") * rankWait(unit));
     }
   }
 

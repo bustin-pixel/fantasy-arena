@@ -35,7 +35,7 @@ export const bodiesOf = (id: string, easy: boolean): readonly string[] => (easy 
  *  fights in a warband. */
 export const isVaultMage = (u: Unit): boolean => u.defId === "archmage_double" || !!u.asBig || (u.defId === "archmage" && !!u.rare);
 /** How many times the usual size it is on the field (1 for ordinary units). */
-export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : getUnitDef(u.defId).battleScale ?? 1);
+export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : u.bulk ?? getUnitDef(u.defId).battleScale ?? 1);
 
 /** Whose strips its body is on: the Abomination wears what it has sewn on, and each
  *  of its pieces is a picture of its own. The Eclipse Warden comes apart into a golden and

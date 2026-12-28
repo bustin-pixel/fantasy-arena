@@ -10,7 +10,11 @@ import { SHOP_PREMIUM_PACKS } from "@/meta/economy";
 import { BARKS } from "@/screens/shopBarks";
 import { cardName, itemCell, NAME_W, packCell, packLines } from "../goods";
 import { cheerStart, FLIP_FRAMES, isPleased, poseAt } from "../grubbins";
-import { counterLayout, fitScreen, FULL, ROOM, spread, UP, W } from "../layout";
+import { counterLayout, fitScreen, FULL, ROOM, spread, STONES, UP, W } from "../layout";
+import { STONE_NOTE } from "../StoneShelf";
+import { stoneGives } from "../stones";
+import { STONE_ORDER, stoneWords } from "@/meta/stones";
+import { XP_STONES } from "@/meta/economy";
 
 const pool = Object.values(BASE_LINES_BY_SLOT).flat();
 
@@ -47,8 +51,21 @@ describe("the shelf", () => {
       ]),
       ...Object.values(UNITS).map((d) => d.name),
       ...Object.values(BARKS).flat(),
+      ...STONE_ORDER.flatMap((id) => [XP_STONES[id].name, stoneGives(id), ...[1, 40].flatMap((lv) => [stoneWords(id, lv).lore, ...stoneWords(id, lv).does])]),
     ];
     expect(said.filter((s) => !canWrite(s))).toEqual([]);
+  });
+});
+
+describe("the XP Stones", () => {
+  it("fit what they give and cost on a phone's narrow cards", () => {
+    expect(textWidth(STONE_NOTE)).toBeLessThanOrEqual(W - 8);
+    for (const id of STONE_ORDER) {
+      expect(textWidth(stoneGives(id, true)), id).toBeLessThanOrEqual(43);
+      expect(11 + textWidth(XP_STONES[id].price.toLocaleString("en-US")), id).toBeLessThanOrEqual(43);
+      const { lines, face } = cardName(XP_STONES[id].name);
+      for (const l of lines) expect(textWidth(l, face), l).toBeLessThanOrEqual(NAME_W);
+    }
   });
 });
 
@@ -61,7 +78,8 @@ describe("the page", () => {
   it("matches the approved mockup at a phone's full height", () => {
     expect(page(390, 844, 3)).toMatchObject({
       k: 2, cols: W, view: W, rows: 422, wide: false,
-      top: 0, scene: ROOM, mid: 0, uiX: 0, ui: W, shelfHead: 178, cards: 214, vaultHead: 306, packs: 331, height: FULL,
+      top: 0, scene: ROOM, mid: 0, uiX: 0, ui: W, shelfHead: 178, cards: 214,
+      stoneHead: 306, stones: 331, vaultHead: 306 + STONES, packs: 331 + STONES, height: FULL + STONES,
     });
     expect(spread(2, 189, 1, 94)).toMatchObject({ w: 94 });
     expect([0, 1, 2].map(spread(3, 189, 1.5, 62).at)).toEqual([0, 63, 127]);
@@ -97,7 +115,10 @@ describe("the page", () => {
           // Room, heading, cards, heading, packs, one under the other.
           expect(p.top, at).toBeGreaterThanOrEqual(-UP);
           expect(p.shelfHead, at).toBeGreaterThanOrEqual(p.scene + 6);
-          expect(p.vaultHead, at).toBeGreaterThanOrEqual(p.cards + (p.wide ? 44 : 90));
+          expect(p.stoneHead, at).toBeGreaterThanOrEqual(p.cards + (p.wide ? 44 : 90));
+          expect(p.stones, at).toBeGreaterThanOrEqual(p.stoneHead + 24);
+          expect(p.vaultHead, at).toBeGreaterThanOrEqual(p.stones + (p.wide ? 44 : 64));
+          expect(spread(4, p.ui - 6, 1, p.wide ? 94 : 45).w, at).toBeGreaterThanOrEqual(45);
           expect(p.packs + (p.wide ? 44 : 89), at).toBeLessThanOrEqual(p.height);
           expect(p.height, at).toBeGreaterThanOrEqual(p.rows);
         }

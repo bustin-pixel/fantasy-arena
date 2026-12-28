@@ -12,6 +12,7 @@ import { getUnitDef } from "@/data/units";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { inRage } from "@/engine/rareFx/apex";
 import { burnsOrange, inOrange } from "@/engine/RuneFx";
+import { twisted } from "@/engine/TwistFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
 import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
@@ -245,7 +246,8 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.scale(0.95, 0.95);
     }
     const hot = opts.sheep ? 0 : heatIn(unit);
-    blitPixelFrame(ctx, hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame, sh.y, scale, opts.turned);
+    const as = hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
+    blitPixelFrame(ctx, twisted(unit, as), sh.y, scale, opts.turned);
   }
   ctx.restore();
 }

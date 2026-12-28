@@ -23,17 +23,18 @@ import {
 } from "@/components/pixel/kit";
 import { amount, Box, HomeButton, Purse, purseSpots, Tap, useFit } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { parseItemKey } from "@/data/items";
-import { RARITIES } from "@/data/rarities";
-import type { ForgeAllPlan } from "@/meta/blacksmith";
+import { parseItemKey, QUALITY_LABEL } from "@/data/items";
+import { cameOut, type ForgeAllPlan } from "@/meta/blacksmith";
 import { COMMISSION_PRICE } from "@/meta/economy";
 import { countReferences } from "@/meta/inventory";
+import { smithPoints, smithPointsSpent } from "@/meta/smith";
 import type { PlayerSave } from "@/state/persistence";
 import { piece, useForgeArt, useWideForgeArt, type ForgeArt } from "./art";
 import { CELL, fitForge, forgeLayout, RACK_HEAD, RAIL, SERVICES, STRIP, W } from "./layout";
 import { resultOf } from "./odds";
 import { BuyPanel, CommissionPanel, ConfirmPanel, DetailPanel, ServiceFace } from "./panels";
 import { bySlot, racksDuring, type Phase } from "./racks";
+import { SmithBadge, SmithTalents } from "./SmithTalents";
 import { SmithyScene, type Spot } from "./SmithyScene";
 
 export interface SmithyForgeProps {
@@ -49,12 +50,18 @@ export interface SmithyForgeProps {
   confirming: boolean;
   /** Asking before 1,000 shards go on a lump of Starmetal. */
   buying: boolean;
+  /** His talents are open. */
+  teaching: boolean;
   /** The commission panel: open, the pattern picked, how many, and the most the
    *  purse allows. */
   commission: { open: boolean; pick: string | null; qty: number; max: number };
   onHome: () => void;
   onSelect: (key: string | null) => void;
   onForge: (key: string, starmetal: boolean) => void;
+  onMend: (key: string) => void;
+  onTeaching: (open: boolean) => void;
+  onTeach: (talentId: string) => void;
+  onRespec: () => void;
   onAskStarmetal: (open: boolean) => void;
   onBuyStarmetal: () => void;
   onSalvage: (key: string) => void;
@@ -68,7 +75,7 @@ export interface SmithyForgeProps {
 
 const SLOT_LABELS: Record<ItemSlot, string> = { weapon: "Weapons", armor: "Armor", trinket: "Trinkets" };
 const BARE =
-  "The racks are bare. Chests from battles, dungeons and endless milestones drop gear (dungeon bosses guard their own signature relics). Or commission the smith to forge a piece from scratch.";
+  "The racks are bare. Chests from battles, dungeons and endless milestones drop gear (dungeon bosses guard their own signature relics). Once you have found a basic piece, the smith can make you more of it.";
 /** The ← HOME button ends here. */
 const HOME_END = 50;
 /** How long a piece's alcove jumps when it lands. */
@@ -94,10 +101,12 @@ export function SmithyForge(p: SmithyForgeProps) {
   const busy = work.busy || fresh;
   const racks = racksDuring(p.save, p.act, fresh ? "working" : work.phase, work.home);
   const groups = useMemo(() => bySlot(racks.items), [racks.items]);
-  // The price on Forge All would give the outcome away as well.
-  const settled = useRef(p.plan);
-  if (!busy) settled.current = p.plan;
-  const plan = settled.current;
+  // The price on Forge All would give the outcome away as well, and so would what
+  // he has learned: a failure teaches him double.
+  const settled = useRef({ plan: p.plan, xp: p.save.smith.xp });
+  if (!busy) settled.current = { plan: p.plan, xp: p.save.smith.xp };
+  const { plan } = settled.current;
+  const xp = work.phase === "shown" && !fresh ? p.save.smith.xp : settled.current.xp;
 
   const at = forgeLayout(fit, { weapon: groups.weapon.length, armor: groups.armor.length, trinket: groups.trinket.length });
   const bigger = fit.cols > W || at.top < 0;
@@ -139,7 +148,7 @@ export function SmithyForge(p: SmithyForgeProps) {
   // …or, once it shows how it came out, the alcove the piece is going to.
   useLayoutEffect(() => {
     if (work.phase !== "shown" || !at.pinned || !p.act) return;
-    const key = (p.act.outcome ?? "made") === "made" ? p.act.toKey : p.act.fromKey;
+    const key = cameOut(p.act.outcome ?? "made") ? p.act.toKey : p.act.fromKey;
     if (key) rootRef.current?.querySelector(`[data-spot="${CSS.escape(key)}"]`)?.scrollIntoView({ block: "nearest" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [work.phase]);
@@ -182,7 +191,7 @@ export function SmithyForge(p: SmithyForgeProps) {
             </Tap>
             <Tap
               className="smith-service" x={at.all.w + 3} y={0} w={at.commission.w} h={26} disabled={busy}
-              label={busy ? "Commission: the smith is at work" : `Commission a new piece, ${COMMISSION_PRICE} gold each`} onTap={() => p.onCommission(true)}
+              label={busy ? "Commission: the smith is at work" : `Commission a new piece, ${amount(COMMISSION_PRICE)} gold each`} onTap={() => p.onCommission(true)}
             >
               <ServiceFace w={at.commission.w} label="COMMISSION" n={amount(COMMISSION_PRICE)} kind={busy ? "off" : "iron"} />
             </Tap>
@@ -197,6 +206,7 @@ export function SmithyForge(p: SmithyForgeProps) {
             />
           </Box>
           <HomeButton className="smith-back" onTap={p.onHome} />
+          <SmithBadge scene={at.scene} xp={xp} free={smithPoints(xp) - smithPointsSpent(p.save.smith.talents)} disabled={busy} onTap={() => p.onTeaching(true)} />
           <Purse x={purses.shards} amount={shards} kind="gem" label={`${shards} Soul Shards`} />
           <Purse x={purses.gold} amount={gold} kind="gold" label={`${gold} gold`} />
           {p.save.starmetal > 0 && starsX > HOME_END && <Purse x={starsX} amount={stars} kind="star" label={`${stars} Starmetal`} />}
@@ -242,17 +252,19 @@ export function SmithyForge(p: SmithyForgeProps) {
         <DetailPanel
           key={p.selected} itemKey={p.selected} save={{ ...p.save, ...racks }} busy={busy} art={art} k={fit.k} onClose={() => p.onSelect(null)}
           onForge={(starmetal) => take(p.selected!, () => p.onForge(p.selected!, starmetal))}
+          onMend={() => take(p.selected!, () => p.onMend(p.selected!))}
           onSalvage={() => take(p.selected!, () => p.onSalvage(p.selected!))} onBuy={() => p.onAskStarmetal(true)}
         />
       )}
+      {p.teaching && <SmithTalents smith={p.save.smith} gold={p.save.gold} k={fit.k} onTeach={p.onTeach} onRespec={p.onRespec} onClose={() => p.onTeaching(false)} />}
       {p.buying && <BuyPanel shards={p.save.soulShards} k={fit.k} onClose={() => p.onAskStarmetal(false)} onGo={p.onBuyStarmetal} />}
       {p.commission.open && (
         <CommissionPanel
-          {...p.commission} gold={p.save.gold} items={p.save.items} art={art} fit={fit}
+          {...p.commission} gold={p.save.gold} items={p.save.items} found={p.save.found} art={art} fit={fit}
           onClose={() => p.onCommission(false)} onPick={p.onPick} onQty={p.onQty} onCommit={p.onCommit}
         />
       )}
-      {p.confirming && <ConfirmPanel plan={plan} k={fit.k} onClose={() => p.onAskForgeAll(false)} onGo={p.onForgeAll} />}
+      {p.confirming && <ConfirmPanel plan={plan} save={p.save} k={fit.k} onClose={() => p.onAskForgeAll(false)} onGo={p.onForgeAll} />}
     </div>
   );
 }
@@ -261,7 +273,7 @@ export function SmithyForge(p: SmithyForgeProps) {
 
 const cellLabel = (key: string, owned: number, worn: number): string => {
   const it = parseItemKey(key)!;
-  return `${it.line.name}, ${RARITIES[it.quality].label} ${it.star} star${it.star > 1 ? "s" : ""}, owned ${owned}${worn ? `, ${worn} equipped` : ""}`;
+  return `${it.line.name}, ${QUALITY_LABEL[it.quality]} ${it.star} star${it.star > 1 ? "s" : ""}, owned ${owned}${worn ? `, ${worn} equipped` : ""}`;
 };
 
 /** The smith's speech bubble, right of his face. It hangs from the same foot

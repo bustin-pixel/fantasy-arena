@@ -49,7 +49,7 @@ the boss's own door, a richer boss chest.
 - One of the three chests; which one is seeded. It looks exactly like the others until tapped: then it bites.
 - A player's first ever treasure room is always honest (the guides teach the signs there).
 - The fight happens in the same room with the whole warband. No prize; the other chests can be opened afterwards. A loss ends the run as usual; what was opened is kept.
-- Its moves, every one announced first, and a stun stops the wind-up as with the bosses:
+- Its moves, every one announced first (since 2026-12-27 nothing holds it, no stun stops one):
 
   | mode | move | what happens |
   |---|---|---|

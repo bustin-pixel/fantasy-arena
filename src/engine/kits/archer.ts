@@ -11,6 +11,7 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { isStealthed } from "../StatusEffectSystem";
+import { rankPower } from "../Growth";
 
 export const archerKit: UnitKit = {
   roleClass: "ranged",
@@ -30,7 +31,7 @@ export const archerKit: UnitKit = {
 
     // Leap away from the threat (~2 tiles ≈ 130px), clamped to field.
     const away = dir(threat.pos, unit.pos);
-    const leap = 130;
+    const leap = 130 * rankPower(unit);
     unit.pos.x = clamp(unit.pos.x + away.x * leap, unit.radius, FIELD_WIDTH - unit.radius);
     unit.pos.y = clamp(unit.pos.y + away.y * leap, unit.radius, FIELD_HEIGHT - unit.radius);
     ctx.spawnVfx({

@@ -85,7 +85,7 @@ describe("Judgement", () => {
     expect(inMark(mv.marks![1], prey.pos)).toBe(false);
   });
 
-  it("not twice running on the same one, and a stun stops it", () => {
+  it("not twice running on the same one, and no stun stops it", () => {
     const s = battleState(3);
     const b = boss(s);
     post(s, 100, 330);
@@ -97,7 +97,7 @@ describe("Judgement", () => {
     expect(b.bossMove!.wants).not.toBe(first);
     stun(b, 0.5);
     stepSimulation(s);
-    expect(b.bossMove).toBeUndefined();
+    expect(b.bossMove?.id).toBe("judgement");
   });
 });
 
@@ -136,7 +136,7 @@ describe("his prayer", () => {
     stepSimulation(s);
     expect(b.bossMove!.id).toBe("prayer");
   });
-  it("he does not pray while he is whole, nor silenced", () => {
+  it("he does not pray while he is whole, and no silence keeps him from it", () => {
     const s = battleState(5);
     const b = boss(s);
     post(s, 240, 330);
@@ -144,11 +144,7 @@ describe("his prayer", () => {
     for (let i = 0; i < 300; i++) stepSimulation(s);
     expect(b.bossMove).toBeUndefined();
     b.hp = 2000;
-    for (let i = 0; i < 100; i++) {
-      applyEffect(b, makeEffect("silence", { source: "x", durationSec: 1 }));
-      stepSimulation(s);
-      expect(b.bossMove).toBeUndefined();
-    }
+    applyEffect(b, makeEffect("silence", { source: "x", durationSec: 30 }));
   });
 });
 

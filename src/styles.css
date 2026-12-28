@@ -399,6 +399,7 @@ body.modal-open .pager-nav {
   height: 100%;
   display: block;
   touch-action: none;
+  -webkit-touch-callout: none;
   border-radius: 6px;
 }
 /* The pixel arenas are drawn wide enough to fill any window (engine/ArenaStage),
@@ -479,6 +480,18 @@ body.modal-open .pager-nav {
    layer, under whatever covers the battle. */
 .war.war .war-side {
   z-index: 9;
+}
+/* At the fire a unit's box opens its Info (WarParty): a gold line under the mouse. */
+.war.war .war-unit > .px-canvas {
+  opacity: 0;
+}
+.war.war .war-unit:focus-visible > .px-canvas {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .war.war .war-unit:hover > .px-canvas {
+    opacity: 1;
+  }
 }
 .war-hud {
   position: absolute;

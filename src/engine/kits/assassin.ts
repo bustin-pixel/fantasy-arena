@@ -10,6 +10,7 @@ import { MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { getUnitDef } from "@/data/units";
 import { rollDodge } from "./slippery";
+import { rankPower } from "../Growth";
 
 export const assassinKit: UnitKit = {
   roleClass: "assassin",
@@ -25,7 +26,7 @@ export const assassinKit: UnitKit = {
     if (!unit.ambushReady) return;
     unit.ambushReady = false;
     unit.effects = unit.effects.filter((e) => e.type !== "stealth");
-    applyEffect(target, makeEffect("stun", { source: unit.uid, durationSec: 3 }));
+    applyEffect(target, makeEffect("stun", { source: unit.uid, durationSec: 3 * rankPower(unit) }));
     ctx.spawnVfx({
       kind: "slam",
       pos: { x: target.pos.x, y: target.pos.y },

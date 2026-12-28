@@ -6,7 +6,7 @@
 
 import { describeQuest, questLocation, WELCOME_QUEST_ID, WELCOME_QUEST_TITLE, type ActiveQuest, type QuestNotice } from "@/meta/quests";
 import { describeWeekly, isFinalStage, type MonthlySagaState, type SagaTheme, type WeeklyQuest } from "@/meta/questCycles";
-import { QUEST_ACTIVE_MAX, WEEKLY_SWEEP_CHEST_TIER, type ChestTier } from "@/meta/economy";
+import { QUEST_ACTIVE_MAX, SAGA_FINALE_CHEST, WEEKLY_SWEEP_CHEST_TIER, type ChestTier } from "@/meta/economy";
 import { DIFFICULTY_LABEL, KIND_TITLE, WEEKLY_TITLE, type BoardTab } from "@/components/quests/useQuestBoard";
 import { CHEST_LABEL } from "@/meta/economy";
 import { purseWidth, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
@@ -107,7 +107,7 @@ export function sagaSheet(saga: MonthlySagaState, theme: SagaTheme): SheetDef {
   const ready = saga.progress >= stage.goal;
   return {
     ...base, className: `quest-card saga${ready ? " complete" : ""}`, ask: `Stage ${saga.stage + 1} of ${theme.stages.length} \u2014 ${stage.desc}`, count: [saga.progress, stage.goal],
-    ...(isFinalStage(saga) ? { chest: "legendary" as const } : { gold: stage.gold, shards: stage.shards || undefined }), act: ready ? CLAIM : undefined, lit: ready,
+    gold: stage.gold, shards: stage.shards || undefined, chest: isFinalStage(saga) ? SAGA_FINALE_CHEST : undefined, act: ready ? CLAIM : undefined, lit: ready,
   };
 }
 /** All of it in one breath, for those who can't see it. */
@@ -154,7 +154,8 @@ export function sheetPlan(q: SheetDef, w: number): SheetPlan {
     x += 12 + textWidth(s) + 6;
   };
   if (q.gold) put("gold", num(q.gold));
-  if (q.shards) put("gem", `${q.shards} Soul Shards`);
+  // (Next to a chest there is no room for the words; its gem says it.)
+  if (q.shards) put("gem", q.chest ? `${q.shards}` : `${q.shards} Soul Shards`);
   if (q.chest) put("chest", CHEST_LABEL[q.chest]);
   const bw = q.act ? buttonWidth(q.act.label) : 0;
   // What it pays and its button share a row if there is room.

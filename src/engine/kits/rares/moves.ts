@@ -4,7 +4,7 @@
 //
 // A rare keeps everything it could do already; on top of that it has two to five big
 // moves, in every mode, built like a boss's (engine/BossMoves): marked on the floor
-// first, most of them stopped by a stun while they wind up. Who is a rare is stamped on
+// first. Nothing holds a rare (BOSS_WARDS, data/units). Who is a rare is stamped on
 // the unit (`Unit.rare`) by the controller that sends it in. The same creature met
 // anywhere else (an Archmage in somebody's warband) has none of it.
 //
@@ -17,7 +17,7 @@ import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { isAirborne, MARK_DEPTH } from "../../BossMoves";
-import { isIncapacitated } from "../../StatusEffectSystem";
+import { atMark, shown, whole } from "../../BossStrength";
 
 /** On Normal, on Hard, on Elite. */
 export type Power = readonly [normal: number, hard: number, elite: number];
@@ -83,10 +83,10 @@ export const inRoom = (p: Vec2, margin = 30): Vec2 => ({
   y: Math.max(110, Math.min(FIELD_HEIGHT - 60, p.y)),
 });
 /** How much of its life it has lost since the move began to count. */
-export const lost = (unit: Unit, mv: BossMove): number => (mv.life! - unit.hp - unit.shieldHp) / unit.maxHp;
+export const lost = (unit: Unit, mv: BossMove): number => (mv.life! - unit.hp - unit.shieldHp) / whole(unit);
 /** One of its own, made with part of its life and its blow. */
 export function called(unit: Unit, u: Unit, life: number, hits: number): void {
-  u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * life));
+  u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * life));
   u.damage = Math.max(0, Math.round(unit.damage * hits));
   u.carryDamage = unit.carryDamage;
 }
@@ -95,7 +95,9 @@ function next(unit: Unit, ctx: KitCtx, rare: RareState, moves: readonly RareMove
   const n = moves.length;
   // Which comes first is anybody's guess: not every fight opens the same.
   if (rare.turn < 0) rare.turn = Math.floor(ctx.rng.next() * n) % n;
-  const order = [...moves.filter((m) => m.urgent), ...(rare.rest > 0 ? [] : Array.from({ length: n }, (_, i) => moves[(rare.turn + i) % n]).filter((m) => !m.urgent))];
+  // At a mark it is the turn of one nobody has seen yet, and at once.
+  const fresh = atMark(unit) ? Array.from({ length: n }, (_, i) => moves[(rare.turn + i) % n]).filter((m) => !rare.shown?.includes(m.id)) : [];
+  const order = [...fresh, ...moves.filter((m) => m.urgent), ...(rare.rest > 0 ? [] : Array.from({ length: n }, (_, i) => moves[(rare.turn + i) % n]).filter((m) => !m.urgent))];
   for (const m of order) {
     if ((rare.waits[m.id] ?? 0) > 0) continue;
     const begins = m.start(unit, ctx, rare);
@@ -118,6 +120,8 @@ export function rareKit(base: UnitKit, moves: readonly RareMove[], more: UnitKit
   for (const m of moves) steps[m.id] = m.step;
   return {
     ...base,
+    // (Only whose grip can be broken has it: engine/Taps asks.)
+    ...(more.tornFree ? { tornFree: more.tornFree } : {}),
 
     onTick(unit, ctx) {
       base.onTick?.(unit, ctx);
@@ -127,13 +131,14 @@ export function rareKit(base: UnitKit, moves: readonly RareMove[], more: UnitKit
       for (const m of moves) if ((rare.waits[m.id] ?? 0) > 0) rare.waits[m.id]!--;
       if (unit.bossMove) return;
       if (rare.rest > 0) rare.rest--;
-      if (unit.castTicks > 0 || unit.thrown || unit.heldBy || unit.spreeTicks > 0 || isIncapacitated(unit) || !ctx.enemies.some(up)) return;
+      if (unit.castTicks > 0 || unit.thrown || unit.heldBy || unit.spreeTicks > 0 || !ctx.enemies.some(up)) return;
       next(unit, ctx, rare, moves);
     },
 
     stepMove(unit, mv, ctx) {
       const { rare } = unit;
       if (!rare) return;
+      if (mv.t === mv.stopBefore && moves.some((m) => m.id === mv.id)) shown(unit, mv.id);
       steps[mv.id]?.(unit, mv, ctx, rare);
       rare.rest = by(unit, BREATH);
       // Nor does it cast right on top of one.

@@ -209,6 +209,8 @@ export interface BoonStackStep {
   frac: number;
   cumBefore: number;
   cumAfter: number;
+  /** How far the warband has grown past 30 (steadyGrowth): flat numbers go with it. */
+  grown?: number;
 }
 
 /** The whole headline in one slice — a completed boon, as the Book quotes it. */
@@ -379,7 +381,7 @@ export const BOONS: Record<string, BoonDef> = {
     maxStacks: 3,
     description: `The warband regenerates ${H.mendingAura} HP/sec in combat.`,
     describe: (w, s) =>
-      `The warband regenerates ${flat(H.mendingAura, s.frac, endlessBoonDefenseScale(w))} HP/sec in combat.`,
+      `The warband regenerates ${flat(H.mendingAura, s.frac, endlessBoonDefenseScale(w) * (s.grown ?? 1))} HP/sec in combat.`,
     effects: [{ type: "regen", hpPerSec: H.mendingAura }],
   },
 
@@ -391,7 +393,7 @@ export const BOONS: Record<string, BoonDef> = {
     maxStacks: 3,
     description: `The warband starts each wave with a ${H.bulwark} HP shield.`,
     describe: (w, s) =>
-      `The warband starts each wave with a ${flat(H.bulwark, s.frac, endlessBoonDefenseScale(w))} HP shield.`,
+      `The warband starts each wave with a ${flat(H.bulwark, s.frac, endlessBoonDefenseScale(w) * (s.grown ?? 1))} HP shield.`,
     effects: [{ type: "waveShield", amount: H.bulwark }],
   },
   vampirism: {
@@ -502,7 +504,7 @@ export const BOONS: Record<string, BoonDef> = {
     maxStacks: 2,
     description: `Every 2nd attack poisons the target (${H.venom} dmg/sec for 4s).`,
     describe: (w, s) =>
-      `Every 2nd attack poisons the target (${flat(H.venom, s.frac, endlessBoonOffenseScale(w))} dmg/sec for 4s).`,
+      `Every 2nd attack poisons the target (${flat(H.venom, s.frac, endlessBoonOffenseScale(w) * (s.grown ?? 1))} dmg/sec for 4s).`,
     effects: [
       {
         type: "onHitRider",
@@ -521,7 +523,7 @@ export const BOONS: Record<string, BoonDef> = {
     maxStacks: 3,
     description: `Each kill heals the whole warband for ${H.bloodfeast} HP.`,
     describe: (w, s) =>
-      `Each kill heals the whole warband for ${flat(H.bloodfeast, s.frac, endlessBoonDefenseScale(w))} HP.`,
+      `Each kill heals the whole warband for ${flat(H.bloodfeast, s.frac, endlessBoonDefenseScale(w) * (s.grown ?? 1))} HP.`,
     effects: [{ type: "killHeal", amount: H.bloodfeast }],
   },
   thornmail: {
@@ -822,7 +824,8 @@ function foldedReduction(value: number, boon: BoonDef, count: number): number {
 export function boonStackSummary(
   id: string,
   count: number,
-  wave = 1
+  wave = 1,
+  grown = 1
 ): string[] {
   const boon = BOONS[id];
   if (!boon) return [];
@@ -847,8 +850,8 @@ export function boonStackSummary(
   const frac = boonStackFraction(boon, count);
   // The wave-scaled family reports its LIVE value at `wave` (see
   // endlessBoonDefenseScale) — a flat "60 HP shield" would be a lie by wave 40.
-  const def = endlessBoonDefenseScale(wave);
-  const off = endlessBoonOffenseScale(wave);
+  const def = endlessBoonDefenseScale(wave) * grown;
+  const off = endlessBoonOffenseScale(wave) * grown;
   for (const eff of boon.effects) {
     switch (eff.type) {
       case "teamMod": {

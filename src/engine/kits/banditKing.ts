@@ -6,25 +6,27 @@
 //     knives fly along them, poisoned, and stick in the wall.
 //   Call the Guards — every mode, in turn with the knives. He whistles, two Den Bruisers
 //     kick the door in, run to him, shove everybody back and stand before him
-//     (`Unit.post`). Behind them he drinks and mends, until both are down, he is hurt
-//     enough or he is stunned.
-//   Price on a Head — Hard and Elite. A bag of gold, and a poster over whoever has hurt
+//     (`Unit.post`). Behind them he drinks and mends, until both are down or he is
+//     hurt enough.
+//   Price on a Head — Hard and Elite, on Normal below half his life. A bag of gold, and a poster over whoever has hurt
 //     him the most (`Unit.hunts`). Two Cutpurses jump off the roof (`Unit.hunter`), and
 //     everybody goes for that one until the two are dead.
 //   Hostage — Elite, once, badly hurt (`unit.bossStacks`). He grabs whoever is closest;
-//     half of what hits him hurts that one instead, until he is stunned or hurt enough.
+//     half of what hits him hurts that one instead, until he is hurt enough.
 import type { BossMove, MarkShape, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { along, inMark, isAirborne, MARK_DEPTH, onAir, throwClear } from "../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../StatusEffectSystem";
+import { along, inMark, isAirborne, leapFree, MARK_DEPTH, onAir, throwClear } from "../BossMoves";
+import { hardMove, owes, whole } from "../BossStrength";
+import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { catchable } from "./direAlpha";
 import {
   BAG_THROWN, DRINK_TICKS, DROPS_TICKS, FIRST_GULP, GRABS, GUARD_IN, GULP_EVERY, GULPS, HOLDS, HUNTER_IN, KNIFE_APART, KNIFE_FLIGHT, KNIFE_R, KNIVES, KNIVES_FLY,
   KNIVES_TICKS, LETS_GO_TICKS, LINES_LIT, PRICE_HOLDS, PRICE_TICKS, SHOVES, STAGGERS, WHISTLE_TICKS, WHISTLES,
 } from "./banditKingBeats";
+import { grownHit } from "../Growth";
 
 const SMOKE_STEALTH_SEC = 1.2;
 const SMOKE_BURST = 40;
@@ -62,7 +64,7 @@ function closest(unit: Unit, foes: readonly Unit[]): Unit | undefined {
 function smokeBomb(unit: Unit, ctx: KitCtx): void {
   applyEffect(unit, makeEffect("stealth", { source: unit.uid, durationSec: SMOKE_STEALTH_SEC }));
   const foe = closest(unit, ctx.enemies.filter(up));
-  if (foe) ctx.dealDamage(foe, SMOKE_BURST, unit);
+  if (foe) ctx.dealDamage(foe, grownHit(unit, SMOKE_BURST), unit);
   ctx.spawnFloatingText(unit, "Smoke Bomb!", "heal");
   ctx.spawnVfx({
     kind: "frost",
@@ -120,7 +122,7 @@ function stepKnives(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     for (const e of ctx.enemies) {
       if (!inReach(e) || !inMark(m, e.pos) || Math.min(KNIFE_FLIGHT - 1, Math.floor(along(m, e.pos) * KNIFE_FLIGHT)) !== k) continue;
       ctx.dealDamage(e, Math.max(1, Math.round(unit.damage * KNIFE[unit.bossTier ?? "normal"])), unit);
-      if (up(e)) applyEffect(e, makeEffect("poison", { source: unit.uid, durationSec: 3, damagePerTick: 3, tickIntervalSec: 0.5 }));
+      if (up(e)) applyEffect(e, makeEffect("poison", { source: unit.uid, durationSec: 3, damagePerTick: grownHit(unit, 3), tickIntervalSec: 0.5 }));
     }
   }
 }
@@ -149,7 +151,7 @@ function whistle(ctx: KitCtx): boolean {
 
 /** Somebody of his, on the way in: as strong as he makes him. */
 function called(unit: Unit, u: Unit, life: number, hits: number): void {
-  u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * life));
+  u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * life));
   u.damage = Math.max(1, Math.round(unit.damage * hits));
   u.damageTakenMult = unit.damageTakenMult;
   u.carryDamage = unit.carryDamage;
@@ -203,8 +205,8 @@ function dismiss(unit: Unit, ctx: KitCtx): void {
 function stepDrink(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.over) return;
   const left = unit.hp + unit.shieldHp;
-  if (left < mv.life!) mv.cracks! += (mv.life! - left) / (unit.maxHp * GUARD.spills);
-  if (isStunned(unit) || isPolymorphed(unit) || mv.cracks! >= 1) {
+  if (left < mv.life!) mv.cracks! += (mv.life! - left) / (whole(unit) * GUARD.spills);
+  if (mv.cracks! >= 1) {
     ctx.spawnFloatingText(unit, "Spilled!", "crit");
     unit.bossMove = { id: "bottle_drops", t: 0, ticks: DROPS_TICKS, stopBefore: 0, from: mv.from, aim: mv.aim };
     dismiss(unit, ctx);
@@ -226,7 +228,7 @@ function stepDrink(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   }
   const n = mv.t - FIRST_GULP;
   if (n >= 0 && n % GULP_EVERY === 0 && n / GULP_EVERY < GULPS) {
-    ctx.heal(unit, Math.round(unit.maxHp * GUARD.gulp));
+    ctx.heal(unit, Math.round(whole(unit) * GUARD.gulp));
     mv.gain! += GUARD.gulp;
   }
   mv.life = unit.hp + unit.shieldHp;
@@ -337,7 +339,7 @@ function stepHostage(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   }
   // Close in front of him, the blade at its throat.
   prey.pos = { x: unit.pos.x, y: unit.pos.y + HELD_AT };
-  if (isStunned(unit) || isPolymorphed(unit) || mv.life! - unit.hp >= unit.maxHp * HOSTAGE.drop) {
+  if (mv.life! - unit.hp >= whole(unit) * HOSTAGE.drop) {
     ctx.spawnFloatingText(prey, "Let go!", "crit");
     throwClear(prey, { x: unit.pos.x, y: unit.pos.y - 10 }, HOSTAGE.freed, HOSTAGE.high);
     letGo(unit, mv, prey, "hurt");
@@ -355,8 +357,9 @@ export const banditKingKit: UnitKit = {
   onTick(unit, ctx) {
     const k = (unit.king ??= { turns: 0, price: HUNTER.first, rest: 0, hurt: {} });
     if (k.rest > 0) k.rest--;
-    if (k.price > 0 && !k.bounty) k.price--;
-    const free = !unit.bossMove && !isStunned(unit) && !isPolymorphed(unit) && ctx.enemies.some(up);
+    if (owes(unit, "price") && !k.bounty) k.price = 0;
+    if (k.price > 0 && !k.bounty && (!unit.bossTier || hardMove(unit))) k.price--;
+    const free = !unit.bossMove && ctx.enemies.some(up);
     keepPrice(unit, ctx);
     keepWatch(unit, ctx, free);
     if (!free || unit.bossMove) return;
@@ -368,7 +371,7 @@ export const banditKingKit: UnitKit = {
       if (!prey) return;
       k.rest = secToTicks(4);
       unit.bossMove = { id: "hostage", t: 0, ticks: GRABS + HOLDS + 40, stopBefore: GRABS, from, aim: at(prey.pos), wants: prey.uid };
-    } else if (k.price === 0 && !k.bounty) {
+    } else if (k.price === 0 && !k.bounty && hardMove(unit)) {
       const prey = wanted(unit, ctx);
       if (!prey) return;
       // Stopped, he tries again before long.
@@ -399,6 +402,13 @@ export const banditKingKit: UnitKit = {
     if (mv.id === "drinks") dismiss(unit, ctx);
     unit.abilityCooldown = Math.max(unit.abilityCooldown, secToTicks(2.5));
     if (unit.king) unit.king.rest = secToTicks(2);
+  },
+
+  // Tapped loose, it is out from under his arm, and he staggers.
+  tornFree(unit, prey) {
+    const mv = unit.bossMove!;
+    letGo(unit, mv, prey, "hurt");
+    leapFree(prey, { x: unit.pos.x, y: unit.pos.y - 10 }, HOSTAGE.freed);
   },
 
   /** What hits him hurts the one he holds as well. */

@@ -4,8 +4,7 @@
 // words that must fit in them are measured here too.
 // ============================================================================
 
-import { BRANCHES, RESPEC_GOLD, SPELL_UNLOCK_POINTS, SPELLS, type SpellId, type TalentDef } from "@/meta/commander";
-import type { Offer } from "@/components/commander/useWarTable";
+import { BRANCHES, RESPEC_GOLD, SPELL_UNLOCK_POINTS, SPELLS, type SpellId } from "@/meta/commander";
 import { textWidth, wrapText } from "@/components/pixel/kit";
 import { cardName } from "@/components/shop/goods";
 import { sidestep, type PageFit } from "./fit";
@@ -65,6 +64,22 @@ export function talentName(name: string, w: number): string[] {
   return textWidth(name, "narrow") <= room ? [name] : cardName(name, room).lines;
 }
 
+/** What a talent says of itself, the Commander's or the smith's. */
+export interface TalentWords {
+  name: string;
+  description: string;
+  maxRanks: number;
+  keystone?: boolean;
+}
+/** What the picked talent offers: a button, or what stands in its way. */
+export interface Offer {
+  ranks: number;
+  /** Set while its row is still out of reach. */
+  gate: string | null;
+  buyable: boolean;
+  label: string;
+}
+
 export interface DetailPlan {
   ranks: string;
   /** The KEYSTONE tag beside its name, or on a row over it. */
@@ -77,7 +92,7 @@ export interface DetailPlan {
   button: number | null;
   h: number;
 }
-export function detailPlan(t: TalentDef, offer: Offer, w: number): DetailPlan {
+export function detailPlan(t: TalentWords, offer: Offer, w: number): DetailPlan {
   const max = w - 14;
   const ranks = `${offer.ranks}/${t.maxRanks}`;
   const said = textWidth(t.name) + 6 + textWidth(ranks);

@@ -76,7 +76,7 @@ const RECOLOUR: Inks = {
   "43,134,184": [196, 96, 36],
 };
 /** The cells last drawn that way: there are hundreds, and a fight needs a few. */
-const KEEP = 72;
+const KEEP = 120;
 const burning = new Map<string, HTMLCanvasElement>();
 const strips = new WeakMap<object, number>();
 let named = 0;
@@ -90,25 +90,33 @@ export const inOrange = (f: PixelFrame): PixelFrame => repainted(f, RECOLOUR, (r
 /** The same picture with some of its colours changed: only those `maybe` lets through are
  *  looked up. */
 export function repainted(f: PixelFrame, inks: Inks, maybe: (r: number, g: number, b: number) => boolean = () => true): PixelFrame {
-  const key = `${nameOf(inks)}:${nameOf(f.img)}:${f.sx}`;
-  let cv = burning.get(key);
-  if (cv) burning.delete(key);
-  else {
-    const made = canvas(f.cell, f.cell);
-    cv = made.cv;
-    made.c.drawImage(f.img, f.sx, 0, f.cell, f.cell, 0, 0, f.cell, f.cell);
-    const px = made.c.getImageData(0, 0, f.cell, f.cell);
+  const img = kept(String(nameOf(inks)), f, f.cell, (c) => {
+    c.drawImage(f.img, f.sx, 0, f.cell, f.cell, 0, 0, f.cell, f.cell);
+    const px = c.getImageData(0, 0, f.cell, f.cell);
     const d = px.data;
     for (let i = 0; i < d.length; i += 4) {
       if (d[i + 3] === 0 || !maybe(d[i], d[i + 1], d[i + 2])) continue;
       const to = inks[`${d[i]},${d[i + 1]},${d[i + 2]}`];
       if (to) [d[i], d[i + 1], d[i + 2]] = to;
     }
-    made.c.putImageData(px, 0, 0);
+    c.putImageData(px, 0, 0);
+  });
+  return { ...f, img, sx: 0 };
+}
+
+/** Another picture made out of this one (`how` says which), kept while it is in use. */
+export function kept(how: string, f: PixelFrame, size: number, make: (c: Ctx) => void): PixelFrame["img"] {
+  const key = `${how}:${nameOf(f.img)}:${f.sx}`;
+  let cv = burning.get(key);
+  if (cv) burning.delete(key);
+  else {
+    const made = canvas(size, size);
+    cv = made.cv;
+    make(made.c);
     if (burning.size >= KEEP) burning.delete(burning.keys().next().value!);
   }
   burning.set(key, cv);
-  return { ...f, img: cv as unknown as HTMLImageElement, sx: 0 };
+  return cv as unknown as HTMLImageElement;
 }
 export const burnsOrange = (u: Unit): boolean => u.ward?.against === "weapons" && u.ward.t >= 0 && u.state !== "dead";
 

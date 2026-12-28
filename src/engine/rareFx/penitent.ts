@@ -117,29 +117,27 @@ export const penitentLook: RareLook = {
       for (const e of on.units) if (mv!.holds!.includes(e.uid)) on.leave(e.pos, 0.5, { over: (c, s) => { grit(c, s * 1000, { at: 0, y: -26, n: 12, colors: [EMBER[0], ASH[1], EMBER[1]], vx: 90, vy: 60, seed: seed + e.pos.x, spread: 8 }); if (s < 0.25) ring(c, 40 - 24 * ease(s / 0.25), ASH[1], 0.3, seed, 2); } });
       on.shake(4);
     });
-    on.once("breaks", mv?.id === "chains_of_guilt" && !!mv.over, () => {
-      const at = u.pos;
-      for (const e of on.units)
-        if (mv!.ties!.includes(e.uid)) {
-          const to = offset(at, e.pos, ratio);
-          // The links drop where they hung.
-          on.leave(at, 1.1, {
-            over: (c, s, f) => {
-              c.globalAlpha = f;
-              for (let i = 1; i < 12; i++) {
-                const q = i / 12;
-                const y = Math.min(0, -38 + 14 * q + 300 * (s + 0.02 * hash(i)) ** 2);
-                const [px, py] = [Math.round(to.x * q + (hash(seed + i) - 0.5) * 30 * s), Math.round(to.y * q + y)];
-                c.fillStyle = IRON[0];
-                c.fillRect(px - 3, py - 2, 7, 5);
-                c.fillStyle = IRON[i % 2 ? 1 : 2];
-                c.fillRect(px - 2, py - 1, 5, 3);
-              }
-              c.globalAlpha = 1;
-            },
-          });
-        }
-    });
+    // The links drop where they hung.
+    const drops = (e: Unit): void => {
+      const to = offset(u.pos, e.thrown?.from ?? e.pos, ratio);
+      on.leave(u.pos, 1.1, {
+        over: (c, s, f) => {
+          c.globalAlpha = f;
+          for (let i = 1; i < 12; i++) {
+            const q = i / 12;
+            const y = Math.min(0, -38 + 14 * q + 300 * (s + 0.02 * hash(i)) ** 2);
+            const [px, py] = [Math.round(to.x * q + (hash(seed + i) - 0.5) * 30 * s), Math.round(to.y * q + y)];
+            c.fillStyle = IRON[0];
+            c.fillRect(px - 3, py - 2, 7, 5);
+            c.fillStyle = IRON[i % 2 ? 1 : 2];
+            c.fillRect(px - 2, py - 1, 5, 3);
+          }
+          c.globalAlpha = 1;
+        },
+      });
+    };
+    on.once("breaks", mv?.id === "chains_of_guilt" && !!mv.over, () => on.units.forEach((e) => mv!.ties!.includes(e.uid) && drops(e)));
+    for (const e of on.units) on.ends(`has${e.uid}`, mv?.id === "chains_of_guilt" && !!mv.holds?.includes(e.uid), () => e.thrown?.leap && drops(e));
     on.once("up", mv?.id === "the_fall" && mv.t >= FALL_RISES, () => {
       on.leave(mv!.from, 0.8, { over: (c, s) => dust(c, s * 1000, { at: 0, n: 14, r: 52, color: FLOOR_DUST, life: 760, seed }) });
       on.shake(3);

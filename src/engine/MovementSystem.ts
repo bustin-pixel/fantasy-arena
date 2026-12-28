@@ -356,7 +356,7 @@ export function stepMovement(ctx: MovementContext): void {
         // Normalize the move vector and step.
         const len = Math.hypot(mx, my) || 1;
         const to = { x: unit.pos.x + (mx / len) * speed, y: unit.pos.y + (my / len) * speed };
-        if (!stepsInto(unit.team, marks, unit.pos, to)) unit.pos = to;
+        if (!stepsInto(unit, marks, unit.pos, to)) unit.pos = to;
         unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
         continue; // handled this unit's movement
       }
@@ -380,7 +380,7 @@ export function stepMovement(ctx: MovementContext): void {
       // Right behind somebody (`follows`) it keeps their pace.
       const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, d - desiredStop) : speed;
       const on = { x: unit.pos.x + v.x * step, y: unit.pos.y + v.y * step };
-      const to = stepsInto(unit.team, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
+      const to = stepsInto(unit, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
       if (!to) continue;
       unit.pos = to;
       unit.facing = v.x >= 0 ? 1 : -1;

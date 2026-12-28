@@ -19,7 +19,7 @@ interface Props {
   onBattle: (mode: BattleMode) => void;
   /** Start a fresh dungeon RUN at floor 1, at the picked difficulty tier
    *  (the atlas "Enter Dungeon" button). */
-  onEnterDungeon: (dungeonId: string, tier: TierId) => void;
+  onEnterDungeon: (dungeonId: string, tier: TierId, key: number) => void;
   /** Open Grubbins' shop — a full-screen App view, like Battle (not a sheet). */
   onOpenShop: () => void;
   /** Open the Blacksmith's forge — the items home, a full-screen App view. */
@@ -259,9 +259,9 @@ export function AppShell({
       )}
       {atlasOpen && (
         <KeepAtlas
-          onEnterDungeon={(dungeonId, tier) => {
+          onEnterDungeon={(dungeonId, tier, key) => {
             closeAtlas();
-            onEnterDungeon(dungeonId, tier);
+            onEnterDungeon(dungeonId, tier, key);
           }}
           onClose={closeAtlas}
         />

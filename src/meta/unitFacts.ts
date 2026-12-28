@@ -10,7 +10,7 @@ import { DECKABLE_UNIT_IDS, getUnitDef, isMelee } from "@/data/units";
 import type { ItemLoadout, ItemLoadouts, ItemSlot, UnitDef } from "@/types";
 import { FIELD_WIDTH, MAX_DECK } from "@/utils/constants";
 import { availableCount } from "./inventory";
-import { levelFromXp, xpForNext, xpIntoLevel } from "./leveling";
+import { grown, levelFromXp, nextRankAt, RANK_POWER, RANK_SOONER, rankAt, xpForNext, xpIntoLevel } from "./leveling";
 import { shownStats } from "./armoury";
 
 // Roster maxima, used to normalize the stat bars so a value reads relative to
@@ -50,6 +50,8 @@ export interface SkillFact {
   cast?: number;
   cooldown?: number;
   text: string;
+  /** A playable unit's own ability: what its rank does, and the level of the next. */
+  rank?: string;
 }
 export interface UnitFacts {
   level: number;
@@ -60,6 +62,26 @@ export interface UnitFacts {
   gear: string[];
   stats: StatFact[];
   skills: SkillFact[];
+}
+
+const tenth = (n: number): number => Math.round(n * 10) / 10;
+
+/** An ability's words with its numbers as they are at this level: {d25} is damage, {h32}
+ *  health, {h6*4} four times that; {r3} goes up with the rank alone, {w8} is a wait it
+ *  shortens. */
+export function spoken(words: string, level: number, rank: number): string {
+  return words.replace(/\{([dhrw])(\d+)(?:\*(\d+))?\}/g, (_, kind: string, n: string, times = "1") => {
+    if (kind === "r") return String(tenth(+n * (1 + RANK_POWER * rank)));
+    if (kind === "w") return String(tenth(+n * (1 - RANK_SOONER * rank)));
+    return String(grown(kind === "d" ? "dmg" : "hp", +n, level, rank) * +times);
+  });
+}
+
+function rankLine(level: number, waits: boolean): string {
+  const [rank, next] = [rankAt(level), nextRankAt(level)];
+  const does = (r: number) => `${Math.round(RANK_POWER * r * 100)}% stronger${waits ? `, ready ${Math.round(RANK_SOONER * r * 100)}% sooner` : ""}`;
+  if (!rank) return `At Lv ${next}: ${does(1)}.`;
+  return `Rank ${rank}: ${does(rank)}.${next ? ` Rank ${rank + 1} at Lv ${next}.` : ""}`;
 }
 
 export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout): UnitFacts {
@@ -77,11 +99,13 @@ export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout
   // Skip the "lifesteal" filler slot (the never-casts convention for summons
   // and Depths monsters) unless the unit actually lifesteals.
   const abilities = [def.ability, ...(def.abilities ?? [])].filter((id) => !(id === "lifesteal" && def.lifesteal == null));
+  const playable = DECKABLE_UNIT_IDS.includes(defId);
+  const rank = playable ? rankAt(level) : 0;
 
   return {
     level,
     xp: totalXp !== undefined ? { into: xpIntoLevel(totalXp), need: xpForNext(totalXp) } : null,
-    gear: [...(mods ? describeItemMods(mods) : []), ...coin],
+    gear: [...(mods ? describeItemMods(mods, level) : []), ...coin],
     stats: [
       { id: "hp", label: "Health", part: def.hp / MAX_HP, value: `${hp}`, bonus: more(hp, def.hp) },
       { id: "dmg", label: "Damage", part: def.damage / MAX_DMG, value: `${dmg}`, bonus: more(dmg, def.damage) },
@@ -93,12 +117,12 @@ export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout
       { id: "range", label: "Range", part: RANGE_PART[range], value: range },
     ],
     skills: [
-      ...abilities.map((id): SkillFact => {
+      ...abilities.map((id, i): SkillFact => {
         const a = ABILITIES[id];
         const active = a.cooldown > 0 || !!a.castTimeSec;
-        return { name: a.name, kind: active ? "Active" : "Passive", cast: a.castTimeSec || undefined, cooldown: a.cooldown > 0 ? a.cooldown : undefined, text: a.description };
+        return { name: a.name, kind: active ? "Active" : "Passive", cast: a.castTimeSec || undefined, cooldown: a.cooldown > 0 ? tenth(a.cooldown * (1 - RANK_SOONER * rank)) : undefined, text: spoken(a.description, level, rank), rank: playable && i === 0 ? rankLine(level, a.cooldown > 0) : undefined };
       }),
-      ...(def.traits ?? []).map((t): SkillFact => ({ name: t.name, kind: t.only ?? "Passive", text: t.description })),
+      ...(def.traits ?? []).map((t): SkillFact => ({ name: t.name, kind: t.only ?? "Passive", text: spoken(t.description, level, rank) })),
     ],
   };
 }

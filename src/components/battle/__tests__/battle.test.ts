@@ -210,11 +210,16 @@ describe("a piece's page", () => {
   it("climbs from where it starts to its peak in words we can write", () => {
     for (const id of Object.keys(ITEM_LINES)) {
       const { ladder } = itemLadder(id, DEFAULT_SAVE);
-      expect(ladder.map((s) => `${s.quality}${s.star}`), id).toEqual(["rare1", "rare3", "epic3", "legendary3"]);
+      expect(ladder.map((s) => `${s.quality}${s.star}`), id).toEqual(["uncommon1", "uncommon3", "rare3", "epic3", "legendary3"]);
       for (const s of ladder) for (const l of s.lines) expect(canWrite(l), `${id}: ${l}`).toBe(true);
       expect(canWrite(ITEM_LINES[id].desc), id).toBe(true);
     }
-    expect(itemLadder("golem_core", { items: { "golem_core:rare:1": 2, "golem_core:epic:3": 1, "hexblade:rare:1": 9 } }).owned).toBe(3);
+    // Only what the player has held is told: a found Epic opens the three rows under it.
+    const known = (found: Record<string, "uncommon" | "epic">) => itemLadder("hexblade", { items: {}, found }).ladder.map((s) => s.known);
+    expect(known({})).toEqual([false, false, false, false, false]);
+    expect(known({ hexblade: "uncommon" })).toEqual([true, true, false, false, false]);
+    expect(known({ hexblade: "epic" })).toEqual([true, true, true, true, false]);
+    expect(itemLadder("golem_core", { found: {}, items: { "golem_core:rare:1": 2, "golem_core:epic:3": 1, "hexblade:rare:1": 9 } }).owned).toBe(3);
   });
 });
 

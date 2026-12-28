@@ -5,32 +5,40 @@
 // the boss's whole turn (stepBossMove, called from CombatSystem before the stun
 // gate) until its ticks run out. The kit's `stepMove` hook does the move itself.
 //
-//   • While it winds up (`t < stopBefore`) a stun stops it.
+//   • Nothing holds a boss, a rare or the mimic (BOSS_WARDS, data/units): no stun stops one.
+//     Only when the one it is meant for dies while it winds up (`t < stopBefore`) is it off.
 //   • The floor it is going to hit is MARKED until `mark.at`. Marks are not kept
 //     anywhere: marksOf reads them off the bosses, for the fight and for the
 //     Renderer alike, so what is drawn is exactly what is hit.
 //   • Whoever stands in an enemy's mark walks out of it by the shortest way
 //     (runClear) after a moment to notice. Slow feet do not always make it.
 //
-// Which moves a boss has depends on `unit.bossTier` (stamped by WaveController on
-// Hard and Elite; absent everywhere else). Deterministic: no RNG, ties by order.
+// Which moves a boss has depends on `unit.bossTier` (stamped by WaveController; absent
+// everywhere else). On Normal his Hard move joins in at half his life (hardMove). How
+// strong he is, and the marks on his health bar: engine/BossStrength. Deterministic: no RNG, ties by order.
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
+import { shown } from "./BossStrength";
 import { brambleStep, clearing, inClearing, wayIn } from "./Brambles";
 import { getKit, type KitCtx } from "./kits/UnitKit";
 import { BRAMBLES_LIT } from "./kits/elderTreantBeats";
 import { eclipseNow, SAFE } from "./kits/eclipseWardenBeats";
+import { PRAYER_KNEELS } from "./kits/fallenSeraphBeats";
 import { LAVA_R } from "./kits/forgeGolemBeats";
-import { isFeared, isPolymorphed, isStunned } from "./StatusEffectSystem";
 
 /** The floor is seen at a slant: a mark is this much less deep than wide. */
 export const MARK_DEPTH = 0.8;
-/** How long a unit takes to see that it stands in the wrong place. */
-export const NOTICE_TICKS = secToTicks(0.5);
+/** How long a unit takes to see that it stands in the wrong place: on Hard and Elite it is
+ *  slower to than the player's finger (engine/Taps). */
+export const NOTICE = { normal: secToTicks(0.5), hard: secToTicks(0.9), elite: secToTicks(1.3) };
+/** What burns or tears already is seen at once. */
+export const AT_ONCE = 0;
+/** Does this one make big moves at all: a boss, a rare, the mimic? */
+export const hasMoves = (u: Unit): boolean => !!getKit(u.defId)?.stepMove;
 /** How far past the edge it goes. */
 const CLEAR = 6;
 /** Ways out it weighs up. */
@@ -42,22 +50,23 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
   for (const u of units) {
     const mv = u.bossMove;
     if (u.state === "dead") continue;
+    const slow = NOTICE[u.bossTier ?? u.rare?.tier ?? "normal"];
     if (u.brambles) {
       const { step, lit, since } = brambleStep(u.brambles);
-      const taken = (n: number, t: number, at: number): void => {
-        out.push({ kind: "brambles", pos: u.brambles!.to, r: 0, but: clearing(u.brambles!, n), at, key: `${u.uid}:brambles:${n}`, ownerUid: u.uid, team: u.team, t });
+      const taken = (n: number, t: number, at: number, notice: number): void => {
+        out.push({ kind: "brambles", pos: u.brambles!.to, r: 0, but: clearing(u.brambles!, n), at, key: `${u.uid}:brambles:${n}`, ownerUid: u.uid, team: u.team, t, notice });
       };
       // What they have already is as bad as a mark going off this moment.
-      if (step > 0) taken(step, NOTICE_TICKS, NOTICE_TICKS);
-      if (lit) taken(step + 1, since, BRAMBLES_LIT);
+      if (step > 0) taken(step, 0, 0, AT_ONCE);
+      if (lit) taken(step + 1, since, BRAMBLES_LIT, slow);
     }
     // So has lava.
-    u.forge?.pools.forEach((p, i) => out.push({ kind: "lava", pos: p, r: LAVA_R, stays: true, at: NOTICE_TICKS, key: `${u.uid}:lava:${i}`, ownerUid: u.uid, team: u.team, t: NOTICE_TICKS }));
+    u.forge?.pools.forEach((p, i) => out.push({ kind: "lava", pos: p, r: LAVA_R, stays: true, at: 0, key: `${u.uid}:lava:${i}`, ownerUid: u.uid, team: u.team, t: 0, notice: AT_ONCE }));
     // Half the floor: it is as bad while it burns.
     const sky = u.warden?.sky && eclipseNow(u.warden.sky);
     if (sky) {
-      const [t, goes] = sky.burning ? [NOTICE_TICKS, NOTICE_TICKS] : [sky.since, sky.of];
-      out.push({ kind: "half", pos: { x: SAFE[sky.side].x0, y: 0 }, r: 0, but: SAFE[sky.side], at: goes, key: `${u.uid}:half:${sky.turn}`, ownerUid: u.uid, team: u.team, t });
+      const [t, goes, notice] = sky.burning ? [0, 0, AT_ONCE] : [sky.since, sky.of, slow];
+      out.push({ kind: "half", pos: { x: SAFE[sky.side].x0, y: 0 }, r: 0, but: SAFE[sky.side], at: goes, key: `${u.uid}:half:${sky.turn}`, ownerUid: u.uid, team: u.team, t, notice });
     }
     if (!mv) continue;
     (mv.marks ?? (mv.mark ? [mv.mark] : [])).forEach((m, i) => {
@@ -65,11 +74,20 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
       if (mv.t < since || mv.t >= m.at) return;
       // One that goes about: they pick a new way out now and again.
       const key = `${u.uid}:${i}${m.follows || m.sweeps ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
-      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since });
+      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since, notice: slow, done: OVER_THEM[m.kind]?.(mv.struck ?? [], i) });
     });
   }
   return out;
 }
+
+/** Those that go over the floor bit by bit and hit nobody twice: whom each has been over. */
+const all = (struck: string[]): string[] => struck;
+const OVER_THEM: Partial<Record<FloorMark["kind"], (struck: string[], i: number) => string[]>> = {
+  thorns: all,
+  sweep: all,
+  breath: all,
+  light: (struck, i) => struck.flatMap((s) => (s.startsWith(`${i}:`) ? [s.slice(`${i}:`.length)] : [])),
+};
 
 type Shape = Pick<FloorMark, "pos" | "to" | "r" | "but" | "arc">;
 /** How far along a lane `p` stands, 0 (its start) to 1. */
@@ -104,25 +122,29 @@ export function inMark(m: Shape, p: Vec2, over = 0): boolean {
 /** Too near it for comfort: they stop a step clear of a fire, and off the rim of lava. */
 const comfort = (m: FloorMark): number => (m.arc ? 12 : m.stays ? 5 : 0);
 const inOrBy = (m: FloorMark, p: Vec2): boolean => inMark(m, p, comfort(m));
-const noticed = (m: FloorMark): boolean => m.t >= NOTICE_TICKS;
+/** The mark itself, however far it has gone about since. */
+export const itself = (m: FloorMark): string => (m.follows || m.sweeps ? m.key.slice(0, m.key.lastIndexOf(":")) : m.key);
+const noticed = (m: FloorMark, unit: Unit): boolean => m.t >= m.notice || !!unit.knows?.includes(itself(m));
 /** Whom it is meant for. (Brambles hurt none of his own, but they keep out of them all
  *  the same: nobody could get at them in there.) */
 const minds = (m: FloorMark, team: Unit["team"]): boolean => m.team !== team || m.kind === "brambles";
 
-/** The mark `unit` has to get out of, if any: the one that goes off first. */
-export function threatTo(unit: Unit, marks: readonly FloorMark[]): FloorMark | null {
+/** The mark `unit` has to get out of, if any: the one that goes off first. (`told`: seen or
+ *  not, but only what it really stands in and what is still to come.) */
+export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false): FloorMark | null {
   if (unit.moveSpeed <= 0 || unit.homeAnchor || unit.brambles) return null;
   let worst: FloorMark | null = null;
   for (const m of marks) {
-    if (!minds(m, unit.team) || m.follows === unit.uid || !noticed(m) || !inOrBy(m, unit.pos)) continue;
+    if (!minds(m, unit.team) || m.follows === unit.uid) continue;
+    if (told ? m.done?.includes(unit.uid) || !inMark(m, unit.pos) : !noticed(m, unit) || !inOrBy(m, unit.pos)) continue;
     if (!worst || m.at - m.t < worst.at - worst.t) worst = m;
   }
   return worst;
 }
 
 /** Would going from `from` to `to` be walking into a mark? */
-export const stepsInto = (team: Unit["team"], marks: readonly FloorMark[], from: Vec2, to: Vec2): boolean =>
-  marks.some((m) => minds(m, team) && noticed(m) && !inOrBy(m, from) && inOrBy(m, to));
+export const stepsInto = (unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2): boolean =>
+  marks.some((m) => minds(m, unit.team) && noticed(m, unit) && !inOrBy(m, from) && inOrBy(m, to));
 
 /** One step round whatever stays in the way between `from` and `to` (a step towards
  *  `goal`): along its edge, by the shorter side. Nothing if it has to wait instead. */
@@ -138,24 +160,28 @@ export function wayRound(unit: Unit, marks: readonly FloorMark[], from: Vec2, to
     return { x: from.x + (tx / l) * step, y: from.y + (ty / l) * step, good: tx * (goal.x - from.x) + ty * (goal.y - from.y) };
   });
   if (ways[1].good > ways[0].good) ways.reverse();
-  const pick = ways.find((p) => p.x >= unit.radius && p.x <= FIELD_WIDTH - unit.radius && p.y >= 90 && p.y <= FIELD_HEIGHT - unit.radius && !stepsInto(unit.team, marks, from, p));
+  const pick = ways.find((p) => p.x >= unit.radius && p.x <= FIELD_WIDTH - unit.radius && p.y >= 90 && p.y <= FIELD_HEIGHT - unit.radius && !stepsInto(unit, marks, from, p));
   return pick ? { x: pick.x, y: pick.y } : null;
 }
 
 /** Pick the way out and keep to it (MovementSystem walks it). */
 export function runClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[] = []): void {
   if (unit.runTo && unit.runTo.from === mark.key && dist(unit.pos, unit.runTo) > 3) return;
-  if (mark.but) {
-    unit.runTo = { ...wayIn(mark.but, unit.pos, unit.radius + CLEAR), from: mark.key };
-    return;
-  }
+  unit.runTo = { ...wayOut(unit, mark, marks, units), from: mark.key };
+}
+
+/** Where the shortest way out of `mark` ends: `past` its edge, no nearer to the wall at
+ *  the top than `top`. */
+function wayOut(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[], past = CLEAR, top = unit.radius): Vec2 {
+  if (mark.but) return wayIn(mark.but, unit.pos, unit.radius + past);
   const others = marks.filter((m) => m.key !== mark.key && m.team !== unit.team);
   // Lava stays, so a way out that ends under a boss would be pushed at for ever.
   const firm = mark.stays ? units.filter((u) => u.state !== "dead" && u.team !== unit.team && getUnitDef(u.defId).immovable) : [];
-  const R = mark.r + CLEAR + (mark.stays ? comfort(mark) : 0);
+  const R = mark.r + past + (mark.stays ? comfort(mark) : 0);
   const px = unit.pos.x - mark.pos.x;
   const py = (unit.pos.y - mark.pos.y) / MARK_DEPTH;
   let best = Infinity;
+  let out = unit.pos;
   for (let i = 0; i < WAYS; i++) {
     const a = (i / WAYS) * Math.PI * 2;
     const dx = Math.cos(a);
@@ -165,45 +191,98 @@ export function runClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[
     const A = dx * dx + vy * vy;
     const B = px * dx + py * vy;
     const C = px * px + py * py - R * R;
-    let far = mark.to || mark.arc ? outOfLane(mark, unit.pos, dx, dy) : (-B + Math.sqrt(Math.max(0, B * B - A * C))) / A;
+    let far = mark.to || mark.arc ? outOfLane(mark, unit.pos, dx, dy, past) : (-B + Math.sqrt(Math.max(0, B * B - A * C))) / A;
     const x = unit.pos.x + dx * far;
     const y = unit.pos.y + dy * far;
     // A way that ends in the wall is only for want of another.
-    if (x < unit.radius || x > FIELD_WIDTH - unit.radius || y < unit.radius || y > FIELD_HEIGHT - unit.radius) far += 10000;
+    if (x < unit.radius || x > FIELD_WIDTH - unit.radius || y < top || y > FIELD_HEIGHT - unit.radius) far += 10000;
     // Nor one that ends in the next mark.
     if (others.some((m) => inMark(m, { x, y }))) far += 5000;
     if (firm.some((b) => dist(b.pos, { x, y }) < b.radius + unit.radius)) far += 2500;
     if (far < best - 0.01) {
       best = far;
-      unit.runTo = { x, y, from: mark.key };
+      out = { x, y };
     }
   }
+  return { x: out.x, y: out.y };
+}
+
+export const LEAP_TICKS = secToTicks(0.35);
+/** So far past the edge a leap lands, and no higher up the room than this. */
+const LEAP_PAST = 14;
+const LEAP_TOP = 100;
+/** Out of half the room nobody gets in one leap. */
+const LEAP_MOST = 150;
+
+/** Tapped: off the floor this tick, and down again beside the mark. It has seen now what
+ *  lies there, and does not walk back into it. */
+export function leapClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[]): void {
+  const out = mark.sweeps ? overBeam(unit, mark) : wayOut(unit, mark, marks, units, LEAP_PAST, LEAP_TOP);
+  const far = mark.but ? Math.max(1, dist(unit.pos, out) / LEAP_MOST) : 1;
+  leapTo(unit, { x: unit.pos.x + (out.x - unit.pos.x) / far, y: unit.pos.y + (out.y - unit.pos.y) / far });
+  unit.knows = marks.filter((m) => minds(m, unit.team)).map(itself);
+}
+
+/** Not away from what swings round, where it would catch up with him, but over it: the near
+ *  edge of what lights up is where it is. With a wall close behind it, on round until there
+ *  is floor. */
+function overBeam(unit: Unit, m: FloorMark): Vec2 {
+  const [x, y] = [unit.pos.x - m.pos.x, (unit.pos.y - m.pos.y) / MARK_DEPTH];
+  const far = Math.max(30, Math.hypot(x, y));
+  const over = m.arc!.half + 34 / far;
+  let to = unit.pos;
+  for (let back = over; back < Math.PI * 2 - over; back += 0.2) {
+    const way = m.arc!.way - m.sweeps! * back;
+    to = {
+      x: clamp(m.pos.x + Math.cos(way) * far, unit.radius, FIELD_WIDTH - unit.radius),
+      y: clamp(m.pos.y + Math.sin(way) * far * MARK_DEPTH, LEAP_TOP, FIELD_HEIGHT - unit.radius),
+    };
+    if (!inMark(m, to)) break;
+  }
+  return { x: to.x, y: to.y };
+}
+
+/** Pulled loose: it comes down on its feet `far` from `from`, or as near to that as there is
+ *  floor. */
+export function leapFree(unit: Unit, from: Vec2, far: number): void {
+  leapTo(unit, landing(unit, from, far) ?? { x: unit.pos.x, y: unit.pos.y });
+}
+
+/** `high`: how far over the floor it is as it goes. */
+export function leapTo(unit: Unit, to: Vec2, high = 0): void {
+  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: LEAP_TICKS, high, leap: true };
+  unit.heldBy = undefined;
+  unit.runTo = undefined;
 }
 
 /** How far it is that way to the edge of a lane, or of a cone. */
-function outOfLane(m: FloorMark, p: Vec2, dx: number, dy: number): number {
+function outOfLane(m: FloorMark, p: Vec2, dx: number, dy: number, past: number): number {
   let far = 0;
-  while (far < 400 && inMark(m, { x: p.x + dx * far, y: p.y + dy * far }, CLEAR)) far += 3;
+  while (far < 400 && inMark(m, { x: p.x + dx * far, y: p.y + dy * far }, past)) far += 3;
   return far;
 }
 
 export const THROW_TICKS = secToTicks(0.55);
 
-/** Blow `unit` off its feet, straight away from `from`, to land `far` from there: or
- *  as near to straight as there is floor to land on. It can do nothing on the way. */
-export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void {
+/** Straight away from `from`, `far` from there: or as near to straight as there is floor. */
+function landing(unit: Unit, from: Vec2, far: number): Vec2 | null {
   const x = unit.pos.x - from.x;
   const y = unit.pos.y - from.y;
   const away = x === 0 && y === 0 ? Math.PI / 2 : Math.atan2(y, x);
   // Nobody lands on the wall at the top.
   const top = 100;
-  let to: Vec2 | null = null;
-  for (let i = 0; i <= 30 && !to; i++) {
+  for (let i = 0; i <= 30; i++) {
     // Straight, then a little to the one side, a little to the other, and on round.
     const a = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 15);
     const p = { x: from.x + Math.cos(a) * far, y: from.y + Math.sin(a) * far };
-    if (p.x >= unit.radius && p.x <= FIELD_WIDTH - unit.radius && p.y >= top && p.y <= FIELD_HEIGHT - unit.radius) to = p;
+    if (p.x >= unit.radius && p.x <= FIELD_WIDTH - unit.radius && p.y >= top && p.y <= FIELD_HEIGHT - unit.radius) return p;
   }
+  return null;
+}
+
+/** Blow `unit` off its feet, to land `far` from `from`. It can do nothing on the way. */
+export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void {
+  const to = landing(unit, from, far);
   if (!to) return;
   unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
   unit.heldBy = undefined;
@@ -236,20 +315,20 @@ export function onAir(mv: BossMove): Vec2 {
   return { x: mv.from.x + (mv.aim.x - mv.from.x) * p, y: mv.from.y + (mv.aim.y - mv.from.y) * p };
 }
 
+/** A move has been made once it lands. This one has once he kneels: it is there to be broken. */
+const SEEN_AT: Partial<Record<BossMove["id"], number>> = { prayer: PRAYER_KNEELS };
+
 /** One tick of a boss's move. False = it was stopped, and the unit goes on with
- *  its turn (the stun that stopped it is next). */
+ *  its turn. */
 export function stepBossMove(unit: Unit, ctx: KitCtx): boolean {
   const mv = unit.bossMove!;
   const kit = getKit(unit.defId);
   const prey = mv.preyUid ? ctx.unitsByUid.get(mv.preyUid) : undefined;
-  if (mv.t < mv.stopBefore) {
-    if (isStunned(unit) || isPolymorphed(unit) || isFeared(unit) || (prey && prey.state === "dead")) {
-      unit.bossMove = undefined;
-      ctx.spawnFloatingText(unit, "Stopped!", "crit");
-      // A stun leaves the cast bar to the engine's own "the spell fizzles".
-      if (!isStunned(unit)) unit.castTicks = unit.castTicksMax = 0;
-      return false;
-    }
+  if (mv.t < mv.stopBefore && prey?.state === "dead") {
+    unit.bossMove = undefined;
+    ctx.spawnFloatingText(unit, "Stopped!", "crit");
+    unit.castTicks = unit.castTicksMax = 0;
+    return false;
   }
   kit?.stepMove?.(unit, mv, ctx);
   if (unit.state === "dead") return true;
@@ -259,7 +338,8 @@ export function stepBossMove(unit: Unit, ctx: KitCtx): boolean {
     return true;
   }
   mv.t++;
-  // The wind-up shows as a cast, and whoever breaks casts goes for it.
+  if (unit.bossTier && mv.t > (SEEN_AT[mv.id] ?? mv.stopBefore)) shown(unit, mv.id);
+  // The wind-up shows as a cast.
   unit.castTicks = Math.max(0, mv.stopBefore - mv.t);
   unit.castTicksMax = unit.castTicks > 0 ? mv.stopBefore : 0;
   if (mv.t >= mv.ticks) {
@@ -278,6 +358,12 @@ export function stillHeld(unit: Unit, byUid: Map<string, Unit>): boolean {
   if (holder && holder.state !== "dead" && ((holder.bossMove?.preyUid ?? holder.growth?.holds) === unit.uid || holder.bossMove?.holds?.includes(unit.uid))) return true;
   unit.heldBy = undefined;
   return false;
+}
+
+/** Do somebody's roots still drink from it? */
+export function stillTied(unit: Unit, byUid: Map<string, Unit>): boolean {
+  const to = unit.tiedTo ? byUid.get(unit.tiedTo) : undefined;
+  return !!to?.bossMove && to.state !== "dead" && !to.bossMove.over && !!to.bossMove.ties?.includes(unit.uid);
 }
 
 /** The spot whose mark would catch the most of `foes`: on one of them, no farther

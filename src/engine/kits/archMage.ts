@@ -24,6 +24,7 @@ import { secToTicks } from "@/utils/constants";
 import { armArcaneBarrage, reactiveBlink } from "./arcaneMage";
 import { castChainLightning } from "./electricMage";
 import { castPolymorph, polymorphTarget } from "./mage";
+import { grownHit } from "../Growth";
 
 const MIRROR_IMAGE_LIFESPAN_SEC = 8;
 
@@ -92,7 +93,7 @@ function castProjectile(
     target: { x: target.pos.x, y: target.pos.y },
     targetUid: target.uid,
     speed: ability === "fireball" ? 300 : 320,
-    damage: ability === "fireball" ? 25 : 20,
+    damage: grownHit(unit, ability === "fireball" ? 25 : 20),
     team: unit.team,
     sourceUid: unit.uid,
     ability,
