@@ -10,6 +10,7 @@ import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHeal } from "../Growth";
 
 const BLESSING_RADIUS = 180;
 const SHIELD_GRANT = 40;
@@ -26,9 +27,9 @@ export const holyKnightKit: UnitKit = {
     );
 
     for (const ally of blessed) {
-      ally.shieldHp = Math.min(SHIELD_CAP, ally.shieldHp + SHIELD_GRANT);
+      ally.shieldHp = Math.min(grownHeal(unit, SHIELD_CAP), ally.shieldHp + grownHeal(unit, SHIELD_GRANT));
       ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
-      ctx.heal(ally, HEAL);
+      ctx.heal(ally, grownHeal(unit, HEAL));
       ctx.spawnVfx({
         kind: "shield_pop",
         pos: { x: ally.pos.x, y: ally.pos.y - 4 },

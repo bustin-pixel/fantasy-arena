@@ -1092,42 +1092,42 @@
       "s": {
         "file": "blender/lich_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/lich_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/lich_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/lich_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/lich_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/lich_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/lich_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/lich_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -1167,35 +1167,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/lich_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/lich_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/lich_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/lich_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/lich_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/lich_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/lich_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/lich_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {
@@ -1459,84 +1467,84 @@
       "s": {
         "file": "blender/necromancer_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/necromancer_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/necromancer_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/necromancer_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/necromancer_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/necromancer_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/necromancer_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/necromancer_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/necromancer_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/necromancer_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/necromancer_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/necromancer_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/necromancer_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/necromancer_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/necromancer_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/necromancer_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -1689,84 +1697,84 @@
       "s": {
         "file": "blender/fire_mage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/fire_mage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/fire_mage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/fire_mage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/fire_mage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/fire_mage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/fire_mage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/fire_mage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/fire_mage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/fire_mage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/fire_mage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/fire_mage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/fire_mage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/fire_mage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/fire_mage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/fire_mage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -1919,42 +1927,42 @@
       "s": {
         "file": "blender/seraph_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "se": {
         "file": "blender/seraph_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "e": {
         "file": "blender/seraph_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "ne": {
         "file": "blender/seraph_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "n": {
         "file": "blender/seraph_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "nw": {
         "file": "blender/seraph_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "w": {
         "file": "blender/seraph_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "sw": {
         "file": "blender/seraph_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       }
     },
     "walk_attack": {},
@@ -3156,84 +3164,84 @@
       "s": {
         "file": "blender/archmage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/archmage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/archmage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/archmage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/archmage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/archmage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/archmage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/archmage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/archmage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/archmage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/archmage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/archmage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/archmage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/archmage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/archmage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/archmage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -4498,84 +4506,84 @@
       "s": {
         "file": "blender/summoner_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/summoner_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/summoner_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/summoner_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/summoner_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/summoner_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/summoner_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/summoner_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/summoner_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/summoner_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/summoner_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/summoner_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/summoner_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/summoner_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/summoner_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/summoner_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -4917,84 +4925,84 @@
       "s": {
         "file": "blender/arcane_mage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/arcane_mage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/arcane_mage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/arcane_mage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/arcane_mage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/arcane_mage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/arcane_mage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/arcane_mage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/arcane_mage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/arcane_mage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/arcane_mage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/arcane_mage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/arcane_mage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/arcane_mage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/arcane_mage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/arcane_mage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -5569,84 +5577,84 @@
       "s": {
         "file": "blender/electric_mage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/electric_mage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/electric_mage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/electric_mage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/electric_mage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/electric_mage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/electric_mage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/electric_mage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/electric_mage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/electric_mage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/electric_mage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/electric_mage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/electric_mage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/electric_mage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/electric_mage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/electric_mage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -5988,84 +5996,84 @@
       "s": {
         "file": "blender/ice_mage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/ice_mage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/ice_mage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/ice_mage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/ice_mage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/ice_mage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/ice_mage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/ice_mage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/ice_mage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/ice_mage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/ice_mage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/ice_mage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/ice_mage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/ice_mage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/ice_mage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/ice_mage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -6218,84 +6226,84 @@
       "s": {
         "file": "blender/priest_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/priest_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/priest_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/priest_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/priest_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/priest_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/priest_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/priest_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/priest_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/priest_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/priest_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/priest_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/priest_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/priest_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/priest_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/priest_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -6914,84 +6922,84 @@
       "s": {
         "file": "blender/healer_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/healer_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/healer_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/healer_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/healer_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/healer_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/healer_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/healer_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/healer_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/healer_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/healer_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/healer_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/healer_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/healer_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/healer_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/healer_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -7144,84 +7152,84 @@
       "s": {
         "file": "blender/mage_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/mage_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/mage_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/mage_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/mage_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/mage_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/mage_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/mage_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/mage_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/mage_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/mage_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/mage_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/mage_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/mage_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/mage_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/mage_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -7604,84 +7612,84 @@
       "s": {
         "file": "blender/warlock_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/warlock_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/warlock_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/warlock_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/warlock_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/warlock_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/warlock_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/warlock_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/warlock_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/warlock_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/warlock_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/warlock_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/warlock_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/warlock_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/warlock_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/warlock_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -10490,84 +10498,84 @@
       "s": {
         "file": "blender/bonecaller_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/bonecaller_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/bonecaller_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/bonecaller_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/bonecaller_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/bonecaller_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/bonecaller_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/bonecaller_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "walk_attack": {
       "s": {
         "file": "blender/bonecaller_s_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/bonecaller_se_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/bonecaller_e_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/bonecaller_ne_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/bonecaller_n_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/bonecaller_nw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/bonecaller_w_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/bonecaller_sw_walk_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -12869,42 +12877,42 @@
       "s": {
         "file": "blender/dryad_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/dryad_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/dryad_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/dryad_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/dryad_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/dryad_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/dryad_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/dryad_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -12944,35 +12952,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/dryad_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/dryad_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/dryad_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/dryad_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/dryad_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/dryad_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/dryad_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/dryad_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {
@@ -13581,42 +13597,42 @@
       "s": {
         "file": "blender/cultist_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/cultist_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/cultist_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/cultist_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/cultist_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/cultist_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/cultist_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/cultist_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -13656,35 +13672,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/cultist_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/cultist_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/cultist_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/cultist_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/cultist_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/cultist_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/cultist_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/cultist_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {
@@ -14182,35 +14206,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/sentry_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/sentry_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/sentry_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/sentry_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/sentry_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/sentry_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/sentry_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/sentry_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -15304,35 +15336,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/eclipse_warden_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/eclipse_warden_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/eclipse_warden_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/eclipse_warden_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/eclipse_warden_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/eclipse_warden_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/eclipse_warden_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/eclipse_warden_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -15597,42 +15637,42 @@
       "s": {
         "file": "blender/eclipse_herald_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "se": {
         "file": "blender/eclipse_herald_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "e": {
         "file": "blender/eclipse_herald_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "ne": {
         "file": "blender/eclipse_herald_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "n": {
         "file": "blender/eclipse_herald_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "nw": {
         "file": "blender/eclipse_herald_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "w": {
         "file": "blender/eclipse_herald_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "sw": {
         "file": "blender/eclipse_herald_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       }
     },
     "death": {
@@ -16309,42 +16349,42 @@
       "s": {
         "file": "blender/eclipse_acolyte_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/eclipse_acolyte_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/eclipse_acolyte_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/eclipse_acolyte_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/eclipse_acolyte_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/eclipse_acolyte_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/eclipse_acolyte_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/eclipse_acolyte_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -16384,35 +16424,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/eclipse_acolyte_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/eclipse_acolyte_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/eclipse_acolyte_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/eclipse_acolyte_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/eclipse_acolyte_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/eclipse_acolyte_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/eclipse_acolyte_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/eclipse_acolyte_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {
@@ -16532,42 +16580,42 @@
       "s": {
         "file": "blender/fallen_seraph_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/fallen_seraph_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/fallen_seraph_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/fallen_seraph_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/fallen_seraph_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/fallen_seraph_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/fallen_seraph_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/fallen_seraph_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -16607,35 +16655,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/fallen_seraph_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/fallen_seraph_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/fallen_seraph_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/fallen_seraph_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/fallen_seraph_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/fallen_seraph_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/fallen_seraph_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/fallen_seraph_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {
@@ -17312,42 +17368,42 @@
       "s": {
         "file": "blender/penitent_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "se": {
         "file": "blender/penitent_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "e": {
         "file": "blender/penitent_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "ne": {
         "file": "blender/penitent_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "n": {
         "file": "blender/penitent_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "nw": {
         "file": "blender/penitent_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "w": {
         "file": "blender/penitent_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       },
       "sw": {
         "file": "blender/penitent_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 5
       }
     },
     "death": {
@@ -17387,35 +17443,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/penitent_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "se": {
         "file": "blender/penitent_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "e": {
         "file": "blender/penitent_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "ne": {
         "file": "blender/penitent_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "n": {
         "file": "blender/penitent_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "nw": {
         "file": "blender/penitent_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "w": {
         "file": "blender/penitent_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       },
       "sw": {
         "file": "blender/penitent_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 5
       }
     },
     "corpse": {
@@ -17977,35 +18041,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/knife_thrower_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/knife_thrower_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/knife_thrower_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/knife_thrower_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/knife_thrower_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/knife_thrower_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/knife_thrower_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/knife_thrower_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -21509,35 +21581,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/eclipse_warden_light_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/eclipse_warden_light_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/eclipse_warden_light_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/eclipse_warden_light_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/eclipse_warden_light_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/eclipse_warden_light_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/eclipse_warden_light_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/eclipse_warden_light_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -21877,35 +21957,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/eclipse_warden_dark_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/eclipse_warden_dark_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/eclipse_warden_dark_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/eclipse_warden_dark_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/eclipse_warden_dark_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/eclipse_warden_dark_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/eclipse_warden_dark_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/eclipse_warden_dark_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -22245,35 +22333,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/eclipse_warden_both_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "se": {
         "file": "blender/eclipse_warden_both_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "e": {
         "file": "blender/eclipse_warden_both_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "ne": {
         "file": "blender/eclipse_warden_both_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "n": {
         "file": "blender/eclipse_warden_both_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "nw": {
         "file": "blender/eclipse_warden_both_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "w": {
         "file": "blender/eclipse_warden_both_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       },
       "sw": {
         "file": "blender/eclipse_warden_both_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 3
       }
     },
     "corpse": {
@@ -23126,42 +23222,42 @@
       "s": {
         "file": "blender/archmage_rare_s_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "se": {
         "file": "blender/archmage_rare_se_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "e": {
         "file": "blender/archmage_rare_e_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "ne": {
         "file": "blender/archmage_rare_ne_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "n": {
         "file": "blender/archmage_rare_n_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "nw": {
         "file": "blender/archmage_rare_nw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "w": {
         "file": "blender/archmage_rare_w_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       },
       "sw": {
         "file": "blender/archmage_rare_sw_attack.png",
         "frames": 8,
-        "hit": 3
+        "hit": 4
       }
     },
     "death": {
@@ -23201,35 +23297,43 @@
     "walk_attack": {
       "s": {
         "file": "blender/archmage_rare_s_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "se": {
         "file": "blender/archmage_rare_se_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "e": {
         "file": "blender/archmage_rare_e_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "ne": {
         "file": "blender/archmage_rare_ne_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "n": {
         "file": "blender/archmage_rare_n_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "nw": {
         "file": "blender/archmage_rare_nw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "w": {
         "file": "blender/archmage_rare_w_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       },
       "sw": {
         "file": "blender/archmage_rare_sw_walk_attack.png",
-        "frames": 8
+        "frames": 8,
+        "hit": 4
       }
     },
     "corpse": {

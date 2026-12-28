@@ -9,19 +9,19 @@
 //   Too Many Arms (Elite) — four more from behind it, each with somebody in it. One after
 //     another goes up to its mouth, is bitten and spat out. Whoever waits his turn can still
 //     fight, and enough of that makes it let go.
-// Everything is shown first; a stun stops what is still winding up.
+// Everything is shown first, and nothing holds it (BOSS_WARDS, data/units).
 import type { BossMove, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "../UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
-import { along, inMark, MARK_DEPTH, onAir, throwClear } from "../../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
+import { along, inMark, leapTo, MARK_DEPTH, onAir, throwClear } from "../../BossMoves";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import {
   ARMS, ARMS_BURST, ARMS_HAUL, ARMS_LEFT, ARMS_MOST, ARMS_R, ARMS_WAITS, COINS_FLY, COINS_HALF, COINS_R, COINS_TICKS, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS,
-  CRAWL_R, CRAWL_TICKS, MEAL_BITE, MEAL_NEXT, MEAL_OUT, MEAL_UP, SHUT_BURSTS, SHUT_CLOSES, SHUT_LIT, SHUT_R, SHUT_TICKS, TONGUE_BITES, TONGUE_GOES, TONGUE_HAULS, TONGUE_LONG, TONGUE_MISSED, TONGUE_OUT, TONGUE_R, TONGUE_TICKS, WAKE_BITES, WAKE_STANDS, WAKE_TICKS,
+  CRAWL_R, CRAWL_TICKS, MEAL_BITE, MEAL_NEXT, MEAL_OUT, MEAL_UP, SHUT_BURSTS, SHUT_CLOSES, SHUT_LIT, SHUT_R, SHUT_TICKS, TONGUE_BITES, TONGUE_GOES, TONGUE_HAULS, TONGUE_LETS_GO, TONGUE_LONG, TONGUE_MISSED, TONGUE_OUT, TONGUE_R, TONGUE_TICKS, WAKE_BITES, WAKE_STANDS, WAKE_TICKS,
 } from "./beats";
-import { at, band, blow, inReach, inRoom, lost, nearest, rareKit, span, toWall, up, wayTo, type Power } from "./moves";
+import { at, band, blow, inReach, inRoom, lost, nearest, rareKit, reach, span, toWall, up, wayTo, type Power } from "./moves";
 
 const WAKE: Power = [0.9, 1, 1.1];
 const WAKE_FAR = 92;
@@ -35,6 +35,9 @@ const CRAWL: Power = [0, 2.3, 2.6];
 const CRAWL_LETS = 0.5;
 const BITES: Power = [0, 0, 1.8];
 const ARMS_LET_GO = 0.11;
+/** Tapped loose: so much farther from it than he was, and at least so far. */
+const TORN = 44;
+const TORN_TO = 104;
 
 const hittable = (e: Unit): boolean => inReach(e) && !e.heldBy;
 
@@ -264,7 +267,7 @@ function arms(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     mv.ties![i] = "";
     if (uid === mv.preyUid) mv.preyUid = undefined;
   });
-  const hurt = isStunned(unit) || isPolymorphed(unit) || lost(unit, mv) >= ARMS_LET_GO;
+  const hurt = lost(unit, mv) >= ARMS_LET_GO;
   const sated = !mv.preyUid && mv.ties!.every((uid) => !uid);
   if (hurt || sated || mv.t >= ARMS_MOST) {
     for (const uid of mv.ties!) {
@@ -354,6 +357,21 @@ export const mimicKit = rareKit(own, [
     return { ticks: ARMS_MOST + ARMS_LEFT + 2, stopBefore: ARMS_BURST, aim: { x: unit.pos.x, y: unit.pos.y + 1 }, mark: { kind: "arms", pos: at(unit.pos), r: ARMS_R, at: ARMS_BURST } };
   }, step: arms },
 ], {
+  /** Out of the coils of its tongue, or out of the hand that lifts him to its mouth. */
+  tornFree(unit, prey) {
+    const mv = unit.bossMove!;
+    const way = wayTo(unit.pos, prey.pos);
+    if (mv.id === "tongue_lash") {
+      mv.over = { t: mv.t, how: "hurt" };
+      mv.ticks = mv.t + TONGUE_LETS_GO;
+    } else {
+      mv.ties![mv.hop!] = "";
+      // The next of them, then: it does not wait till it would have eaten this one.
+      mv.caughtAt = mv.t - MEAL_OUT;
+    }
+    mv.preyUid = undefined;
+    leapTo(prey, inRoom(reach(unit.pos, mv.id === "tongue_lash" ? way : wayTo(unit.pos, mv.caught!), Math.max(TORN_TO, span(unit.pos, prey.pos) + TORN))));
+  },
   modifyIncomingDamage(unit, amount) {
     const mv = unit.bossMove;
     if (mv?.id === "snap_shut" && mv.t >= SHUT_CLOSES) return Math.max(1, Math.round(amount * (mv.t < SHUT_BURSTS ? SHUT_LETS : GAPES)));

@@ -17,8 +17,8 @@ export const COMMANDER_LEVEL_CAP = 20;
 /** XP to go from level L to L+1 costs 100×L, so the cumulative total to REACH
  *  level L is 50·(L−1)·L. Waypoints: Lv 5 = 1,000, Lv 10 = 4,500, Lv 20 (the
  *  cap) = 19,000. The pool is fed the same per-battle XP the deck earns
- *  (rewards.xp — see battleGrant), so maxing the Commander lands on roughly
- *  the same horizon as maxing a unit: a long, steady account chase. */
+ *  (rewards.xp — see battleGrant), so the Commander is done about when a unit is
+ *  30, a third of the way up the road to 99. */
 export function totalCommanderXpForLevel(level: number): number {
   return 50 * (level - 1) * level;
 }
@@ -552,7 +552,7 @@ export const SPELLS: Record<
   },
   arcane_storm: {
     name: "Arcane Storm",
-    description: "A burst of arcane force deals 40 damage to every enemy.",
+    description: "A burst of arcane force deals 40 damage to every enemy, more with your warband's level.",
     branch: "arcanist",
   },
 };

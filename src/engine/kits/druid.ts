@@ -19,6 +19,7 @@ import { abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
+import { grownHeal, rankWait } from "../Growth";
 
 // Rejuvenation: 6 HP every 2s for 8s (24 total) on the most-wounded ally in range.
 const REJUV_RANGE = 160;
@@ -32,7 +33,7 @@ const REJUV_DURATION_SEC = 8;
 function transformToBear(unit: Unit, ctx: KitCtx): void {
   unit.transformed = true;
   unit.range = 48; // melee
-  unit.damage = 26; // bigger claws
+  unit.damage = Math.round((unit.damage * 26) / getUnitDef(unit.defId).damage); // bigger claws
   unit.attackSpeed = 1.1; // faster than caster form
   unit.moveSpeed = 78; // charges in
   unit.damageTakenMult = 0.2; // thick hide — takes only 20% damage…
@@ -77,7 +78,7 @@ function rejuvenate(ctx: KitCtx): boolean {
     best,
     makeEffect("regen", {
       source: unit.uid,
-      healPerTick: REJUV_HEAL_PER_TICK,
+      healPerTick: grownHeal(ctx.unit, REJUV_HEAL_PER_TICK),
       tickIntervalSec: REJUV_TICK_SEC,
       durationSec: REJUV_DURATION_SEC,
     })
@@ -126,7 +127,7 @@ export const druidKit: UnitKit = {
       !isSilenced(unit)
     ) {
       if (rejuvenate(ctx)) {
-        unit.rejuvCooldown = abilityCooldownTicks("rejuvenation");
+        unit.rejuvCooldown = Math.round(abilityCooldownTicks("rejuvenation") * rankWait(unit));
       }
     }
   },

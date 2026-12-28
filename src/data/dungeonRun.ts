@@ -85,6 +85,11 @@ export interface DungeonRun {
   /** Difficulty tier picked on the atlas sheet — frozen for the whole run (a
    *  deterministic match input, like unitLevels; it never draws RNG). */
   tier: TierId;
+  /** The key it is run at, on top of Elite (data/keys); 0 = none. */
+  key: number;
+  /** Whether anybody of the warband has fallen in a room behind us: a key turns up two if
+   *  nobody has. */
+  fallen: boolean;
   /** Whether this run has already met its fusion-quest rare on a rare-quarry
    *  encounter floor. Once true, the boss floor skips its rare roll (mutual
    *  exclusivity) and no further rare quarry is offered — one rare per run. */
@@ -113,7 +118,8 @@ export function makeRun(
   dungeonId: string,
   dungeon: Dungeon,
   runSeed: number,
-  tier: TierId = "normal"
+  tier: TierId = "normal",
+  key = 0
 ): DungeonRun {
   return {
     dungeonId,
@@ -122,6 +128,8 @@ export function makeRun(
     bossDepth: rollBossDepth(runSeed, dungeon),
     encounter: "normal",
     tier,
+    key,
+    fallen: false,
     rareSpawned: false,
     rooms: 0,
     mimicMet: false,
@@ -149,13 +157,13 @@ export function bossNearness(run: DungeonRun): 0 | 1 | 2 {
 
 /** One floor further down, by the path taken. With the goblin's map in hand
  *  (`map`) a boss that would have been next waits one floor longer; `mimic`: the floor being
- *  left had one. */
+ *  left had one; `fell`: somebody of the warband fell on it. */
 export function goDeeper(
   run: DungeonRun,
   way: OmenArrow,
-  opts: { formation?: FormationMark[] | null; map?: boolean; mimic?: boolean } = {}
+  opts: { formation?: FormationMark[] | null; map?: boolean; mimic?: boolean; fell?: boolean } = {}
 ): DungeonRun {
-  const { formation, map, mimic } = opts;
+  const { formation, map, mimic, fell } = opts;
   const boss = map ? Math.max(run.bossDepth, run.depth + 2) : run.bossDepth;
   return {
     ...run,
@@ -166,6 +174,7 @@ export function goDeeper(
     rareSpawned: run.rareSpawned || way.kind === "rare_spawn",
     rooms: run.rooms + (way.kind === "treasure_room" ? 1 : 0),
     mimicMet: run.mimicMet || !!mimic,
+    fallen: run.fallen || !!fell,
     formation: formation ?? undefined,
   };
 }

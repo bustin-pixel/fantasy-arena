@@ -9,6 +9,7 @@
 // ============================================================================
 
 import type { ActiveStatusEffect, StatusEffectType, Unit } from "@/types";
+import { RAGE } from "@/data/keys";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 
@@ -21,6 +22,7 @@ export interface StatusFactoryArgs {
   tickIntervalSec?: number;
   charges?: number;
   cold?: true;
+  taps?: true;
 }
 
 /** Build (but do not yet attach) a status effect. */
@@ -41,26 +43,34 @@ export function makeEffect(
     tickCountdown: tickInterval,
     charges: args.charges,
     ...(args.cold ? { cold: true } : {}),
+    ...(args.taps ? { taps: true } : {}),
     source: args.source,
   };
 }
 
-/** Immune to this affliction (data-driven: bosses vs polymorph and fear, the
- *  Aegis Knight vs burn/slow/poison). */
+/** Immune to this affliction (data-driven: bosses and rares vs everything that holds a unit,
+ *  the Aegis Knight vs burn/slow/poison). */
 export function isWarded(unit: Unit, type: ActiveStatusEffect["type"]): boolean {
-  return getUnitDef(unit.defId).wardedAgainst?.includes(type) === true;
+  const def = getUnitDef(unit.defId);
+  return def.wardedAgainst?.includes(type) === true || (!!unit.rare && def.rareWards?.includes(type) === true);
 }
 
 /** Attach an effect, merging with an existing one of the same type (refresh). */
 export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
   if (unit.state === "dead") return;
   // Warded units drop the afflictions they're immune to.
-  if (isWarded(unit, effect.type)) return;
+  if (isWarded(unit, effect.type)) {
+    if (!effect.cold || !getUnitDef(unit.defId).feelsCold) return;
+    // The chill alone: a slow that slows nothing, also where the frost came as a stun
+    // (the Ice Mage's freeze).
+    effect = { ...effect, type: "slow", magnitude: 0 };
+  }
   const existing = unit.effects.find((e) => e.type === effect.type);
   if (existing) {
     // Refresh duration to the longer of the two; keep stronger magnitude.
     existing.ticksLeft = Math.max(existing.ticksLeft, effect.ticksLeft);
     if (effect.cold) existing.cold = true;
+    if (effect.taps) existing.taps = true;
     if (effect.magnitude != null) {
       existing.magnitude = Math.max(existing.magnitude ?? 0, effect.magnitude);
     }
@@ -138,14 +148,16 @@ export function moveSpeedMultiplier(unit: Unit): number {
   if (slow?.magnitude) mult *= 1 - slow.magnitude;
   const haste = getEffect(unit, "haste");
   if (haste?.magnitude) mult *= 1 + haste.magnitude;
+  if (unit.raging) mult *= RAGE;
   return mult;
 }
 
 /** Attack-speed multiplier (slow lengthens cooldowns -> returns >1 delay). */
 export function attackDelayMultiplier(unit: Unit): number {
   const slow = getEffect(unit, "slow");
-  if (slow?.magnitude) return 1 / (1 - slow.magnitude);
-  return 1;
+  const rage = unit.raging ? RAGE : 1;
+  if (slow?.magnitude) return 1 / (1 - slow.magnitude) / rage;
+  return 1 / rage;
 }
 
 /**

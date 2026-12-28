@@ -19,6 +19,7 @@ import { TENDENCIES, type TendencyId } from "@/data/tendencies";
 import { ALL_BOON_IDS, BOONS, type BoonRarity } from "@/data/boons";
 import { rarityRank } from "@/data/rarities";
 import { ITEM_LINES, ITEM_SLOTS } from "@/data/items";
+import { bestFound } from "@/meta/inventory";
 import type { ItemSlot } from "@/types";
 import {
   highestClearedFloorOf,
@@ -363,7 +364,8 @@ const SLOT_LABEL: Record<ItemSlot, string> = {
   trinket: "Trinkets",
 };
 
-/** Does the save own any copy of this line, at any quality/star? */
+/** Does the save own any copy of this line, at any quality/star? (What was ever found:
+ *  bestFound in meta/inventory.) */
 export function ownsLine(save: PlayerSave, lineId: string): boolean {
   return Object.keys(save.items).some(
     (key) => key.startsWith(lineId + ":") && save.items[key] > 0
@@ -379,7 +381,7 @@ function itemsBook(save: PlayerSave): BookDef {
       heading: "Arms & Relics",
       entries: [],
       art: "items",
-      note: "A full catalog of the armory — every weapon, armor, and trinket line, and the dungeon signatures beside them.",
+      note: "A full catalog of the armory — every weapon, armor, and trinket line, and the dungeon signatures beside them. Each page fills in as you find the piece.",
     },
   ];
   // Chapters by slot, base lines first then that slot's dungeon signatures.
@@ -397,7 +399,7 @@ function itemsBook(save: PlayerSave): BookDef {
     locked: false,
     spreads: toSpreads(pages),
     progress: {
-      done: lineIds.filter((id) => ownsLine(save, id)).length,
+      done: lineIds.filter((id) => bestFound(save, id) >= 0).length,
       total: lineIds.length,
     },
     kind: "items",

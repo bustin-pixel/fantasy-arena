@@ -27,6 +27,8 @@ import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
 import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
+import { shownAt } from "@/engine/BossFx";
+import { tapFight, tappable } from "@/engine/Taps";
 import type { ChestTier } from "@/meta/economy";
 import { isHoard, type EncounterKind } from "@/data/encounters";
 import type { RoomSecret } from "@/data/roomSecrets";
@@ -51,6 +53,7 @@ import { getUnitDef, VAULT_MAGE_MOVES } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
 import { FIELD_WIDTH, DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
 import { generateSeed } from "@/utils/rng";
+import { LOOSE, PartyWatch, type Party } from "@/components/battle/party";
 import { getSettings, lowGraphics } from "@/state/settings";
 import type {
   CommanderMods,
@@ -61,11 +64,25 @@ import { prefersReducedMotion } from "@/utils/motion";
 /** Low graphics: the least time between two paints of the battlefield. A
  *  little under 1000/30 so a 60Hz frame that lands a hair early still counts. */
 const LOW_PAINT_MS = 1000 / 30 - 4;
+/** How near a tap has to come (engine/Taps), field units: to whoever stands in a mark, and
+ *  to whoever is held, who has a ring round it. */
+const TAP_REACH = UNIT_RADIUS + 12;
+const HELD_REACH = 74;
+/** Taps that come after the last one that did something belong to it, for so long. */
+const SPARE_TAP_MS = 600;
+const SPARE_TAP_REACH = 90;
 
 /** A mimic goes all the way down and lies there, and so does a goblin with his sack
  *  beside him; one who got away leaves a moment to be cross in. */
 const FALLEN_MS = 1700;
 const GONE_MS = 500;
+
+/** The boxes there are to be. The one for loose pets stays once it has come: they do not
+ *  last a wave, and the panel is not to come and go with them. */
+function boxesOf({ members, loose }: Party, had: { current: boolean }): string {
+  had.current ||= loose.length > 0;
+  return [...members.map((m) => m.defId), ...(had.current ? [LOOSE] : [])].join();
+}
 
 /** Battle mode. Solo allows client-side fast-forward; PVP is server-paced at 1×
  *  (a real-time match can't let one client run the sim faster than the other).
@@ -108,7 +125,7 @@ export interface BattleUiState {
   /** Endless: the current wave number, or null outside endless. */
   waveNumber: number | null;
   /** Endless: the live between-wave boon pick, or null when a wave is running. */
-  intermission: { wave: number; offers: BoonOffer[] } | null;
+  intermission: { wave: number; grown: number; offers: BoonOffer[] } | null;
   /** Endless: the boons picked so far this run (for the "your boons" strip). */
   boonsPicked: BoonTally[];
   /** Endless: Momentum stacks banked, or null when the boon isn't owned. */
@@ -131,6 +148,11 @@ export interface BattleUiState {
   commanderSpell: { spell: CommanderSpellId; ready: boolean } | null;
   /** Who is about in this treasure room (data/roomSecrets), or null. */
   guest: RoomSecret["kind"] | null;
+  /** There is somebody to tap (engine/Taps). */
+  tapping: boolean;
+  /** Which of the player's own have come in, in the order of the warband, and LOOSE once
+   *  there has been a pet that is none of theirs. */
+  party: string;
 }
 
 /** Live snapshot of one combatant, for the in-battle stat tooltip. */
@@ -162,10 +184,17 @@ export interface UseBattleEngine {
   selectCard: (index: number) => void;
   speed: number;
   setSpeed: (s: number) => void;
+  /** A tap on whoever is held or stands in the wrong place (engine/Taps), `finger` being
+   *  half a finger's breadth on the field. False: there was nobody to tap there. */
+  tapAt: (pos: Vec2, finger: number) => boolean;
+  /** A fight with taps in it: a unit's card opens at a long press, not at a tap. */
+  tapsNow: () => boolean;
   /** uid of the living unit nearest a field point (within tap radius), or null. */
   pickUnitAt: (pos: Vec2) => string | null;
   /** Live stats for a unit by uid, or null if it's gone/dead. */
   inspectUnit: (uid: string) => InspectedUnit | null;
+  /** The player's own just now, for the boxes at a computer's side (WarParty). */
+  partyNow: () => Party;
   /** The enemy roster this match actually fielded, for the Compendium: every
    *  enemy defId that appeared (`seen`) and the subset that died (`slain`). */
   enemyLedger: () => { seen: string[]; slain: string[] };
@@ -219,6 +248,8 @@ export interface UseBattleEngine {
   /** The player's deploy-time marks this floor, to carry to the next floor — or
    *  null if nothing's been fielded. Read at the continue-deeper hand-off. */
   playerFormation: () => FormationMark[] | null;
+  /** Has anybody of the warband fallen in this room, and not come back? */
+  bandFell: () => boolean;
   /** Cast the commander's equipped battle spell (one charge per battle; the
    *  HUD button). A logged input like deployAt — no-op when not ready. */
   castCommanderSpell: () => void;
@@ -277,16 +308,22 @@ export function useBattleEngine(
   secret: RoomSecret | null = null,
   /** How near the run's boss is: 2 = two floors on, 1 = behind the next gate (the marks
    *  it has left in the room; engine/ClawMarks). Presentation only. */
-  bossNear: BossNear = 0
+  bossNear: BossNear = 0,
+  /** The key it is fought at, on top of Elite (data/keys); 0 = none. A match input. */
+  key = 0,
+  /** Whether 2x and 3x may be used here (persistence speedsOpen). Frozen at mount. */
+  fast = true
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
   const rafRef = useRef<number>(0);
   const accRef = useRef<number>(0);
   const lastRef = useRef<number>(0);
-  // Matches start at the player's preferred speed (PVP is server-paced, 1×).
-  const initialSpeed = mode === "pvp" ? 1 : getSettings().defaultSpeed;
+  // Matches start at the player's preferred speed (PVP is server-paced, and a dungeon
+  // not beaten on this difficulty yet is fought at 1×).
+  const initialSpeed = mode === "pvp" || !fast ? 1 : getSettings().defaultSpeed;
   const speedRef = useRef<number>(initialSpeed);
+  const lastTapRef = useRef<{ at: number; pos: Vec2 } | null>(null);
   // Backdrop for this match. Arena rotates through the fantasy themes (picked
   // from the seed, so replays match); Depths is always the torchlit dungeon;
   // PVP keeps the classic field.
@@ -309,6 +346,13 @@ export function useBattleEngine(
   // Boss-BRACE cinematic (survivors pull into a row when a boss telegraphs). Its
   // own ref — it fires mid-battle, unrelated to the deployment/victory beats.
   const braceRef = useRef<OutroCinematic | null>(null);
+
+  const partyRef = useRef<PartyWatch | null>(null);
+  const looseRef = useRef(false);
+  const partyNow = useCallback((): Party => {
+    const state = controllerRef.current?.state;
+    return (state && partyRef.current?.see(state.units, state.tick)) || { members: [], loose: [] };
+  }, []);
 
   const [ui, setUi] = useState<BattleUiState>(() => {
     // A march-in floor fields the warband at construction, so the reserve tray
@@ -346,6 +390,8 @@ export function useBattleEngine(
       mythicSlotUsed: false,
       commanderSpell: null,
       guest: null,
+      tapping: false,
+      party: marchIn ? playerDeck.slice(0, 4).join() : "",
     };
   });
   const [speed, setSpeedState] = useState<number>(initialSpeed);
@@ -353,11 +399,11 @@ export function useBattleEngine(
   const setSpeed = useCallback(
     (s: number) => {
       // In PVP the sim is server-paced; ignore client speed changes and stay 1×.
-      if (mode === "pvp") return;
+      if (mode === "pvp" || !fast) return;
       speedRef.current = s;
       setSpeedState(s);
     },
-    [mode]
+    [mode, fast]
   );
 
   // (Re)initialize a match whenever the deck, seed or mode changes.
@@ -376,6 +422,7 @@ export function useBattleEngine(
         isBoss,
         suppressQuestRare,
         tier,
+        key,
         // Depths floors 2+: field on the previous floor's marks (the march-in).
         formation: formation ?? undefined,
         slayerBonuses,
@@ -397,6 +444,8 @@ export function useBattleEngine(
         { unitLevels, itemLoadouts, commanderMods, commanderSpell }
       );
     }
+    partyRef.current = new PartyWatch(playerDeck.slice(0, 4));
+    looseRef.current = false;
     themeRef.current =
       mode === "solo" ? pickArenaTheme(seed)
       : mode === "depths" ? getDungeon(dungeonId).theme
@@ -462,7 +511,7 @@ export function useBattleEngine(
     accRef.current = 0;
     lastRef.current = performance.now();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerDeck.join(","), seedOverride, mode, floor, dungeonId, encounter, isBoss, suppressQuestRare, tier]);
+  }, [playerDeck.join(","), seedOverride, mode, floor, dungeonId, encounter, isBoss, suppressQuestRare, tier, key]);
 
   // The combined loop.
   useEffect(() => {
@@ -481,8 +530,9 @@ export function useBattleEngine(
       // Nothing moves until there is something to see.
       const dt = sightRef.current?.holds(real) ? 0 : real;
       // (The goblin is chased in his own time: at three times the speed there would be
-      // nothing to see.)
-      accRef.current += dt * (c.guestNow()?.kind === "goblin" ? 1 : speedRef.current);
+      // nothing to see. Nor could a finger keep up while there is somebody to tap.)
+      const slow = c.guestNow()?.kind === "goblin" || (speedRef.current > 1 && c.phase === "battle" && tappable(c.state.units).length > 0);
+      accRef.current += dt * (slow ? 1 : speedRef.current);
 
       // Fixed-timestep simulation.
       let steps = 0;
@@ -611,6 +661,8 @@ export function useBattleEngine(
           mythicSlotUsed: est?.mythicSlotUsed ?? false,
           commanderSpell: c.commanderSpellStatus(),
           guest: guest && !guest.fate ? guest.kind : null,
+          tapping: c.phase === "battle" && tappable(c.state.units).length > 0,
+          party: boxesOf(partyNow(), looseRef),
         });
       }
 
@@ -641,6 +693,36 @@ export function useBattleEngine(
       hand: c.playerHand(),
     }));
   }, []);
+
+  const tapAt = useCallback((pos: Vec2, finger: number): boolean => {
+    const c = controllerRef.current;
+    if (!c) return false;
+    const now = performance.now();
+    let best: string | null = null;
+    let bestD = Infinity;
+    for (const { unit, use } of c.phase === "battle" ? tappable(c.state.units) : []) {
+      const at = shownAt(unit, 0, now / 1000);
+      const d = Math.hypot(at.x - pos.x, at.y - pos.y);
+      if (d <= Math.max(use === "free" ? HELD_REACH : TAP_REACH, finger) && d < bestD) {
+        bestD = d;
+        best = unit.uid;
+      }
+    }
+    if (best && c.tapUnit(best)) {
+      lastTapRef.current = { at: now, pos };
+      return true;
+    }
+    // One tap too many, now that it is free: it was not meant for anything else.
+    const was = lastTapRef.current;
+    return !!was && now - was.at < SPARE_TAP_MS && Math.hypot(was.pos.x - pos.x, was.pos.y - pos.y) < SPARE_TAP_REACH;
+  }, []);
+
+  // (In his own room all the time, not only once he has come in.)
+  const tapRoom = mode === "depths" && !!isBoss;
+  const tapsNow = useCallback((): boolean => {
+    const c = controllerRef.current;
+    return tapRoom || (!!c && c.phase === "battle" && tapFight(c.state.units));
+  }, [tapRoom]);
 
   const pickUnitAt = useCallback((pos: Vec2): string | null => {
     const c = controllerRef.current;
@@ -868,6 +950,8 @@ export function useBattleEngine(
     return marks.length ? marks : null;
   }, []);
 
+  const bandFell = useCallback(() => controllerRef.current?.bandFell() ?? false, []);
+
   const castCommanderSpell = useCallback(() => {
     const c = controllerRef.current;
     if (!c) return;
@@ -887,8 +971,11 @@ export function useBattleEngine(
     selectCard,
     speed,
     setSpeed,
+    tapAt,
+    tapsNow,
     pickUnitAt,
     inspectUnit,
+    partyNow,
     enemyLedger,
     pickBoon,
     rerollBoons,
@@ -906,6 +993,7 @@ export function useBattleEngine(
     preloadNextRoom,
     regroup,
     playerFormation,
+    bandFell,
     castCommanderSpell,
   };
 }

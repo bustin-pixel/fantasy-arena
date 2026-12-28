@@ -1,5 +1,5 @@
 // SpellFx — the presentation-only spell effects (heals, casts, impacts, slams,
-// shield bubbles, stun stars, arcing shots).
+// shield bubbles, stun stars). What flies has its own: shotFx.test.
 //
 // The memo specs drive it with hand-built snapshots and explicit wall-clock
 // times, like motionFx.test. The draw passes run against a recording fake
@@ -11,29 +11,28 @@ import { stepSimulation } from "@/engine/CombatSystem";
 import {
   drawSpellGround,
   drawSpellOverlay,
-  drawSpellProjectile,
   drawUnitBack,
   drawUnitFront,
   observeSpells,
-  projectileArc,
   resetSpells,
+  castPhase,
   unitSpell,
 } from "@/engine/SpellFx";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { createUnit } from "@/entities/createUnit";
-import type { BattleSnapshot, FloatingText, Projectile, Unit, Vfx } from "@/types";
+import type { BattleSnapshot, FloatingText, Unit, Vfx } from "@/types";
 import { battleState, makeDummy, place } from "./helpers";
 
 function snap(
   tick: number,
   units: Unit[],
-  extra: Partial<Pick<BattleSnapshot, "vfx" | "floatingTexts" | "projectiles">> = {}
+  extra: Partial<Pick<BattleSnapshot, "vfx" | "floatingTexts">> = {}
 ): BattleSnapshot {
   return {
     tick,
     phase: "battle",
     units,
-    projectiles: extra.projectiles ?? [],
+    projectiles: [],
     floatingTexts: extra.floatingTexts ?? [],
     vfx: extra.vfx ?? [],
     traps: [],
@@ -247,38 +246,46 @@ describe("SpellFx", () => {
     expect(stars(back.calls) + stars(front.calls)).toBe(3);
   });
 
-  it("shots fly on an arc: level at launch and landing, highest midway", () => {
-    const archer = createUnit("archer", "player", { x: 100, y: 500 });
-    const orc = createUnit("orc", "enemy", { x: 300, y: 500 });
-    const p: Projectile = {
-      id: "p1",
-      pos: { x: 100, y: 500 },
-      target: { ...orc.pos },
-      targetUid: orc.uid,
-      speed: 10,
-      damage: 5,
-      team: "player",
-      sourceUid: archer.uid,
-      ability: "fireball",
-      color: "#f97316",
-      angle: 0,
-      alive: true,
-    };
-    observeSpells(snap(1, [archer, orc], { projectiles: [p] }), T);
-    const launch = projectileArc(p);
-    expect(launch.lift).toBe(0);
-    expect(launch.angle).toBeLessThan(0); // nose up
-    p.pos = { x: 200, y: 500 };
-    observeSpells(snap(2, [archer, orc], { projectiles: [p] }), T + 0.2);
-    expect(projectileArc(p).lift).toBeCloseTo(24, 5); // capped arc height
-    expect(projectileArc(p).angle).toBeCloseTo(0, 5);
-    p.pos = { x: 299, y: 500 };
-    expect(projectileArc(p).angle).toBeGreaterThan(0); // nose down
+  it("a caster's pictures go with the spell: up to the moment before it lets go, wait, and on", () => {
+    const mage = createUnit("fire_mage", "player", { x: 200, y: 400 });
+    expect(castPhase(mage, T)).toBeNull();
+    mage.castTicksMax = 20;
+    mage.castTicks = 20;
+    observeSpells(snap(1, [mage]), T);
+    expect(castPhase(mage, T)).toBeCloseTo(0.5, 5);
+    mage.castTicks = 10;
+    observeSpells(snap(11, [mage]), T + 0.5);
+    // The last of the pictures that lead up to it, and no further till the spell is ready.
+    expect(Math.floor((castPhase(mage, T + 0.5) ?? 0) * 8)).toBe(7);
+    mage.castTicks = 2;
+    observeSpells(snap(19, [mage]), T + 0.9);
+    expect(Math.floor((castPhase(mage, T + 0.95) ?? 0) * 8)).toBe(7);
+    mage.castTicks = 0;
+    mage.castTicksMax = 0;
+    observeSpells(snap(21, [mage]), T + 1);
+    expect(castPhase(mage, T + 1)).toBeCloseTo(0, 5);
+    expect(castPhase(mage, T + 1.29)).toBeGreaterThan(0.3);
+    expect(castPhase(mage, T + 1.31)).toBeNull();
+  });
 
-    const { ctx, calls } = fakeCtx();
-    expect(drawSpellProjectile(ctx, p, T + 0.2)).toBe(true);
-    expect(calls).toContain("arc");
-    expect(drawSpellProjectile(ctx, { ...p, ability: "arcane_barrage" }, T + 0.2)).toBe(false);
+  it("a spell that is still charging when the fight ends goes out, and nobody carries it from the room", () => {
+    const mage = createUnit("fire_mage", "player", { x: 200, y: 400 });
+    mage.castTicksMax = 20;
+    mage.castTicks = 8;
+    observeSpells(snap(1, [mage]), T);
+    expect(castPhase(mage, T)).not.toBeNull();
+    // The clock stands still from here on: his spell will never be ready.
+    for (const at of [0.05, 0.1, 0.8]) {
+      observeSpells({ ...snap(1, [mage]), phase: "victory" }, T + at);
+      expect(castPhase(mage, T + at)).toBeNull();
+    }
+    // One that was ready with the last blow does go off.
+    resetSpells();
+    observeSpells(snap(1, [mage]), T);
+    mage.castTicks = 0;
+    mage.castTicksMax = 0;
+    observeSpells({ ...snap(2, [mage]), phase: "victory" }, T + 0.05);
+    expect(castPhase(mage, T + 0.05)).toBeCloseTo(0, 5);
   });
 
   it("never mutates the snapshot it reads, and every pass draws without throwing", () => {
@@ -303,7 +310,7 @@ describe("SpellFx", () => {
     observeSpells(s2, T + 0.05);
     const { ctx, calls } = fakeCtx();
     for (const t of [T + 0.06, T + 0.3, T + 1, T + 2.5]) {
-      drawSpellGround(ctx, s2, t);
+      drawSpellGround(ctx, t);
       for (const u of s2.units) {
         unitSpell(u, t);
         drawUnitBack(ctx, u, t);

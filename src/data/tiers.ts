@@ -3,19 +3,17 @@
 // atlas and frozen for the whole descent, exactly like
 // unitLevels: a deterministic match input that never draws RNG.
 //
-// A tier changes the monster-level band, and what a boss can do: on Hard he has a
-// second big move, on Elite a third (engine/BossMoves). The band: each dungeon's
-// Normal monsterLevel (1..NORMAL_BAND_TOP across the gate chain) is mapped
-// proportionally into the tier's band by tierMonsterLevel — wave composition,
-// budgets, and floor scaling are untouched, so the same seed at a different tier
-// is the same battle with different stats, up to the boss. Elite's band
-// deliberately climbs PAST the player's LEVEL_CAP (30): late Elite is the
-// gear-checked forever-challenge, not a parity fight.
+// A tier changes how high the monsters' levels are, and what a boss can do: on Hard he
+// has a second big move, on Elite a third (engine/BossMoves). The levels are written on
+// the dungeon itself (Dungeon.levels), three numbers a dungeon, so that a new dungeon can
+// be put in anywhere without moving another. Wave composition, budgets, and floor scaling
+// are untouched, so the same seed at a different tier is the same battle with different
+// stats, up to the boss. Normal is 1-35 across the chain, Hard 35-60, Elite 60-85.
 //
 // The unlock ladder is per dungeon: clear its Normal → Hard opens; clear its
 // Hard → Elite opens (isTierUnlocked; the cleared flags live in the save as
 // DungeonProgress.clearedTiers). Reward numbers live in meta/economy.ts
-// (TIER_REWARDS) — this module is band data only.
+// (TIER_REWARDS) — this module is the ladder only.
 // ============================================================================
 
 export type TierId = "normal" | "hard" | "elite";
@@ -28,26 +26,6 @@ export const TIER_LABEL: Record<TierId, string> = {
   hard: "Hard",
   elite: "Elite",
 };
-
-/** Top of the Normal band: the chain's monsterLevel values span 1..20. */
-export const NORMAL_BAND_TOP = 20;
-
-/** Monster-level band per tier; null = use the dungeon's own monsterLevel. */
-export const TIER_BANDS = {
-  normal: null,
-  hard: [25, 30],
-  elite: [30, 40],
-} as const satisfies Record<TierId, readonly [number, number] | null>;
-
-/** A dungeon's fodder level at `tier`: its Normal chain position (monsterLevel
- *  1..NORMAL_BAND_TOP) mapped proportionally into the tier's band. The Depths
- *  (m=1) opens each band; the fork dungeons (m=20) cap it. */
-export function tierMonsterLevel(monsterLevel: number, tier: TierId): number {
-  const band = TIER_BANDS[tier];
-  if (!band) return monsterLevel;
-  const t = Math.min(1, Math.max(0, (monsterLevel - 1) / (NORMAL_BAND_TOP - 1)));
-  return Math.round(band[0] + (band[1] - band[0]) * t);
-}
 
 /** The tier below on the ladder (null for Normal). */
 export function prevTier(tier: TierId): TierId | null {

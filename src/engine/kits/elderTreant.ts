@@ -6,7 +6,7 @@
 //   Root Cage — every mode. A ring of cracks closes in round whoever is nearest, and
 //     roots weave shut over them (`root_cage`). They can do nothing and are squeezed
 //     until the others have hacked it apart.
-//   Saplings — Hard and Elite, once, below 60%. Three of them (`sapling`) come up round
+//   Saplings — once, below 60% (on Normal at half). Three of them (`sapling`) come up round
 //     the room and feed him through their roots until they are cut down. Fire bites
 //     them twice as hard.
 //   The Forest Closes In — Elite, once, at a third. Brambles creep in from the walls,
@@ -19,7 +19,9 @@ import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { brambleStep, clearing, clearingAt, inClearing } from "../Brambles";
-import { applyEffect, hasEffect, isPolymorphed, isStunned, makeEffect } from "../StatusEffectSystem";
+import { leapFree } from "../BossMoves";
+import { whole } from "../BossStrength";
+import { applyEffect, hasEffect, makeEffect } from "../StatusEffectSystem";
 import { BRAMBLES_TEAR, CAGE_SHUTS, CAGE_TICKS, CALL_ANSWERED, CALL_TICKS, FEEDS_EVERY, SAPLING_UP, SOW_BURSTS, SOW_TICKS, SQUEEZE_EVERY } from "./elderTreantBeats";
 
 const REGROW_BELOW = 0.6; // only knits when hurt past this
@@ -39,11 +41,13 @@ const CAGE = {
 const BLOWS = 4;
 /** The last one standing has nobody to cut it out: it is through by itself after this. */
 const CAGE_ALONE = secToTicks(2.4);
+/** Tapped loose, whoever was in it lands this far off. */
+const CAGE_OUT = 46;
 /** Whoever is this near the middle of the ring when it closes is caught. */
 export const CAGE_R = 44;
 
 /** A sapling: its life, and what it gives him a second (parts of his life). */
-const SAPLING = { hard: { life: 0.05, feeds: 0.008 }, elite: { life: 0.055, feeds: 0.01 } };
+const SAPLING = { normal: { life: 0.045, feeds: 0.006 }, hard: { life: 0.05, feeds: 0.008 }, elite: { life: 0.055, feeds: 0.01 } };
 /** Where they can come up, and how far from him and from each other. */
 const BEDS: readonly Vec2[] = [62, 150, 240, 330, 418].flatMap((x) => [190, 290, 390, 490].map((y) => ({ x, y })));
 const FROM_HIM = 135;
@@ -102,7 +106,7 @@ function stepCage(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   mv.aim = at(caught.pos);
   const { life } = CAGE[unit.bossTier ?? "normal"];
   ctx.spawnUnit("root_cage", unit.team, at(caught.pos), (u) => {
-    u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * life));
+    u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * life));
     u.growth = { kind: "cage", by: unit.uid, t: 0, holds: caught.uid };
     caught.heldBy = u.uid;
     caught.chargeTicks = 0;
@@ -126,7 +130,7 @@ function stepSow(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   const { life } = SAPLING[unit.bossTier!];
   for (const p of mv.spots!) {
     ctx.spawnUnit("sapling", unit.team, p, (u) => {
-      u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * life));
+      u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * life));
       u.growth = { kind: "sapling", by: unit.uid, t: 0 };
     });
   }
@@ -153,14 +157,14 @@ export const elderTreantKit: UnitKit = {
     if (unit.brambles) creep(unit, ctx);
     const left = unit.hp / unit.maxHp;
     // Regrowth: 1s-cadence self-heal while wounded — shut off entirely while burning.
-    if (ctx.tick % secToTicks(1) === 0 && left < REGROW_BELOW && !hasEffect(unit, "burn")) ctx.heal(unit, Math.round(unit.maxHp * REGROW_PCT));
+    if (ctx.tick % secToTicks(1) === 0 && left < REGROW_BELOW && !hasEffect(unit, "burn")) ctx.heal(unit, Math.round(whole(unit) * REGROW_PCT));
     // What he does once: as soon as he is hurt enough and has his hands free. Stopped
     // while he winds up, he does it again.
-    if (!unit.bossTier || unit.bossMove || isStunned(unit) || isPolymorphed(unit)) return;
+    if (!unit.bossTier || unit.bossMove) return;
     if (!ctx.enemies.some(up)) return;
     const from = at(unit.pos);
     const aim = { x: from.x, y: from.y + 1 };
-    if (unit.bossStacks === 0 && left < REGROW_BELOW) {
+    if (unit.bossStacks === 0 && left <= (unit.bossTier === "normal" ? 0.5 : REGROW_BELOW)) {
       unit.bossMove = { id: "saplings", t: 0, ticks: SOW_TICKS, stopBefore: SOW_BURSTS, from, aim, spots: beds(from) };
     } else if (unit.bossStacks === 1 && unit.bossTier === "elite" && left <= 1 / 3) {
       unit.bossMove = { id: "forest", t: 0, ticks: CALL_TICKS, stopBefore: CALL_ANSWERED, from, aim };
@@ -197,6 +201,13 @@ const helped = (ctx: KitCtx, prey: Unit): boolean => ctx.enemies.some((e) => e !
 export const rootCageKit: UnitKit = {
   onDeath: open,
 
+  // Tapped loose, it bursts the thing from inside.
+  tornFree(cage, prey, ctx) {
+    const his = ctx.unitsByUid.get(cage.growth!.by);
+    ctx.dealDamage(cage, cage.maxHp * 2, prey);
+    leapFree(prey, his?.pos ?? cage.pos, dist(his?.pos ?? cage.pos, prey.pos) + CAGE_OUT);
+  },
+
   // Every blow hacks through a root or two, however weak the arm.
   modifyIncomingDamage: (unit, amount) => Math.max(amount, unit.maxHp / BLOWS),
 
@@ -229,7 +240,7 @@ export const saplingKit: UnitKit = {
       ctx.devour(unit);
       return;
     }
-    if (g.t > SAPLING_UP && g.t % FEEDS_EVERY === 0) ctx.heal(his, Math.max(1, Math.round(his.maxHp * SAPLING[his.bossTier ?? "hard"].feeds)));
+    if (g.t > SAPLING_UP && g.t % FEEDS_EVERY === 0) ctx.heal(his, Math.max(1, Math.round(whole(his) * SAPLING[his.bossTier ?? "hard"].feeds)));
   },
   // Green wood, but it burns: twice as fast while it is alight.
   modifyIncomingDamage(unit, amount) {

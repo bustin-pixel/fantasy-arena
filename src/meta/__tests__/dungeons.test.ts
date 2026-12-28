@@ -10,14 +10,12 @@ import {
   ELITE_LEVEL_BONUS,
   getDungeon,
   isDungeonUnlocked,
-  MONSTER_LEVEL_CAP,
   monsterLevelFor,
+  recommendedLevel,
 } from "@/data/dungeons";
 import {
   isTierUnlocked,
-  NORMAL_BAND_TOP,
   TIER_IDS,
-  tierMonsterLevel,
   type TierId,
 } from "@/data/tiers";
 import { LEVEL_CAP } from "@/meta/leveling";
@@ -91,111 +89,61 @@ describe("dungeon registry — gate chain sanity", () => {
   });
 });
 
-describe("monster-level ladder", () => {
-  it("holds the Normal band's ladder 1/4/7/9/11/14/17, then 20/20 past the fork", () => {
-    expect(DUNGEON_IDS.map((id) => getDungeon(id).monsterLevel)).toEqual([
-      1, 4, 7, 9, 11, 14, 17, 20, 20,
+describe("monster levels", () => {
+  it("are written on each dungeon, three modes long", () => {
+    expect(DUNGEON_IDS.map((id) => TIER_IDS.map((t) => getDungeon(id).levels[t]))).toEqual([
+      [1, 35, 60], // depths opens each mode
+      [5, 38, 63],
+      [10, 41, 66],
+      [14, 44, 69],
+      [18, 47, 72],
+      [23, 50, 75],
+      [28, 54, 79],
+      [34, 59, 84], // the forks end it
+      [34, 59, 84],
     ]);
   });
 
-  it("every dungeon outlevels its own prerequisite; elites never exceed MONSTER_LEVEL_CAP", () => {
-    // Post-fork the registry ORDER isn't strictly increasing (the two forks tie
-    // at 10) — the real invariant is per-gate: harder than what unlocked you.
+  // Whatever dungeon is added later, and wherever.
+  it("every dungeon outlevels its own prerequisite, and each mode the one before", () => {
     for (const id of DUNGEON_IDS) {
       const d = getDungeon(id);
-      if (d.gate) {
-        expect(d.monsterLevel).toBeGreaterThan(getDungeon(d.gate.dungeonId).monsterLevel);
+      for (const tier of TIER_IDS) {
+        if (d.gate) expect(d.levels[tier], id).toBeGreaterThan(getDungeon(d.gate.dungeonId).levels[tier]);
+        expect(monsterLevelFor(d, "boss", tier), id).toBeLessThan(LEVEL_CAP);
       }
-      expect(monsterLevelFor(d, "boss")).toBeLessThanOrEqual(MONSTER_LEVEL_CAP);
+      expect(d.levels.hard, id).toBeGreaterThan(d.levels.normal);
+      expect(d.levels.elite, id).toBeGreaterThan(d.levels.hard);
+    }
+    // Hard starts where Normal ends, Elite where Hard does.
+    const all = (t: TierId) => DUNGEON_IDS.map((id) => getDungeon(id).levels[t]);
+    expect(Math.min(...all("hard"))).toBeGreaterThan(Math.max(...all("normal")));
+    expect(Math.min(...all("elite"))).toBeGreaterThan(Math.max(...all("hard")));
+  });
+
+  it("asks for a band three levels over its monsters, but nothing of a beginner", () => {
+    expect(recommendedLevel(getDungeon("depths"), "normal")).toBe(1);
+    expect(recommendedLevel(getDungeon("bonefields"), "normal")).toBe(8);
+    for (const id of DUNGEON_IDS) for (const tier of TIER_IDS) {
+      const d = getDungeon(id);
+      expect(recommendedLevel(d, tier), id).toBeLessThanOrEqual(LEVEL_CAP);
+      // A new dungeon must have been measured (NOTES §8): nobody is weaker than his level.
+      expect(d.might[tier], id).toBeGreaterThanOrEqual(1);
     }
   });
 
   it("fodder spawns at the dungeon level; rares and bosses run +1", () => {
     const d = getDungeon("bonefields");
-    expect(monsterLevelFor(d, "fodder")).toBe(d.monsterLevel);
-    expect(monsterLevelFor(d, "rare")).toBe(d.monsterLevel + ELITE_LEVEL_BONUS);
-    expect(monsterLevelFor(d, "boss")).toBe(d.monsterLevel + ELITE_LEVEL_BONUS);
-  });
-
-  it("the endgame fork caps the Normal band at 20; its elites ride +1 to 21", () => {
-    for (const id of ["fallen_cathedral", "rogues_den"]) {
-      const d = getDungeon(id);
-      expect(d.monsterLevel).toBe(NORMAL_BAND_TOP); // 20 — the Normal band's top
-      expect(monsterLevelFor(d, "boss")).toBe(NORMAL_BAND_TOP + ELITE_LEVEL_BONUS); // 21
-      expect(monsterLevelFor(d, "rare")).toBe(NORMAL_BAND_TOP + ELITE_LEVEL_BONUS);
-      expect(monsterLevelFor(d, "boss")).toBeLessThanOrEqual(MONSTER_LEVEL_CAP);
+    for (const tier of TIER_IDS) {
+      expect(monsterLevelFor(d, "fodder", tier)).toBe(d.levels[tier]);
+      expect(monsterLevelFor(d, "rare", tier)).toBe(d.levels[tier] + ELITE_LEVEL_BONUS);
+      expect(monsterLevelFor(d, "boss", tier)).toBe(d.levels[tier] + ELITE_LEVEL_BONUS);
     }
+    expect(monsterLevelFor(d, "fodder")).toBe(d.levels.normal);
   });
 });
 
-describe("difficulty tiers — the band map", () => {
-  it("re-bands each dungeon's chain position: Hard 25–30, Elite 30–40", () => {
-    const table = DUNGEON_IDS.map((id) => {
-      const d = getDungeon(id);
-      return [
-        d.monsterLevel,
-        tierMonsterLevel(d.monsterLevel, "hard"),
-        tierMonsterLevel(d.monsterLevel, "elite"),
-      ];
-    });
-    expect(table).toEqual([
-      [1, 25, 30], // depths opens each band
-      [4, 26, 32],
-      [7, 27, 33],
-      [9, 27, 34],
-      [11, 28, 35],
-      [14, 28, 37],
-      [17, 29, 38],
-      [20, 30, 40], // the forks cap each band
-      [20, 30, 40],
-    ]);
-  });
-
-  it("normal is the identity band (tier-unaware callers keep exact old levels)", () => {
-    for (const id of DUNGEON_IDS) {
-      const d = getDungeon(id);
-      expect(tierMonsterLevel(d.monsterLevel, "normal")).toBe(d.monsterLevel);
-      expect(monsterLevelFor(d, "fodder", "normal")).toBe(
-        monsterLevelFor(d, "fodder")
-      );
-    }
-  });
-
-  it("bands stay monotonic non-decreasing along the gate chain at every tier", () => {
-    for (const tier of TIER_IDS) {
-      for (const id of DUNGEON_IDS) {
-        const d = getDungeon(id);
-        if (!d.gate) continue;
-        expect(tierMonsterLevel(d.monsterLevel, tier)).toBeGreaterThanOrEqual(
-          tierMonsterLevel(getDungeon(d.gate.dungeonId).monsterLevel, tier)
-        );
-      }
-    }
-  });
-
-  it("every dungeon × tier × kind stays within MONSTER_LEVEL_CAP (41)", () => {
-    expect(MONSTER_LEVEL_CAP).toBe(41);
-    for (const tier of TIER_IDS) {
-      for (const id of DUNGEON_IDS) {
-        const d = getDungeon(id);
-        for (const kind of ["fodder", "rare", "boss"] as const) {
-          expect(monsterLevelFor(d, kind, tier)).toBeLessThanOrEqual(
-            MONSTER_LEVEL_CAP
-          );
-        }
-      }
-    }
-  });
-
-  it("the fork bosses land one notch over each band's top — Elite at 41, past a maxed warband", () => {
-    for (const id of ["fallen_cathedral", "rogues_den"]) {
-      const d = getDungeon(id);
-      expect(monsterLevelFor(d, "boss", "hard")).toBe(31);
-      expect(monsterLevelFor(d, "boss", "elite")).toBe(41);
-      expect(monsterLevelFor(d, "boss", "elite")).toBeGreaterThan(LEVEL_CAP);
-    }
-  });
-
+describe("difficulty tiers", () => {
   it("isTierUnlocked walks the per-dungeon ladder (truth table)", () => {
     const cleared = (done: TierId[]) => (t: TierId) => done.includes(t);
     // Nothing cleared: only Normal.

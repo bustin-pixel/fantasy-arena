@@ -9,8 +9,12 @@ import {
   type ChestContent,
 } from "@/meta/rewards";
 import {
+  BOSS_CHEST,
   bumpChestTier,
   CHEST_TIER_ORDER,
+  ITEM_QUALITY_WEIGHTS,
+  relicChance,
+  ROOM_ITEM_CHANCE,
   LEGENDARY_CHEST_GOLD,
   LEGENDARY_CHEST_SHARDS,
   CHEST_GOLD_RANGE,
@@ -30,14 +34,14 @@ import {
   type ChestTier,
 } from "@/meta/economy";
 import { richChestBump, TREASURE_ROOM_TIERS } from "@/data/encounters";
-import type { TierId } from "@/data/tiers";
+import { TIER_IDS, type TierId } from "@/data/tiers";
 import {
   BASE_LINES_BY_SLOT,
   ITEM_LINES,
   ITEM_SLOTS,
   signatureLineFor,
 } from "@/data/items";
-import { XP_REWARDS } from "@/meta/leveling";
+import { XP_REWARDS, xpPay } from "@/meta/leveling";
 import { ENDLESS_FINAL_WAVE } from "@/data/endless";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { RARITY_ORDER } from "@/data/rarities";
@@ -56,6 +60,10 @@ import {
 } from "@/data/dungeons";
 
 const NO_UNITS: string[] = [];
+const itemEntries = (contents: ChestContent[]) =>
+  contents.filter(
+    (c): c is Extract<ChestContent, { kind: "item" }> => c.kind === "item"
+  );
 const ALL_UNITS = [...DECKABLE_UNIT_IDS];
 
 /** First seed in a fixed range whose chest contents satisfy the predicate.
@@ -385,7 +393,7 @@ describe("computeBattleRewards — the reward matrix", () => {
       ...base, mode: "depths", floor: 5, outcome: "victory",
       isBoss: true, bossCleared: true, chestSeed: 42,
     });
-    expect(r.gold).toBe(replayGoldFor(getDungeon("depths").monsterLevel));
+    expect(r.gold).toBe(replayGoldFor(getDungeon("depths").levels.normal));
     expect(r.xp).toBe(
       XP_REWARDS.dungeonWinBase + XP_REWARDS.dungeonWinPerFloor * 5
     );
@@ -393,30 +401,35 @@ describe("computeBattleRewards — the reward matrix", () => {
     expect(r.shards).toBe(0);
   });
 
-  it("boss replays can drop a farm chest, one tier below the first-clear tier", () => {
-    // Scan seeds for a replay roll that drops a chest (~40% each). Deep Forge's
-    // boss first-clear is arcane → its replay chest is gold (one tier below).
-    let chest: ReturnType<typeof computeBattleRewards>["chest"] = null;
-    for (let seed = 1; seed <= 200 && !chest; seed++) {
-      chest = computeBattleRewards({
-        ...base, mode: "depths", dungeonId: "deep_forge", floor: 5,
-        outcome: "victory", isBoss: true, bossCleared: true, chestSeed: seed,
-      }).chest;
-    }
-    expect(chest).not.toBeNull();
-    expect(chest!.tier).toBe("gold");
+  it("a boss beaten before leaves the chest of the mode, in every dungeon, with a piece in it", () => {
+    for (const dungeonId of DUNGEON_IDS)
+      for (const tier of TIER_IDS)
+        for (let seed = 1; seed <= 20; seed++) {
+          const { chest } = computeBattleRewards({
+            ...base, mode: "depths", dungeonId, floor: 5, tier,
+            outcome: "victory", isBoss: true, bossCleared: true, chestSeed: seed,
+          });
+          expect(chest!.tier, dungeonId + tier).toBe(BOSS_CHEST[tier]);
+          expect(itemEntries(chest!.contents).length).toBeGreaterThanOrEqual(1);
+        }
   });
 
-  it("a boss replay's farm chest is only a CHANCE — some seeds pay none", () => {
-    let chestless = false;
-    for (let seed = 1; seed <= 200 && !chestless; seed++) {
-      chestless =
-        computeBattleRewards({
-          ...base, mode: "depths", dungeonId: "deep_forge", floor: 5,
-          outcome: "victory", isBoss: true, bossCleared: true, chestSeed: seed,
-        }).chest === null;
+  it("an ordinary room seldom holds a piece past Normal, and bad luck there counts for nothing", () => {
+    const share = (tier: TierId, itemPity = 0) => {
+      let n = 0;
+      for (let seed = 1; seed <= 3000; seed++)
+        n += itemEntries(computeBattleRewards({
+          ...base, mode: "depths", dungeonId: "wilds", floor: 2, tier, itemPity, outcome: "victory", chestSeed: seed * 7919,
+        }).chest!.contents).length ? 1 : 0;
+      return n / 3000;
+    };
+    expect(share("normal")).toBeGreaterThan(0.4);
+    for (const tier of ["hard", "elite"] as const) {
+      expect(share(tier)).toBeGreaterThan(ROOM_ITEM_CHANCE / 2);
+      expect(share(tier)).toBeLessThan(ROOM_ITEM_CHANCE * 2);
+      expect(share(tier, 99)).toBe(share(tier));
     }
-    expect(chestless).toBe(true);
+    expect(share("normal", 99)).toBe(1);
   });
 
   it("a dungeon boss carries Starmetal about once in a hundred kills, first or replay", () => {
@@ -430,9 +443,9 @@ describe("computeBattleRewards — the reward matrix", () => {
           found++;
         }
       }
-      expect(STARMETAL_BOSS_CHANCE).toBe(0.01);
-      expect(found / N).toBeGreaterThan(0.007);
-      expect(found / N).toBeLessThan(0.013);
+      expect(STARMETAL_BOSS_CHANCE).toBe(1 / 300);
+      expect(found / N).toBeGreaterThan(0.002);
+      expect(found / N).toBeLessThan(0.0052);
     }
   });
 
@@ -737,10 +750,6 @@ describe("endlessMilestoneChestTier", () => {
 // ---------------------------------------------------------------------------
 
 describe("rollChest — item drops", () => {
-  const itemEntries = (contents: ChestContent[]) =>
-    contents.filter(
-      (c): c is Extract<ChestContent, { kind: "item" }> => c.kind === "item"
-    );
 
   it("is deterministic with opts, and no-signature opts change nothing", () => {
     expect(rollChest(777, "gold", NO_UNITS, { dungeonId: "wilds" })).toEqual(
@@ -767,14 +776,24 @@ describe("rollChest — item drops", () => {
     }
   });
 
-  it("respects tier quality gates: wooden/silver never drop above rare", () => {
-    for (const tier of ["wooden", "silver"] as ChestTier[]) {
-      for (let seed = 1; seed <= 400; seed++) {
-        for (const item of itemEntries(rollChest(seed, tier, NO_UNITS))) {
-          expect(item.quality).toBe("rare");
-        }
-      }
+  it("respects tier quality gates: mostly green, a Rare is a find, an Epic an event, a Legendary in none", () => {
+    const seen = (tier: ChestTier, opts = {}) => {
+      const q = new Set<string>();
+      for (let seed = 1; seed <= 400; seed++) for (const item of itemEntries(rollChest(seed, tier, NO_UNITS, opts))) q.add(item.quality);
+      return [...q].sort();
+    };
+    expect(seen("wooden")).toEqual(["uncommon"]);
+    expect(seen("silver")).toEqual(["rare", "uncommon"]);
+    for (const tier of ["gold", "arcane"] as ChestTier[]) expect(seen(tier), tier).toEqual(["epic", "rare", "uncommon"]);
+    expect(seen("dragon")).toEqual(["epic", "rare"]);
+    // ("Too many rares and epics are still dropping", the user, 2026-12-28.)
+    for (const tier of ["silver", "gold", "arcane"] as const) {
+      const w = ITEM_QUALITY_WEIGHTS[tier];
+      expect(w.uncommon, tier).toBeGreaterThanOrEqual(0.6);
+      expect(w.epic, tier).toBeLessThanOrEqual(0.03);
     }
+    // The few pieces lying about in the rooms past Normal are never green.
+    expect(seen("silver", { noGreen: true })).toEqual(["rare"]);
     // Gold can reach epic but never legendary.
     for (let seed = 1; seed <= 400; seed++) {
       for (const item of itemEntries(rollChest(seed, "gold", NO_UNITS))) {
@@ -783,14 +802,40 @@ describe("rollChest — item drops", () => {
     }
   });
 
-  it("dragon chests always contain an item; direct legendaries are reachable", () => {
-    let sawLegendary = false;
-    for (let seed = 1; seed <= 200; seed++) {
-      const items = itemEntries(rollChest(seed, "dragon", NO_UNITS));
-      expect(items.length).toBeGreaterThanOrEqual(1);
-      if (items.some((i) => i.quality === "legendary")) sawLegendary = true;
+  it("dragon chests always contain an item", () => {
+    for (let seed = 1; seed <= 200; seed++)
+      expect(itemEntries(rollChest(seed, "dragon", NO_UNITS)).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("a Legendary is in the Reliquary and in no other chest", () => {
+    for (const tier of CHEST_TIER_ORDER) {
+      expect(ITEM_QUALITY_WEIGHTS[tier].legendary).toBe(0);
+      for (let seed = 1; seed <= 400; seed++)
+        expect(rollChest(seed, tier, NO_UNITS, { dungeonId: "wilds", forceItem: true }).some((c) => c.kind === "item_choice" || (c.kind === "item" && c.quality === "legendary"))).toBe(false);
     }
-    expect(sawLegendary).toBe(true);
+  });
+
+  it("the boss of a key, and nothing else in a dungeon, drops the Reliquary: seldom, and oftener the higher the key", () => {
+    const N = 20000;
+    const share = (over: Partial<Parameters<typeof computeBattleRewards>[0]>) => {
+      let n = 0;
+      for (let seed = 1; seed <= N; seed++)
+        n += computeBattleRewards({
+          mode: "depths", dungeonId: "wilds", floor: 5, tier: "elite", outcome: "victory", isBoss: true, bossCleared: true,
+          unlockedUnits: NO_UNITS, chestSeed: seed * 104729, ...over,
+        }).chest?.tier === "legendary" ? 1 : 0;
+      return n / N;
+    };
+    expect(share({})).toBe(0);
+    expect(share({ bossCleared: false })).toBe(0);
+    expect(share({ isBoss: false, key: 9 })).toBe(0);
+    const [low, high] = [share({ key: 1 }), share({ key: 11 })];
+    expect(low).toBeGreaterThan(0);
+    expect(Math.abs(low - relicChance(1))).toBeLessThan(0.0025);
+    expect(Math.abs(high - relicChance(11))).toBeLessThan(0.004);
+    expect(high).toBeGreaterThan(low);
+    expect(relicChance(0)).toBe(0);
+    expect(relicChance(99)).toBeLessThanOrEqual(0.02);
   });
 
   it("base rolls never drop dungeon-signature lines", () => {
@@ -926,7 +971,7 @@ describe("computeBattleRewards — difficulty tiers", () => {
         tier,
       });
       expect(r.gold).toBe(Math.round(baseGold * TIER_REWARDS[tier].goldMult));
-      expect(r.xp).toBe(Math.round(baseXp * TIER_REWARDS[tier].xpMult));
+      expect(r.xp).toBe(Math.round(baseXp * xpPay(getDungeon("depths").levels[tier])));
     }
   });
 
@@ -977,25 +1022,15 @@ describe("computeBattleRewards — difficulty tiers", () => {
     expect(r.shards).toBe(TIER_REWARDS.hard.shardsBossFirstClear);
   });
 
-  it("Elite Spire: first clear clamps at dragon; the replay chest is bump-THEN-one-below (arcane)", () => {
+  it("Elite Spire: first clear clamps at dragon", () => {
     const first = computeBattleRewards({
       ...base, mode: "depths", dungeonId: "eclipse_spire", floor: 5,
       outcome: "victory", isBoss: true, tier: "elite",
     });
     expect(first.chest?.tier).toBe("dragon");
-    let chest: ReturnType<typeof computeBattleRewards>["chest"] = null;
-    for (let seed = 1; seed <= 200 && !chest; seed++) {
-      chest = computeBattleRewards({
-        ...base, mode: "depths", dungeonId: "eclipse_spire", floor: 5,
-        outcome: "victory", isBoss: true, bossCleared: true, tier: "elite",
-        chestSeed: seed,
-      }).chest;
-    }
-    expect(chest).not.toBeNull();
-    expect(chest!.tier).toBe("arcane");
   });
 
-  it("replay gold reads the BASE monsterLevel × goldMult — no tier-level double-dip", () => {
+  it("replay gold reads the Normal level × goldMult — no tier-level double-dip", () => {
     const r = computeBattleRewards({
       ...base, mode: "depths", dungeonId: "bonefields", floor: 5,
       outcome: "victory", isBoss: true, bossCleared: true, tier: "hard",
@@ -1003,7 +1038,7 @@ describe("computeBattleRewards — difficulty tiers", () => {
     });
     expect(r.gold).toBe(
       Math.round(
-        replayGoldFor(getDungeon("bonefields").monsterLevel) *
+        replayGoldFor(getDungeon("bonefields").levels.normal) *
           TIER_REWARDS.hard.goldMult
       )
     );
@@ -1012,7 +1047,7 @@ describe("computeBattleRewards — difficulty tiers", () => {
   it("losses at a tier pay the multiplied consolation + loss fraction of the multiplied win XP", () => {
     const winXp = Math.round(
       (XP_REWARDS.dungeonWinBase + XP_REWARDS.dungeonWinPerFloor * 3) *
-        TIER_REWARDS.hard.xpMult
+        xpPay(getDungeon("depths").levels.hard)
     );
     const r = computeBattleRewards({
       ...base, mode: "depths", floor: 3, outcome: "defeat", tier: "hard",
@@ -1023,7 +1058,7 @@ describe("computeBattleRewards — difficulty tiers", () => {
     );
   });
 
-  it("treasure rooms scale too: bumped hoard tiers + multiplied XP token", () => {
+  it("treasure rooms scale too: a step better past Normal, one piece for certain, multiplied XP token", () => {
     const normal = computeTreasureRewards({
       floor: 3, highestClearedFloor: 0, chestSeed: 42, unlockedUnits: NO_UNITS,
     });
@@ -1033,15 +1068,22 @@ describe("computeBattleRewards — difficulty tiers", () => {
     });
     expect(normal.chests.map((c) => c.tier)).toEqual([...TREASURE_ROOM_TIERS]);
     expect(elite.chests.map((c) => c.tier)).toEqual(
-      TREASURE_ROOM_TIERS.map((t) =>
-        bumpChestTier(t, TIER_REWARDS.elite.chestBump)
-      )
+      TREASURE_ROOM_TIERS.map((t) => bumpChestTier(t, 1))
     );
+    // One piece, in the best chest that is a chest.
+    for (const mimic of [undefined, 0, 1, 2])
+      for (let chestSeed = 1; chestSeed <= 50; chestSeed++) {
+        const { chests } = computeTreasureRewards({
+          floor: 3, highestClearedFloor: 9, chestSeed, unlockedUnits: NO_UNITS, tier: "hard", mimic,
+        });
+        const at = chests.map((c, i) => (itemEntries(c.contents).length ? i : -1)).filter((i) => i >= 0);
+        expect(at).toEqual([mimic === 1 ? 0 : 1]);
+      }
     expect(elite.xp).toBe(
       Math.round(
         (XP_REWARDS.dungeonWinBase + XP_REWARDS.dungeonWinPerFloor * 3) *
           0.4 *
-          TIER_REWARDS.elite.xpMult
+          xpPay(getDungeon("depths").levels.elite)
       )
     );
   });
@@ -1072,6 +1114,14 @@ describe("computeBattleRewards — Lucky Coin", () => {
       itemLoadouts: { knight: { trinket: "lucky_coin:legendary:3" } },
     });
     expect(r.gold).toBe(GOLD_REWARDS.arenaWin);
+  });
+
+  it("no coin touches the Reliquary: there is nothing better", () => {
+    for (let chestSeed = 1; chestSeed <= 300; chestSeed++)
+      expect(computeBattleRewards({
+        ...base, chestSeed, mode: "endless", floor: 1, outcome: "victory", wavesSurvived: ENDLESS_FINAL_WAVE,
+        ...coined("lucky_coin:legendary:3"),
+      }).chest!.tier).toBe("legendary");
   });
 
   it("legendary coin can upgrade the chest tier (seeded, both outcomes reachable)", () => {

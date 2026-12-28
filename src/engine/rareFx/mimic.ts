@@ -67,7 +67,7 @@ function pose(mv: BossMove, t = mv.t): [clip: string, frame: number] {
   if (mv.id === "mimic_wakes") return ["wake", frameAt(WAKE_AT, t)];
   if (mv.id === "tongue_lash") {
     if (t < TONGUE_GOES) return ["tongue", t < 5 ? 0 : turn(t, 3, 1, 2)];
-    if (mv.over?.how === "missed") return ["tongue", left > 5 ? 3 : 5];
+    if (mv.over?.how === "missed" || mv.over?.how === "hurt") return ["tongue", left > 5 ? 3 : 5];
     return ["tongue", t < TONGUE_GOES + TONGUE_OUT + 1 ? 3 : t < TONGUE_BITES ? 4 : 5];
   }
   if (mv.id === "snap_shut") return ["shut", t < SHUT_CLOSES ? 0 : t < SHUT_BURSTS ? turn(t, 2, 1, 2) : t < SHUT_BURSTS + 6 ? 3 : turn(t, 7, 4, 2)];
@@ -106,9 +106,10 @@ function limb(c: Ctx, pts: readonly [number, number][], wide: (i: number) => num
 /** The tongue's tip, from its feet; null while it is in its mouth. */
 function tipOf(s: Scene, u: Unit, mv: BossMove, t: number): { x: number; y: number; prey?: Unit } | null {
   if (t < TONGUE_GOES) return null;
-  if (mv.over?.how === "missed") {
+  // Empty: home it goes, from as far as it got.
+  if (mv.over?.how === "missed" || mv.over?.how === "hurt") {
     const p = 1 - ease((t - mv.over.t) / 6);
-    const to = offset(u.pos, mv.mark?.to ?? mv.aim, s.ratio);
+    const to = offset(u.pos, mv.over.how === "hurt" ? hauled(mv, u.pos, mv.over.t) : mv.mark?.to ?? mv.aim, s.ratio);
     return p <= 0 ? null : { x: to.x * p, y: to.y * p - 8 };
   }
   if (mv.caught && !mv.over) {

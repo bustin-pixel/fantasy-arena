@@ -16,7 +16,7 @@ import { SHEET_MARK } from "@/components/keep/sheetArt";
 import { band, cast, EMBER, GOLD, greatWidth, slab } from "./art";
 import { Regroup, REGROUP_W, Speeds, SPEEDS_W, Spell, spellWidth } from "./controls";
 import { SIDE_W, WAR_W, type Sides } from "./fit";
-import { CHAIN, SCORE_H } from "./WarSides";
+import { CHAIN, ENGINE_STEP, SCORE_H } from "./WarSides";
 import { useSize } from "./parts";
 
 interface Props {
@@ -25,12 +25,15 @@ interface Props {
   /** On a computer, where the panels at the arena's sides hang (WarSides). */
   sides: Sides | null;
   speed: number;
+  /** Whether 2x and 3x may be used here; if not, a tap on one is `onSpeedShut`. */
+  fast: boolean;
   onSpeed: (s: number) => void;
+  onSpeedShut: () => void;
   onRegroup: () => void;
   onCastSpell: () => void;
 }
 
-export function WarHud({ ui, mode, sides, speed, onSpeed, onRegroup, onCastSpell }: Props) {
+export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onRegroup, onCastSpell }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
   const quiet = useCountdownSound(ui.startCountdownSec);
@@ -57,7 +60,7 @@ export function WarHud({ ui, mode, sides, speed, onSpeed, onRegroup, onCastSpell
       {next && !sides && <Orders name={next.name} rarity={next.rarity} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
 
       {/* PVP runs at the server's own pace. */}
-      {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} onSpeed={onSpeed} />}
+      {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} fast={fast} onSpeed={onSpeed} onShut={onSpeedShut} />}
       {ui.phase === "battle" && spell && <Spell x={sides ? sides.left + ((SIDE_W - spellWidth(spell.spell)) >> 1) : mid + 3} y={foot} spell={spell} onCast={onCastSpell} />}
     </div>
   );
@@ -90,7 +93,7 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
   const wide = said.map((c) => textWidth(c.s) + 10);
   // Side by side over the field; at its side, one under the other.
   const w = sides ? SIDE_W : wide.reduce((n, v) => n + v + 3, -3);
-  const h = sides ? said.length * 16 - 3 : 13;
+  const h = sides ? said.length * ENGINE_STEP - 3 : 13;
   return (
     <Box className="px-label" x={sides ? sides.left : (view - w) >> 1} y={sides ? CHAIN + SCORE_H + 7 : 4} w={w} h={h}>
       <PixelCanvas
@@ -99,7 +102,7 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
           let x = 0;
           said.forEach((c, i) => {
             g.save();
-            if (sides) g.translate((w - wide[i]) >> 1, i * 16);
+            if (sides) g.translate((w - wide[i]) >> 1, i * ENGINE_STEP);
             else g.translate(x, 0);
             slab(g, wide[i], 13, c.edge);
             text(g, c.s, 5, 3, c.ink, { shadow: "K" });

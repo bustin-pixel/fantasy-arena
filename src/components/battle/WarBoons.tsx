@@ -26,6 +26,8 @@ const PAD = 9;
 
 interface BoonPickProps {
   wave: number;
+  /** How far the warband has grown past 30. */
+  grown: number;
   offers: BoonOffer[];
   boonsPicked: BoonTally[];
   onPick: (index: number) => void;
@@ -49,7 +51,7 @@ interface BoonPickProps {
 }
 
 export function WarBoons(p: BoonPickProps) {
-  const { wave, offers, boonsPicked } = p;
+  const { wave, grown, offers, boonsPicked } = p;
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
   const [infoId, setInfoId] = useState<string | null>(null);
@@ -164,7 +166,7 @@ export function WarBoons(p: BoonPickProps) {
       const [light, dark] = BOON_INK[info.rarity];
       const what = wrapText(BOONS[info.id].description, IN - 14);
       // The next wave's numbers: that is the one this pick opens.
-      const sums = boonStackSummary(info.id, info.count, wave + 1).map((s) => wrapText(s, IN - 22));
+      const sums = boonStackSummary(info.id, info.count, wave + 1, grown).map((s) => wrapText(s, IN - 22));
       const ih = 22 + (what.length + sums.reduce((m, l) => m + l.length, 0)) * LINE;
       f.gap(1).draw("info", ih, [info.id, info.count, wave], (g) => {
         plate(g, 0, 0, IN, ih, "1", light, dark);

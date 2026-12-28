@@ -1,28 +1,54 @@
-// Bosses stand their ground (UnitDef.immovable): nothing on the field may move one
-// that is not walking by itself, and a hit does not rock its sprite either.
+// Bosses, rares and the mimic stand their ground (standsFirm): nothing on the field may move one
+// that is not walking by itself, and a hit does not rock its sprite either. The bosses
+// since 2026-12-25, the rares and the mimic since 2026-12-28 (all the user's).
 import { beforeEach, describe, expect, it } from "vitest";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, standsFirm } from "@/data/units";
 import { stepSimulation } from "@/engine/CombatSystem";
+import { sendAsRare } from "@/engine/kits/rares";
+import { makeRare } from "@/engine/kits/rares/moves";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
 import { HIT_FLASH_TICKS } from "@/utils/constants";
+import type { SimState } from "@/engine/CombatSystem";
+import type { Unit } from "@/types";
 import { battleState, makeDummy, place } from "./helpers";
 
 const BOSSES = DUNGEON_IDS.flatMap((id) => getDungeon(id).tiers.flatMap((t) => t.boss ?? []));
+const RARES = DUNGEON_IDS.map((id) => getDungeon(id).quest!.spawnId);
+/** As it comes in the game: a rare is stamped by whoever sends it in. */
+const send = (s: SimState, id: string, x = 240, y = 300): Unit => {
+  const u = place(s, id, "enemy", x, y);
+  if (id === "mimic") u.rare = makeRare("normal", u.damage, u.moveSpeed);
+  if (RARES.includes(id)) sendAsRare(u, "normal");
+  return u;
+};
 
-describe("bosses cannot be pushed", () => {
+describe("bosses, rares and the mimic cannot be pushed", () => {
   beforeEach(() => resetMotion());
 
-  it("covers the boss of every dungeon, and none of them can be scared off", () => {
+  it("covers the boss of every dungeon, and nothing holds any of them", () => {
     for (const id of BOSSES) {
       expect([id, getUnitDef(id).immovable]).toEqual([id, true]);
-      expect([id, getUnitDef(id).wardedAgainst]).toEqual([id, ["polymorph", "fear"]]);
+      expect([id, getUnitDef(id).wardedAgainst]).toEqual([id, ["stun", "slow", "snare", "silence", "fear", "polymorph"]]);
     }
   });
 
-  it.each(BOSSES)("%s does not budge in a crowd, and the crowd gives way", (id) => {
+  it("covers every rare and the mimic, and their panels say so; the player's own Archmage, the goblin and what a rare calls give way", () => {
+    const s = battleState(3);
+    expect(RARES).toHaveLength(9);
+    for (const id of [...RARES, "mimic"]) {
+      expect([id, standsFirm(send(s, id))]).toEqual([id, true]);
+      const said = (getUnitDef(id).traits ?? []).map((t) => t.description).join(" ");
+      if (id !== "archmage") expect([id, /or pushes (it|him) back/.test(said)]).toEqual([id, true]);
+    }
+    expect(standsFirm(place(s, "archmage", "player", 240, 500))).toBe(false);
+    for (const id of ["treasure_goblin", "arcane_wisp", "slime_clone", "skeleton"]) expect([id, standsFirm(place(s, id, "enemy", 240, 300))]).toEqual([id, false]);
+  });
+
+  it.each([...BOSSES, ...RARES, "mimic"])("%s does not budge in a crowd, and the crowd gives way", (id) => {
     const s = battleState(4);
-    const boss = makeDummy(place(s, id, "enemy", 240, 300));
+    const boss = makeDummy(send(s, id));
+    boss.blinkCooldown = 9999; // (nor may the Archmage blink away)
     boss.abilityCooldown = 9999; // (his big moves do take him places)
     const crowd = [
       place(s, "warrior", "player", 240, 316),
@@ -57,9 +83,9 @@ describe("bosses cannot be pushed", () => {
     expect(b.pos.x - a.pos.x).toBeGreaterThan(a.radius + b.radius - 6);
   });
 
-  it("a hit flashes a boss but neither slides nor lifts him, dead or alive", () => {
+  it.each(["abomination", ...RARES, "mimic"])("a hit flashes the %s but neither slides nor lifts him, dead or alive", (id) => {
     const s = battleState(7);
-    const boss = place(s, "abomination", "enemy", 240, 300);
+    const boss = send(s, id);
     const orc = place(s, "orc", "player", 240, 340);
     const look = (tick: number, now: number) =>
       observeMotion({ ...s, tick, waveBanner: null, clockTicks: 0 }, now);

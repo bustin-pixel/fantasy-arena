@@ -6,10 +6,11 @@
 //   Sloughing Mass — the boss spawns a Bloatling each time its HP crosses a 25%
 //                  threshold (up to 3), exactly the Slime's split mechanic.
 //                  Bloatlings are terminal (never split) but rupture weaker.
-// Its big moves (engine/BossMoves: marked first, a stun stops the wind-up):
+// Its big moves (engine/BossMoves: marked first; nothing holds a boss, BOSS_WARDS in data/units):
 //   Belly Flop   — every mode. Leaps onto the thickest of the band.
-//   Feast        — Hard and Elite. Grabs a Bloatling of its own and eats it, for as
-//                  much life as the Bloatling had left. Kill it in its hand.
+//   Feast        — Hard and Elite, on Normal below half his life. Grabs a Bloatling of
+//                  its own and eats it, for as much life as the Bloatling had left.
+//                  Kill it in its hand.
 //   Bursting Point — Elite. The killing blow makes it swell for three seconds
 //                  instead; then it bursts across half the room.
 import type { UnitKit, KitCtx } from "./UnitKit";
@@ -18,7 +19,9 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { inMark, isAirborne, thickest } from "../BossMoves";
+import { hardMove } from "../BossStrength";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit } from "../Growth";
 
 const CLOUD_RADIUS = 110;
 
@@ -71,7 +74,7 @@ function putridBurst(
         makeEffect("poison", {
           source: unit.uid,
           durationSec: poisonSec,
-          damagePerTick: poisonTick,
+          damagePerTick: grownHit(unit, poisonTick),
           tickIntervalSec: 0.5,
         })
       );
@@ -131,7 +134,7 @@ function stepFlop(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     color: getUnitDef(unit.defId).accent,
   });
   for (const e of ctx.enemies) {
-    if (e.state === "dead" || !inMark(mv.mark!, e.pos)) continue;
+    if (e.state === "dead" || isAirborne(e) || !inMark(mv.mark!, e.pos)) continue;
     const had = e.hp + e.shieldHp;
     ctx.dealDamage(e, Math.round(unit.damage * flopOf(unit).blow), unit);
     // Whoever dodged it is not winded by it either.
@@ -167,7 +170,7 @@ export const bloaterKit: UnitKit = {
     }
     const from = { x: unit.pos.x, y: unit.pos.y };
     // Never twice running: between two meals he leaps.
-    const prey = unit.bossTier && unit.bossStacks === 0 && unit.hp < unit.maxHp ? snack(unit, ctx) : null;
+    const prey = hardMove(unit) && unit.bossStacks === 0 && unit.hp < unit.maxHp ? snack(unit, ctx) : null;
     if (prey) {
       // To one side of him or in front, where his hand can be seen.
       const at = dir(unit.pos, prey.pos);
@@ -244,12 +247,12 @@ export const bloaterKit: UnitKit = {
 
   onDeath(unit, ctx) {
     if (!swelling(unit)) {
-      putridBurst(unit, ctx, 30, 4, 4);
+      putridBurst(unit, ctx, grownHit(unit, 30), 4, 4);
       ripple(unit, ctx);
       return;
     }
     const mark = unit.bossMove!.mark!;
-    putridBurst(unit, ctx, Math.round(unit.damage * BURST_DAMAGE), 4, 4, (e) => inMark(mark, e.pos));
+    putridBurst(unit, ctx, Math.round(unit.damage * BURST_DAMAGE), 4, 4, (e) => !isAirborne(e) && inMark(mark, e.pos));
     ctx.spawnVfx({
       kind: "slam",
       look: "boss_burst",
@@ -267,7 +270,7 @@ export const bloatlingKit: UnitKit = {
   roleClass: "melee",
 
   onDeath(unit, ctx) {
-    putridBurst(unit, ctx, 15, 2, 3);
+    putridBurst(unit, ctx, grownHit(unit, 15), 2, 3);
     ripple(unit, ctx);
   },
 };

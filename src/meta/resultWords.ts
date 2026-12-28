@@ -25,9 +25,11 @@ interface Ending {
   waves: number;
   best: number;
   retired: boolean;
+  /** A run at a key is over with this (data/keys). */
+  key?: { from: number; to: number; clean: boolean };
 }
 const waves = (n: number) => (n === 1 ? " wave" : " waves");
-export function resultWords({ mode, phase, isBoss, waves: n, best, retired }: Ending): ResultWords {
+export function resultWords({ mode, phase, isBoss, waves: n, best, retired, key }: Ending): ResultWords {
   if (mode === "endless") {
     const top: ResultWords["say"] = [" Best: ", Math.max(best, n)];
     // Read off the wave count, not the phase: whoever pressed on past the summit
@@ -41,6 +43,16 @@ export function resultWords({ mode, phase, isBoss, waves: n, best, retired }: En
     }
     if (retired) return { title: "Run Complete", tone: "won", say: ["You banked your winnings after ", n, `${waves(n)}.`, ...top] };
     return { title: "Run Over", tone: "lost", say: ["Your warband cleared ", n, `${waves(n)} and fell on wave ${n + 1}.`, ...top] };
+  }
+  if (key && phase === "victory") {
+    return {
+      title: "Dungeon Cleared!", tone: "crowned",
+      say: key.clean ? ["The boss is slain, and nobody fell: your key goes up by two."] : ["The boss is slain, and your key goes up by one."],
+    };
+  }
+  if (key) {
+    const lost = phase === "defeat" ? "Your warband has fallen" : "Neither side could break the other";
+    return { title: phase === "defeat" ? "Defeat" : "Draw", tone: phase === "defeat" ? "lost" : "drawn", say: [lost, key.to < key.from ? ", and your key drops by one." : ". Your key stays as it is."] };
   }
   if (phase === "victory") {
     return mode === "depths" && isBoss

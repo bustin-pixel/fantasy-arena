@@ -13,9 +13,8 @@ import { dungeonFirst } from "@/boot/dungeonArt";
 import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
 import { markAllSeen } from "@/components/atlas/atlasSeen";
 import { floorNodes, hash01, markerNodeId, trailSamples, worldNodes, type TrailNode } from "@/data/atlasLayout";
-import { getDungeon, type Dungeon } from "@/data/dungeons";
-import { tierMonsterLevel, type TierId } from "@/data/tiers";
-import { LEVEL_CAP } from "@/meta/leveling";
+import { getDungeon, recommendedLevel, type Dungeon } from "@/data/dungeons";
+import type { TierId } from "@/data/tiers";
 import { useGameState } from "@/state/GameStateContext";
 import { highestClearedFloorOf } from "@/state/persistence";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -54,7 +53,8 @@ interface Props {
    *  "Enter Dungeon" button). The RNG "hunt for the boss" descent begins at
    *  floor 1 and stays in the battle screen floor-to-floor — the atlas is no
    *  longer visited between floors. */
-  onEnterDungeon: (dungeonId: string, tier: TierId) => void;
+  /** `key`: the key it is entered with, on top of Elite; 0 = none. */
+  onEnterDungeon: (dungeonId: string, tier: TierId, key: number) => void;
   onClose: () => void;
 }
 
@@ -255,7 +255,7 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
             key={landId} dungeon={dungeon} page={page} head={head} floor={floor} walk={walk} hero={hero} shaking={shaking} onFloor={onFloor}
             card={cardRows(save, dungeon, warbandLv)}
           >
-            {(at) => card && <LandCard x={at.x} y={at.y} dungeon={dungeon} save={save} warbandLv={warbandLv} onEnter={(tier) => onEnterDungeon(dungeon.id, tier)} onClose={closeCard} />}
+            {(at) => card && <LandCard x={at.x} y={at.y} dungeon={dungeon} save={save} warbandLv={warbandLv} onEnter={(tier, key) => onEnterDungeon(dungeon.id, tier, key)} onClose={closeCard} />}
           </Land>
         ) : (
           <World
@@ -294,12 +294,12 @@ function worldHead(g: G, cols: number, warbandLv: number): void {
   text(g, "Dungeon Atlas", 7, 5, "D", { shadow: "k" });
   text(g, `Your warband: Lv ${warbandLv}`, 7, 15, "H", { shadow: "k" });
 }
-const recommended = (d: Dungeon) => `Recommended: Lv ${Math.min(LEVEL_CAP, tierMonsterLevel(d.monsterLevel, "normal") + 1)}+`;
+const recommended = (d: Dungeon) => `Recommended: Lv ${recommendedLevel(d, "normal")}+`;
 function landHead(g: G, cols: number, view: number, h: number, d: Dungeon, lines: readonly string[], warbandLv: number): void {
   wornPlate(g, -2, -2, cols + 4, h + 2, true);
   rect(g, 0, h, cols, 1, "K");
   text(g, d.name, 57, 5, "D", { shadow: "k" });
-  const under = warbandLv < d.monsterLevel;
+  const under = warbandLv < d.levels.normal;
   const at = 57 + text(g, recommended(d), 57, 15, under ? "E" : "H", { shadow: "k" });
   const more = "\u00b7 underleveled";
   if (under && at + 4 + textWidth(more) < view - 24) text(g, more, at + 4, 15, "E", { shadow: "k" });

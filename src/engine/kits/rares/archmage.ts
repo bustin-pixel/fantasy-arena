@@ -19,7 +19,7 @@ const WISP = { life: 0.05, hits: 0.45, most: 4 };
 const WELL: Power = [1.5, 2, 2.3];
 /** How far it drags them in a tick, close by; less farther out. */
 const DRAG: Power = [1.9, 2.1, 2.2];
-const FROZEN_SEC: Power = [2, 2.5, 2.8];
+const FROZEN_SEC: Power = [3, 3.5, 4];
 const METEOR: Power = [1.05, 1.4, 1.6];
 const FOUR = { below: 0.75, hits: 0.4, out: 84 };
 
@@ -52,7 +52,7 @@ function clock(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   for (const e of ctx.enemies) {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     mv.struck.push(e.uid);
-    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: by(unit, FROZEN_SEC) }));
+    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: by(unit, FROZEN_SEC), taps: true }));
     ctx.spawnFloatingText(e, "Frozen!", "crit");
   }
 }

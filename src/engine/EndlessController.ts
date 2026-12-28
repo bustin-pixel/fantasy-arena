@@ -21,6 +21,7 @@ import { RNG } from "@/utils/rng";
 import { FIELD_HEIGHT, FIELD_WIDTH, TICK_RATE, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
+import { steadyGrowth } from "@/meta/leveling";
 import type { Unit, WaveBanner } from "@/types";
 import {
   metaHeal,
@@ -110,7 +111,8 @@ export interface BoonTally {
 export interface EndlessStatus {
   wave: number;
   wavesCleared: number;
-  intermission: { wave: number; offers: BoonOffer[] } | null;
+  /** `grown`: how far the warband is past 30 (the boons' flat numbers go with it). */
+  intermission: { wave: number; grown: number; offers: BoonOffer[] } | null;
   boonsPicked: BoonTally[];
   /** Momentum stacks banked (clean waves since picking it), or null if the boon
    *  isn't owned — drives the HUD chip. */
@@ -240,7 +242,13 @@ export class EndlessController {
    *  the pool entirely when there is no spell for it to recharge. */
   private hasSpell: boolean;
 
-  constructor(seed: number, hasSpell = false) {
+  /** Past STEADY_FROM the horde grows as the warband does (steadyGrowth), and so do the
+   *  boons that give a fixed amount, and the pets: a best wave means the same at 40 and at
+   *  99. Below it the climb still carries a band further, as it always did. */
+  private grown: number;
+
+  constructor(seed: number, hasSpell = false, warbandLevel = 1) {
+    this.grown = steadyGrowth(warbandLevel);
     // Own stream, xor-mixed so it never shares draws with the sim RNG.
     this.rng = new RNG((seed ^ 0xe17d1e55) >>> 0);
     this.rotation = this.rng.shuffle(ENDLESS_ROTATION_BASE);
@@ -291,11 +299,12 @@ export class EndlessController {
         this.phase === "intermission" && this.offers
           ? {
               wave: this.wavesCleared,
+              grown: this.grown,
               // Described against the wave this pick OPENS, so a scaled boon's
               // card quotes what it will actually be worth. BoonOffer.description
               // is already a plain string, so no UI change is needed.
               offers: this.offers.map((id) =>
-                toOffer(id, this.wave + 1, boonCopiesOwned(this.picks, id))
+                toOffer(id, this.wave + 1, boonCopiesOwned(this.picks, id), this.grown)
               ),
             }
           : null,
@@ -771,7 +780,7 @@ export class EndlessController {
    *  wave 50 and the "don't pick the flat ones early" trap is gone. */
   private applyWaveStartBoons(state: SimState): void {
     const lastBreath = state.teamMods.player.lastBreath;
-    const defScale = endlessBoonDefenseScale(this.wave);
+    const defScale = endlessBoonDefenseScale(this.wave) * this.grown;
     const shieldPerWave = Math.round(this.shieldPerWaveBase * defScale);
     const regenPerSec = this.regenPerSecBase * defScale;
 
@@ -800,7 +809,7 @@ export class EndlessController {
     // Rebuild (never accumulate) the scaled team mods for this wave.
     state.teamMods.player.killHeal = Math.round(this.killHealBase * defScale);
     if (this.riderBase.length > 0) {
-      const offScale = endlessBoonOffenseScale(this.wave);
+      const offScale = endlessBoonOffenseScale(this.wave) * this.grown;
       state.teamMods.player.onHitRiders = this.riderBase.map((r) => ({
         ...r,
         damagePerTick:
@@ -877,10 +886,12 @@ export class EndlessController {
         const x = this.rng.float(80, FIELD_WIDTH - 80);
         const y = this.rng.float(FIELD_HEIGHT - 90, FIELD_HEIGHT - 40);
         const unit = createUnit(order.defId, "player", { x, y });
-        unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult);
+        unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult * this.grown);
         unit.hp = unit.maxHp;
+        unit.damage = Math.round(unit.damage * this.grown);
         unit.damageTakenMult = tough.damageTakenMult;
         unit.carryDamage = true;
+        unit.boonPet = true;
         getKit(order.defId)?.onSpawn?.(unit);
         state.units.push(unit);
         this.petUids.add(unit.uid);
@@ -926,13 +937,13 @@ export class EndlessController {
     // Most of a deep monster's toughness rides as MITIGATION rather than HP, so
     // the bar stays readable while the fight is unchanged (endlessWaveToughness).
     const tough = endlessWaveToughness(this.wave);
-    unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult);
+    unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult * this.grown);
     unit.hp = unit.maxHp;
     unit.damageTakenMult = tough.damageTakenMult;
     // Mitigated this heavily, rounded damage would round to nothing — see the
     // carry note in dealDamage. Set together with the mitigation, always.
     unit.carryDamage = true;
-    unit.damage = Math.round(unit.damage * mult.dmg);
+    unit.damage = Math.round(unit.damage * mult.dmg * this.grown);
     if (endlessWaveKind(this.wave) === "rare") sendAsRare(unit, "normal");
     sendIn(state, unit, x);
     this.bestiary.add(defId);
@@ -966,14 +977,14 @@ function foldTeamMod(mods: TeamMods, field: TeamModField, value: number): void {
   }
 }
 
-function toOffer(id: string, wave: number, copiesOwned: number): BoonOffer {
+function toOffer(id: string, wave: number, copiesOwned: number, grown: number): BoonOffer {
   const b = BOONS[id];
   const maxRank = boonMaxStacks(b);
   return {
     id,
     name: b.name,
     rarity: b.rarity,
-    description: boonDescription(id, wave, boonStackStep(b, copiesOwned)),
+    description: boonDescription(id, wave, { ...boonStackStep(b, copiesOwned), grown }),
     // Clamped because Second Chance is force-offered and deliberately repeatable,
     // so its copy count can outrun its (nominal) single rank.
     rank: Math.min(copiesOwned + 1, maxRank),

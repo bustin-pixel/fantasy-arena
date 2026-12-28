@@ -12,13 +12,16 @@
 
 import type { ItemLoadouts, ItemSlot } from "@/types";
 import {
+  ITEM_LINES,
   ITEM_QUALITIES,
   MAX_STARS,
   nextItemKey,
   parseItemKey,
   type ItemKey,
+  type ItemQuality,
 } from "@/data/items";
 import { MERGE_COSTS } from "./economy";
+import { smithMods, type SmithSave } from "./smith";
 
 /** The save fields the algebra reads/writes (a structural subset of
  *  PlayerSave, so folds can pass the whole save). */
@@ -27,12 +30,50 @@ export interface InventorySlice {
   loadouts: ItemLoadouts;
   gold: number;
   soulShards: number;
+  /** The best quality ever held of every line (FoundGear). Optional like `guides` below. */
+  found?: FoundGear;
   /** Lumps of Starmetal held (meta/blacksmith). Optional like `guides` below. */
   starmetal?: number;
+  /** The smith's XP, talents and cracked pieces (meta/smith). Optional like `guides` below. */
+  smith?: SmithSave;
   /** The new-player guides' free first forge: the key whose next merge costs
    *  nothing (meta/guides). Optional so plain slices and tests need not carry
    *  it; PlayerSave does. */
   guides?: { forgeGift: string | null };
+}
+
+/** Lines the player has ever held a piece of → the best quality of it. Selling, melting or
+ *  breaking the piece takes nothing away again. What is not in here the player has not seen:
+ *  the smith cannot copy it, and its page in the Compendium keeps its secrets, quality by
+ *  quality (the user, 2026-12-28). */
+export type FoundGear = Record<string, ItemQuality>;
+type Finds = { items: Record<string, number>; found?: FoundGear };
+
+/** The best quality ever held of a line, as its place in ITEM_QUALITIES; -1 for none. What lies
+ *  in the bag counts even where nobody has written it down yet. */
+export function bestFound(slice: Finds, lineId: string): number {
+  const noted = slice.found?.[lineId];
+  let best = noted ? ITEM_QUALITIES.indexOf(noted) : -1;
+  for (const [key, n] of Object.entries(slice.items)) {
+    if (n > 0 && key.startsWith(`${lineId}:`)) best = Math.max(best, ITEM_QUALITIES.indexOf(parseItemKey(key)?.quality as ItemQuality));
+  }
+  return best;
+}
+
+/** Writes down whatever in the bag is new or better than before. Every change to the save goes
+ *  through here (GameStateContext), so no source of gear has to think of it. The same object
+ *  back when there is nothing to write. */
+export function withFound<S extends Finds>(save: S): S {
+  let found: FoundGear | null = null;
+  for (const [key, n] of Object.entries(save.items)) {
+    const p = n > 0 ? parseItemKey(key) : null;
+    if (!p) continue;
+    const had = (found ?? save.found)?.[p.lineId];
+    if (had && ITEM_QUALITIES.indexOf(had) >= ITEM_QUALITIES.indexOf(p.quality)) continue;
+    found ??= { ...save.found };
+    found[p.lineId] = p.quality;
+  }
+  return found ? { ...save, found } : save;
 }
 
 /** How many loadout slots reference `key` across all units. */
@@ -67,15 +108,17 @@ export function mergeCost(
   return { gold: fees.gold[p.star - 1], shards: fees.shards[p.star - 1] };
 }
 
-/** The fee THIS player pays to merge two `key` copies: the listed fee, or
- *  nothing for the pair the smith gave away (the free first forge). */
+/** The fee THIS player pays to merge two `key` copies: the listed fee, less
+ *  what the smith lets go (Haggler), or nothing for the pair he gave away (the
+ *  free first forge). */
 export function mergeCostFor(
   slice: InventorySlice,
   key: ItemKey
 ): { gold: number; shards: number } | null {
   const cost = mergeCost(key);
   if (!cost) return null;
-  return slice.guides?.forgeGift === key ? { gold: 0, shards: 0 } : cost;
+  if (slice.guides?.forgeGift === key) return { gold: 0, shards: 0 };
+  return { gold: Math.round(cost.gold * (1 - smithMods(slice.smith).haggle)), shards: cost.shards };
 }
 
 export type CombineBlock = "invalid" | "capped" | "copies" | "gold" | "shards";
@@ -116,8 +159,8 @@ export function unitsLosingFuel(
 const slotOf = (key: ItemKey): ItemSlot | null =>
   parseItemKey(key)?.line.slot ?? null;
 
-/** The merge fold: consume two copies of `key`, add one `nextItemKey(key)`,
- *  deduct the fee, then repair any orphaned loadout references — the first
+/** The merge fold: consume two copies of `key` (or `uses`), add one `nextItemKey(key)`
+ *  (or `to`, when it came out better still), deduct the fee, then repair any orphaned loadout references — the first
  *  orphaned unit (sorted defId) gets the RESULT in the same slot ("the merged
  *  result stays equipped"), further orphans have the slot cleared. Pure:
  *  returns a NEW slice, or the input slice unchanged when the merge can't
@@ -126,14 +169,15 @@ const slotOf = (key: ItemKey): ItemSlot | null =>
  *  (`slice.guides.forgeGift === key`) clears it itself (GameStateContext). */
 export function combineFold(
   slice: InventorySlice,
-  key: ItemKey
+  key: ItemKey,
+  { to, uses = 2 }: { to?: ItemKey | null; uses?: 1 | 2 } = {}
 ): InventorySlice {
   if (!canCombine(slice, key).ok) return slice;
-  const result = nextItemKey(key)!;
+  const result = to ?? nextItemKey(key)!;
   const cost = mergeCostFor(slice, key)!;
 
   const items = { ...slice.items };
-  items[key] = (items[key] ?? 0) - 2;
+  items[key] = (items[key] ?? 0) - uses;
   if (items[key] <= 0) delete items[key];
   items[result] = (items[result] ?? 0) + 1;
 
@@ -241,6 +285,17 @@ export function sanitizeItems(raw: unknown): Record<string, number> {
     const n = Math.floor(Number(value));
     if (!Number.isFinite(n) || n <= 0) continue;
     out[key] = Math.min(MAX_STACK, n);
+  }
+  return out;
+}
+
+/** Rebuild the finds from untrusted data: lines and qualities the game knows. */
+export function sanitizeFound(raw: unknown): FoundGear {
+  const out: FoundGear = {};
+  if (raw == null || typeof raw !== "object") return out;
+  for (const [lineId, q] of Object.entries(raw as Record<string, unknown>)) {
+    const quality = ITEM_QUALITIES.find((k) => k === q);
+    if (quality && Object.keys(ITEM_LINES).includes(lineId)) out[lineId] = quality;
   }
   return out;
 }

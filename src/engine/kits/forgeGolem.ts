@@ -4,7 +4,7 @@
 // Its big moves (engine/BossMoves; the user picked them, 2026-12-27):
 //   Furnace Breath — every mode. The grate in his chest goes white, a cone lights up
 //     before him, and he pours fire over all of it.
-//   Molten Floor — Hard and Elite. His fists crack vents open under the band, and the
+//   Molten Floor — Hard and Elite, on Normal below half his life. His fists crack vents open under the band, and the
 //     lava stays (`Unit.forge.pools`): less and less floor to stand on. They keep far
 //     enough apart to walk between (MovementSystem goes round them).
 //   Meltdown — Elite, once, at half his life. He stands still and heats (`BossMove.heat`).
@@ -15,11 +15,13 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { inMark, isAirborne, MARK_DEPTH } from "../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../StatusEffectSystem";
+import { hardMove, owes } from "../BossStrength";
+import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import {
   BLAST_AT, BLAST_SPEED, BLAST_TICKS, BREATH_BLOWS, BREATH_ENDS, BREATH_FRONT, BREATH_TICKS, COOL_TICKS, FLOOR_EVERY, FLOOR_FIRST, FLOOR_TICKS, HEAT_RISES,
   LAVA_BURNS, LAVA_R, MELT_TICKS, VENTS_OPEN,
 } from "./forgeGolemBeats";
+import { grownHit } from "../Growth";
 
 const OVERHEAT_BELOW = 0.5;
 const OVERHEAT_HASTE = 0.4; // +40% attack speed under half HP
@@ -33,7 +35,7 @@ const WAYS = 24;
 /** The pools: how many he opens at once, how many in all, and what one burns
  *  every half second. They leave a path between them, and to the walls. */
 const PATH = 16;
-const FLOOR = { hard: { n: 2, most: 10, burns: 0.4 }, elite: { n: 3, most: 14, burns: 0.45 } };
+const FLOOR = { normal: { n: 2, most: 6, burns: 0.35 }, hard: { n: 2, most: 10, burns: 0.4 }, elite: { n: 3, most: 14, burns: 0.45 } };
 
 /** Meltdown, a tick at a time: he heats (faster and faster), and frost on him cools; so
  *  does each hit, and one within `apart` ticks of the last `close` as much. */
@@ -157,14 +159,15 @@ export const forgeGolemKit: UnitKit = {
     if (!unit.bossTier) return;
     const f = (unit.forge ??= { pools: [], next: FLOOR_FIRST });
     burnFloor(unit, ctx);
-    if (f.next > 0) f.next--;
-    if (unit.bossMove || isStunned(unit) || isPolymorphed(unit) || !ctx.enemies.some(up)) return;
+    if (owes(unit, "molten_floor")) f.next = 0;
+    if (f.next > 0 && hardMove(unit)) f.next--;
+    if (unit.bossMove || !ctx.enemies.some(up)) return;
     const from = at(unit.pos);
     const aim = { x: from.x, y: from.y + 1 };
     if (unit.bossTier === "elite" && unit.bossStacks === 0 && unit.hp <= unit.maxHp / 2) {
       unit.bossStacks = 1;
       unit.bossMove = { id: "meltdown", t: 0, ticks: MELT_TICKS, stopBefore: 0, from, aim, heat: HEAT.from };
-    } else if (f.next === 0) {
+    } else if (f.next === 0 && hardMove(unit)) {
       const { n, most } = FLOOR[unit.bossTier];
       f.next = FLOOR_EVERY;
       const foes = ctx.enemies.filter((e) => inReach(e)).sort((a, b) => (a.uid < b.uid ? -1 : 1));
@@ -176,7 +179,7 @@ export const forgeGolemKit: UnitKit = {
   // Overheated basics ignite the target.
   onAfterAttack(unit, target, ctx) {
     if (!isOverheated(unit)) return;
-    applyEffect(target, makeEffect("burn", { source: unit.uid, durationSec: 2, damagePerTick: 4, tickIntervalSec: 0.5 }));
+    applyEffect(target, makeEffect("burn", { source: unit.uid, durationSec: 2, damagePerTick: grownHit(unit, 4), tickIntervalSec: 0.5 }));
     ctx.spawnVfx({ kind: "burn_burst", pos: at(target.pos), life: secToTicks(0.3), maxLife: secToTicks(0.3), color: "#f97316" });
   },
 

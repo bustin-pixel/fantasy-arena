@@ -12,6 +12,9 @@ import { GUIDES } from "@/meta/guides";
 import { SMITH_BARKS } from "@/screens/smithBarks";
 import { forgeFold, planForgeAll, type ForgeOutcome } from "@/meta/blacksmith";
 import { STARMETAL_PRICE } from "@/meta/economy";
+import { SMITH_BRANCH_IDS, SMITH_BRANCHES, SMITH_LEVEL_CAP, SMITH_TALENTS, SMITH_XP_CAP, smithTalentsOf } from "@/meta/smith";
+import { detailPlan } from "@/components/keep/sheetFit";
+import { BADGE_W, badgeAt, DETAIL_H, SMITH_PAGE, smithOffer, smithSays } from "../SmithTalents";
 import type { SmithAct } from "../act";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { PIECE, pieceAt } from "../art";
@@ -66,7 +69,10 @@ describe("the words", () => {
       ...Object.values(UNITS).map((d) => d.name),
       ...Object.values(SMITH_BARKS).flat(),
       ...lines.flatMap((id) => ITEM_QUALITIES.flatMap((q) => [1, 2, 3].flatMap((st) => [false, true].map((on) => forgeOdds({ ...DEFAULT_SAVE, starmetal: 1 }, makeItemKey(id, q, st), on)?.text ?? "")))),
-      runOdds(planForgeAll({ items: { "soldiers_blade:rare:1": 8, "soldiers_blade:rare:3": 2 }, loadouts: {}, gold: 9999, soulShards: 0 })),
+      runOdds(DEFAULT_SAVE, planForgeAll({ items: { "soldiers_blade:rare:1": 8, "soldiers_blade:rare:3": 2 }, loadouts: {}, gold: 9999, soulShards: 0 })),
+      ...SMITH_TALENTS.flatMap((t) => [t.name, t.description, smithOffer(t, DEFAULT_SAVE.smith).gate ?? "", smithOffer(t, DEFAULT_SAVE.smith).label]),
+      ...SMITH_BRANCH_IDS.flatMap((b) => [SMITH_BRANCHES[b].label, SMITH_BRANCHES[b].blurb]),
+      ...[1, 2, 20].flatMap((l) => [0, 1, 4].map((free) => smithSays(free, l))),
       "\u2212 + \u00d7 \u00b7 \u2192 , . ? ( ) :",
     ];
     expect(said.filter((s) => !canWrite(s))).toEqual([]);
@@ -91,6 +97,32 @@ describe("the words", () => {
       const rows = wrapText(line, 64);
       expect(rows.length, line).toBeLessThanOrEqual(4);
       expect(bubbleSize(rows).w, line).toBeLessThanOrEqual(W - 2 - 119);
+    }
+  });
+});
+
+describe("his talents", () => {
+  const says = smithTalentsOf("steady")[0];
+  it("fit a phone's window without scrolling, and nothing changes the page's height", () => {
+    expect(SMITH_PAGE.w).toBeLessThanOrEqual(W - 8);
+    expect(SMITH_PAGE.h).toBeLessThanOrEqual(332); // 390 x 664, Safari with its bars
+    for (const t of SMITH_TALENTS) for (let ranks = 0; ranks <= t.maxRanks; ranks++) {
+      const smith = { ...DEFAULT_SAVE.smith, xp: SMITH_XP_CAP, talents: { [t.id]: ranks } };
+      expect(detailPlan(t, smithOffer(t, smith), SMITH_PAGE.w - 10).h, t.id).toBeLessThanOrEqual(DETAIL_H);
+    }
+  });
+  it("say what can be done about each", () => {
+    const at = (xp: number, talents = {}) => smithOffer(says, { ...DEFAULT_SAVE.smith, xp, talents });
+    expect(at(0)).toMatchObject({ gate: null, buyable: false, label: "No points" });
+    expect(at(SMITH_XP_CAP)).toMatchObject({ gate: null, buyable: true, label: "Teach (1 pt)" });
+    expect(at(SMITH_XP_CAP, { [says.id]: says.maxRanks })).toMatchObject({ buyable: false, label: "Maxed" });
+    expect(smithOffer(smithTalentsOf("master").slice(-1)[0], { ...DEFAULT_SAVE.smith, xp: SMITH_XP_CAP }).gate).toBe("Needs 6 points in Master's Work");
+  });
+  it("leave his plate room for any level, and it stays clear of HOME in the lowest scene", () => {
+    for (let l = 1; l <= SMITH_LEVEL_CAP; l++) expect(4 + textWidth("Smith") + 4 + textWidth(String(l)) + 4).toBeLessThanOrEqual(BADGE_W);
+    for (const [w, h] of [[320, 480], [390, 664], [390, 844], [844, 390], [1920, 1080]]) {
+      const fit = fitForge(w, h, 1);
+      expect(badgeAt(forgeLayout(fit, { weapon: 4, armor: 4, trinket: 4 }).scene), `${w}x${h}`).toBeGreaterThan(24);
     }
   });
 });
@@ -169,9 +201,9 @@ describe("the page", () => {
 
   it("tells how many of a pattern you have, plain ones and upgraded ones apart", () => {
     const say = (items: Record<string, number>) => stockWords(stock(items, "hexblade"));
-    const [plain, starred, epic] = [makeItemKey("hexblade", "rare", 1), makeItemKey("hexblade", "rare", 2), makeItemKey("hexblade", "epic", 1)];
-    expect(say({})).toBe("Not owned yet");
-    expect(say({ [makeItemKey("soldiers_blade", "rare", 1)]: 5 })).toBe("Not owned yet");
+    const [plain, starred, epic] = [makeItemKey("hexblade", "uncommon", 1), makeItemKey("hexblade", "uncommon", 2), makeItemKey("hexblade", "epic", 1)];
+    expect(say({})).toBe("None in your bag now");
+    expect(say({ [makeItemKey("soldiers_blade", "rare", 1)]: 5 })).toBe("None in your bag now");
     expect(say({ [plain]: 3 })).toBe("Owned \u00d73");
     expect(say({ [plain]: 1, [starred]: 2, [epic]: 1 })).toBe("Owned \u00d71 \u00b7 3 more upgraded");
     expect(say({ [epic]: 1 })).toBe("Owned \u00d71 \u00b7 upgraded");
@@ -207,14 +239,17 @@ describe("the smith's timetable", () => {
     expect(whole("epic")).toBeCloseTo(7, 0.5);
     expect(whole("legendary")).toBeGreaterThan(9.7);
     expect(whole("legendary")).toBeLessThan(10.3);
-    expect(["rare", "epic", "legendary"].map((q) => beatsOf("craft", 1, q as "rare").hits.length)).toEqual([3, 5, 8]);
+    expect(["uncommon", "rare", "epic", "legendary"].map((q) => beatsOf("craft", 1, q as "rare").hits.length)).toEqual([2, 3, 5, 8]);
     // By the piece being made: two rare \u2605\u2605\u2605 make an epic.
     const craft = { kind: "craft", fromKey: "soldiers_blade:rare:3", toKey: "soldiers_blade:epic:1" } as const;
     expect(beatsFor(craft)).toEqual(beatsOf("craft", 1, "epic"));
     // However it comes out, it takes the same time to find out.
-    for (const outcome of ["made", "failed", "broke"] as const) expect(beatsFor({ ...craft, outcome })).toEqual(beatsFor(craft));
+    for (const outcome of ["made", "master", "spare", "failed", "cracked"] as const) expect(beatsFor({ ...craft, outcome })).toEqual(beatsFor(craft));
+    // A masterwork, which comes out an Epic, is worked like the Rare that was ordered.
+    const lucky = { kind: "craft", fromKey: "soldiers_blade:rare:2", toKey: "soldiers_blade:epic:1", outcome: "master" } as const;
+    expect(beatsFor(lucky)).toEqual(beatsOf("craft", 1, "rare"));
     // Nobody who asked for less motion is made to wait for it.
-    expect(beatsFor({ ...craft, toKey: "soldiers_blade:legendary:1" }, true)).toEqual(beatsOf("craft"));
+    expect(beatsFor({ ...craft, toKey: "soldiers_blade:legendary:1" }, true)).toEqual(beatsOf("craft", 1, "uncommon"));
   });
 
   it("runs each job in order: he looks, swings, it shows, it goes home, he is free", () => {
@@ -313,7 +348,7 @@ describe("the racks, while he works", () => {
 
   it("look exactly the same however it is going to come out", () => {
     for (const items of [{ [EPIC2]: 2 }, { [EPIC2]: 5 }, { [EPIC2]: 2, [EPIC3]: 1 }] as Record<string, number>[]) {
-      const views = (["made", "failed", "broke"] as const).map((o) => {
+      const views = (["made", "master", "spare", "failed", "cracked"] as const).map((o) => {
         const { save, act } = run(start(items), o);
         return JSON.stringify(racksDuring(save, act, "working"));
       });
@@ -333,7 +368,8 @@ describe("the racks, while he works", () => {
     };
     expect(at("made")).toEqual({ [EPIC3]: 0 });
     expect(at("failed")).toEqual({ [EPIC2]: 0 });
-    expect(at("broke")).toEqual({ [EPIC2]: 0 });
+    expect(at("cracked")).toEqual({ [EPIC2]: 0, "soldiers_blade:epic:1": 0 });
+    expect(at("spare")).toEqual({ [EPIC2]: 0, [EPIC3]: 0 });
     // Forge All: only what was made is on its way, and it lands a piece at a time.
     const save = start({ [EPIC2]: 1, [EPIC3]: 2 });
     const act: SmithAct = { nonce: 1, kind: "montage", pieces: [EPIC3, EPIC2, EPIC3], outcomes: ["made", "failed", "made"] };
@@ -350,13 +386,18 @@ describe("the odds", () => {
   const save: PlayerSave = { ...DEFAULT_SAVE, starmetal: 1, guides: { ...DEFAULT_SAVE.guides, forgeGift: null } };
   const odds = (key: string, star = false) => forgeOdds(save, `soldiers_blade:${key}`, star)?.text;
   it("are told before he is paid", () => {
-    expect(odds("rare:1")).toBe("Fails 5% of the time, and the fee is lost. One failure in four breaks a copy too.");
-    expect(odds("rare:3")).toMatch(/^Fails 15%.*breaks a copy too\.$/);
-    expect(odds("epic:3")).toBe("Fails 30% of the time, and the fee is lost. Hardened: it can't break.");
-    expect(odds("legendary:2")).toMatch(/^Fails 30%.*Legendary pieces never break\.$/);
+    expect(odds("uncommon:1")).toBe("Fails 25% of the time, and the fee is lost. Both copies are safe.");
+    expect(odds("rare:1")).toBe("Fails 30% of the time, and the fee is lost. One failure in four cracks a copy, and it drops a step.");
+    expect(odds("rare:3")).toMatch(/^Fails 40%.*drops a step\.$/);
+    expect(odds("epic:3")).toBe("Fails 50% of the time, and 500 of the 1,000 shards are lost. Hardened: it can't crack.");
+    expect(odds("legendary:2")).toMatch(/^Fails 50%.*750 of the 1,500 shards are lost\. Legendary pieces never crack\.$/);
     expect(odds("legendary:3")).toBeUndefined();
     expect(odds("epic:3", true)).toBe("With Starmetal it can't fail.");
-    expect(odds("rare:1", true)).toMatch(/^Fails 5%/);
+    expect(odds("rare:1", true)).toMatch(/^Fails 30%/);
+    const taught = { ...save, smith: { ...save.smith, talents: { steady_hand: 5, old_habits: 1, save_the_scraps: 5, soft_hammer: 2 } } };
+    expect(forgeOdds(taught, "soldiers_blade:uncommon:1", false)?.text).toBe("He never fails at Uncommon work.");
+    expect(forgeOdds(taught, "soldiers_blade:rare:1", false)?.text).toBe("Fails 20% of the time, and 50 of the 100 gold is lost. One failure in eight cracks a copy, and it drops a step.");
+    expect(forgeOdds(taught, "soldiers_blade:epic:3", false)?.text).toMatch(/^Fails 40% of the time, and 250 of the 1,000 shards/);
     const gift = { ...save, guides: { ...save.guides, forgeGift: "soldiers_blade:rare:1" } };
     expect(forgeOdds(gift, "soldiers_blade:rare:1", false)).toEqual({ chance: 0, text: "This first one can't fail." });
   });
@@ -364,8 +405,12 @@ describe("the odds", () => {
     const craft: SmithAct = { nonce: 1, kind: "craft", fromKey: "soldiers_blade:rare:3", toKey: "soldiers_blade:epic:1" };
     expect(resultOf(craft)).toBe("Made: Soldier's Blade, Epic 1 star.");
     expect(resultOf({ ...craft, outcome: "failed" })).toMatch(/Both copies are safe/);
-    expect(resultOf({ ...craft, outcome: "broke" })).toMatch(/one copy broke/);
-    expect(resultOf({ nonce: 1, kind: "montage", tally: { made: 5, failed: 1, broke: 1 } })).toBe("5 made, 1 failed, 1 failed and broke a copy.");
+    expect(resultOf({ ...craft, outcome: "cracked" })).toMatch(/one copy cracked/);
+    expect(resultOf({ ...craft, outcome: "spare" })).toBe("Made: Soldier's Blade, Epic 1 star. One of the two copies is left over.");
+    expect(resultOf({ nonce: 1, kind: "montage", tally: { made: 5, master: 0, spare: 0, failed: 1, cracked: 1 } })).toBe("5 made, 1 failed, 1 failed and cracked a copy.");
+    expect(resultOf({ nonce: 1, kind: "montage", tally: { made: 5, master: 1, spare: 2, failed: 0, cracked: 0 } })).toBe("5 made, 1 of them a masterwork, 2 copies left over.");
+    expect(resultOf({ nonce: 1, kind: "commission", toKey: "soldiers_blade:uncommon:1", count: 3, fine: 1, fineKey: "soldiers_blade:rare:1" })).toBe("Made: Soldier's Blade, Uncommon 1 star, \u00d73. 1 came out Rare.");
+    expect(resultOf({ ...craft, mend: true })).toBe("Mended: Soldier's Blade, Epic 1 star.");
     expect(STARMETAL_PRICE).toBe(1000);
   });
 });
@@ -379,7 +424,7 @@ describe("the Forge button", () => {
     expect(forgeOffer(save({ items: { [blade]: 2 }, gold: 0 }), blade)).toMatchObject({ ok: false, label: "NOT ENOUGH GOLD" });
     const epic = "soldiers_blade:epic:3";
     expect(forgeOffer(save({ items: { [epic]: 2 }, soulShards: 0 }), epic)).toMatchObject({ ok: false, label: "NOT ENOUGH SHARDS", coin: "gem" });
-    expect(forgeOffer(save({ items: { [epic]: 2 }, soulShards: 500 }), epic)).toMatchObject({ ok: true, coin: "gem" });
+    expect(forgeOffer(save({ items: { [epic]: 2 }, soulShards: 1000 }), epic)).toMatchObject({ ok: true, coin: "gem" });
     const top = "soldiers_blade:legendary:3";
     expect(forgeOffer(save({ items: { [top]: 2 } }), top)).toMatchObject({ ok: false, label: "FULLY UPGRADED" });
     for (const l of ["NOT ENOUGH SHARDS", "FULLY UPGRADED", "FORGE 2 \u2192 1"]) expect(textWidth(l, "bold")).toBeLessThan(150);

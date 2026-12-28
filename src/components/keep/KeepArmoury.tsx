@@ -418,9 +418,9 @@ function Plate(p: Props & { page: PageFit }) {
   const { cols, mid } = p.page;
   const bagW = studWidth(String(p.unworn));
   let x = 3;
-  const filters: { key: string; label: string; on: boolean; ink?: Ink; guide?: string; go: () => void }[] = [
+  const filters: { key: string; label: string; on: boolean; ink?: Ink; go: () => void }[] = [
     { key: "owned", label: "Owned", on: p.scope === "owned", go: () => p.onScope("owned") },
-    { key: "all", label: "All", on: p.scope === "all", guide: "chip-all", go: () => p.onScope("all") },
+    { key: "all", label: "All", on: p.scope === "all", go: () => p.onScope("all") },
     ...RARITY_ORDER.map((r) => ({ key: r, label: RARITIES[r].label, on: p.rarity === r, ink: QUALITY[r], go: () => p.onRarity(r) })),
   ];
   return (
@@ -465,7 +465,7 @@ function Plate(p: Props & { page: PageFit }) {
           x += w + 3;
           return (
             <button
-              key={f.key} type="button" className="px-tap keep-chip" data-guide={f.guide} aria-pressed={f.on} aria-label={f.label}
+              key={f.key} type="button" className="px-tap keep-chip" aria-pressed={f.on} aria-label={f.label}
               style={boxStyle({ x: mid + left, y: PLATE + 20, w, h: 13 })} onClick={f.go}
             >
               <PixelCanvas w={w} h={13} deps={[f.on, f.label]} draw={(g) => chip(g, f.label, f.on, f.ink)} />

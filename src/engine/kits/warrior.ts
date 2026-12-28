@@ -9,6 +9,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit, rankPower } from "../Growth";
 
 export const warriorKit: UnitKit = {
   roleClass: "melee",
@@ -22,13 +23,13 @@ export const warriorKit: UnitKit = {
     for (const e of ctx.enemies) {
       if (e.state === "dead") continue;
       if (dist(unit.pos, e.pos) <= reach) {
-        ctx.dealDamage(e, unit.damage, unit);
+        ctx.dealDamage(e, Math.round(unit.damage * rankPower(unit)), unit);
         applyEffect(
           e,
           makeEffect("poison", {
             source: unit.uid,
             durationSec: 2,
-            damagePerTick: 3,
+            damagePerTick: grownHit(unit, 3),
             tickIntervalSec: 0.5,
           })
         );

@@ -6,12 +6,13 @@
 // ============================================================================
 
 import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/components/compendium/books";
-import { piece, type Pieces } from "@/components/forge/art";
+import { piece, veiledPiece, type Pieces } from "@/components/forge/art";
 import type { Face } from "@/components/pixel/font";
-import { clipped, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
+import { clipped, darkFrame, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { BOONS, boonMaxStacks } from "@/data/boons";
-import { ITEM_LINES } from "@/data/items";
+import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
 import { getUnitDef, SLAYER_MONSTER_IDS } from "@/data/units";
+import { bestFound } from "@/meta/inventory";
 import { SLAYER_DMG_PER_LEVEL, SLAYER_LEVEL_CAP, slayerProgress } from "@/meta/slayer";
 import type { PlayerSave } from "@/state/persistence";
 import { sidestep } from "./fit";
@@ -306,25 +307,31 @@ function creatureRow(save: PlayerSave, ids: string[], { cols, w: cell, gap, x0 }
 const BOX = 44;
 const TICK = ["....#", "...##", "#.##.", "###..", ".#..."];
 function itemRow(save: PlayerSave, ids: string[], { cols, w: cell, gap, x0 }: Grid): Block {
-  const all = ids.map((id) => ({ line: ITEM_LINES[id], name: lettered(ITEM_LINES[id].name, cell), owned: ownsLine(save, id) }));
+  // A piece never found keeps its name to itself, like a creature nobody has met.
+  const all = ids.map((id) => {
+    const found = ITEM_QUALITIES[bestFound(save, id)];
+    return { line: ITEM_LINES[id], name: lettered(found ? ITEM_LINES[id].name : "???", cell), owned: ownsLine(save, id), found };
+  });
   const under = 3 + Math.max(...all.map((a) => rows(a.name))) + 8;
   const at = (i: number) => x0 + i * (cell + gap) + (ids.length < cols ? ((cols - ids.length) * (cell + gap)) >> 1 : 0);
   return {
     h: BOX + under, most: 70 + under, gap: 5, group: "book-cards",
-    draw: (g, y, h, art) => all.forEach(({ line, name, owned }, i) => {
+    draw: (g, y, h, art) => all.forEach(({ line, name, owned, found }, i) => {
       const [x, box] = [at(i), h - under];
-      rarityFrame(g, x, y, cell, box, line.dungeonId ? "legendary" : "rare");
-      piece(g, art.pieces, line.id, x + (cell >> 1), y + (box >> 1) + 20);
+      // In the colours of the best one ever held.
+      if (found) rarityFrame(g, x, y, cell, box, found);
+      else darkFrame(g, x, y, cell, box);
+      (found ? piece : veiledPiece)(g, art.pieces, line.id, x + (cell >> 1), y + (box >> 1) + 20);
       write(g, name, x + (cell >> 1), y + box + 3, INK, "center");
-      const [word, r] = [owned ? "Owned" : "Unfound", y + box + 3 + rows(name)];
+      const [word, r] = [owned ? "Owned" : found ? "Found" : "Unfound", y + box + 3 + rows(name)];
       text(g, word, x + (cell >> 1) - (owned ? 4 : 0), r, owned ? GOOD : SOFT, { face: "narrow", align: "center" });
       if (owned) {
         const tx = x + (cell >> 1) - 1 + (textWidth(word, "narrow") >> 1);
         TICK.forEach((row, j) => [...row].forEach((ch, q) => ch === "#" && dot(g, tx + q, r + 1 + j, GOOD)));
       }
     }),
-    spots: (y, h) => all.map(({ line, owned }, i): Spot => ({
-      cls: "comp-card book-card item defeated", x: at(i), y, w: cell, h, item: line.id, label: `${line.name}, ${owned ? "owned" : "unfound"}: view details`,
+    spots: (y, h) => all.map(({ line, owned, found }, i): Spot => ({
+      cls: "comp-card book-card item defeated", x: at(i), y, w: cell, h, item: line.id, label: found ? `${line.name}, ${owned ? "owned" : "found"}: view details` : "A piece not found yet: view details",
     })),
   };
 }

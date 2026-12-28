@@ -1,8 +1,7 @@
 // The Eclipse Herald, as the rare of the Eclipse Spire: his veil and his two faces as before.
 //   Sun and Moon — a golden and a violet disc along two lit lines, out and back.
 //   Trading Places — whoever is nearest and whoever is farthest change places.
-//   Dark Moon — a black moon over the room: while it hangs there nothing heals. A stun
-//     brings it down.
+//   Dark Moon — a black moon over the room: while it hangs there nothing heals.
 //   Ring of Twilight — two rings run out over the floor from him: the golden one burns,
 //     the violet one slows.
 import type { BossMove, Unit } from "@/types";
@@ -12,12 +11,13 @@ import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { eclipseHeraldKit } from "../eclipseHerald";
 import { along, inMark } from "../../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import { DISCS_FLY, DISCS_OUT, DISCS_R, DISCS_TICKS, DISCS_WAIT, MOON_RISES, MOON_TICKS, PLACES_SWAP, PLACES_TICKS, RING_FAR, RING_GROWS, RING_LATER, RINGS_GO, RINGS_TICKS } from "./beats";
 import { at, band, blow, by, inReach, middle, rareKit, span, toWall, up, wayTo, type Power } from "./moves";
 
 const DISC: Power = [1, 1.25, 1.4];
 const SWAP: Power = [0.7, 0.95, 1.1];
+const SWAP_DAZES = 2;
 const MOON_SEC: Power = [7, 8, 9];
 const RING: Power = [0.55, 0.75, 0.85];
 const DARK = 1.3;
@@ -62,7 +62,7 @@ function places(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     e.chargeTicks = 0;
     e.targetUid = null;
     ctx.dealDamage(e, blow(unit, SWAP), unit);
-    if (up(e)) applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: 1 }));
+    if (up(e)) applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: SWAP_DAZES, taps: true }));
   }
   // He has the far one before him now.
   if (up(b)) unit.targetUid = b.uid;
@@ -134,10 +134,7 @@ export const rareHeraldKit = rareKit(
       stepRings(unit, ctx);
       if (!rare.moon) return;
       rare.moon.t++;
-      if (isStunned(unit) || isPolymorphed(unit)) {
-        ctx.spawnFloatingText(unit, "The moon falls!", "heal");
-        rare.moon = undefined;
-      } else if (rare.moon.t >= rare.moon.of) rare.moon = undefined;
+      if (rare.moon.t >= rare.moon.of) rare.moon = undefined;
     },
   }
 );

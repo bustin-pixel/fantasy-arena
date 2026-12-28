@@ -110,7 +110,9 @@ describe("the tables", () => {
 
   it("nothing in a guide can be skipped: the replay list leaves first launch out", () => {
     expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("welcome");
-    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - 1);
+    // Nor the Collection's last card, which only sends the player Home.
+    expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("roster");
+    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - 2);
   });
 });
 
@@ -260,13 +262,14 @@ describe("which guide starts", () => {
     expect(nextGuide(after, open, new Set(["collection"]), "warband")?.id).toBe("unit");
   });
 
-  it("the Remove, warbands and All cards run straight on from the unit's panel", () => {
+  it("the way Home runs straight on from the unit's panel, with nothing on Remove, warbands 1 2 3 or the filters", () => {
     const here = only(GUIDE_BY_ID.warband.root);
     const visited = new Set(["collection", "unit"]);
     const s = withGuidesSeen(played(1), ["warband", "unit"]);
     expect(nextGuide(s, here, visited, "unit")?.id).toBe("roster");
     const steps = GUIDE_BY_ID.roster.steps(s);
-    expect(steps.map((x) => x.text).join(" ")).toMatch(/Remove.*three warbands.*All/);
+    expect(steps.map((x) => x.text).join(" ")).toMatch(/Home/);
+    expect(steps.map((x) => x.text).join(" ")).not.toMatch(/Remove|three warbands|Owned|<b>All/);
     // Its first step puts the panel away before pointing at the Collection.
     expect(steps[0].pre?.join()).toContain(".detail-close");
     // Only straight on from the panel: after anything else the visit is over.
@@ -283,16 +286,13 @@ describe("which guide starts", () => {
     expect(GUIDE_BY_ID.unit.steps(owns).slice(-1)[0].text).toContain("gear slots");
     expect(nextGuide(owns, here, visited, "unit")?.id).toBe("gear");
     expect(GUIDE_BY_ID.gear.steps(owns)[0].pre?.join()).toContain(".detail-close");
-    // ...then the Remove / warbands / All cards, then the Legendary.
+    // ...then the way Home.
     const geared = withGuidesSeen(owns, ["gear"]);
     expect(nextGuide(geared, here, visited, "gear")?.id).toBe("roster");
-    // Nothing is selected after Gear: the first card selects a unit itself,
-    // so the bar with Remove on it is there to point at.
-    expect(GUIDE_BY_ID.roster.steps(geared)[0].pre?.join()).toContain(".armoury-stand");
-    // After those the visit is over: their last step sends the player Home.
+    // After that the visit is over: it sends the player Home.
     const carded = withGuidesSeen(geared, ["roster"]);
     expect(nextGuide(carded, here, visited, "roster")).toBeNull();
-    // With nothing to equip, the cards follow the panel directly.
+    // With nothing to equip, it follows the panel directly.
     const none = withGuidesSeen(played(1), ["warband", "unit"]);
     expect(nextGuide(none, here, visited, "unit")?.id).toBe("roster");
   });
@@ -321,8 +321,9 @@ describe("which guide starts", () => {
     expect(last.tap).toBe(true);
     expect(last.anchor).toContain(".pager-tab");
     expect(last.text).toMatch(/Home.*next battle/);
-    // The All tap is still there, just before it.
-    expect(steps.slice(-2)[0].anchor).toContain("chip-all");
+    // Nothing comes before it: the cards on Remove, the three warbands and the
+    // All chip went on 2026-12-28 (asked for).
+    expect(steps.length).toBe(1);
   });
 
   it("Legendaries plays when any Legendary that is still a rumor is tapped", () => {
@@ -644,7 +645,7 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(21);
+    expect(s.version).toBe(24);
     expect([...s.guides.seen].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);

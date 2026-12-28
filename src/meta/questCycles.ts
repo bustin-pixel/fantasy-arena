@@ -21,7 +21,7 @@
 // ============================================================================
 
 import { getUnitDef, UNITS } from "@/data/units";
-import { ITEM_LINES } from "@/data/items";
+import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
 import type { TierId } from "@/data/tiers";
 import { RNG } from "@/utils/rng";
 import {
@@ -246,8 +246,8 @@ export interface MonthlySagaState {
   progress: number;
 }
 
-/** The final stage of every theme pays the Reliquary; the rest pay fixed gold
- *  and shards (no RNG, so those claims need nothing rolled up front).
+/** Every stage pays its fixed gold and shards (no RNG, so those claims need
+ *  nothing rolled up front), the final one a chest as well (SAGA_FINALE_CHEST).
  *
  *  The `weekly_clears` stage is capped at 6 — two full weeks of contracts —
  *  so a saga picked up mid-month is still finishable. Raising it past the
@@ -284,7 +284,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
         goal: 12,
         desc: "Win 12 battles on Hard or Elite",
         gold: 0,
-        shards: 0,
+        shards: 100,
       },
     ],
   },
@@ -319,7 +319,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
         goal: 250,
         desc: "Slay 250 more monsters",
         gold: 0,
-        shards: 0,
+        shards: 100,
       },
     ],
   },
@@ -354,7 +354,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
         goal: 15,
         desc: "Win 15 battles on Hard or Elite",
         gold: 0,
-        shards: 0,
+        shards: 100,
       },
     ],
   },
@@ -385,7 +385,7 @@ export function currentStage(saga: MonthlySagaState): SagaStageDef | null {
   return saga.stage < stages.length ? stages[saga.stage] : null;
 }
 
-/** The final stage pays the Reliquary rather than fixed gold/shards. */
+/** The final stage pays a chest on top of its gold and shards. */
 export function isFinalStage(saga: MonthlySagaState): boolean {
   return saga.stage === themeForMonth(saga.month).stages.length - 1;
 }
@@ -600,10 +600,8 @@ export function applyClaimWeeklySweep<S extends CycleSlice>(
 
 /** Claim the saga's current stage and advance the chain.
  *
- *  Non-final stages pay fixed gold/shards and ignore `chestContents` (nothing
- *  is rolled for them). The final stage folds the pre-rolled Reliquary, whose
- *  contents carry the whole prize — including the relic CHOICE, which lands as
- *  a pending pick rather than an item. */
+ *  Every stage pays its fixed gold/shards. The final one folds its pre-rolled
+ *  chest as well; for the others `chestContents` is ignored (nothing is rolled). */
 export function applyClaimSagaStage<S extends CycleSlice>(
   save: S,
   cycles: CycleIdx,
@@ -619,19 +617,17 @@ export function applyClaimSagaStage<S extends CycleSlice>(
   };
   const final = saga.stage === themeForMonth(saga.month).stages.length - 1;
 
-  if (!final) {
-    return {
-      ...save,
-      gold: save.gold + stage.gold,
-      soulShards: save.soulShards + stage.shards,
-      monthlySaga: advanced,
-    };
-  }
-  const folded = foldChestContents(save, chestContents);
+  const paid = {
+    ...save,
+    gold: save.gold + stage.gold,
+    soulShards: save.soulShards + stage.shards,
+    monthlySaga: advanced,
+  };
+  if (!final) return paid;
+  const folded = foldChestContents(paid, chestContents);
   return {
     ...folded,
     itemPity: nextItemPity(save.itemPity, chestContents),
-    monthlySaga: advanced,
   };
 }
 
@@ -785,10 +781,7 @@ export function sanitizePendingPicks(raw: unknown): ChestGrantSlice["pendingPick
       ),
     ];
     if (options.length === 0) continue;
-    const quality =
-      p.quality === "rare" || p.quality === "epic" || p.quality === "legendary"
-        ? p.quality
-        : "legendary";
+    const quality = ITEM_QUALITIES.find((q) => q === p.quality) ?? "legendary";
     out.push({ options, quality });
   }
   return out;

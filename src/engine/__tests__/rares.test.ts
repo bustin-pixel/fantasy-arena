@@ -246,7 +246,9 @@ describe("the Apex Beast", () => {
     expect(getKit("apex_beast")!.modifyIncomingDamage!(b, 100, b, null as never)).toBe(60);
     stun(b);
     run(s, 2);
-    expect(b.rare!.rage).toBe(0);
+    expect(b.rare!.rage).toBeGreaterThan(0);
+    until(s, () => !b.rare!.rage && !b.bossMove, 400);
+    step(s);
     expect(b.attackSpeed).toBeCloseTo(slow, 5);
   });
   it("Quake throws and dazes everybody in the circle, and nobody out of it", () => {
@@ -259,14 +261,13 @@ describe("the Apex Beast", () => {
     expect(near.thrown).toBeTruthy();
     expect(far.hp).toBe(far.maxHp);
   });
-  it("a stun as it rears up stops it", () => {
+  it("no stun stops it as it rears up", () => {
     const s = battleState(1);
     const b = rare(s, "apex_beast", "quake");
     const near = post(s, 240, 330);
     until(s, doing(b, "quake"));
     stun(b);
-    run(s, 40);
-    expect(near.hp).toBe(near.maxHp);
+    until(s, () => near.hp < near.maxHp, 60);
   });
   it("Three Swipes: left, right, ahead, each lit before it comes", () => {
     const s = battleState(1);
@@ -287,7 +288,7 @@ describe("the Apex Beast", () => {
 });
 
 describe("the Wildheart", () => {
-  it("opens its heart: mends fast, takes half; a stun shuts it", () => {
+  it("opens its heart: mends fast, takes half; no stun shuts it, and it shuts by itself", () => {
     const s = battleState(1);
     const b = rare(s, "wildheart", "open_heart");
     post(s, 240, 400);
@@ -297,7 +298,8 @@ describe("the Wildheart", () => {
     expect(getKit("wildheart")!.modifyIncomingDamage!(b, 100, b, null as never)).toBe(50);
     stun(b);
     run(s, 2);
-    expect(b.bossMove).toBeUndefined();
+    expect(b.bossMove?.id).toBe("open_heart");
+    until(s, () => !b.bossMove, B.HEART_TICKS);
   });
   it("Bramble Wave cuts everybody but those in the gap, from the top down", () => {
     const s = battleState(1);
@@ -472,7 +474,7 @@ describe("the Eclipse Herald", () => {
     expect(near.pos.y).toBeGreaterThan(500);
     expect(far.pos.y).toBeLessThan(400);
   });
-  it("under the Dark Moon nothing of ours heals, his own do; a stun brings it down", () => {
+  it("under the Dark Moon nothing of ours heals, his own do; no stun brings it down, only time", () => {
     const s = battleState(1);
     const b = rare(s, "eclipse_herald", "dark_moon");
     const a = post(s, 240, 430);
@@ -484,7 +486,10 @@ describe("the Eclipse Herald", () => {
     expect(a.hp).toBe(had);
     stun(b);
     run(s, 2);
-    expect(b.rare!.moon).toBeUndefined();
+    expect(b.rare!.moon).toBeTruthy();
+    until(s, () => !b.rare!.moon, 400);
+    a.hp = had;
+    applyEffect(a, makeEffect("regen", { source: "x", healPerTick: 5, tickIntervalSec: 0.1, durationSec: 5 }));
     run(s, 20);
     expect(a.hp).toBeGreaterThan(had);
   });
@@ -523,8 +528,8 @@ describe("the Penitent", () => {
     expect(when).toHaveLength(2);
     expect(when[1] - when[0]).toBeGreaterThan(B.FEATHERS_STUCK);
   });
-  it("Last Rites: two of the fallen stand up with half their life; a stun stops it", () => {
-    for (const stopped of [false, true]) {
+  it("Last Rites: two of the fallen stand up with half their life, stun or no stun", () => {
+    for (const stunned of [false, true]) {
       const s = battleState(1);
       const b = rare(s, "penitent", "last_rites");
       b.hp = 5000;
@@ -535,11 +540,11 @@ describe("the Penitent", () => {
         d.state = "dead";
       }
       until(s, doing(b, "last_rites"));
-      if (stopped) stun(b);
+      if (stunned) stun(b);
       run(s, B.RITES_HEARD + 2);
       const up = dead.filter((d) => d.state !== "dead");
-      expect(up).toHaveLength(stopped ? 0 : 2);
-      if (!stopped) expect(up[0].hp).toBe(Math.round(up[0].maxHp / 2));
+      expect(up).toHaveLength(2);
+      expect(up[0].hp).toBe(Math.round(up[0].maxHp / 2));
     }
   });
   it("Chains of Guilt pin two until he has been hurt enough", () => {

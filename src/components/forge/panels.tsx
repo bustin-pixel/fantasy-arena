@@ -7,19 +7,19 @@
 import { useState, type ReactNode } from "react";
 import type { ItemSlot } from "@/types";
 import {
-  button, clipped, ICONS, nails, plate, RARITY_INK, rarityFrame, rect, stars, tallButton, text,
+  button, clipped, darkFrame, ICONS, nails, plate, RARITY_INK, rarityFrame, rect, stars, tallButton, text,
   textWidth, wrapText, type ButtonKind, type Ctx, type Ink, type Price,
 } from "@/components/pixel/kit";
 import { amount, Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { BASE_LINES_BY_SLOT, describeItemKey, ITEM_LINES, makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
-import { RARITIES } from "@/data/rarities";
+import { BASE_LINES_BY_SLOT, describeItemKey, ITEM_LINES, makeItemKey, nextItemKey, parseItemKey, QUALITY_LABEL } from "@/data/items";
 import { getUnitDef } from "@/data/units";
-import { canSalvage, COMMISSION_QUALITY, COMMISSION_STAR, salvageValue, takesStarmetal, type ForgeAllPlan } from "@/meta/blacksmith";
+import { canMend, canSalvage, COMMISSION_QUALITY, COMMISSION_STAR, crackedCopies, mendPrice, salvageValue, takesStarmetal, type ForgeAllPlan } from "@/meta/blacksmith";
 import { COMMISSION_PRICE, STARMETAL_PRICE } from "@/meta/economy";
-import { availableCount, canCombine, holdersOf, mergeCostFor, unitsLosingFuel } from "@/meta/inventory";
+import { availableCount, bestFound, canCombine, holdersOf, mergeCostFor, unitsLosingFuel, type FoundGear } from "@/meta/inventory";
+import { smithMods } from "@/meta/smith";
 import type { PlayerSave } from "@/state/persistence";
-import { piece, type ForgeArt } from "./art";
+import { piece, veiledPiece, type ForgeArt } from "./art";
 import type { Fit } from "./layout";
 import { forgeOdds, runOdds } from "./odds";
 
@@ -107,11 +107,11 @@ export function forgeOffer(save: PlayerSave, key: string): { ok: boolean; label:
   return { ok: false, label: "FULLY UPGRADED", price: "", coin: null };
 }
 
-export function DetailPanel({ itemKey, save, busy, art, k, onForge, onSalvage, onBuy, onClose }: {
+export function DetailPanel({ itemKey, save, busy, art, k, onForge, onMend, onSalvage, onBuy, onClose }: {
   itemKey: string; save: PlayerSave;
   /** He is on another job, and takes one at a time. */
   busy: boolean;
-  art: ForgeArt | null; k: number; onForge: (starmetal: boolean) => void; onSalvage: () => void; onBuy: () => void; onClose: () => void;
+  art: ForgeArt | null; k: number; onForge: (starmetal: boolean) => void; onMend: () => void; onSalvage: () => void; onBuy: () => void; onClose: () => void;
 }) {
   const [star, setStar] = useState(false);
   const it = parseItemKey(itemKey)!;
@@ -129,6 +129,10 @@ export function DetailPanel({ itemKey, save, busy, art, k, onForge, onSalvage, o
   const allWorn = !melt.ok && melt.reason === "equipped";
   const worth = salvageValue(itemKey);
   const holders = holdersOf(save.loadouts, itemKey);
+  // A copy that cracked down to here, once he knows how to mend one.
+  const cracks = smithMods(save.smith).mends ? crackedCopies(save, itemKey) : 0;
+  const mendFee = mendPrice(save, itemKey);
+  const mendable = canMend(save, itemKey).ok && !busy;
 
   const W = PANEL_W;
   const inner = W - 2 * PAD;
@@ -158,7 +162,8 @@ export function DetailPanel({ itemKey, save, busy, art, k, onForge, onSalvage, o
   const careY = nextY + nextH + 6;
   const stuckY = careY + noteH(careLines);
   const starY = stuckY + noteH(stuck);
-  const goY = starY + (grand ? 28 : 0);
+  const mendY = starY + (grand ? 28 : 0);
+  const goY = mendY + (cracks > 0 ? 28 : 0);
   const meltY = goY + (next ? 29 : 0);
   const h = meltY + 26 + 8;
 
@@ -199,10 +204,10 @@ export function DetailPanel({ itemKey, save, busy, art, k, onForge, onSalvage, o
       }}
     >
       <div className="px-sr">
-        <p>{it.line.name}, {RARITIES[it.quality].label} {it.star} of 3 stars. {relic}</p>
+        <p>{it.line.name}, {QUALITY_LABEL[it.quality]} {it.star} of 3 stars. {relic}</p>
         <p>{it.line.desc}</p>
         <ul>{effects.map((e) => <li key={e}>{e}</li>)}</ul>
-        {up && <p>Next: {RARITIES[up.quality].label} {up.star} of 3 stars</p>}
+        {up && <p>Next: {QUALITY_LABEL[up.quality]} {up.star} of 3 stars</p>}
         <ul>{nextEffects.map((e) => <li key={e}>{e}</li>)}</ul>
         <p>{odds?.text}</p>
         <p>{care}</p>
@@ -224,6 +229,14 @@ export function DetailPanel({ itemKey, save, busy, art, k, onForge, onSalvage, o
           label={`Buy one Starmetal for ${amount(STARMETAL_PRICE)} Soul Shards`}
         >
           <ServiceFace w={55} label="BUY 1" n={amount(STARMETAL_PRICE)} kind={save.soulShards < STARMETAL_PRICE ? "off" : "iron"} coin="gem" />
+        </Tap>
+      )}
+      {cracks > 0 && (
+        <Tap
+          className="smith-mend-btn" x={PAD - 1} y={mendY} w={inner + 2} h={26} disabled={!mendable} onTap={onMend}
+          label={`Mend one cracked copy for ${amount(mendFee)} gold, ${cracks} cracked`}
+        >
+          <ServiceFace w={inner + 2} label={cracks > 1 ? `MEND 1 OF ${cracks} CRACKED` : "MEND THE CRACK"} n={amount(mendFee)} kind={mendable ? "iron" : "off"} />
         </Tap>
       )}
       {next && (
@@ -265,7 +278,7 @@ export function stock(items: Record<string, number>, lineId: string): { same: nu
   return { same, better: all - same };
 }
 export const stockWords = ({ same, better }: { same: number; better: number }): string => {
-  if (!same) return better ? `Owned \u00d7${better} \u00b7 ${better > 1 ? "all " : ""}upgraded` : "Not owned yet";
+  if (!same) return better ? `Owned \u00d7${better} \u00b7 ${better > 1 ? "all " : ""}upgraded` : "None in your bag now";
   return `Owned \u00d7${same}${better ? ` \u00b7 ${better} more upgraded` : ""}`;
 };
 
@@ -277,7 +290,7 @@ export function commissionLayout(fit: Fit) {
   const inner = W - 2 * PAD;
   const per = Math.min(8, Math.floor((inner + 1) / (PATTERN.w + 1)));
   const pitch = Math.min(PATTERN.w + 4, (inner - PATTERN.w) / (per - 1));
-  const intro = wrapText(`Any base pattern, forged fresh at ${RARITIES[COMMISSION_QUALITY].label}, one star. Never fails. Relics come only from bosses.`, inner);
+  const intro = wrapText(`Any basic piece you have found, ${QUALITY_LABEL[COMMISSION_QUALITY]}, one star. Never fails. Relics come only from bosses.`, inner);
   const all = PATTERNS.map((l) => blurb(l, inner - 8));
   const wordsH = 14 + LINE + Math.max(...all.map((b) => b.desc.length + b.stats.length)) * LINE + 5;
   const plan = (kinds: { name: string; lines: readonly string[] }[]) => {
@@ -295,14 +308,15 @@ export function commissionLayout(fit: Fit) {
   return roomy.h <= fit.rows - 4 ? roomy : plan([{ name: "Patterns", lines: PATTERNS }]);
 }
 
-export function CommissionPanel({ pick, qty, max, gold, items, art, fit, onClose, onPick, onQty, onCommit }: {
-  pick: string | null; qty: number; max: number; gold: number; items: Record<string, number>; art: ForgeArt | null; fit: Fit;
+export function CommissionPanel({ pick, qty, max, gold, items, found, art, fit, onClose, onPick, onQty, onCommit }: {
+  pick: string | null; qty: number; max: number; gold: number; items: Record<string, number>; found: FoundGear; art: ForgeArt | null; fit: Fit;
   onClose: () => void; onPick: (lineId: string) => void; onQty: (n: number) => void; onCommit: () => void;
 }) {
   const { W, inner, per, pitch, intro, shelves, wordsY, wordsH, buyY, h } = commissionLayout(fit);
   const words = pick ? blurb(pick, inner - 8) : null;
   const price = COMMISSION_PRICE * qty;
   const cant = !pick || gold < price;
+  const known = (lineId: string) => bestFound({ items, found }, lineId) >= 0;
   const maxed = qty >= max;
 
   return (
@@ -319,7 +333,7 @@ export function CommissionPanel({ pick, qty, max, gold, items, art, fit, onClose
           text(g, stockWords(stock(items, pick)), PAD + 4, wordsY + 15, "H", { shadow: "k" });
           write(g, words.desc, PAD + 4, wordsY + 15 + LINE, "B");
           write(g, words.stats, PAD + 4, wordsY + 15 + (1 + words.desc.length) * LINE, "l");
-        } else write(g, wrapText("Pick a pattern to see what it does.", inner - 8), PAD + 4, wordsY + 4, "B");
+        } else write(g, wrapText(PATTERNS.some(known) ? "Pick a piece to see what it does. The dark ones you have yet to find." : "You have found no basic piece yet. Once you have, he can make you more of it.", inner - 8), PAD + 4, wordsY + 4, "B");
       }}
     >
       <p className="px-sr">{intro.join(" ")}</p>
@@ -328,12 +342,16 @@ export function CommissionPanel({ pick, qty, max, gold, items, art, fit, onClose
           <h3 className="px-sr">{s.name}</h3>
           {s.lines.map((lineId, i) => (
             <Tap
-              key={lineId} className="smith-com-pick" x={Math.floor((i % per) * pitch)} y={Math.floor(i / per) * SHELF} w={PATTERN.w} h={PATTERN.h}
-              label={`${ITEM_LINES[lineId].name}. ${stockWords(stock(items, lineId))}`} title={ITEM_LINES[lineId].name} pressed={pick === lineId} onTap={() => onPick(lineId)}
+              key={lineId} className="smith-com-pick" x={Math.floor((i % per) * pitch)} y={Math.floor(i / per) * SHELF} w={PATTERN.w} h={PATTERN.h} disabled={!known(lineId)}
+              label={known(lineId) ? `${ITEM_LINES[lineId].name}. ${stockWords(stock(items, lineId))}` : "A piece you have not found yet"} title={known(lineId) ? ITEM_LINES[lineId].name : "Not found yet"} pressed={pick === lineId} onTap={() => onPick(lineId)}
             >
               <PixelCanvas
-                w={PATTERN.w} h={PATTERN.h} deps={[art, pick === lineId, items]}
+                w={PATTERN.w} h={PATTERN.h} deps={[art, pick === lineId, items, found]}
                 draw={(g) => {
+                  if (!known(lineId)) {
+                    darkFrame(g, 0, 0, PATTERN.w, PATTERN.h);
+                    return clipped(g, 2, 2, PATTERN.w - 4, PATTERN.h - 4, () => veiledPiece(g, art, lineId, PATTERN.w / 2, 29, "small"));
+                  }
                   rarityFrame(g, 0, 0, PATTERN.w, PATTERN.h, COMMISSION_QUALITY);
                   clipped(g, 2, 2, PATTERN.w - 4, PATTERN.h - 4, () => piece(g, art, lineId, PATTERN.w / 2, 29, "small"));
                   const { same } = stock(items, lineId);
@@ -403,13 +421,13 @@ function AskPanel({ name, title, words, care, cancel, go, k, onClose, onGo }: {
   );
 }
 
-export function ConfirmPanel({ plan, k, onClose, onGo }: { plan: ForgeAllPlan; k: number; onClose: () => void; onGo: () => void }) {
+export function ConfirmPanel({ plan, save, k, onClose, onGo }: { plan: ForgeAllPlan; save: PlayerSave; k: number; onClose: () => void; onGo: () => void }) {
   const n = plan.steps.length;
   const cost = amount(plan.totalGold);
   return (
     <AskPanel
       name="Forge everything" title="FORGE EVERYTHING?" k={k} cancel="CANCEL" onClose={onClose} onGo={onGo}
-      words={`${n} merge${n === 1 ? "" : "s"} for ${cost} gold. ${runOdds(plan)} Shard-fee work (legendary tier) is left for your own hand.`}
+      words={`${n} merge${n === 1 ? "" : "s"} for ${cost} gold. ${runOdds(save, plan)} Shard-fee work (legendary tier) is left for your own hand.`}
       care={plan.touchesEquipped ? "Uses gear your units are wearing. Upgrades stay equipped where possible." : ""}
       go={{ className: "smith-all-go", label: "FORGE ALL", say: `Forge all for ${cost} gold`, price: { n: cost, kind: "gold" }, ok: true, anvil: true }}
     />

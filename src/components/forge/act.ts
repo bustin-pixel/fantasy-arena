@@ -5,6 +5,10 @@ import type { InventorySlice } from "@/meta/inventory";
 
 export type SmithActKind = "craft" | "montage" | "salvage" | "commission";
 
+/** How a Forge All went. `made` counts every piece that came of it, the masterworks
+ *  and the ones with a copy to spare among them. */
+export type Tally = Record<ForgeOutcome, number>;
+
 export interface SmithAct {
   /** Bump to trigger; a new nonce preempts a running sequence. */
   nonce: number;
@@ -16,6 +20,11 @@ export interface SmithAct {
   /** montage: total merges. commission:
    *  how many were made. */
   count?: number;
+  /** craft: one cracked copy being mended, not two made into one. */
+  mend?: boolean;
+  /** commission: how many of them came out better than ordered, and as what. */
+  fine?: number;
+  fineKey?: string;
   /** craft: quality crossed — bigger, gold-tinted finish. */
   qualityUp?: boolean;
   /** craft: how it came out. Absent = made. */
@@ -28,6 +37,6 @@ export interface SmithAct {
    *  quiet until he has finished. */
   pieces?: string[];
   outcomes?: ForgeOutcome[];
-  tally?: Record<ForgeOutcome, number>;
+  tally?: Tally;
   before?: Pick<InventorySlice, "items" | "loadouts">;
 }

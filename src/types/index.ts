@@ -171,6 +171,11 @@ export interface UnitDef {
    *  against burn/slow/poison). A static resistance, so it lives in data like
    *  `school` — StatusEffectSystem drops a warded effect at application. */
   wardedAgainst?: StatusEffectType[];
+  /** Immune to these as well when it comes as a rare (`Unit.rare`), for the one that is
+   *  also somebody's own unit: the Archmage. He stands his ground then too. */
+  rareWards?: StatusEffectType[];
+  /** Frost still leaves its chill on it, though it is immune to being slowed. */
+  feelsCold?: boolean;
   /** If set, this unit's basic shot plants an on-hit rider every Nth attack (the
    *  Ice Mage's every-2nd freeze, the Fire Mage's every-3rd burn). Data, like
    *  `wardedAgainst`: performBasicAttack attaches `rider` to the shot's projectile
@@ -188,13 +193,15 @@ export interface UnitDef {
    *  apply to the fixed-size hub portrait, so unit cards stay uniform. Absent = 1. */
   battleScale?: number;
   /** Stands its ground: a crowd never shoves it (whoever bumps into it gives way)
-   *  and a hit does not rock it back. The dungeon bosses. */
+   *  and a hit does not rock it back. The dungeon bosses, the rares and the mimic. Ask
+   *  `standsFirm` (data/units), which knows the Archmage as well. */
   immovable?: boolean;
   /** How near the far wall it goes (field y): a tall one that keeps its distance would
    *  back its head off the top of a computer screen. Absent = right up to it. */
   headroom?: number;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
-  /** `only`: a big move the boss has from this mode up (its tag in the panel). */
+  /** `only`: a big move the boss has from this mode up (its tag in the panel). A "Hard" one
+   *  comes on Normal too, once he is down to half his life (BossStrength.hardMove). */
   traits?: { name: string; description: string; only?: "Hard" | "Elite" }[];
 }
 
@@ -220,6 +227,8 @@ export interface ActiveStatusEffect {
   charges?: number;
   /** Frost did this. */
   cold?: true;
+  /** A boss's or a rare's, and a long one: enough taps shake it off (engine/Taps). */
+  taps?: true;
   source: string; // unit id that applied it
 }
 
@@ -310,11 +319,17 @@ export interface Unit {
    *  where it came from. No sim logic reads it. Absent for deployed units and
    *  wave arrivals. */
   spawnedBy?: string;
+  /** Sent along by an Endless boon (Kennel Master, War Machine), nobody's own. It takes no
+   *  place from what the warband calls up itself (CombatSystem's flushSpawns). */
+  boonPet?: boolean;
   /** Mystic Archer's stance: "light" (single-target) or "dark" (chain AoE). */
   mysticForm: "light" | "dark";
   /** Mystic Archer Momentum: stacks gained per form shift (capped at 5 =
    *  +75% attack speed). */
   momentumStacks: number;
+  /** The blow it came with, for those whose `damage` is worked out afresh every tick
+   *  (Berserker, Eclipse Herald). */
+  baseDamage?: number;
   /** Affliction stacks ON this unit from a Mystic Archer (per-target). */
   lightStacks: number;
   darkStacks: number;
@@ -326,9 +341,24 @@ export interface Unit {
   /** Bespoke-boss permanent stack counter — a running total that ramps a stat
    *  (the Apex Beast's per-kill Frenzy). 0 for every non-boss. */
   bossStacks: number;
-  /** A dungeon boss fought on Hard or Elite: which of its big moves it has
-   *  (engine/BossMoves). Absent on Normal and everywhere else. */
-  bossTier?: "hard" | "elite";
+  /** The boss of a dungeon: the mode it is fought in, and so which of its big moves it has
+   *  (engine/BossMoves, engine/BossStrength). Absent everywhere else, Endless included. */
+  bossTier?: "normal" | "hard" | "elite";
+  /** How many times the life of its row a dungeon's boss or rare has (engine/BossStrength). */
+  tough?: number;
+  /** …and how many times the damage (what it has of its own in `damage` already). */
+  fierce?: number;
+  /** The marks on its health bar, the highest first: it cannot be hurt past one yet. */
+  marks?: BossMark[];
+  /** At a key (engine/Twists): the boss's two bodyguards, while one of them stands, and when
+   *  he last said that nothing gets through to him. */
+  guarded?: { by: string[]; told: number };
+  /** One of those two (uid of him). */
+  shields?: string;
+  /** So many times the usual size it is drawn at. */
+  bulk?: number;
+  /** Under a third of his life, at a key that makes him rage. */
+  raging?: true;
   /** The rare of its dungeon. */
   rare?: RareState;
   /** One of a rare's own, on its way back to it (uid of it). */
@@ -346,13 +376,19 @@ export interface Unit {
   lastPrey?: string;
   /** uid of the boss that has hold of this unit: it can do nothing. */
   heldBy?: string;
+  /** uid of the one whose roots drink from it: it can walk and fight. */
+  tiedTo?: string;
   /** The step it took on its own feet this tick (MovementSystem). */
   stride?: Vec2;
   /** Ticks from its last blow to the next, as set when it struck. */
   swingEvery?: number;
   /** Blown off its feet and on its way through the air (BossMoves.throwClear); `high`:
    *  how far over the floor it was when it went (somebody had it in his arm). */
-  thrown?: { from: Vec2; to: Vec2; t: number; ticks: number; high?: number };
+  thrown?: { from: Vec2; to: Vec2; t: number; ticks: number; high?: number; /** Of its own will: tapped, it jumps clear. */ leap?: true };
+  /** Held, and tapped: how many times, and how many it takes (engine/Taps). */
+  struggle?: { taps: number; need: number };
+  /** The marks it has seen for itself, as it leapt out of one: it stays out of them. */
+  knows?: string[];
   /** Eaten whole: nothing of it is left to see. */
   eaten?: boolean;
   /** Which piece of the Abomination this one is (kits/abomination). */
@@ -517,6 +553,16 @@ export interface ShotRider {
 }
 
 /** Which big move (their kits do them: engine/BossMoves). */
+/** One of them: at which part of its life, and for which move (a rare's: for any that has
+ *  not been seen yet). */
+export interface BossMark {
+  at: number;
+  /** (The Spew is over in a moment and has no wind-up: it is not a BossMove.) */
+  move?: BossMoveId | "spew";
+  /** Ticks it has stood there with nothing to do. */
+  waited?: number;
+}
+
 export type BossMoveId =
   | "belly_flop" | "feast" | "bursting" // the Bloater
   | "hook_and_drag" | "fresh_parts" | "comes_apart" | "gets_up" // the Abomination
@@ -559,6 +605,8 @@ export interface RareState {
   waits: Partial<Record<RareMoveId, number>>;
   /** Those it has only so many of: how many it has used. */
   used: Partial<Record<RareMoveId, number>>;
+  /** Those that have been seen already (engine/BossStrength). */
+  shown?: BossMark["move"][];
   /** The Slime: how much of itself has come home. */
   grown?: number;
   /** The Apex Beast: ticks of its rage left. */
@@ -628,8 +676,9 @@ export interface MarkShape {
   arc?: { way: number; half: number };
   /** It goes about with this one, who does not run from it: the others do. */
   follows?: string;
-  /** It swings round: whoever runs from it looks again now and then. */
-  sweeps?: true;
+  /** It swings round, with the clock (1) or against it: whoever runs from it looks again now
+   *  and then. */
+  sweeps?: 1 | -1;
   /** It is there for good: whoever has to get past it walks round. */
   stays?: true;
   /** Half its width; its depth is MARK_DEPTH of that. */
@@ -646,6 +695,10 @@ export interface FloorMark extends MarkShape {
   ownerUid: string;
   team: Team;
   t: number;
+  /** How long they take to see it by themselves (a tap is quicker: engine/Taps). */
+  notice: number;
+  /** Whom it has been over already: they are through with it. */
+  done?: string[];
 }
 
 /** A boss's big move. While it lasts the boss does nothing else. */
@@ -933,6 +986,8 @@ export interface BattleSnapshot {
   /** Monsters still making their entrance (presentation reads `age`). Absent on
    *  snapshots that come from elsewhere (PVP). */
   arrivals?: Arrival[];
+  /** The fire the dead have left, at a key that has it (engine/Twists): `t` ticks old. */
+  fires?: { x: number; y: number; t: number; by: string }[];
 }
 
 /** How a dungeon monster comes into the arena (engine/Arrivals). */
@@ -1036,4 +1091,7 @@ export interface ReplayData {
   /** Commander spell casts (tick + spell) — a logged player input, like
    *  `deployments`. Absent/empty = no cast this match. */
   commanderCasts?: { tick: number; spell: SpellId }[];
+  /** Taps on units held by a boss or standing in his marks (tick + uid): a logged
+   *  player input too. Absent = not one that did anything. */
+  taps?: { tick: number; uid: string }[];
 }

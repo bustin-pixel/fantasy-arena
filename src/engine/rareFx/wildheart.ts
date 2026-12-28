@@ -157,6 +157,16 @@ export const wildheartLook: RareLook = {
         if (mv!.ties!.includes(e.uid)) on.leave(e.pos, 0.7, { over: (c, s) => { dust(c, s * 1000, { at: 0, n: 7, r: 26, color: FLOOR_DUST, seed }); grit(c, s * 1000, { at: 0, n: 12, colors: EARTH, vx: 60, vy: 90, seed }); } });
       on.shake(3);
     });
+    for (const e of on.units)
+      on.ends(`has${e.uid}`, mv?.id === "sapping_roots" && !mv.over && mv.t >= SAP_TAKES && mv.ties!.includes(e.uid), () => {
+        if (!e.thrown?.leap) return;
+        const from = e.thrown.from;
+        const to = offset(from, u.pos, on.ratio);
+        on.leave(from, 0.6, {
+          ground: (c, s) => s < 0.4 && drawTie(c, to, seedOf(e.uid) % 97, 1 - ease(s / 0.4), false, 0, GOLDEN),
+          over: (c, s) => grit(c, s * 1000, { at: 0, n: 14, colors: [...LEAF, EARTH[1]], vx: 70, vy: 90, seed }),
+        });
+      });
   },
 
   ground(s, u, mv, t) {

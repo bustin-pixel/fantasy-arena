@@ -6,9 +6,9 @@
 
 import { useState } from "react";
 import { playSfx } from "@/audio/sfx";
-import { dungeonFacts, type FoeFact } from "@/components/atlas/atlasRules";
+import { dungeonFacts, picksOf, type FoeFact, type Pick } from "@/components/atlas/atlasRules";
 import type { Dungeon } from "@/data/dungeons";
-import { TIER_IDS, type TierId } from "@/data/tiers";
+import type { TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { highestUnlockedTier, type PlayerSave } from "@/state/persistence";
@@ -22,8 +22,9 @@ import { knob, nails } from "./ui";
 
 /** It stays as tall as its longest difficulty needs, so nothing jumps between them. */
 export const cardRows = (save: PlayerSave, dungeon: Dungeon, warbandLv: number): number =>
-  Math.max(...TIER_IDS.map((t) => cardPlan(dungeonFacts(save, dungeon, t, warbandLv), warbandLv).h));
+  Math.max(...picksOf(save, dungeon.id).map((t) => cardPlan(dungeonFacts(save, dungeon, t, warbandLv), warbandLv).h));
 
+const KEY = ["..GGG..", ".GF.Gx.", ".G...x.", ".GF.Gx.", "..GGx..", "...G...", "...Gx..", "...G...", "...Gx.."];
 const KIND_INK: Record<FoeFact["kind"], [edge: Ink, ink: Ink, tag: Ink]> = { fodder: ["3", "B", "B"], rare: ["G", "G", "F"], boss: ["Q", "Q", "E"] };
 
 interface Props {
@@ -32,12 +33,16 @@ interface Props {
   dungeon: Dungeon;
   save: PlayerSave;
   warbandLv: number;
-  onEnter: (tier: TierId) => void;
+  onEnter: (tier: TierId, key: number) => void;
   onClose: () => void;
 }
 export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: Props) {
-  // It opens on the hardest difficulty that stands open.
-  const [tier, setTier] = useState<TierId>(() => highestUnlockedTier(save, dungeon.id));
+  // It opens on the hardest difficulty that stands open: on the key only for a band that is
+  // near enough to it.
+  const [tier, setTier] = useState<Pick>(() => {
+    const key = dungeonFacts(save, dungeon, "key", warbandLv);
+    return key.tiers.some((t) => t.id === "key" && t.open) && !key.underleveled ? "key" : highestUnlockedTier(save, dungeon.id);
+  });
   const epoch = useSpriteEpoch();
   const f = dungeonFacts(save, dungeon, tier, warbandLv);
   const p = cardPlan(f, warbandLv);
@@ -45,6 +50,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
   const [w, at, X] = [CARD_W, p.at, CARD_PAD];
   const inner = w - X * 2;
   let pillX = 0;
+  const tight = f.tiers.length > 3;
 
   return (
     <div className="px-box atlas-info keep-dossier" role="dialog" aria-label={`${dungeon.name} details`} style={boxStyle({ x, y, w, h })}>
@@ -74,13 +80,13 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
       <div className="px-box atlas-tier-pills" role="group" aria-label="Difficulty" style={boxStyle({ x: X, y: at.tiers, w: inner, h: 15 })}>
         {f.tiers.map(({ id, label, open, done, why }) => {
           const on = id === tier;
-          const mark = done ? MARK.check : open ? null : ICONS.lock;
-          const pw = textWidth(label) + (mark ? 20 : 14);
+          const mark = done ? MARK.check : !open ? ICONS.lock : id === "key" ? KEY : null;
+          const pw = textWidth(label) + (mark ? 20 : 14) - (tight ? 2 : 0);
           const px = pillX;
           pillX += pw + 3;
           return (
             <Tap
-              key={id} className="atlas-tier-pill keep-act" x={px} y={0} w={pw} h={15} pressed={on} title={why} label={`${label}${done ? ", cleared" : open ? "" : `, locked. ${why ?? ""}`}`}
+              key={id} className="atlas-tier-pill keep-act" x={px} y={0} w={pw} h={15} pressed={on} title={why} label={`${id === "key" && open ? `Key ${label}` : label}${done ? ", cleared" : open ? "" : `, locked. ${why ?? ""}`}`}
               onTap={() => {
                 if (!open) return playSfx("uiDeny");
                 if (!on) playSfx("uiSelect");
@@ -93,8 +99,8 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
                   rect(g, 0, 0, pw, 15, "k");
                   rect(g, 1, 1, pw - 2, 13, on ? "p" : open ? "b" : "1");
                   rect(g, 1, 1, pw - 2, 1, on ? "E" : open ? "d" : "3");
-                  if (mark) icon(g, mark, 4, done ? 5 : 3);
-                  text(g, label, mark ? 14 : 7, 4, on ? "F" : open ? "D" : "5");
+                  if (mark) icon(g, mark, tight ? 3 : 4, done ? 5 : 3);
+                  text(g, label, (mark ? 14 : 7) - (tight ? 1 : 0), 4, on ? "F" : open ? "D" : "5");
                 }}
               />
             </Tap>
@@ -138,6 +144,12 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
         })}
       </div>
 
+      {p.twists.length > 0 && (
+        <Box className="atlas-twists" x={X} y={at.twists} w={inner} h={p.twists.length * 8}>
+          <PixelCanvas w={inner} h={p.twists.length * 8} deps={[p.twists.join()]} draw={(g) => lines(g, p.twists, 0, 0, "E", "narrow", 8)} />
+          <p className="px-sr">{f.twists.join(". ")}</p>
+        </Box>
+      )}
       <Box className="atlas-rewards" x={X} y={at.reward} w={inner} h={(p.reward.length + p.bonus.length + p.gift.length) * 9}>
         <PixelCanvas
           w={inner} h={(p.reward.length + p.bonus.length + p.gift.length) * 9} deps={[p.reward.join(), p.bonus.join(), p.gift.join(), f.cleared]}
@@ -160,7 +172,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
         className="atlas-enter" x={6} y={h - 25} w={w - 12} h={20} label={f.enter}
         onTap={() => {
           playSfx("uiConfirm");
-          onEnter(tier);
+          onEnter(tier === "key" ? "elite" : tier, f.key);
         }}
       >
         <PixelCanvas w={w - 12} h={20} deps={[f.enter]} draw={(g) => button(g, 0, 0, w - 12, 19, f.enter.toUpperCase(), "gold")} />

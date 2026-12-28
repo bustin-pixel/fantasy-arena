@@ -18,6 +18,7 @@ const BEAM: Power = [1.15, 1.45, 1.65];
 const BEAM_HALF = 13;
 const SPIN: Power = [0.9, 1.2, 1.35];
 const FIST: Power = [1.35, 1.75, 2];
+const FIST_DAZES = 2.4;
 const HOT_TAKES = 1.5;
 
 const turnOf = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
@@ -90,7 +91,7 @@ function fist(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     (mv.struck ??= []).push(e.uid);
     ctx.dealDamage(e, blow(unit, FIST), unit);
     if (!up(e)) continue;
-    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: 1.2 }));
+    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: FIST_DAZES, taps: true }));
     if (!e.heldBy && !getUnitDef(e.defId).immovable) throwClear(e, unit.pos, dist(unit.pos, e.pos) + 44);
   }
 }
@@ -111,7 +112,7 @@ export const rareAutomatonKit = rareKit(
       const round = ctx.rng.next() < 0.5 ? 1 : -1;
       // From beside them, across them, and out the other side.
       const heat = wayTo(unit.pos, middle(foes)) - round * BEAM_TURN * 0.55;
-      const mark = { kind: "sweep" as const, pos: at(unit.pos), r: BEAM_LONG, arc: { way: heat, half: BEAM_AHEAD }, sweeps: true as const, at: BEAM_FIRES + BEAM_SWEEPS };
+      const mark = { kind: "sweep" as const, pos: at(unit.pos), r: BEAM_LONG, arc: { way: heat, half: BEAM_AHEAD }, sweeps: round as 1 | -1, at: BEAM_FIRES + BEAM_SWEEPS };
       return { ticks: BEAM_TICKS, stopBefore: BEAM_FIRES, aim: middle(foes), heat, gain: round, mark };
     }, step: beam },
     { id: "overclock", every: 16, start: (unit, ctx) => spin(unit, ctx, 0), step: overclock },

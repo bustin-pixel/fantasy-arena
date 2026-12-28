@@ -513,6 +513,19 @@ describe("items — sub-stats (weapons & armors)", () => {
     }
   });
 
+  it("a green piece is the same piece as the Rare one, a step weaker, with no signature", () => {
+    // Every number in what a line says, green ★★★ against blue ★: none better, one worse at least.
+    const read = (id: string, q: "uncommon" | "rare", star: number) => describeItemKey(makeItemKey(id, q, star)).join(" · ");
+    const words = (s: string) => s.replace(/[\d.]+(st|nd|rd|th)?/g, "#");
+    const numbers = (s: string) => [...s.matchAll(/([\d.]+)(st|nd|rd|th)?/g)].map((m) => (m[2] ? -Number(m[1]) : Number(m[1])));
+    for (const id of Object.keys(ITEM_LINES)) {
+      const [green, blue] = [read(id, "uncommon", 3), read(id, "rare", 1)];
+      expect(words(green), id).toBe(words(blue));
+      const [g, b] = [numbers(green), numbers(blue)];
+      expect(g.every((n, i) => n <= b[i]) && g.some((n, i) => n < b[i]), `${id}: ${green} / ${blue}`).toBe(true);
+    }
+  });
+
   it("no two same-slot lines read identically at rare 1★, and none is a bare primary", () => {
     for (const slot of ["weapon", "armor"] as const) {
       const texts = Object.values(ITEM_LINES)
@@ -523,7 +536,7 @@ describe("items — sub-stats (weapons & armors)", () => {
     }
   });
 
-  it("each sub only grows along the 9-step merge path (rare 1★ → legendary 3★)", () => {
+  it("each sub only grows along the 12-step merge path (uncommon 1★ → legendary 3★)", () => {
     const GOODNESS: Record<string, (m: ItemMods) => number> = {
       soldiers_blade: (m) => m.hpMult,
       bloodletter_axe: (m) => m.executeBonus,
@@ -541,7 +554,7 @@ describe("items — sub-stats (weapons & armors)", () => {
       phasecloak: (m) => 1 - m.cooldownMult,
     };
     for (const [lineId, goodness] of Object.entries(GOODNESS)) {
-      let key: string | null = makeItemKey(lineId, "rare", 1);
+      let key: string | null = makeItemKey(lineId, "uncommon", 1);
       let prev = -Infinity;
       let steps = 0;
       while (key) {
@@ -551,7 +564,7 @@ describe("items — sub-stats (weapons & armors)", () => {
         key = nextItemKey(key);
         steps++;
       }
-      expect(steps).toBe(9);
+      expect(steps).toBe(12);
     }
   });
 

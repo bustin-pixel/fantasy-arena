@@ -6,7 +6,7 @@
 // something is in the air.
 //
 // The scene owns the clang of each blow, the bellows before a great one and the
-// crack of a piece breaking; BlacksmithScreen owns the coins and the reveal,
+// crack of a failed copy; BlacksmithScreen owns the coins and the reveal,
 // timed by the same beats (smith.ts). He only swings when there is an order.
 // ============================================================================
 
@@ -15,12 +15,13 @@ import { playSfx } from "@/audio/sfx";
 import type { SmithAct } from "./act";
 import { drawWide } from "@/components/pixel/pictures";
 import { icon, ICONS, RARITY_INK, stars, text, type Ctx } from "@/components/pixel/kit";
-import { parseItemKey, type ItemQuality } from "@/data/items";
+import { parseItemKey, prevItemKey, type ItemQuality } from "@/data/items";
 import { prefersReducedMotion } from "@/utils/motion";
-import { CRACK, piece, shatter, type ForgeArt, type WideForgeArt } from "./art";
+import { cameOut } from "@/meta/blacksmith";
+import { CRACK, crackOpen, piece, type ForgeArt, type WideForgeArt } from "./art";
 import { burst, drift, FLASH, flare, gather, halo, rays, ring, smoke, sparks, SPARKS, twinkle } from "./fx";
 import { UP, WING } from "./layout";
-import { AT_REST, beatsFor, FLY, FPS, idleMood, lightsAt, MELT, moodAt, neckFrame, strikeFrame, TOSS, turn, type Beats } from "./smith";
+import { orderedQuality, AT_REST, beatsFor, FLY, FPS, idleMood, lightsAt, MELT, moodAt, neckFrame, strikeFrame, TOSS, turn, type Beats } from "./smith";
 import { CANDLES, FIRE, LAMPS, POSE, SMITH, WIDE_CANDLES, WIDE_LAMPS } from "./sheets";
 
 /** Where the blows land, where a piece stands on the anvil, the fire's heart. */
@@ -74,7 +75,11 @@ interface Job {
 }
 
 const ease = (k: number): number => (k <= 0 ? 0 : k >= 1 ? 1 : k * k * (3 - 2 * k));
+/** Green and blue work: no embers, no light drawn into it. */
+const plain = (q: ItemQuality): boolean => q === "uncommon" || q === "rare";
 const qualityOf = (act: SmithAct): ItemQuality => (act.kind !== "montage" && act.toKey ? parseItemKey(act.toKey)?.quality : undefined) ?? "rare";
+/** What he works at until it shows (a masterwork keeps its luck to itself). */
+const orderedOf = (act: SmithAct): ItemQuality => (act.kind !== "montage" ? orderedQuality(act) : undefined) ?? "rare";
 const lineOf = (key: string | undefined): string => (key ? parseItemKey(key)?.lineId ?? "" : "");
 /** Of a craft or a run, did it come to nothing? */
 const wentWrong = (act: SmithAct) => (act.tally ? (act.tally.made === 0 ? "failed" : "made") : act.outcome ?? "made");
@@ -151,7 +156,7 @@ export function SmithyScene(p: Props) {
         const went = j ? wentWrong(j.act) : "made";
         const mood = j ? moodAt(j.act.kind, j.beats, a, went) : pleased ? "glad" : idleMood(t - alone.current);
         let pose: number;
-        if (still) pose = j ? (a >= j.beats.reveal && went === "made" ? POSE.glad : POSE.look) : pleased ? POSE.glad : POSE.rest;
+        if (still) pose = j ? (a >= j.beats.reveal && cameOut(went) ? POSE.glad : POSE.look) : pleased ? POSE.glad : POSE.rest;
         else if (mood === "swing") {
           pose = strikeFrame(a - j!.beats.swing, j!.beats.hits.length, j!.beats.wind);
           neck.current = AT_REST; // how the swing leaves him
@@ -171,12 +176,12 @@ export function SmithyScene(p: Props) {
       const y0 = -top - live.current.scrolled();
       paintWork(air, j, a, t, y0, still);
       if (!still) {
-        const better = qualityOf(j.act);
+        const better = orderedOf(j.act);
         const n = j.beats.hits.length;
         j.beats.hits.forEach((h, i) => {
           const b = a - h;
           if (b < 0 || b >= SPARKS) return;
-          const heat = better === "rare" ? 0 : (i / (n - 1)) * (better === "legendary" ? 0.8 : 0.45) + (i === n - 1 ? 0.5 : 0);
+          const heat = plain(better) ? 0 : (i / (n - 1)) * (better === "legendary" ? 0.8 : 0.45) + (i === n - 1 ? 0.5 : 0);
           sparks(air, mid + BLOW.x, y0 + BLOW.y, b, 97 + i * 31 + j!.act.nonce * 7, 1 + heat);
         });
       }
@@ -201,11 +206,11 @@ export function SmithyScene(p: Props) {
       }
       j.heard = due;
       if (wind > 0) once("bellows", gather, () => playSfx("bellows", 0.85));
-      if (outcome === "broke") once("crack", reveal + CRACK, () => playSfx("forgeBreak"));
+      if (outcome === "cracked") once("crack", reveal + 0.1, () => playSfx("forgeBreak"));
       if (kind === "montage") {
         pieces.forEach((_, i) => {
           if (outcomes?.[i] === "failed") once(`fail${i}`, hits[i], () => playSfx("forgeFail"));
-          if (outcomes?.[i] === "broke") once(`break${i}`, hits[i], () => playSfx("forgeBreak"));
+          if (outcomes?.[i] === "cracked") once(`break${i}`, hits[i], () => playSfx("forgeBreak"));
         });
       }
     };
@@ -220,7 +225,7 @@ export function SmithyScene(p: Props) {
       }
       const homes = kind === "montage" ? j.beats.hits.map((h) => h + TOSS + FLY) : kind === "salvage" ? [] : [j.beats.landed];
       while (j.homed < homes.length && a >= homes[j.homed]) {
-        const key = kind === "montage" ? ((outcomes[j.homed] ?? "made") === "made" ? pieces[j.homed] : undefined) : outcome === "made" ? toKey : fromKey;
+        const key = kind === "montage" ? (cameOut(outcomes[j.homed] ?? "made") ? pieces[j.homed] : undefined) : cameOut(outcome) ? toKey : fromKey;
         if (key) live.current.onHome(key);
         j.homed++;
       }
@@ -260,7 +265,7 @@ export function SmithyScene(p: Props) {
     };
 
     const paintWork = (g: Ctx, j: Job, a: number, t: number, y0: number, still: boolean) => {
-      const { kind, fromKey, toKey, count = 1, pieces = [], outcomes = [], outcome = "made", starmetal, tally, qualityUp } = j.act;
+      const { kind, fromKey, toKey, count = 1, pieces = [], outcomes = [], outcome = "made", starmetal, tally, qualityUp, mend, fine = 0 } = j.act;
       const { beats } = j;
       const seed = j.act.nonce * 13;
       const anvil = { x: mid + BLOW.x, y: y0 + FOOT };
@@ -290,10 +295,10 @@ export function SmithyScene(p: Props) {
           const key = pieces[i];
           if (!key || b < 0) return;
           const how = outcomes[i] ?? "made";
-          if (how !== "made") {
-            // A pair that failed: one copy shows in the smoke, or breaks in it.
+          if (!cameOut(how)) {
+            // A pair that failed: one copy shows in the smoke, and may crack in it.
             if (b >= CRACK + 0.85) return;
-            if (how === "broke" && !still) shatter(g, art, lineOf(key), anvil.x, anvil.y - 6, b + 0.15, seed + i);
+            if (how === "cracked" && !still && b < TOSS + 0.15) crackOpen(g, art, lineOf(key), anvil.x, anvil.y - 2, b + 0.15, seed + i);
             else if (b < TOSS) piece(g, art, lineOf(key), anvil.x, anvil.y - 2);
             if (!still) smoke(g, anvil.x, anvil.y - 4, b, seed + i);
             return;
@@ -306,19 +311,19 @@ export function SmithyScene(p: Props) {
           } else goHome(g, key, up, (b - TOSS) / FLY);
         });
         // What the whole run came to, if any of it went wrong.
-        if (tally && tally.failed + tally.broke > 0 && a >= beats.home) {
-          const said = [`${tally.made} MADE`, tally.failed ? `${tally.failed} FAILED` : "", tally.broke ? `${tally.broke} BROKE` : ""].filter(Boolean);
+        if (tally && tally.failed + tally.cracked > 0 && a >= beats.home) {
+          const said = [`${tally.made} MADE`, tally.failed ? `${tally.failed} FAILED` : "", tally.cracked ? `${tally.cracked} CRACKED` : ""].filter(Boolean);
           text(g, said.join("  "), anvil.x, anvil.y + 8, "F", { face: "bold", align: "center", outline: "k" });
         }
         return;
       }
 
-      const quality = qualityOf(j.act);
+      const quality = (a < beats.reveal ? orderedOf : qualityOf)(j.act);
       const ink = RARITY_INK[quality].c;
       // Two copies leave the rack and meet on the anvil in a flash.
       if (kind === "craft" && a < beats.swing) {
         const k = still ? 1 : a / beats.swing;
-        for (const side of [-1, 1]) {
+        for (const side of mend ? [0] : [-1, 1]) {
           const apart = 21 * (1 - ease((k - 0.72) / 0.28));
           const from = j.from ? { x: j.from.x, y: j.from.y + 15 } : { x: anvil.x + side * 90, y: anvil.y };
           const at = arc(from, { x: anvil.x + side * apart, y: anvil.y }, k * 1.5, 10);
@@ -335,7 +340,7 @@ export function SmithyScene(p: Props) {
 
       // Better work heats up as he goes: embers off the billet, then light drawn
       // into it before the last blow.
-      if (!still && quality !== "rare" && a > beats.hits[0] && a < beats.reveal) {
+      if (!still && !plain(quality) && a > beats.hits[0] && a < beats.reveal) {
         const heat = beats.hits.filter((h) => a >= h).length / beats.hits.length;
         drift(g, t, anvil.x - 12, anvil.y - 3, 24, 20 + 30 * heat, Math.round(heat * (quality === "legendary" ? 14 : 8)), 41);
         if (starmetal) twinkle(g, t * 1.4, anvil.x, anvil.y - 6, Math.round(3 + heat * 7), 18, "F");
@@ -349,24 +354,23 @@ export function SmithyScene(p: Props) {
       if (b < 0 || !toKey) return;
       const flown = (a - beats.home) / FLY;
 
-      if (outcome !== "made") {
-        // The metal has gone dead. What is left of the pair lies there in the
-        // smoke, and goes back to its rack.
+      if (!cameOut(outcome)) {
+        // The metal has gone dead. The pair lies there in the smoke, one of them
+        // cracked if it went badly, and goes back to its racks.
         const line = lineOf(fromKey);
-        for (const side of outcome === "broke" ? [-1] : [-1, 1]) {
+        const low = outcome === "cracked" ? prevItemKey(fromKey!) : null;
+        // The cracked one first: its crack only shows on what is already drawn.
+        for (const side of [1, -1]) {
           const at = { x: anvil.x + side * 13, y: anvil.y + 1 };
-          if (a < beats.home || (still && a < beats.landed)) piece(g, art, line, at.x, at.y);
-          else if (a < beats.landed) goHome(g, fromKey!, at, flown);
-        }
-        if (outcome === "broke") {
-          if (still) {
-            if (b < CRACK) piece(g, art, line, anvil.x + 13, anvil.y + 1);
-          } else shatter(g, art, line, anvil.x + 13, anvil.y + 1, b, seed);
+          if (a < beats.home || (still && a < beats.landed)) {
+            if (low && side === 1) crackOpen(g, art, line, at.x, at.y, still ? 9 : b, seed);
+            else piece(g, art, line, at.x, at.y);
+          } else if (a < beats.landed) goHome(g, low && side === 1 ? low : fromKey!, at, flown);
         }
         if (!still) smoke(g, anvil.x, anvil.y - 2, b, seed);
         if (b > 0.15) {
-          text(g, outcome === "broke" ? "IT BROKE" : "IT FAILED", anvil.x, anvil.y + 7, "E", { face: "bold", align: "center", outline: "k" });
-          const rest = outcome === "broke" ? "One copy is lost" : "Both copies are safe";
+          text(g, low ? "IT CRACKED" : "IT FAILED", anvil.x, anvil.y + 7, "E", { face: "bold", align: "center", outline: "k" });
+          const rest = low ? "One copy drops a step" : "Both copies are safe";
           text(g, rest, anvil.x, anvil.y + 18, "D", { align: "center", outline: "k" });
         }
         return;
@@ -375,13 +379,16 @@ export function SmithyScene(p: Props) {
       // What he made of them rises hot off the anvil, waits, and goes home.
       if (a >= beats.landed) return;
       const line = lineOf(toKey);
-      const great = quality !== "rare" || !!qualityUp;
+      const great = !plain(quality) || !!qualityUp;
       const up = still ? 1 : ease(b / 0.45);
       const foot = anvil.y + 3 - up * (quality === "legendary" ? 15 : 9) + (still ? 0 : Math.round(Math.sin(t * 3.9) * 0.8));
+      const aside = { x: anvil.x + 25, y: anvil.y + 1 };
       if (a >= beats.home) {
+        if (!still && outcome === "spare") goHome(g, fromKey!, aside, flown);
         if (!still) goHome(g, toKey, { x: anvil.x, y: foot }, flown);
         return;
       }
+      if (outcome === "spare") piece(g, art, lineOf(fromKey), aside.x, aside.y, "small");
       if (!still && quality === "legendary") rays(g, anvil.x, foot - 14, b, beats.home - a, "H");
       if (!still && b < 0.12) halo(g, anvil.x, foot - 14, great ? 26 : 20, "F", "D");
       if (!still && great) ring(g, anvil.x, foot - 14, b, ink);
@@ -391,8 +398,12 @@ export function SmithyScene(p: Props) {
       piece(g, art, line, anvil.x, foot);
       if (b > 0.2 || still) {
         const q = RARITY_INK[quality];
-        if (great) text(g, q.name, anvil.x, anvil.y + 3, q.c, { face: "bold", align: "center", outline: "k" });
-        stars(g, anvil.x, anvil.y + (great ? 14 : 5), parseItemKey(toKey)?.star ?? 1);
+        const master = outcome === "master";
+        if (great || master) text(g, master ? "MASTERWORK" : q.name, anvil.x, anvil.y + 3, q.c, { face: "bold", align: "center", outline: "k" });
+        const starsAt = anvil.y + (great || master ? 14 : 5);
+        stars(g, anvil.x, starsAt, parseItemKey(toKey)?.star ?? 1);
+        const luck = outcome === "spare" ? "One copy left over" : fine > 0 ? (count === 1 ? "It came out Rare" : `${fine} came out Rare`) : "";
+        if (luck) text(g, luck, anvil.x, starsAt + 9, "F", { align: "center", outline: "k" });
         if (kind === "commission" && count > 1) text(g, `\u00d7${count}`, anvil.x + 20, foot - 10, "D", { face: "bold", outline: "k" });
       }
     };

@@ -9,7 +9,7 @@
 
 import type { BattleSnapshot, BossMove, Unit, Vec2 } from "@/types";
 import { getUnitDef } from "@/data/units";
-import { APART_FLY, cameEmpty, draggedTo, HOOK_HOME, HOOK_LANDS, HOOK_PULLS, HOOK_THROWN, PARTS_TORN } from "@/engine/kits/abomination";
+import { APART_FLY, backFrom, cameEmpty, draggedTo, HOOK_HOME, HOOK_LANDS, HOOK_PULLS, HOOK_THROWN, PARTS_TORN } from "@/engine/kits/abomination";
 import { disc, pixelLine } from "@/engine/pixels";
 
 type Ctx = CanvasRenderingContext2D;
@@ -57,7 +57,7 @@ export function hookFrame(t: number): number {
 // --- the hook and its chain -----------------------------------------------------
 
 /** Where the one on the hook is between two ticks. */
-export const hanging = (mv: BossMove, frac: number): Vec2 => draggedTo(mv, mv.t - 1 + frac);
+export const hanging = (mv: BossMove, frac: number): Vec2 => draggedTo(mv, mv.over?.t ?? mv.t - 1 + frac);
 
 /** The hook, its shank along (dx, dy). */
 function drawHook(g: Ctx, [x, y]: P, dx: number, dy: number): void {
@@ -109,7 +109,7 @@ export function drawHookGround(g: Ctx, mv: BossMove, ratio: number, frac: number
     return;
   }
   if (!mv.caught || t <= HOOK_PULLS) return;
-  const p = clamp01((t - HOOK_PULLS) / (HOOK_HOME - HOOK_PULLS));
+  const p = clamp01((Math.max(t, mv.over?.t ?? 0) - HOOK_PULLS) / (HOOK_HOME - HOOK_PULLS));
   const [a, b] = [flat(mv.caught), flat(hanging(mv, frac))];
   g.globalAlpha = 0.45 * clamp01((1.35 - p) / 0.6);
   g.fillStyle = "#0d0a0b";
@@ -152,7 +152,13 @@ export function drawHookOver(g: Ctx, mv: BossMove, dir: number, ratio: number, f
   } else {
     const p = clamp01((t - HOOK_PULLS) / (HOOK_HOME - HOOK_PULLS));
     if (t >= HOOK_PULLS) from = Math.floor((t - HOOK_PULLS) / PULL) % 2 ? pulled : pull;
-    if (mv.caught) to = field(hanging(mv, frac), prey ? 24 : 4);
+    if (mv.over) {
+      // Torn off: it flies back into his hand.
+      const q = clamp01((t - backFrom(mv)) / (HOOK_HOME - backFrom(mv)));
+      const off = field(hanging(mv, frac), 24);
+      to = [off[0] + (from[0] - off[0]) * q, off[1] + (from[1] - off[1]) * q - 22 * 4 * q * (1 - q)];
+      sag = 12 * (1 - q);
+    } else if (mv.caught) to = field(hanging(mv, frac), prey ? 24 : 4);
     else {
       // Nobody there: it comes back over the floor.
       const end = field(mv.aim, 3);

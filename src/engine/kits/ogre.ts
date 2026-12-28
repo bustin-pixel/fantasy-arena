@@ -10,6 +10,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit } from "../Growth";
 
 function secondWind(unit: Unit, ctx: KitCtx): void {
   unit.secondWindUsed = true;
@@ -45,7 +46,7 @@ export const ogreKit: UnitKit = {
     if (!target || target.state === "dead") return false;
     if (dist(unit.pos, target.pos) > unit.range + unit.radius) return false;
 
-    ctx.dealDamage(target, 25, unit);
+    ctx.dealDamage(target, grownHit(unit, 25), unit);
     applyEffect(
       target,
       makeEffect("stun", { source: unit.uid, durationSec: 1.5 })

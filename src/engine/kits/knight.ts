@@ -8,6 +8,7 @@ import type { UnitKit } from "./UnitKit";
 import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
 import { dist } from "@/utils/math";
 import { secToTicks } from "@/utils/constants";
+import { grownHeal } from "../Growth";
 
 const TAUNT_RADIUS = 200;
 const TAUNT_SEC = 2.5;
@@ -35,7 +36,7 @@ export const knightKit: UnitKit = {
     // Grant the Knight an absorb shield (overhealth) — scales a bit with how many
     // it pulled, so a big group taunt is rewarded with more protection. (Kept in
     // sync with the absorb numbers in the taunt_roar description in abilities.ts.)
-    const bubble = 45 + taunted * 10;
+    const bubble = grownHeal(unit, 45 + taunted * 10);
     unit.shieldHp = Math.max(unit.shieldHp, bubble);
     unit.shieldHpMax = Math.max(unit.shieldHpMax, unit.shieldHp);
 

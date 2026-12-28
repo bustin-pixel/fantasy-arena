@@ -17,6 +17,7 @@ import {
   isStealthed,
   makeEffect,
 } from "../StatusEffectSystem";
+import { rankPower } from "../Growth";
 
 const POLYMORPH_DURATION_SEC = 7;
 
@@ -52,7 +53,8 @@ export function castPolymorph(ctx: KitCtx): boolean {
     target,
     makeEffect("polymorph", {
       source: ctx.unit.uid,
-      durationSec: POLYMORPH_DURATION_SEC,
+      durationSec: POLYMORPH_DURATION_SEC * rankPower(ctx.unit),
+      ...(ctx.unit.rare ? { taps: true as const } : {}),
     })
   );
   // It can't keep acting on whatever it was doing.

@@ -71,9 +71,9 @@ const flown = (mv: BossMove, frac: number): number =>
   mv.air ? clamp01((mv.t + frac - mv.air[0]) / (mv.air[1] - mv.air[0])) : 0;
 const height = (p: number): number => LEAP_PX * 4 * p * (1 - p);
 type Thrown = NonNullable<Unit["thrown"]>;
-/** How high somebody goes who is thrown: the farther, the higher. */
+/** How high somebody goes who is thrown: the farther, the higher. (Of its own will, higher.) */
 const tossed = (th: Thrown, p: number): number =>
-  (8 + 0.22 * Math.hypot(th.to.x - th.from.x, th.to.y - th.from.y)) * 4 * p * (1 - p) + (th.high ?? 0) * (1 - p);
+  ((th.leap ? 17 : 8) + 0.22 * Math.hypot(th.to.x - th.from.x, th.to.y - th.from.y)) * 4 * p * (1 - p) + (th.high ?? 0) * (1 - p);
 
 /** Two frames in turn, `each` ticks apiece. */
 const tremble = (t: number, each: number, a: number, n: number): number => a + (Math.floor(t / each) % n);
@@ -160,7 +160,7 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
   const by = holders.get(u.uid);
   if (u.thrown) {
     const dead = u.state === "dead";
-    const lift = tossed(u.thrown, dead ? clamp01(u.thrown.t / u.thrown.ticks) : flight(u.thrown, frac));
+    const lift = fallsFrom(u, frac).lift + tossed(u.thrown, dead ? clamp01(u.thrown.t / u.thrown.ticks) : flight(u.thrown, frac));
     return { clip: null, frame: 0, lift: dead ? lift * Math.max(0, 1 - (deadFor(u, now) / DROP_SEC) ** 2) : lift };
   }
   if (by) return { clip: null, frame: 0, ...(onHook(by) ? { lift: 0 } : held(u, by, frac)) };
@@ -182,6 +182,19 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
   }
   const [clip, frame] = CLIPS[mv.id](mv);
   return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : 0, half: halfShown(u, frac) ?? undefined };
+}
+
+/** Tapped loose, it goes from where it was held, and not from the floor under that. */
+const heldAt = new Map<string, { pos: Vec2; lift: number }>();
+function fallsFrom(u: Unit, frac: number): { pos: Vec2; lift: number } {
+  const was = u.thrown!.leap ? heldAt.get(u.uid) : undefined;
+  return { pos: was?.pos ?? u.thrown!.from, lift: was ? was.lift * (1 - flight(u.thrown!, frac)) : 0 };
+}
+
+/** Where a unit is on the screen: held up, thrown, or simply where it stands. */
+export function shownAt(u: Unit, frac: number, now: number): Vec2 {
+  const { pos } = onItsWay(u, frac);
+  return { x: pos.x, y: pos.y - (bossPose(u, frac, now)?.lift ?? 0) };
 }
 
 /** Whoever holds this one, if anybody does. */
@@ -222,7 +235,8 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
  *  drawn on its way. Everybody else: as they are. */
 export function onItsWay(u: Unit, frac: number): Unit {
   if (u.thrown && u.state !== "dead") {
-    const { from, to } = u.thrown;
+    const { to } = u.thrown;
+    const from = fallsFrom(u, frac).pos;
     const p = flight(u.thrown, frac);
     return { ...u, pos: { x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p } };
   }
@@ -307,8 +321,9 @@ const flew = new Set<string>();
 const fell = new Set<string>();
 /** Whose plate has burst. */
 const cracked = new Set<string>();
-/** Who is in the air, thrown. */
+/** Who is in the air, thrown; and who of them jumped. */
 const flying = new Set<string>();
+const leapt = new Set<string>();
 let lastTick = -1;
 let lastWall = -Infinity;
 let baseline = true;
@@ -361,6 +376,8 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
     if (u.state === "dead") continue;
     const by = u.heldBy ? snap.units.find((b) => b.uid === u.heldBy && b.bossMove?.preyUid === u.uid) : snap.units.find((b) => letFall(u, b));
     if (by && by.state !== "dead") holders.set(u.uid, by);
+    if (by && by.state !== "dead" && u.heldBy) heldAt.set(u.uid, { pos: onItsWay(u, frac).pos, lift: bossPose(u, frac, now)?.lift ?? 0 });
+    else if (!u.thrown) heldAt.delete(u.uid);
   }
   const fresh = snap.tick < lastTick || now - lastWall > 1;
   observeAlpha(snap.units, now, px, fresh);
@@ -378,6 +395,8 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
     fell.clear();
     cracked.clear();
     flying.clear();
+    leapt.clear();
+    heldAt.clear();
     baseline = true;
   }
   lastTick = snap.tick;
@@ -392,7 +411,8 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   }
   for (const u of snap.units) {
     if (u.thrown && u.state !== "dead") flying.add(u.uid);
-    else if (flying.delete(u.uid)) left.push(aftermath("thud", u.pos.x, u.pos.y + FEET, 30, now));
+    else if (flying.delete(u.uid)) left.push(aftermath("thud", u.pos.x, u.pos.y + FEET, leapt.delete(u.uid) ? 17 : 30, now));
+    if (u.thrown?.leap) leapt.add(u.uid);
     const mv = u.bossMove;
     if (mv?.id !== "plate_breaks") cracked.delete(u.uid);
     else if (mv.t >= mv.mark!.at && !cracked.has(u.uid)) {

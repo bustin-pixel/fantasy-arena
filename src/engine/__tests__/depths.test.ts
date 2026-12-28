@@ -15,6 +15,7 @@ import {
 } from "@/data/depths";
 import { getDungeon, isBossFloorIn, monsterLevelFor } from "@/data/dungeons";
 import { getUnitDef } from "@/data/units";
+import { STRENGTH } from "@/engine/BossStrength";
 import { levelStatMultipliers } from "@/meta/leveling";
 import { DEPTHS_ENEMY_ACTIVE, DEPTHS_MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { battleState, digest, place, makeDummy } from "./helpers";
@@ -169,7 +170,8 @@ describe("WaveController — wave composition", () => {
 
   it("the boss scales with floor depth AND its elite level", () => {
     // Floor 5's Bloater carries the floor multiplier layered over its elite
-    // level bake (dungeon monsterLevel + 1 — nested rounding, see NOTES §8).
+    // level bake (the dungeon's level + 1 — nested rounding, see NOTES §8), and his own
+    // strength on top (BossStrength).
     const wc = new WaveController(9, getDungeon("depths"), 5);
     const s: SimState = createSimState(9, 120);
     s.activeCaps = { player: 4, enemy: 999 };
@@ -190,11 +192,12 @@ describe("WaveController — wave composition", () => {
     expect(boss.level).toBe(bossLevel);
     const lvl = levelStatMultipliers(bossLevel);
     const mult = floorStatMultipliers(5);
+    const { life, blow } = STRENGTH.bloater;
     expect(boss.maxHp).toBe(
-      Math.round(Math.round(getUnitDef("bloater").hp * lvl.hp) * mult.hp)
+      Math.round(Math.round(Math.round(getUnitDef("bloater").hp * lvl.hp) * mult.hp) * life[0])
     );
     expect(boss.damage).toBe(
-      Math.round(Math.round(getUnitDef("bloater").damage * lvl.dmg) * mult.dmg)
+      Math.round(Math.round(Math.round(getUnitDef("bloater").damage * lvl.dmg) * mult.dmg) * blow[0])
     );
   });
 

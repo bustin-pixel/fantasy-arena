@@ -17,7 +17,7 @@ import {
   type BattleGrantSlice,
 } from "@/meta/battleGrant";
 import type { BattleRewards, ChestContent } from "@/meta/rewards";
-import { TOTAL_XP_CAP } from "@/meta/leveling";
+import { TOTAL_XP_CAP, totalXpForLevel } from "@/meta/leveling";
 import { COMMANDER_XP_CAP } from "@/meta/commander";
 import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
 
@@ -27,6 +27,7 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   items: {},
   unlockedUnits: ["knight"],
   unitXp: {},
+  xpBoost: {},
   commanderXp: 0,
   dungeons: {},
   questUnlocks: [],
@@ -124,6 +125,19 @@ describe("applyBattleGrant currency + XP", () => {
       ctx({ deck: ["knight", "knight"] })
     );
     expect(out.unitXp).toEqual({ knight: 40 });
+  });
+
+  it("pays double after a Double XP Stone: for a room won, not to the Commander, not on a hoard", () => {
+    const save = baseSave({ unitXp: { knight: totalXpForLevel(40) }, xpBoost: { rogue: 3 } });
+    const pay = (over: Partial<BattleGrantCtx>) => {
+      const out = applyBattleGrant(save, noRewards({ xp: 40 }), ctx({ deck: ["knight", "rogue"], ...over }));
+      return [out.unitXp.rogue, out.xpBoost.rogue, out.commanderXp - save.commanderXp];
+    };
+    expect(pay({ outcome: "victory" })).toEqual([80, 2, 40]);
+    expect(pay({ outcome: "defeat" })).toEqual([40, 3, 40]);
+    expect(pay({ outcome: "victory", hoard: true })).toEqual([40, 3, 40]);
+    expect(pay({ outcome: "victory", mode: "solo" })).toEqual([40, 3, 40]);
+    expect(pay({ outcome: "defeat", mode: "endless" })).toEqual([40, 3, 40]);
   });
 
   it("clamps XP at the level cap", () => {

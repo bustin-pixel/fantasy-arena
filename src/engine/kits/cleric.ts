@@ -12,6 +12,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHeal } from "../Growth";
 
 // The most-wounded ally within heal range (including self), or null if no one needs
 // healing. Shared by wantsToCast (so the Cleric doesn't begin its cast at full HP)
@@ -53,7 +54,7 @@ export const clericKit: UnitKit = {
     const best = mendTarget(ctx);
     if (!best) return false;
 
-    ctx.heal(best, 32);
+    ctx.heal(best, grownHeal(ctx.unit, 32));
     ctx.spawnVfx({
       kind: "shield_pop",
       pos: { x: best.pos.x, y: best.pos.y - 4 },

@@ -7,15 +7,18 @@
 // ============================================================================
 
 import type { BattleSnapshot, Unit, Vec2 } from "@/types";
-import { FIELD_WIDTH, PLAYER_ZONE, fieldTransform } from "@/utils/constants";
+import { FIELD_WIDTH, PLAYER_ZONE, SEC_PER_TICK, fieldTransform } from "@/utils/constants";
 import { bigness, bodyOf } from "@/assets/bodies";
-import { drawUnitSprite, uidPhase01 } from "@/assets/sprites";
-import { bigSpriteHeight, dir8Index, moveHeight, roomOf } from "@/assets/imageSprites";
+import { drawUnitSprite, footOf, uidPhase01 } from "@/assets/sprites";
+import { afterBlow, bigSpriteHeight, dir8Index, moveHeight, roomOf, spriteHeight } from "@/assets/imageSprites";
+import { tipOf } from "@/assets/shotTips";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import type { EntranceFx } from "@/engine/EntranceFx";
 import { armOver } from "@/engine/BanditFx";
 import { drawClawMarks } from "@/engine/ClawMarks";
+import { drawTapFeet, drawTaps } from "@/engine/TapFx";
+import { drawFires, drawShielding } from "@/engine/TwistFx";
 import { bossPose, drawBossGround, drawBossOver, heldFacing, holderOf, observeBossMoves, onItsWay } from "@/engine/BossFx";
 import { outOfSight } from "@/engine/DireAlphaFx";
 import { PIECE_DOWN } from "@/engine/kits/runeGolemBeats";
@@ -34,14 +37,15 @@ import {
   shakeOffset,
   unitMotion,
 } from "@/engine/MotionFx";
+import { boltStart, shotsInAir, type Bodies } from "@/engine/ShotFx";
+import { GIANT_SWING_SEC, SWING_SEC, swingAt } from "@/engine/Swing";
 import {
+  castPhase,
   drawSpellGround,
   drawSpellOverlay,
-  drawSpellProjectile,
   drawUnitBack,
   drawUnitFront,
   observeSpells,
-  projectileArc,
   spellArea,
   unitSpell,
   wearsSpell,
@@ -154,12 +158,34 @@ function drawHealthBar(ctx: Ctx, u: Unit): void {
 }
 /** The Forge Golem's heat goes over his bar, and what ails him over that. */
 const HEAT_ROW = 12;
-const barTop = (u: Unit): number => {
+/** How high up the bar is over something that is no unit's own picture, in sprite pixels. */
+const thingTop = (u: Unit): number | null => {
   // A piece of the Abomination lies on the floor.
-  if (u.limb) return u.pos.y + SPRITE_FEET - (u.limb === "arm" ? 54 : 40) / pixelRatio;
-  if (u.growth) return u.pos.y + SPRITE_FEET - (u.growth.kind === "plate" ? PIECE_TOP : u.growth.kind === "singer" ? SINGER_TOP : u.growth.kind === "jar" ? JAR_TOP : growthTop(u.growth)) / pixelRatio;
+  if (u.limb) return u.limb === "arm" ? 54 : 40;
+  if (!u.growth) return null;
+  return u.growth.kind === "plate" ? PIECE_TOP : u.growth.kind === "singer" ? SINGER_TOP : u.growth.kind === "jar" ? JAR_TOP : growthTop(u.growth);
+};
+const barTop = (u: Unit): number => {
+  const top = thingTop(u);
+  if (top !== null) return u.pos.y + SPRITE_FEET - top / pixelRatio;
   return standsTall(u) ? spriteTopY(u) - 10 : u.pos.y - u.radius - 14;
 };
+
+/** As tall as people are, in sprite pixels. */
+const MAN = 49;
+/** Where shots leave a unit and where they hit it, as it is drawn this moment. */
+const bodiesAt = (now: number): Bodies => ({
+  tip(u) {
+    const at = tipOf(bodyOf(u), looking.get(u.uid) ?? DIR_S);
+    const { pos } = onItsWay(u, tickFrac);
+    return at && { x: pos.x + at[0] / pixelRatio, y: pos.y + footOf(u.defId) + at[1] / pixelRatio - unitSpell(u, now).lift };
+  },
+  heart(u) {
+    const tall = thingTop(u) ?? (spriteHeight(artOf(u), looking.get(u.uid) ?? DIR_S) || MAN);
+    const { pos } = onItsWay(u, tickFrac);
+    return { x: pos.x, y: pos.y + footOf(u.defId) - (0.55 * tall) / pixelRatio };
+  },
+});
 
 /** What ails a unit, in a row over its bar. */
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
@@ -208,7 +234,11 @@ function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   if (own !== null) return own;
   if (mv?.id === "last_flight") return dir8Index(flightLooks(mv).x, flightLooks(mv).y);
   if (mv) return mv.untouchable ? looking.get(u.uid) ?? DIR_S : dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y);
-  if (u.thrown) return dir8Index(u.thrown.from.x - u.thrown.to.x, u.thrown.from.y - u.thrown.to.y);
+  // Blown away it still faces what hit it; of its own will it looks where it leaps.
+  if (u.thrown) {
+    const { from, to, leap } = u.thrown;
+    return leap ? dir8Index(to.x - from.x, to.y - from.y) : dir8Index(from.x - to.x, from.y - to.y);
+  }
   if (u.heldBy) return heldFacing(u);
   if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
   if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
@@ -299,29 +329,56 @@ const BLOW_TICKS = 5;
 const justStruck = (u: Unit): boolean =>
   (u.animState === "moving" || (!!u.post && u.animState === "idle")) && u.range <= 80 && !!u.swingEvery && u.attackCooldown > u.swingEvery - Math.min(BLOW_TICKS, u.swingEvery * 0.4);
 
+/** On its feet with ground to cover while it fights: whoever shoots. (One who fights hand
+ *  to hand is only pushed about in the crowd, and must not tread on the spot for it.) */
+const shootsOnTheMove = (u: Unit): boolean => u.range > 80 && isDisplacing(u);
+
+const strideSec = (u: Unit): number => WALK_STRIDE_SEC * (u.moveSpeed > 0 ? BASE_MOVE_SPEED / u.moveSpeed : 1);
+
+/** Added to the phase of whoever stands between two blows (engine/Swing). One number, so
+ *  that a pose held for a moment (MotionFx) keeps what it is a phase of. */
+const REST = 2;
+
+/** `left` of `every` ticks to go to its next blow. */
+function blowPhase(u: Unit, left: number, every: number): number {
+  const wait = every * SEC_PER_TICK;
+  const walks = shootsOnTheMove(u);
+  let lasts = bigness(u) > 1 ? GIANT_SWING_SEC : SWING_SEC;
+  // No time for a step in between: a hurried one would look like a stumble.
+  if (walks && wait - lasts < strideSec(u) * 0.6) lasts = wait;
+  const { phase, rest } = swingAt(wait - left * SEC_PER_TICK, wait, lasts, afterBlow(artOf(u)));
+  if (!rest) return phase;
+  if (!walks) return REST + ((rest.since / IDLE_BREATH_SEC) % 1);
+  // Whole steps, so that the feet are where the next blow finds them.
+  return REST + (((rest.since / rest.of) * Math.max(1, Math.round(rest.of / strideSec(u)))) % 1);
+}
+
 /**
- * How far through its current pixel animation a unit is, 0..1.
+ * How far through its current pixel animation a unit is, 0..1 (REST more between two blows).
  *
  * Death runs on real time (MotionFx), so the blow that ends a fight is seen
  * through to the ground; the last frame IS the corpse pose. An attack runs off the
  * measured swing interval, so a hasted or Tempo-stacked unit's animation speeds
- * up exactly in step with how often it actually hits.
+ * up exactly in step with how often it actually hits; a slow one takes no longer
+ * over it than a blow should (engine/Swing).
  */
 function animPhaseOf(u: Unit, now: number): number {
   if (u.state === "dead") return fallPhase(u, now) * (1 - (prayedFor(u, now)?.up ?? 0));
-  if (u.animState === "attacking" || u.animState === "casting") {
+  const cast = u.bossMove ? null : castPhase(u, now);
+  if (u.animState === "attacking" || u.animState === "casting" || cast !== null) {
     const max = swingPeriodTicks(u);
-    if (max <= 0) return 0;
     // Cooldown counts DOWN from max after each swing, so phase runs 0->1
     // across the interval with the blow at the start.
-    return Math.min(1, Math.max(0, 1 - u.attackCooldown / max));
+    const own = max <= 0 ? 0 : blowPhase(u, u.attackCooldown, max);
+    // A blow in the same breath as the spell takes its own time over the rest.
+    return cast === null || (cast < 0.5 && own < 0.2) ? own : cast;
   }
-  if (justStruck(u)) return (u.swingEvery! - u.attackCooldown) / u.swingEvery!;
+  if (justStruck(u)) return blowPhase(u, u.attackCooldown, u.swingEvery!);
   if (u.animState === "moving") {
     // A walk cycle is a LOOP with no natural end, so it runs on a fixed stride
     // period rather than an ability timer. Faster units cover ground quicker,
     // so scale the cadence with moveSpeed to stop the feet sliding.
-    const stride = WALK_STRIDE_SEC * (u.moveSpeed > 0 ? BASE_MOVE_SPEED / u.moveSpeed : 1);
+    const stride = strideSec(u);
     return (u.animTime % stride) / stride;
   }
   // Idle breath. A LOOP like the walk, but nothing in the sim sets its cadence,
@@ -773,11 +830,13 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   }
   ctx.restore();
 
+  const resting = mo.animPhase >= REST;
   const opts = {
     dir8: mo.dir8,
-    animPhase: mo.animPhase,
-    displacing: isDisplacing(u),
-    struck: justStruck(u),
+    animPhase: resting ? mo.animPhase - REST : mo.animPhase,
+    resting,
+    displacing: resting ? shootsOnTheMove(u) : isDisplacing(u),
+    struck: justStruck(u) || (castPhase(u, now) !== null && !u.bossMove),
     sheep: isSheep(u.uid),
     lift,
     move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : null,
@@ -904,28 +963,6 @@ function drawFloorChest(ctx: Ctx, c: FloorChest): void {
   const pic = chestPicture(`${c.x}:${c.y}`, c.tier, c.opening ? c.t : 0, c.clock, c.empty);
   // Null while its strip is still on its way.
   if (pic) inSpritePixels(ctx, inPixels, c.x, c.y, (g) => g.drawImage(pic, -CHEST_X, -CHEST_FOOT, CHEST_CELL, CHEST_CELL));
-}
-
-/** A basic shot (an arrow). Fireball and Frost Blast are drawn by SpellFx;
- *  every shot flies on the same shallow arc, nose along its path. */
-function drawProjectile(ctx: Ctx, p: BattleSnapshot["projectiles"][number]): void {
-  const arc = projectileArc(p);
-  ctx.save();
-  ctx.translate(p.pos.x, p.pos.y - arc.lift);
-  ctx.rotate(arc.angle);
-  ctx.strokeStyle = p.color;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(-6, 0);
-  ctx.lineTo(6, 0);
-  ctx.stroke();
-  ctx.fillStyle = p.color;
-  ctx.beginPath();
-  ctx.moveTo(6, 0);
-  ctx.lineTo(2, -2);
-  ctx.lineTo(2, 2);
-  ctx.fill();
-  ctx.restore();
 }
 
 // A jagged lightning bolt between two points. Per-frame jitter makes it flicker
@@ -1140,6 +1177,12 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // Where a boss is about to strike, and what his last one left (engine/BossFx).
   drawBossGround(ctx, inPixels, snap, tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
 
+  // What a key puts on it (engine/Twists).
+  drawFires(ctx, inPixels, snap, tickFrac, now, pixelRatio);
+  drawShielding(ctx, inPixels, snap.units, now);
+
+  drawTapFeet(ctx, inPixels, snap.units, tickFrac, now);
+
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
 
@@ -1170,12 +1213,12 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   const particles = motionParticles(now);
   const drawGround = (c: Ctx) => {
     for (const d of particles.dusts) drawDust(c, d.x, d.y, d.p);
-    // So do rune circles, scorch marks, frost, cracks and the shadows of shots.
-    drawSpellGround(c, snap, now);
+    // So do rune circles, scorch marks, frost and cracks.
+    drawSpellGround(c, now);
     // And the summon entrances' marks: graves, rift glow, skids, puddles, petals.
     drawSummonGround(c, now);
   };
-  const busy = joined(spellArea(snap), summonArea());
+  const busy = joined(spellArea(), summonArea());
   let low = busy;
   for (const d of particles.dusts) low = around(low, d.x, d.y, 50, 10, 44);
   groundLayer.draw(ctx, inPixels, low, now, drawGround);
@@ -1261,6 +1304,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
       draw: () => pixelFlame(ctx, inPixels, camp.x, camp.y, now, camp.doused ?? false),
     });
   }
+  // Arrows and fireballs, from the tips of bows and staffs (engine/ShotFx).
+  const bodies = bodiesAt(now);
+  drawList.push(...shotsInAir(ctx, inPixels, pixelRatio, snap, bodies, tickFrac, now));
   // Chains, thorns, smoke: what a rare's move puts between them (engine/RareFx).
   drawList.push(...rareStanding(ctx, inPixels, snap.units.map((u) => onItsWay(u, tickFrac)), tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH }));
   drawList.sort((a, b) => a.y - b.y);
@@ -1277,26 +1323,26 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     // Hit sparks burst in front of the bodies.
     for (const s of particles.sparks) drawSpark(c, s.x, s.y, s.p);
     // Heal light, casting energy, impact embers and shards, slam dust.
-    drawSpellOverlay(c, now);
+    drawSpellOverlay(c, now, bodies.tip);
     // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
     drawSummonOverlay(c, now);
 
     // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
     // for its sound).
-    for (const v of snap.vfx) if (!v.look) drawVfx(c, v);
-    for (const p of snap.projectiles) {
-      if (!drawSpellProjectile(c, p, now)) drawProjectile(c, p);
-    }
+    for (const v of snap.vfx) if (!v.look) drawVfx(c, startOf(v));
   };
+  // Lightning comes out of the staff that called it.
+  const startOf = (v: BattleSnapshot["vfx"][number]) => (v.kind === "lightning" && v.fromUid ? { ...v, pos: boltStart(v, snap.units.find((u) => u.uid === v.fromUid), bodies) } : v);
   let high = busy;
   for (const s of particles.sparks) high = around(high, s.x, s.y, 22, 22, 22);
   for (const v of snap.vfx) {
     if (v.look) continue;
-    high = around(high, v.pos.x, v.pos.y, 40, 40, 40);
+    high = around(high, v.pos.x, v.pos.y, 40, v.fromUid ? 90 : 40, 40);
     if (v.to) high = around(high, v.to.x, v.to.y, 20, 20, 20);
   }
   drawBossOver(ctx, inPixels, snap, tickFrac, now, (side, y) => arena?.edge(side, y) ?? { x: side < 0 ? 0 : FIELD_WIDTH, y }, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
   overLayer.draw(ctx, inPixels, high, now, drawOver);
+  drawTaps(ctx, inPixels, snap.units, tickFrac, now, pixelRatio, (u) => barTop(onItsWay(u, tickFrac)));
   if (getSettings().damageNumbers) {
     for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft);
   }

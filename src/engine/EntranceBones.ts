@@ -9,7 +9,7 @@
 // out in sprite pixels round the point between his feet, and use the unit's own
 // approved pictures: nothing about how he looks is decided here.
 // ============================================================================
-import { getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { getAttackFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
 import type { Vec2 } from "@/types";
 import { canvas, clamp01, ease, grit, hash, shadow, TAU, type Ctx } from "@/engine/EntrancePixels";
 
@@ -121,9 +121,8 @@ export interface Rite {
   over: (c: Ctx) => void;
 }
 
-const HIT = 3;
-/** One picture of his attack (the strip is played from the hit onward). */
-const swing = (id: string, i: number) => getPixelFrame(id, 0, "attack", (((i - HIT + 8) % 8) + 0.5) / 8);
+/** One picture of his attack. */
+const swing = (id: string, i: number) => getAttackFrame(id, 0, i);
 const stand = (id: string, t: number) => getPixelFrame(id, 0, "idle", (t / 1100) % 1);
 
 type Pixel = (x: number, y: number, d: Uint8ClampedArray, at: number) => void;
@@ -158,7 +157,7 @@ function ring(rx: number, ry: number, plot: (x: number, y: number, u: number) =>
     plot(x, y, i / n);
   }
 }
-function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
+export function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
   c.fillStyle = color;
   for (let v = -Math.floor(ry); v <= ry; v++) {
     const half = Math.floor(rx * Math.sqrt(Math.max(0, 1 - (v / ry) ** 2)));
@@ -167,7 +166,8 @@ function disc(c: Ctx, rx: number, ry: number, color: string, y0 = 0): void {
 }
 
 /** A small flame, its foot at x, y. */
-function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: number): void {
+const GRAVE_FIRE = { edge: "#7a1fb8", tip: "#b03cf0", core: "#ffd9ff" };
+export function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: number, inks = GRAVE_FIRE): void {
   if (size <= 0) return;
   const beat = (Math.floor(t / 80) + seed) % 4;
   const h = Math.round((7 + [0, 1, 2, 1][beat]) * size);
@@ -175,10 +175,10 @@ function flame(c: Ctx, x: number, y: number, t: number, seed: number, size: numb
     const u = v / h;
     const w = Math.max(1, Math.round((u < 0.35 ? 3 + 4 * u : 4.6 * (1 - u)) * size));
     const lean = u > 0.5 ? [0, 1, 0, -1][beat] : 0;
-    c.fillStyle = u > 0.75 ? "#7a1fb8" : "#b03cf0";
+    c.fillStyle = u > 0.75 ? inks.edge : inks.tip;
     c.fillRect(x - (w >> 1) + lean, y - v, w, 1);
     if (w > 2 && u < 0.55) {
-      c.fillStyle = "#ffd9ff";
+      c.fillStyle = inks.core;
       c.fillRect(x - ((w - 2) >> 1) + lean, y - v, w - 2, 1);
     }
   }

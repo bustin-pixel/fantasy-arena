@@ -21,17 +21,24 @@ import { SmithyForge } from "@/components/forge/SmithyForge";
 import { makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
 import { canCombine } from "@/meta/inventory";
 import {
+  cameOut,
+  canMend,
   COMMISSION_QUALITY,
   COMMISSION_STAR,
   canSalvage,
+  FINE_QUALITY,
+  forgeFold,
+  masterKey,
   maxCommission,
   planForgeAll,
+  rollCommission,
   rollForge,
   rollForgeAll,
   runForgeAll,
   salvageValue,
 } from "@/meta/blacksmith";
 import { STARMETAL_PRICE } from "@/meta/economy";
+import { smithLevel } from "@/meta/smith";
 import { playSfx, type SfxKey } from "@/audio/sfx";
 import { playStinger } from "@/audio/music";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -51,13 +58,18 @@ const BARK_VOICE: Partial<Record<SmithBark, SfxKey>> = {
   commission: "smithHappy",
   montage: "smithGruff",
   failed: "smithGruff",
-  broke: "smithGruff",
+  cracked: "smithGruff",
+  master: "smithHappy",
+  spare: "smithHappy",
+  fine: "smithHappy",
+  mended: "smithHappy",
+  levelup: "smithHappy",
   mixed: "smithGruff",
   starmetal: "smithHappy",
 };
 
 export function BlacksmithScreen({ onExit }: Props) {
-  const { save, forgeItems, buyStarmetal, salvageItem, commissionItems, forgeAll } =
+  const { save, forgeItems, buyStarmetal, salvageItem, commissionItems, mendItem, teachSmith, respecSmith, forgeAll } =
     useGameState();
 
   // Owned stacks grouped by slot, in line-declaration → quality → star order.
@@ -137,6 +149,7 @@ export function BlacksmithScreen({ onExit }: Props) {
   const [commissionQty, setCommissionQty] = useState(1);
   const [confirmForgeAll, setConfirmForgeAll] = useState(false);
   const [buying, setBuying] = useState(false);
+  const [teaching, setTeaching] = useState(false);
 
   // How many commissions the wallet affords — the stepper ceiling / Max target.
   const commissionMax = Math.max(1, maxCommission(save));
@@ -150,7 +163,8 @@ export function BlacksmithScreen({ onExit }: Props) {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       // Escape peels one layer: question → picker → detail → the Forge itself.
-      if (buying) setBuying(false);
+      if (teaching) setTeaching(false);
+      else if (buying) setBuying(false);
       else if (confirmForgeAll) setConfirmForgeAll(false);
       else if (commissionOpen) setCommissionOpen(false);
       else if (selected !== null) setSelected(null);
@@ -158,17 +172,22 @@ export function BlacksmithScreen({ onExit }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [buying, confirmForgeAll, commissionOpen, selected, onExit]);
+  }, [teaching, buying, confirmForgeAll, commissionOpen, selected, onExit]);
 
   const bumpAct = (next: Omit<SmithAct, "nonce">) =>
     setAct((a) => ({ ...next, nonce: (a?.nonce ?? 0) + 1 }));
 
+  /** Whether the work in hand lifts him a level. */
+  const grew = (xp: number) => smithLevel(xp) > smithLevel(save.smith.xp);
+
   // ---- the services (commit first, then theater) ----------------------------
   const forge = (key: string, starmetal: boolean) => {
-    const to = nextItemKey(key);
-    if (!to || !canCombine(save, key).ok) return; // button gates; belt-and-braces
-    const qualityUp = parseItemKey(key)!.quality !== parseItemKey(to)!.quality;
+    const next = nextItemKey(key);
+    if (!next || !canCombine(save, key).ok) return; // button gates; belt-and-braces
     const outcome = rollForge(save, key, roll, starmetal);
+    const to = outcome === "master" ? masterKey(key)! : next;
+    const qualityUp = parseItemKey(key)!.quality !== parseItemKey(to)!.quality;
+    const wiser = grew(forgeFold(save, key, outcome, starmetal).smith!.xp);
     forgeItems(key, outcome, starmetal); // commit FIRST
     playSfx("coinSpend");
     const job = {
@@ -177,9 +196,20 @@ export function BlacksmithScreen({ onExit }: Props) {
     } as const;
     bumpAct(job);
     const ms = revealMs(job, prefersReducedMotion());
-    if (outcome === "made") scheduleReveal(ms, "itemReveal", qualityUp ? "upgraded" : "forged", qualityUp);
-    else scheduleReveal(ms, "forgeFail", outcome);
+    const said = outcome === "made" ? (qualityUp ? "upgraded" : wiser ? "levelup" : "forged") : wiser && outcome !== "master" ? "levelup" : outcome;
+    scheduleReveal(ms, cameOut(outcome) ? "itemReveal" : "forgeFail", said, qualityUp || wiser || outcome === "master");
     setSelected(null); // clear the stage — the anvil is the show
+  };
+
+  const mend = (key: string) => {
+    const to = nextItemKey(key);
+    if (!to || !canMend(save, key).ok) return;
+    mendItem(key); // commit FIRST
+    playSfx("coinSpend");
+    const job = { kind: "craft", fromKey: key, toKey: to, mend: true, before: { items: save.items, loadouts: save.loadouts } } as const;
+    bumpAct(job);
+    scheduleReveal(revealMs(job, prefersReducedMotion()), "itemReveal", "mended");
+    setSelected(null);
   };
 
   const askStarmetal = (open: boolean) => {
@@ -213,34 +243,41 @@ export function BlacksmithScreen({ onExit }: Props) {
       playSfx("uiDeny");
       return;
     }
-    const key = makeItemKey(commissionPick, COMMISSION_QUALITY, COMMISSION_STAR);
-    commissionItems(commissionPick, n); // commit FIRST (whole batch, atomic)
+    const fine = rollCommission(save, n, roll);
+    const fineKey = makeItemKey(commissionPick, FINE_QUALITY, COMMISSION_STAR);
+    const key = fine === n ? fineKey : makeItemKey(commissionPick, COMMISSION_QUALITY, COMMISSION_STAR);
+    commissionItems(commissionPick, n, fine); // commit FIRST (whole batch, atomic)
     playSfx("coinSpend");
-    bumpAct({ kind: "commission", toKey: key, count: n, before: { items: save.items, loadouts: save.loadouts } });
-    scheduleReveal(revealMs({ kind: "commission", toKey: key }), "itemReveal", "commission");
+    bumpAct({ kind: "commission", toKey: key, count: n, fine, fineKey, before: { items: save.items, loadouts: save.loadouts } });
+    scheduleReveal(revealMs({ kind: "commission", toKey: key }), "itemReveal", fine > 0 ? "fine" : "commission");
     setCommissionOpen(false);
   };
 
   const commitForgeAll = () => {
     if (plan.steps.length === 0) return;
     const outcomes = rollForgeAll(save, plan, roll);
-    const { results } = runForgeAll(save, outcomes);
+    const { end, results } = runForgeAll(save, outcomes);
+    const wiser = grew(end.smith!.xp);
     forgeAll(outcomes); // commit FIRST
     playSfx("coinSpend");
-    const tally = { made: 0, failed: 0, broke: 0 };
-    for (const r of results) tally[r.outcome]++;
+    const tally = { made: 0, master: 0, spare: 0, failed: 0, cracked: 0 };
+    for (const r of results) {
+      tally[r.outcome]++;
+      if (r.outcome !== "made" && cameOut(r.outcome)) tally.made++;
+    }
     const shown = pickPieces(results);
     const job = {
       kind: "montage", count: results.length, tally,
-      pieces: shown.map((r) => (r.outcome === "made" ? r.to : r.from)),
+      pieces: shown.map((r) => (cameOut(r.outcome) ? r.to : r.from)),
       outcomes: shown.map((r) => r.outcome),
     } as const;
     bumpAct(job);
-    const wrong = tally.failed + tally.broke > 0;
+    const wrong = tally.failed + tally.cracked > 0;
     scheduleReveal(
       revealMs(job),
       tally.made > 0 ? "itemReveal" : "forgeFail",
-      !wrong ? "montage" : tally.made > 0 ? "mixed" : "failed"
+      wiser ? "levelup" : !wrong ? "montage" : tally.made > 0 ? "mixed" : "failed",
+      wiser
     );
     setConfirmForgeAll(false);
     setSelected(null);
@@ -281,7 +318,13 @@ export function BlacksmithScreen({ onExit }: Props) {
       commission={{ open: commissionOpen, pick: commissionPick, qty: commissionQty, max: commissionMax }}
       onHome={goHome}
       onSelect={(key) => (key === null ? setSelected(null) : openDetail(key))}
-      onForge={forge} onSalvage={salvage} onAskStarmetal={askStarmetal} onBuyStarmetal={buyOneStarmetal}
+      teaching={teaching}
+      onTeaching={(open) => {
+        playSfx(open ? "uiOpen" : "uiClose");
+        setTeaching(open);
+      }}
+      onTeach={teachSmith} onRespec={respecSmith}
+      onForge={forge} onMend={mend} onSalvage={salvage} onAskStarmetal={askStarmetal} onBuyStarmetal={buyOneStarmetal}
       onAskForgeAll={(open) => (open ? askForgeAll() : setConfirmForgeAll(false))} onForgeAll={commitForgeAll}
       onCommission={(open) => (open ? openCommission() : setCommissionOpen(false))}
       onPick={pickPattern} onQty={setQty} onCommit={commitCommission}

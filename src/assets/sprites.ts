@@ -12,6 +12,7 @@ import { getUnitDef } from "@/data/units";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { inRage } from "@/engine/rareFx/apex";
 import { burnsOrange, inOrange } from "@/engine/RuneFx";
+import { twisted } from "@/engine/TwistFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
 import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
@@ -44,6 +45,8 @@ interface DrawOpts {
   displacing: boolean;
   /** Walking again, but the blow it has just struck is still to be seen. */
   struck?: boolean;
+  /** Between two blows, with time to spare: it stands, or walks if it is on the move. */
+  resting?: boolean;
   /** Drawn as a sheep? The battle says so itself: the body changes inside the
    *  smoke, a moment after the spell (engine/SheepFx). */
   sheep: boolean;
@@ -81,6 +84,9 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
   // Drawn 0.9× at the call site; tighten so it hugs the smaller body.
   cutpurse: { y: 21.5, rx: 11, ry: 4 },
 };
+
+/** How far under a unit's own spot its feet stand on the field. */
+export const footOf = (defId: string): number => (SHADOW_BY_ID[defId] ?? DEFAULT_SHADOW).y;
 
 /** The body it is on; till all of that is here, the one it came with. */
 function bodyHere(unit: Unit): string {
@@ -196,9 +202,13 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       : opts.sheep
         ? "idle"
         : unit.animState === "attacking" || unit.animState === "casting" || opts.struck
-          ? opts.displacing
-            ? "walk_attack"
-            : "attack"
+          ? opts.resting
+            ? opts.displacing
+              ? "walk"
+              : "idle"
+            : opts.displacing
+              ? "walk_attack"
+              : "attack"
           : unit.animState === "moving"
             ? "walk"
             : "idle";
@@ -236,7 +246,8 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.scale(0.95, 0.95);
     }
     const hot = opts.sheep ? 0 : heatIn(unit);
-    blitPixelFrame(ctx, hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame, sh.y, scale, opts.turned);
+    const as = hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
+    blitPixelFrame(ctx, twisted(unit, as), sh.y, scale, opts.turned);
   }
   ctx.restore();
 }

@@ -8,6 +8,7 @@
 //              performBasicAttack / stepProjectiles.
 import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
+import { grownHit } from "../Growth";
 
 export const fireMageKit: UnitKit = {
   roleClass: "ranged",
@@ -23,7 +24,7 @@ export const fireMageKit: UnitKit = {
       target: { x: target.pos.x, y: target.pos.y },
       targetUid: target.uid,
       speed: 300,
-      damage: 25,
+      damage: grownHit(unit, 25),
       team: unit.team,
       sourceUid: unit.uid,
       ability: "fireball",

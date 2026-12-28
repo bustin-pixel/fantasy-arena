@@ -8,15 +8,21 @@
 // counter below him before anything has to scroll; a taller one gets a little
 // more air, then more wall above him. When it does scroll, he and the shelf's
 // heading stay put and the goods go under them, unless that leaves too few.
+//
+// The XP Stones (2026-12-28) stand between the shelf and the vault. The room and
+// the shelf are where they were without them, and as large: the vault moved down.
 // ============================================================================
 
 /** The part of the room every window shows, and a phone's whole width. */
 export const W = 195;
 /** Rows of the room on show with nothing cropped or added. */
 export const ROOM = 168;
-/** Height of the whole page: two cards to a row, and four. */
+/** Height of the page but for the XP Stones: two cards to a row, and four. */
 export const FULL = 422;
 export const FULL_WIDE = 331;
+/** Rows the XP Stones take, heading and all: upright cards, and lying ones. */
+export const STONES = 95;
+export const STONES_WIDE = 75;
 /** Rows of the room that can go: above his head, and the counter's front. */
 const CROP_TOP = 22;
 const CROP_FOOT = 22;
@@ -82,9 +88,11 @@ export interface CounterLayout {
   /** The shelf and the vault: first column and width. */
   uiX: number;
   ui: number;
-  /** Rows of the shelf's heading and cards, the vault's heading and packs. */
+  /** Rows of the shelf's heading and cards, the stones', the vault's heading and packs. */
   shelfHead: number;
   cards: number;
+  stoneHead: number;
+  stones: number;
   vaultHead: number;
   packs: number;
   /** The page's height. More than `rows` means it scrolls. */
@@ -97,7 +105,8 @@ export function counterLayout({ cols, view, rows, wide }: Fit): CounterLayout {
   const lack = Math.max(0, Math.min(CROP_TOP + CROP_FOOT, full - rows));
   const cropTop = Math.min(CROP_TOP, Math.ceil(lack / 2));
 
-  const spare = Math.max(0, rows - full);
+  const more = wide ? STONES_WIDE : STONES;
+  const spare = Math.max(0, rows - full - more);
   let airShelf = Math.min(4, Math.floor(spare / 3));
   let airVault = Math.min(6, Math.floor(spare / 3));
   const left = spare - airShelf - airVault - 4;
@@ -119,9 +128,11 @@ export function counterLayout({ cols, view, rows, wide }: Fit): CounterLayout {
     ui,
     shelfHead: 178 + shelf,
     cards,
-    vaultHead: 306 + vault,
-    packs: 331 + vault,
-    height: Math.max(rows, full + shelf + airVault),
+    stoneHead: 306 + vault,
+    stones: 331 + vault,
+    vaultHead: 306 + vault + more,
+    packs: 331 + vault + more,
+    height: Math.max(rows, full + more + shelf + airVault),
     pinned: rows - cards >= LEFT_FOR_GOODS,
   };
 }

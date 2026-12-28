@@ -3,7 +3,8 @@
 // guardrails as executable spec (the SALVAGE_GOLD table rules from economy.ts:
 // monotone in power order, below every acquisition price, and the no-pump
 // inequality so merge fees always evaporate), and what a forge risks: failing,
-// breaking, hardening, and Starmetal. Luck is rolled outside the folds, so
+// cracking, hardening, and Starmetal. What the smith's talents do to all that is in
+// smith.test.ts. Luck is rolled outside the folds, so
 // every outcome here is handed in.
 // ============================================================================
 
@@ -19,7 +20,6 @@ import {
 } from "@/data/items";
 import {
   COMMISSION_PRICE,
-  FORGE_BREAK_CHANCE,
   FORGE_FAIL_CHANCE,
   MERGE_COSTS,
   SALVAGE_GOLD,
@@ -28,12 +28,12 @@ import {
 } from "@/meta/economy";
 import { RNG } from "@/utils/rng";
 import type { InventorySlice } from "@/meta/inventory";
-import { countReferences, mergeCost } from "@/meta/inventory";
+import { countReferences, mergeCost, withFound } from "@/meta/inventory";
+import { canCrack } from "@/meta/smith";
 import {
   COMMISSION_QUALITY,
   COMMISSION_STAR,
   buyStarmetalFold,
-  canBreak,
   canCommission,
   canSalvage,
   commissionFold,
@@ -120,6 +120,7 @@ describe("salvage", () => {
 
 describe("salvage economy guardrails (executable spec)", () => {
   const ladder = [
+    ...SALVAGE_GOLD.uncommon,
     ...SALVAGE_GOLD.rare,
     ...SALVAGE_GOLD.epic,
     ...SALVAGE_GOLD.legendary,
@@ -161,24 +162,38 @@ describe("salvage economy guardrails (executable spec)", () => {
 });
 
 describe("commission", () => {
-  it("deducts the flat price and grants exactly lineId:rare:1, stacking", () => {
+  const found = { [W1]: "uncommon" as const };
+  it("deducts the flat price and grants exactly lineId:uncommon:1, stacking", () => {
     const key = makeItemKey(W1, COMMISSION_QUALITY, COMMISSION_STAR);
     const s0 = slice({ items: { [key]: 2 }, gold: COMMISSION_PRICE + 50 });
     const s1 = commissionFold(s0, W1);
+    expect(key).toBe(`${W1}:uncommon:1`);
     expect(s1.gold).toBe(50);
     expect(s1.items[key]).toBe(3);
   });
 
   it("no-ops when broke or the line is unknown", () => {
-    const broke = slice({ gold: COMMISSION_PRICE - 1 });
+    const broke = slice({ gold: COMMISSION_PRICE - 1, found });
     expect(canCommission(broke, W1)).toEqual({ ok: false, reason: "gold" });
     expect(commissionFold(broke, W1)).toBe(broke);
     const rich = slice({ gold: 99999 });
     expect(commissionFold(rich, "no_such_line")).toBe(rich);
   });
 
+  it("copies only what the player has found, be it long gone", () => {
+    const never = slice({ gold: 99999, found: { [W2]: "epic" } });
+    expect(canCommission(never, W1)).toEqual({ ok: false, reason: "unfound" });
+    expect(commissionFold(never, W1)).toBe(never);
+    expect(commissionManyFold(never, W1, 5)).toBe(never);
+    expect(canCommission(never, W2)).toEqual({ ok: true });
+    // In the bag is found, at whatever quality; and a piece melted since still is.
+    expect(canCommission(slice({ gold: 99999, items: { [E3]: 1 } }), W1)).toEqual({ ok: true });
+    const held = withFound(slice({ gold: 99999, items: { [E3]: 1 } }));
+    expect(canCommission(salvageFold(held, E3), W1)).toEqual({ ok: true });
+  });
+
   it("refuses every dungeon-signature line", () => {
-    const rich = slice({ gold: 99999 });
+    const rich = slice({ gold: 99999, found: { [SIGNATURE]: "legendary" } });
     for (const line of Object.values(ITEM_LINES)) {
       if (!line.dungeonId) continue;
       expect(canCommission(rich, line.id)).toEqual({
@@ -200,7 +215,7 @@ describe("commission", () => {
 
   it("clamps bulk qty to what gold affords — never overdraws", () => {
     const key = makeItemKey(W1, COMMISSION_QUALITY, COMMISSION_STAR);
-    const s0 = slice({ gold: COMMISSION_PRICE * 2 });
+    const s0 = slice({ gold: COMMISSION_PRICE * 2, found });
     expect(maxCommission(s0)).toBe(2);
     const s1 = commissionManyFold(s0, W1, 99);
     expect(s1.items[key]).toBe(2);
@@ -208,11 +223,11 @@ describe("commission", () => {
   });
 
   it("bulk no-ops (same ref) on qty ≤ 0, signature lines, and when broke", () => {
-    const rich = slice({ gold: 99999 });
+    const rich = slice({ gold: 99999, found });
     expect(commissionManyFold(rich, W1, 0)).toBe(rich);
     expect(commissionManyFold(rich, W1, -3)).toBe(rich);
     expect(commissionManyFold(rich, SIGNATURE, 3)).toBe(rich);
-    const broke = slice({ gold: COMMISSION_PRICE - 1 });
+    const broke = slice({ gold: COMMISSION_PRICE - 1, found });
     expect(commissionManyFold(broke, W1, 5)).toBe(broke);
   });
 });
@@ -221,66 +236,69 @@ describe("what a forge risks", () => {
   const E1 = makeItemKey(W1, "epic", 1);
   const L2 = makeItemKey(W1, "legendary", 2);
   const L3 = makeItemKey(W1, "legendary", 3);
-  const rich = (items: Record<string, number>, over: Partial<InventorySlice> = {}) => slice({ items, gold: 5000, soulShards: 500, ...over });
+  const rich = (items: Record<string, number>, over: Partial<InventorySlice> = {}) => slice({ items, gold: 5000, soulShards: 2000, ...over });
 
-  it("goes by the quality being made: 5% rare, 15% epic, 30% legendary", () => {
+  it("goes by the quality being made: 25% uncommon, 30% rare, 40% epic, 50% legendary", () => {
     const at = (key: string) => forgeRisk(rich({ [key]: 2 }), key);
-    expect([R1, R2].map(at)).toEqual([0.05, 0.05]);
-    expect([R3, E1, makeItemKey(W1, "epic", 2)].map(at)).toEqual([0.15, 0.15, 0.15]);
-    expect([E3, L1, L2].map(at)).toEqual([0.3, 0.3, 0.3]);
+    expect([1, 2].map((s) => at(makeItemKey(W1, "uncommon", s)))).toEqual([0.25, 0.25]);
+    expect([makeItemKey(W1, "uncommon", 3), R1, R2].map(at)).toEqual([0.3, 0.3, 0.3]);
+    expect([R3, E1, makeItemKey(W1, "epic", 2)].map(at)).toEqual([0.4, 0.4, 0.4]);
+    expect([E3, L1, L2].map(at)).toEqual([0.5, 0.5, 0.5]);
     expect(at(L3)).toBe(0); // fully upgraded, nothing to forge
-    expect(FORGE_BREAK_CHANCE).toBe(0.25);
   });
 
-  it("breaks rare pieces and epic 1★/2★; epic 3★ is hardened, legendary never", () => {
-    const breaks = ITEM_QUALITIES.flatMap((q) => [1, 2, 3].filter((st) => canBreak(makeItemKey(W1, q, st))).map((st) => `${q}${st}`));
-    expect(breaks).toEqual(["rare1", "rare2", "rare3", "epic1", "epic2"]);
+  it("cracks what has a step below it; epic 3★ is hardened, legendary never", () => {
+    const cracks = ITEM_QUALITIES.flatMap((q) => [1, 2, 3].filter((st) => canCrack(makeItemKey(W1, q, st))).map((st) => `${q}${st}`));
+    expect(cracks).toEqual(["uncommon2", "uncommon3", "rare1", "rare2", "rare3", "epic1", "epic2"]);
   });
 
   it("comes out that often over a long run", () => {
     const N = 40000;
     const tally = (key: string, starmetal = false) => {
       const rng = new RNG(20261225);
-      const n = { made: 0, failed: 0, broke: 0 };
+      const n = { made: 0, master: 0, spare: 0, failed: 0, cracked: 0 };
       const held = rich({ [key]: 2 }, { starmetal: 1 });
       for (let i = 0; i < N; i++) n[rollForge(held, key, () => rng.next(), starmetal)]++;
       return n;
     };
     for (const [key, p] of [[R1, FORGE_FAIL_CHANCE.rare], [R3, FORGE_FAIL_CHANCE.epic], [E3, FORGE_FAIL_CHANCE.legendary]] as const) {
       const n = tally(key);
-      expect((n.failed + n.broke) / N).toBeCloseTo(p, 1.8);
-      expect(n.broke / N).toBeCloseTo(canBreak(key) ? p * FORGE_BREAK_CHANCE : 0, 1.8);
+      expect((n.failed + n.cracked) / N).toBeCloseTo(p, 1.8);
+      expect(n.cracked / N).toBeCloseTo(canCrack(key) ? p / 4 : 0, 1.8);
+      expect(n.master + n.spare).toBe(0); // luck he hasn't learned yet
     }
-    expect(tally(L1).broke).toBe(0);
-    expect(tally(E3, true)).toEqual({ made: N, failed: 0, broke: 0 });
+    expect(tally(L1).cracked).toBe(0);
+    expect(tally(E3, true)).toEqual({ made: N, master: 0, spare: 0, failed: 0, cracked: 0 });
     // Starmetal does nothing for lesser work.
     expect(tally(R3, true).made).toBeLessThan(N);
   });
 
-  it("a failure takes the fee, gold or shards, and gives both copies back", () => {
+  it("a failure takes the gold, or half the shards, and gives both copies back", () => {
     for (const key of [R1, R3, E3, L1]) {
       const before = rich({ [key]: 2 });
       const after = forgeFold(before, key, "failed");
       const fee = mergeCost(key)!;
       expect(after.items).toEqual({ [key]: 2 });
       expect(after.gold).toBe(5000 - fee.gold);
-      expect(after.soulShards).toBe(500 - fee.shards);
+      expect(after.soulShards).toBe(2000 - fee.shards / 2);
     }
   });
 
-  it("a break takes one copy too, and never one it shouldn't", () => {
-    expect(forgeFold(rich({ [R1]: 2 }), R1, "broke").items).toEqual({ [R1]: 1 });
-    expect(forgeFold(rich({ [R1]: 5 }), R1, "broke").items).toEqual({ [R1]: 4 });
-    for (const key of [E3, L1]) expect(forgeFold(rich({ [key]: 2 }), key, "broke").items).toEqual({ [key]: 2 });
+  it("a crack drops one copy a step, and never one it shouldn't", () => {
+    expect(forgeFold(rich({ [R2]: 2 }), R2, "cracked").items).toEqual({ [R2]: 1, [R1]: 1 });
+    expect(forgeFold(rich({ [R1]: 5 }), R1, "cracked").items).toEqual({ [R1]: 4, [makeItemKey(W1, "uncommon", 3)]: 1 });
+    expect(forgeFold(rich({ [E1]: 2 }), E1, "cracked").items).toEqual({ [E1]: 1, [R3]: 1 });
+    for (const key of [makeItemKey(W1, "uncommon", 1), E3, L1]) expect(forgeFold(rich({ [key]: 2 }), key, "cracked").items).toEqual({ [key]: 2 });
   });
 
-  it("breaks a spare before a worn copy, and unequips the last wearer if it must", () => {
+  it("cracks a spare before a worn copy, and the last wearer goes on wearing theirs", () => {
     const worn = { knight: { weapon: R1 } };
-    expect(forgeFold(rich({ [R1]: 2 }, { loadouts: worn }), R1, "broke").loadouts).toBe(worn);
+    const U3 = makeItemKey(W1, "uncommon", 3);
+    expect(forgeFold(rich({ [R1]: 2 }, { loadouts: worn }), R1, "cracked").loadouts).toBe(worn);
     const both = { knight: { weapon: R1, armor: "x" }, archer: { weapon: R1 } } as unknown as InventorySlice["loadouts"];
-    const after = forgeFold(rich({ [R1]: 2 }, { loadouts: both }), R1, "broke");
-    expect(after.items).toEqual({ [R1]: 1 });
-    expect(after.loadouts).toEqual({ archer: { weapon: R1 }, knight: { armor: "x" } });
+    const after = forgeFold(rich({ [R1]: 2 }, { loadouts: both }), R1, "cracked");
+    expect(after.items).toEqual({ [R1]: 1, [U3]: 1 });
+    expect(after.loadouts).toEqual({ archer: { weapon: R1 }, knight: { weapon: U3, armor: "x" } });
     expect(countReferences(after.loadouts, R1)).toBe(1);
     expect(both.knight.weapon).toBe(R1); // the save handed in is untouched
   });
@@ -297,7 +315,7 @@ describe("what a forge risks", () => {
     const before = rich({ [E3]: 2 }, { starmetal: 2 });
     expect(rollForge(before, E3, () => 0, true)).toBe("made");
     const after = forgeFold(before, E3, "made", true);
-    expect(after).toMatchObject({ items: { [L1]: 1 }, starmetal: 1, soulShards: 500 - mergeCost(E3)!.shards });
+    expect(after).toMatchObject({ items: { [L1]: 1 }, starmetal: 1, soulShards: 2000 - mergeCost(E3)!.shards });
     // Whatever it is told, a lump thrown in always makes the piece.
     expect(forgeFold(before, E3, "failed", true).items).toEqual({ [L1]: 1 });
     // None to spend, or nothing it helps with: nothing happens at all.
@@ -325,9 +343,9 @@ describe("forge all, when things go wrong", () => {
     expect(results.map((r) => [r.from, r.outcome])).toEqual([[R1, "made"], [R1, "failed"]]);
     expect(end.items).toEqual({ [R1]: 2, [R2]: 1 });
     expect(5000 - end.gold).toBe(2 * mergeCost(R1)!.gold);
-    const broke = runForgeAll(before, ["broke", "made", "made"]);
-    expect(broke.end.items).toEqual({ [R1]: 1, [R2]: 1 });
-    expect(forgeAllFold(before, ["broke", "made", "made"]).items).toEqual(broke.end.items);
+    const cracked = runForgeAll(before, ["cracked", "made", "made"]);
+    expect(cracked.end.items).toEqual({ [R1]: 1, [R2]: 1, [makeItemKey(W1, "uncommon", 3)]: 1 });
+    expect(forgeAllFold(before, ["cracked", "made", "made"]).items).toEqual(cracked.end.items);
   });
 
   it("whatever the luck: copies add up, nothing worn goes missing, no shards or Starmetal spent", () => {
@@ -345,8 +363,7 @@ describe("forge all, when things go wrong", () => {
       const { results } = runForgeAll(start, rolls);
       const count = (s: InventorySlice) => Object.values(s.items).reduce((a, b) => a + b, 0);
       const made = results.filter((r) => r.outcome === "made").length;
-      const broke = results.filter((r) => r.outcome === "broke").length;
-      expect(count(end)).toBe(count(start) - made - broke);
+      expect(count(end)).toBe(count(start) - made); // a crack loses nothing but a step
       expect(start.gold - end.gold).toBeLessThanOrEqual(plan.totalGold);
       expect([end.soulShards, end.starmetal]).toEqual([300, 2]);
       for (const key of Object.keys({ ...start.items, ...end.items })) {

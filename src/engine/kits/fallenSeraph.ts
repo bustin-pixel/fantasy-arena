@@ -7,7 +7,7 @@
 // His big moves (engine/BossMoves; the user picked them, 2026-12-27):
 //   Judgement — every mode. A beam falls on one of them and follows it about; the
 //     others get away from it. It stops, and a pillar of fire strikes the spot.
-//   Choir — Hard and Elite, twice (`unit.bossPhase`). Two dead choristers climb out of
+//   Choir — twice, on Normal once at half his life (`unit.bossPhase`). Two dead choristers climb out of
 //     the floor (`choir_singer`, `Unit.growth`). While either sings, nothing hurts him.
 //   Last Flight — Elite, once, at half his life (`unit.bossStacks`). Out of anybody's
 //     reach he flies from wall to wall and pours fire down lanes that light up first;
@@ -18,7 +18,8 @@ import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { along, inMark, isAirborne, MARK_DEPTH, onAir } from "../BossMoves";
-import { applyEffect, isPolymorphed, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
+import { owes, whole } from "../BossStrength";
+import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { fullest } from "./direAlpha";
 import { seraphTurn } from "./seraph";
 import {
@@ -35,7 +36,7 @@ const PRAYER = { heals: 0.15, breaks: 0.1, below: 0.85, first: secToTicks(7), ev
 
 /** The choir: at which part of his life he calls it, and the life of each singer (part
  *  of his). So many blows silence any of them, however weak the arm. */
-const CHOIR = { at: [0.7, 0.3], life: 0.1, blows: 10 };
+const CHOIR = { at: { normal: [0.5], hard: [0.7, 0.3], elite: [0.7, 0.3] }, life: 0.1, blows: 10 };
 /** Where they come up: straight beside him, or as near to that as there is room. */
 const SINGERS_AT = [0, 180, 25, 155, 335, 205, 50, 130, 75, 105, 310, 230, 90, 285, 255];
 const SINGER_FAR = 88;
@@ -103,13 +104,13 @@ function stepJudgement(unit: Unit, mv: BossMove, ctx: KitCtx): void {
 /** The ring fills by itself. What they take off him, bubble and all, cracks it. */
 function stepPrayer(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   const left = unit.hp + unit.shieldHp;
-  if (mv.t >= PRAYER_KNEELS && mv.t < PRAYER_HEARD && left < mv.life!) mv.cracks! += (mv.life! - left) / (unit.maxHp * PRAYER.breaks);
+  if (mv.t >= PRAYER_KNEELS && mv.t < PRAYER_HEARD && left < mv.life!) mv.cracks! += (mv.life! - left) / (whole(unit) * PRAYER.breaks);
   mv.life = left;
   if (mv.cracks! >= 1 && mv.t < PRAYER_HEARD) {
     unit.bossMove = { id: "prayer_breaks", t: 0, ticks: REEL_TICKS, stopBefore: 0, from: mv.from, aim: mv.aim };
     ctx.spawnFloatingText(unit, "Broken!", "crit");
   } else if (mv.t === PRAYER_HEARD) {
-    for (const a of [unit, ...ctx.allies]) if (up(a) && !a.growth) ctx.heal(a, Math.round(a.maxHp * PRAYER.heals));
+    for (const a of [unit, ...ctx.allies]) if (up(a) && !a.growth) ctx.heal(a, Math.round(whole(a) * PRAYER.heals));
   }
 }
 
@@ -130,7 +131,7 @@ function stepChoir(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   unit.bossPhase++;
   for (const p of mv.spots!) {
     ctx.spawnUnit("choir_singer", unit.team, p, (u) => {
-      u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * CHOIR.life));
+      u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * CHOIR.life));
       u.growth = { kind: "singer", by: unit.uid, t: 0 };
     });
   }
@@ -192,15 +193,17 @@ export const fallenSeraphKit: UnitKit = {
     if (s.pray > 0) s.pray--;
     if (s.rest > 0) s.rest--;
     if (s.told > 0) s.told--;
-    if (unit.bossMove || unit.castTicks > 0 || s.rest > 0 || isStunned(unit) || isPolymorphed(unit) || !ctx.enemies.some(up) || choirOf(unit, ctx.allies).length > 0) return;
+    if (unit.bossMove || unit.castTicks > 0 || s.rest > 0 || !ctx.enemies.some(up) || choirOf(unit, ctx.allies).length > 0) return;
     const from = at(unit.pos);
     const aim = { x: from.x, y: from.y + 1 };
     const left = unit.hp / unit.maxHp;
+    const sings = unit.bossTier ? CHOIR.at[unit.bossTier][unit.bossPhase] ?? 0 : 0;
+    if (owes(unit, "prayer")) s.pray = 0;
     if (unit.bossTier === "elite" && unit.bossStacks === 0 && left <= 0.5) {
       unit.bossMove = { id: "last_flight", t: 0, ticks: FLIGHT_TICKS, stopBefore: WINGS_BEAT, from, aim, marks: [], struck: [] };
-    } else if (unit.bossTier && unit.bossPhase < CHOIR.at.length && left <= CHOIR.at[unit.bossPhase]) {
+    } else if (left <= sings) {
       unit.bossMove = { id: "choir", t: 0, ticks: CHOIR_TICKS, stopBefore: CHOIR_CALLS, from, aim, spots: choirSpots(from) };
-    } else if (s.pray === 0 && left < PRAYER.below && !isSilenced(unit)) {
+    } else if (s.pray === 0 && left < PRAYER.below) {
       s.pray = PRAYER.every;
       unit.bossMove = { id: "prayer", t: 0, ticks: PRAYER_TICKS, stopBefore: PRAYER_HEARD, from, aim, cracks: 0, life: unit.hp + unit.shieldHp };
     }

@@ -19,6 +19,7 @@ import {
 } from "../StatusEffectSystem";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp } from "@/utils/math";
+import { grownHeal, rankedTicks } from "../Growth";
 
 const SCATTER_TRAP_CD_SEC = 12; // between trap sets
 
@@ -40,7 +41,7 @@ export const hunterKit: UnitKit = {
           x: unit.pos.x + (unit.team === "player" ? -30 : 30),
           y: unit.pos.y + 12,
         });
-        unit.boarCooldown = secToTicks(8);
+        unit.boarCooldown = rankedTicks(unit, 8);
       }
     }
 
@@ -55,7 +56,7 @@ export const hunterKit: UnitKit = {
           team: unit.team,
         });
       }
-      unit.trapCooldown = secToTicks(SCATTER_TRAP_CD_SEC);
+      unit.trapCooldown = rankedTicks(unit, SCATTER_TRAP_CD_SEC);
     }
   },
 
@@ -77,7 +78,7 @@ export const hunterKit: UnitKit = {
       boar,
       makeEffect("regen", {
         source: ctx.unit.uid,
-        healPerTick: 5,
+        healPerTick: grownHeal(ctx.unit, 5),
         tickIntervalSec: 1,
         durationSec: 6,
       })

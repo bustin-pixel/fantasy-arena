@@ -13,6 +13,7 @@ import { questRequiredUnits, questUnlockIds } from "@/data/depths";
 import { RARITIES } from "@/data/rarities";
 import {
   bossChestTierFor,
+  dungeonLevel,
   getDungeon,
   isCapstoneDungeon,
   QUEST_LOCKED_UNITS,
@@ -23,17 +24,19 @@ import {
   TREASURE_ROOM_TIERS,
   type EncounterKind,
 } from "@/data/encounters";
+import { BEST_CHEST } from "@/data/roomSecrets";
 import {
   BASE_LINES_BY_SLOT,
   ITEM_SLOTS,
   luckyCoinBonus,
   makeItemKey,
   signatureLineFor,
+  ITEM_QUALITIES,
   type ItemQuality,
 } from "@/data/items";
 import { RNG } from "@/utils/rng";
 import {
-  BOSS_REPLAY_CHEST_CHANCE,
+  BOSS_CHEST,
   bumpChestTier,
   CHEST_TIER_ORDER,
   CHEST_GOLD_RANGE,
@@ -46,7 +49,10 @@ import {
   ITEM_DROP_CHANCE,
   ITEM_PITY_THRESHOLD,
   ITEM_QUALITY_WEIGHTS,
-  LEGENDARY_CHEST_DROP_CHANCE,
+  relicChance,
+  ROOM_ITEM_CHANCE,
+  keyChest,
+  keyShards,
   replayGoldFor,
   SHARD_CHEST_DRIP,
   SHARD_REWARDS,
@@ -56,13 +62,14 @@ import {
   type ChestTier,
 } from "./economy";
 import { ENDLESS_FINAL_WAVE } from "@/data/endless";
-import { XP_REWARDS } from "./leveling";
+import { XP_REWARDS, xpPay } from "./leveling";
 import {
   computeBattleBestiaryRewards,
   type BestiaryMap,
   type BestiaryRewardResult,
 } from "./bestiaryRewards";
 import type { TierId } from "@/data/tiers";
+import { keyAfterLoss, keyAfterWin } from "@/data/keys";
 
 /** One thing inside a chest. A discriminated union so later slices can add
  *  entries without touching existing code — contents are granted instantly
@@ -96,8 +103,8 @@ export interface BattleRewards {
    *  grind currency, unlike first-clear gold. */
   xp: number;
   chest: ChestResult | null;
-  /** Soul Shards earned this battle. Every source is a one-time monotonic
-   *  signal (first clears, fresh endless milestones) so re-running the fold
+  /** Soul Shards earned this battle. Every source but a key's boss is a one-time
+   *  monotonic signal (first clears, fresh endless milestones) so re-running the fold
    *  can't double-pay; the repeatable drip lives INSIDE chest contents. */
   shards: number;
   /** Depths only: this victory beat the player's high-water floor. Drives
@@ -111,6 +118,9 @@ export interface BattleRewards {
   /** Lumps of Starmetal the boss was carrying (STARMETAL_BOSS_CHANCE). Absent
    *  when there was none, like questUnlocks. */
   starmetal?: number;
+  /** A run at a key (data/keys) has come to its end: the key it was, and what has become of
+   *  it (`clean`: nobody fell on the way). Absent as long as the run goes on. */
+  key?: { from: number; to: number; clean: boolean };
   /** Bestiary/slayer/book payouts from this battle's discoveries + kills
    *  (meta/bestiaryRewards). Its gold/shards are ADDED by the grant fold on top
    *  of `gold`/`shards`; the lists drive the results screen. Present only when
@@ -128,14 +138,16 @@ export interface BattleRewards {
  *  gold/unit contents byte-identical. `opts.dungeonId` enables the extra
  *  signature-line roll (themed BOSS chests only — callers gate it).
  *
- *  `opts.forceItem` is the pity valve: the item roll still CONSUMES its
- *  rng.next() (so a non-forced roll from the same seed stays byte-identical)
- *  but the outcome is treated as a hit regardless. */
+ *  `opts.forceItem` is the pity valve, and a boss's sure piece: the item roll still
+ *  CONSUMES its rng.next() (so a non-forced roll from the same seed stays
+ *  byte-identical) but the outcome is treated as a hit regardless. `opts.itemChance`
+ *  takes the place of the chest's own (ITEM_DROP_CHANCE): a room's past Normal.
+ *  `opts.noGreen` turns an Uncommon piece into a Rare one: also a room's past Normal. */
 export function rollChest(
   seed: number,
   tier: ChestTier,
   unlockedUnits: readonly string[],
-  opts?: { dungeonId?: string; forceItem?: boolean }
+  opts?: { dungeonId?: string; forceItem?: boolean; itemChance?: number; noGreen?: boolean }
 ): ChestContent[] {
   const rng = new RNG(seed);
   const [min, max] = CHEST_GOLD_RANGE[tier];
@@ -160,9 +172,10 @@ export function rollChest(
   // Item drop: slot first (so 6 weapons aren't drowned by 8 trinkets), then a
   // uniform line within the slot; quality weighted by tier. The chance roll
   // happens unconditionally so forceItem never desyncs the stream.
-  const itemHit = rng.next() < ITEM_DROP_CHANCE[tier];
+  const itemHit = rng.next() < (opts?.itemChance ?? ITEM_DROP_CHANCE[tier]);
   if (itemHit || opts?.forceItem) {
-    const quality = pickWeightedQuality(rng, tier);
+    const rolled = pickWeightedQuality(rng, tier);
+    const quality = rolled === "uncommon" && opts?.noGreen ? "rare" : rolled;
     if (tier === "legendary") {
       // The Reliquary offers a CHOICE instead of a single roll: one line per
       // slot, so the three are always distinct (the pools are disjoint) and
@@ -194,10 +207,10 @@ export function rollChest(
 }
 
 /** Weighted quality pick for `tier` (normalized ITEM_QUALITY_WEIGHTS walk,
- *  stable rare→epic→legendary order). */
+ *  always walked from Uncommon up to Legendary). */
 function pickWeightedQuality(rng: RNG, tier: ChestTier): ItemQuality {
   const weights = ITEM_QUALITY_WEIGHTS[tier];
-  const order: ItemQuality[] = ["rare", "epic", "legendary"];
+  const order = ITEM_QUALITIES;
   const total = order.reduce((sum, q) => sum + weights[q], 0);
   let roll = rng.next() * total;
   for (const q of order) {
@@ -226,15 +239,14 @@ function pickWeightedUnit(rng: RNG): string {
   return CHEST_POOL[CHEST_POOL.length - 1];
 }
 
-/** XOR salt for the boss-replay-chest chance roll. Derives an INDEPENDENT stream
- *  off chestSeed (distinct from the Lucky Coin's 0x5eed and rollChest's plain
- *  chestSeed), so adding the replay chest never shifts a first-clear's contents. */
-const BOSS_REPLAY_CHEST_SALT = 0xb055;
+/** XOR salt for whether the boss of a key drops the Reliquary: a stream of its own, so it
+ *  never shifts what his chest holds. */
+const RELIC_SALT = 0x1e6e0d;
 /** …and for the Starmetal roll on every boss kill, first or replay. */
 const STARMETAL_SALT = 0x57a2;
 
 /** XOR salts so a treasure room's three chests roll INDEPENDENT contents off the
- *  one drop-time seed (distinct from 0x5eed / 0xb055 and each other). */
+ *  one drop-time seed (distinct from 0x5eed / 0x1e6e0d and each other). */
 const TREASURE_SALT_A = 0x77a1;
 const TREASURE_SALT_B = 0x77b2;
 /** The treasure goblin's sack. */
@@ -243,10 +255,10 @@ const SACK_SALT = 0x77c3;
 const SACK_BUMP = 2;
 
 /** The three chests that stand in a room of them: a treasure room's, or the goblin's own
- *  a step better each; and better again on Hard and Elite. What is drawn and what is
- *  paid both come from here. */
+ *  a step better each; and a step better past Normal, up to Arcane (the Dragon's Hoard is
+ *  for bosses, and for the goblin). What is drawn and what is paid both come from here. */
 export function hoardTiers(kind: EncounterKind, tier: TierId = "normal"): ChestTier[] {
-  const more = TIER_REWARDS[tier].chestBump + (kind === "hideout" ? 1 : 0);
+  const more = (tier === "normal" ? 0 : 1) + (kind === "hideout" ? 1 : 0);
   return TREASURE_ROOM_TIERS.map((t) => bumpChestTier(t, more));
 }
 
@@ -309,10 +321,17 @@ export interface BattleRewardInput {
    *  battle AT THIS TIER (first boss kill per tier = that tier's first clear;
    *  a later kill is a replay farm). */
   bossCleared?: boolean;
-  /** Difficulty tier the run was fought at — multiplies depths XP/gold, bumps
+  /** The warband's average level: what the Arena's and the Endless monsters' level is
+   *  too, so it sets their XP. Absent = 1. */
+  warbandLevel?: number;
+  /** Difficulty tier the run was fought at — multiplies depths gold, bumps
    *  chest tiers, and grades the per-tier first-clear shards (TIER_REWARDS).
    *  Ignored outside depths. */
   tier?: TierId;
+  /** The key the run is at, on top of Elite (0 = none), and whether anybody of the warband
+   *  has fallen in it, this battle included. */
+  key?: number;
+  anyFell?: boolean;
   /** Pre-battle Compendium snapshots (save.bestiary / save.monsterKills) + this
    *  battle's `seen` ledger — the inputs to the bestiary/slayer/book payouts.
    *  Default to empty (a non-combat caller pays no bestiary rewards). */
@@ -359,6 +378,9 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     itemPity = 0,
     encounter = "normal",
     tier = "normal",
+    key = 0,
+    anyFell = false,
+    warbandLevel = 1,
   } = input;
   const none: BattleRewards = {
     gold: 0,
@@ -380,23 +402,17 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     if (rng.next() >= coin.chestUpgradeChance) return chestTier;
     return bumpChestTier(chestTier, 1);
   };
-  /** The 1-in-2000 lottery: any chest award can come up a Legendary Reliquary
-   *  instead. Its own XOR-salted stream (the house idiom — 0x5eed is the Lucky
-   *  Coin, 0xb055 the boss replay), so it perturbs neither the coin roll nor
-   *  rollChest's own stream, and every legacy seed still rolls byte-identically.
-   *  Rolled AFTER the coin upgrade so the two can't interact. */
-  const legendaryRoll = (chestTier: ChestTier): ChestTier => {
-    const rng = new RNG(chestSeed ^ 0x1e6e0d);
-    return rng.next() < LEGENDARY_CHEST_DROP_CHANCE ? "legendary" : chestTier;
-  };
-  const makeChest = (chestTier: ChestTier, sigDungeonId?: string): ChestResult => {
-    const t = legendaryRoll(upgradeTier(chestTier));
+  /** A boss's chest names its dungeon: the line of that dungeon may be in it, and a piece is
+   *  for certain. An ordinary room's names its chance of one. */
+  const makeChest = (chestTier: ChestTier, from: { dungeonId?: string; itemChance?: number; noGreen?: boolean } = {}): ChestResult => {
+    const t = upgradeTier(chestTier);
     return {
       tier: t,
       seed: chestSeed,
       contents: rollChest(chestSeed, t, unlockedUnits, {
-        ...(sigDungeonId ? { dungeonId: sigDungeonId } : {}),
-        forceItem: itemPity >= ITEM_PITY_THRESHOLD,
+        ...from,
+        // (Rooms that seldom hold a piece do not count as bad luck.)
+        forceItem: !!from.dungeonId || (from.itemChance === undefined && itemPity >= ITEM_PITY_THRESHOLD),
       }),
     };
   };
@@ -420,7 +436,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         : endlessMilestoneChestTier(bestWave, wavesSurvived);
     return {
       gold: boostGold(ENDLESS_GOLD.base + ENDLESS_GOLD.perWave * wavesSurvived),
-      xp: XP_REWARDS.endlessBase + XP_REWARDS.endlessPerWave * wavesSurvived,
+      xp: Math.round((XP_REWARDS.endlessBase + XP_REWARDS.endlessPerWave * wavesSurvived) * xpPay(warbandLevel)),
       chest: tier ? makeChest(tier) : null,
       shards:
         SHARD_REWARDS.endlessPerMilestone *
@@ -455,15 +471,14 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     const questUnlock =
       newQuestUnlocks.length > 0 ? newQuestUnlocks : undefined;
 
-    // XP scales with the floor fought AND the difficulty tier, win or lose —
+    // XP scales with the floor fought AND the monsters' level, win or lose —
     // replays pay full (unlike gold) so fighting at your edge is always the
-    // best XP; tier multipliers are the leveling fuel past the Normal band.
-    // Rounding order: round(base × xpMult) first (identity at Normal), then
-    // the loss fraction rounds off that — Normal stays byte-identical.
+    // best XP. The loss fraction rounds off the rounded win.
     const tr = TIER_REWARDS[tier];
+    const turned = (to: number) => (key > 0 ? { key: { from: key, to, clean: !anyFell } } : {});
     const winXp = Math.round(
       (XP_REWARDS.dungeonWinBase + XP_REWARDS.dungeonWinPerFloor * floor) *
-        tr.xpMult
+        xpPay(dungeonLevel(dungeon, tier, key))
     );
     if (outcome !== "victory") {
       return {
@@ -471,6 +486,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         gold: boostGold(Math.round(GOLD_REWARDS.depthsLoss * tr.goldMult)),
         xp: Math.round(XP_REWARDS.lossFrac * winXp),
         questUnlocks: questUnlock,
+        ...turned(keyAfterLoss(key)),
       };
     }
 
@@ -481,6 +497,19 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     const boss = input.isBoss ?? false;
     const bossCleared = input.bossCleared ?? false;
     const starmetal = boss && new RNG(chestSeed ^ STARMETAL_SALT).next() < STARMETAL_BOSS_CHANCE ? { starmetal: 1 } : {};
+    if (boss && key > 0) {
+      // A key pays every time, and the more the higher it was.
+      return {
+        ...none,
+        gold: boostGold(Math.round(replayGoldFor(dungeon.levels.normal) * tr.goldMult)),
+        xp: winXp,
+        chest: makeChest(new RNG(chestSeed ^ RELIC_SALT).next() < relicChance(key) ? "legendary" : keyChest(key), { dungeonId }),
+        shards: keyShards(key),
+        questUnlocks: questUnlock,
+        ...starmetal,
+        ...turned(keyAfterWin(key, anyFell)),
+      };
+    }
     if (boss && !bossCleared) {
       // First boss kill AT THIS TIER = that tier's first clear (its big
       // payout; Normal's clear also grants gifts in the state fold off
@@ -500,7 +529,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
           )
         ),
         xp: winXp,
-        chest: makeChest(effectiveBossChestTier(dungeonId, tier), dungeonId),
+        chest: makeChest(effectiveBossChestTier(dungeonId, tier), { dungeonId }),
         shards,
         firstClear: true,
         questUnlocks: questUnlock,
@@ -508,29 +537,17 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
       };
     }
     if (boss) {
-      // Boss replay farm: a chance at a chest one tier below the first-clear
-      // tier, signature roll intact. Rolled on a SEPARATE derived stream off
-      // chestSeed (never touches rollChest's own stream), so first-clear seeds
-      // stay byte-stable. Gold scales by dungeon depth.
-      let replayChest: ChestResult | null = null;
-      const rng = new RNG(chestSeed ^ BOSS_REPLAY_CHEST_SALT);
-      if (rng.next() < BOSS_REPLAY_CHEST_CHANCE) {
-        // Ordering: bump the boss tier for the difficulty FIRST, then step one
-        // below — an Elite Spire replay pays arcane (dragon − 1), not dragon.
-        replayChest = makeChest(
-          bumpChestTier(effectiveBossChestTier(dungeonId, tier), -1),
-          dungeonId
-        );
-      }
+      // Beaten before: the chest of the mode, signature roll intact. Gold scales by
+      // dungeon depth.
       return {
         ...none,
-        // replayGoldFor reads the BASE monsterLevel — the tier's goldMult is
+        // replayGoldFor reads the Normal level — the tier's goldMult is
         // the only tier layer here (feeding a tier-banded level would double-dip).
         gold: boostGold(
-          Math.round(replayGoldFor(dungeon.monsterLevel) * tr.goldMult)
+          Math.round(replayGoldFor(dungeon.levels.normal) * tr.goldMult)
         ),
         xp: winXp,
-        chest: replayChest,
+        chest: makeChest(BOSS_CHEST[tier], { dungeonId }),
         questUnlocks: questUnlock,
         ...starmetal,
       };
@@ -552,7 +569,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         )
       ),
       xp: winXp,
-      chest: makeChest(floorTier),
+      chest: makeChest(floorTier, tier === "normal" ? {} : { itemChance: ROOM_ITEM_CHANCE, noGreen: true }),
       questUnlocks: questUnlock,
     };
   }
@@ -562,12 +579,12 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     return {
       ...none,
       gold: boostGold(GOLD_REWARDS.arenaLoss),
-      xp: XP_REWARDS.arenaLoss,
+      xp: Math.round(XP_REWARDS.arenaLoss * xpPay(warbandLevel)),
     };
   }
   return {
     gold: boostGold(GOLD_REWARDS.arenaWin),
-    xp: XP_REWARDS.arenaWin,
+    xp: Math.round(XP_REWARDS.arenaWin * xpPay(warbandLevel)),
     chest: makeChest("wooden"),
     shards: 0,
     firstClear: false,
@@ -588,9 +605,12 @@ export function computeTreasureRewards(input: {
   chestSeed: number;
   unlockedUnits: readonly string[];
   itemPity?: number;
-  /** Difficulty tier — bumps each hoard chest up the ladder and multiplies
-   *  the XP token, like the combat floors. */
+  /** Difficulty tier — bumps each hoard chest up the ladder. */
   tier?: TierId;
+  /** The key the run is at (0 = none). */
+  key?: number;
+  /** Which dungeon the room is in: its level sets the XP token, as on the combat floors. */
+  dungeonId?: string;
 }): { chests: ChestResult[]; xp: number; firstClear: boolean } {
   const {
     floor,
@@ -599,13 +619,18 @@ export function computeTreasureRewards(input: {
     unlockedUnits,
     itemPity = 0,
     tier = "normal",
+    key = 0,
     kind = "treasure_room",
     mimic,
+    dungeonId = "depths",
   } = input;
-  const tr = TIER_REWARDS[tier];
   const salts = [0, TREASURE_SALT_A, TREASURE_SALT_B];
   // Pity insurance rides the first real chest only.
   const insured = mimic === 0 ? 1 : 0;
+  // Past Normal a treasure room holds one piece, for certain, in the best chest that is one.
+  // (The goblin's own hoard has one in every chest, like any on Normal.)
+  const best = mimic === BEST_CHEST ? insured : BEST_CHEST;
+  const one = tier !== "normal" && kind !== "hideout";
   const chests: ChestResult[] = hoardTiers(kind, tier).map((chestTier, i) => {
     const seed = (chestSeed ^ salts[i]) >>> 0;
     return {
@@ -614,15 +639,15 @@ export function computeTreasureRewards(input: {
       contents:
         i === mimic
           ? []
-          : rollChest(seed, chestTier, unlockedUnits, {
-              forceItem: i === insured && itemPity >= ITEM_PITY_THRESHOLD,
-            }),
+          : rollChest(seed, chestTier, unlockedUnits, one
+              ? { itemChance: 0, forceItem: i === best }
+              : { forceItem: i === insured && itemPity >= ITEM_PITY_THRESHOLD }),
     };
   });
   const xp = Math.round(
     (XP_REWARDS.dungeonWinBase + XP_REWARDS.dungeonWinPerFloor * floor) *
       0.4 *
-      tr.xpMult
+      xpPay(dungeonLevel(getDungeon(dungeonId), tier, key))
   );
   return { chests, xp, firstClear: floor > highestClearedFloor };
 }

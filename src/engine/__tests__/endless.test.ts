@@ -326,7 +326,7 @@ describe("endless — cadence + win-condition safety", () => {
 
   it("endless monsters stay level 1 (dungeon monster levels never apply here)", () => {
     // Endless borrows dungeon pools per cycle but its own wave curve is the sole
-    // difficulty driver — Dungeon.monsterLevel must not leak into its spawns.
+    // difficulty driver — Dungeon.levels must not leak into its spawns.
     const mc = new MatchController(4242, DECK, [], { mode: "endless" });
     let sawEnemy = false;
     let leveledEnemy: string | null = null;
@@ -1294,5 +1294,24 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
     }
     expect(pickedSummon).toBe(true);
     expect(sawPet).toBe(true);
+  });
+
+  it("a boon's pets take no place from the ones the warband calls up itself", () => {
+    const mc = new MatchController(77, ["summoner", "warlock", "knight", "priest"], [], { mode: "endless" });
+    const run = Object.values(mc).find((v) => Array.isArray(v?.summons)) as { summons: { defId: string; count: number }[] };
+    // Both boons, every rank: with the four of the warband that is more than the limit.
+    run.summons.push({ defId: "wolf", count: 2 }, { defId: "turret", count: 2 });
+    let [most, lent] = [0, 0];
+    for (let t = 0; t < 2400 && !mc.endlessStatus()?.intermission; t++) {
+      mc.tick();
+      for (const u of mc.state.units) if (u.team === "player") metaHeal(mc.state, u, u.maxHp);
+      const mine = mc.state.units.filter((u) => u.team === "player" && u.state !== "dead");
+      const called = mine.filter((u) => u.spawnedBy).length;
+      most = Math.max(most, called);
+      lent = Math.max(lent, mine.length - called - 4);
+    }
+    expect(lent).toBe(4);
+    // As many as without any boon, and no more than that.
+    expect(most).toBe(3);
   });
 });

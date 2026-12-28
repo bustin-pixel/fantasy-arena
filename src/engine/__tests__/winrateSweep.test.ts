@@ -13,17 +13,13 @@
 //   SWEEP=1 SWEEP_TIER=hard npm test -- winrateSweep # a difficulty tier
 //
 // Pacing targets (at the EXPECTED arrival level/gear for a dungeon):
-//   floors 1–4 win 70–90% · floor-5 boss first-attempt 40–60% · fork floor-5
-//   at the band top + expected gear ~50%. Walls (Sealed Vault, Eclipse Spire)
-//   sit a notch lower on the boss floor; that's intended — the player
-//   replays/levels/gears up. ELITE is over the player cap by design: the model
-//   clamps the warband at Lv 30 against Lv 30–41 monsters, so late-Elite reads
-//   well under 50% — an aspirational wall, not a tuning failure.
+//   rooms are tuned with mightSweep.test.ts (93% of floors 2-7 at three levels
+//   over the monsters); this one shows the whole curve for the reference deck.
 // ============================================================================
 import { describe, it } from "vitest";
 import { MatchController } from "@/engine/MatchController";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
-import { tierMonsterLevel, type TierId } from "@/data/tiers";
+import type { TierId } from "@/data/tiers";
 import { LEVEL_CAP } from "@/meta/leveling";
 // The gear ladder is shared with endlessSweep — see __tests__/sweepKit.ts.
 import { GEAR_LADDER, gearFor, type GearTier } from "./sweepKit";
@@ -47,13 +43,12 @@ const GEAR_OVERRIDE = process.env.SWEEP_GEAR as GearTier | undefined;
 const REFERENCE_DECK = ["knight", "fire_mage", "berserker", "healer"];
 
 /** The power level a player realistically fights floor `floor` at: they arrive a
- *  notch above the tier-banded fodder level (having grinded the earlier ones)
- *  and gain roughly a level per floor as they descend, all clamped at the Lv-30
- *  cap. Modeling the descent-leveling matters — a fixed level makes deep floors
- *  look far harder than they play. At Elite the clamp bites hard (monsters run
- *  past the cap on purpose). Tune target: ~65-75% F1-4, ~50% boss. */
+ *  notch above the fodder's level (having grinded the earlier ones) and gain
+ *  roughly a level per floor as they descend. That is true of the first dungeons
+ *  only: past 30 a level takes a run or more, so read deep Hard and Elite floors
+ *  with mightSweep. */
 function intendedLevel(monsterLevel: number, floor: number): number {
-  return Math.min(LEVEL_CAP, tierMonsterLevel(monsterLevel, TIER) + 1 + floor);
+  return Math.min(LEVEL_CAP, monsterLevel + 1 + floor);
 }
 
 /** Auto-play one dungeon floor to a terminal phase. Mirrors depths.test's runner:
@@ -115,8 +110,8 @@ function sweep(
 
 /** Expected gear tier a player brings when they arrive at each dungeon on
  *  NORMAL (the plan's gear-expectation curve). Level expectation = the
- *  dungeon's monsterLevel. Hard rides one rung up the ladder; Elite two
- *  (leg2/leg3 by the back half — see gearAt). */
+ *  dungeon's level. Hard rides one rung up the ladder; Elite two
+ *  (epic3 by the back half — see gearAt; the ladder: meta/economy). */
 const GEAR_BY_DUNGEON: Record<string, GearTier> = {
   depths: "none",
   bonefields: "none",
@@ -125,8 +120,8 @@ const GEAR_BY_DUNGEON: Record<string, GearTier> = {
   sealed_vault: "rare2",
   deep_forge: "epic1",
   eclipse_spire: "epic1",
-  fallen_cathedral: "leg1",
-  rogues_den: "leg1",
+  fallen_cathedral: "epic1",
+  rogues_den: "epic1",
 };
 
 /** The dungeons whose Hard/Elite model wears one rung above the tier's floor
@@ -141,14 +136,14 @@ const LATE_CHAIN = new Set([
 /** The gear model for the ACTIVE sweep tier. Normal = the arrival curve.
  *  Hard/Elite model an ENDGAME warband — the per-dungeon ladder gates them
  *  behind full Normal clears, and their Lv-26+ intended levels already imply
- *  a farmed roster — so they wear a legendary floor (Hard leg1, Elite leg2),
- *  one rung higher in the late chain. Calibrated 2026-07-17: below this the
+ *  a farmed roster — so they wear an epic floor (Hard epic1, Elite epic2; Legendaries
+ *  belong to the keys since 2026-12-28), one rung higher in the late chain. Below this the
  *  winrate cliff is the GEAR rung, not the monster levels (flat kit numbers
  *  wash out at Lv 25+ absolute stats, so rungs dominate). */
 function gearAt(dungeonId: string): GearTier {
   if (GEAR_OVERRIDE) return GEAR_OVERRIDE;
   if (TIER === "normal") return GEAR_BY_DUNGEON[dungeonId] ?? "none";
-  const floor: GearTier = TIER === "hard" ? "leg1" : "leg2";
+  const floor: GearTier = TIER === "hard" ? "epic1" : "epic2";
   if (!LATE_CHAIN.has(dungeonId)) return floor;
   return GEAR_LADDER[GEAR_LADDER.indexOf(floor) + 1];
 }
@@ -162,7 +157,7 @@ RUN(`winrate sweep — progression curve (${TIER})`, () => {
       const d = getDungeon(id);
       const gear = gearAt(id);
       for (let floor = 1; floor <= d.floors; floor++) {
-        const level = intendedLevel(d.monsterLevel, floor);
+        const level = intendedLevel(d.levels[TIER], floor);
         const { winPct, hpPct } = sweep(id, floor, level, gear);
         (rows[`${id} (${gear})`] ??= {})[`F${floor}`] =
           `${winPct}% L${level}/${hpPct}hp`;
@@ -183,9 +178,8 @@ RUN(`winrate sweep — progression curve (${TIER})`, () => {
     const rows: Record<string, Record<string, string>> = {};
     for (const [id, floor] of probes) {
       const gear = gearAt(id);
-      // Probe around the tier's banded fodder level, clamped to the player cap
-      // (at Elite the top probes collapse onto Lv 30 — the capped warband).
-      const m = tierMonsterLevel(getDungeon(id).monsterLevel, TIER);
+      // Probe around the fodder's level, clamped to the player's cap.
+      const m = getDungeon(id).levels[TIER];
       const levels = [
         ...new Set(
           [m - 2, m, m + 2, m + 4, m + 6].map((l) =>

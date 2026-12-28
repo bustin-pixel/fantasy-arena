@@ -11,6 +11,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit } from "../Growth";
 
 const CHARGE_SLAM_DAMAGE = 22;
 const CHARGE_STUN_SEC = 0.8;
@@ -43,7 +44,7 @@ export const orcKit: UnitKit = {
 
   // On contact: slam for bonus damage + a short stagger.
   onChargeContact(unit, target, ctx) {
-    ctx.dealDamage(target, CHARGE_SLAM_DAMAGE, unit);
+    ctx.dealDamage(target, grownHit(unit, CHARGE_SLAM_DAMAGE), unit);
     applyEffect(
       target,
       makeEffect("stun", { source: unit.uid, durationSec: CHARGE_STUN_SEC })

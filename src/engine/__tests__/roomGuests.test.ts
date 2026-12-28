@@ -2,7 +2,8 @@
 // moves, the goblin who runs, and that the room goes on afterwards.
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { inMark, isAirborne } from "@/engine/BossMoves";
+import { inMark, isAirborne, marksOf, NOTICE } from "@/engine/BossMoves";
+import { tappable, TAPS_TO_FREE } from "@/engine/Taps";
 import { MatchController } from "@/engine/MatchController";
 import { makeRare } from "@/engine/kits/rares/moves";
 import * as B from "@/engine/kits/rares/beats";
@@ -113,6 +114,72 @@ describe("the treasure goblin", () => {
       c.tick();
     }
     expect(c.guestNow()?.fate).toBe("fled");
+  });
+});
+
+// --- tapped loose (engine/Taps) ------------------------------------------------------------
+describe("the mimic and the player's finger", () => {
+  const tapsOn = (s: SimState, u: Unit, n: number): void => {
+    for (let i = 0; i < n; i++) {
+      s.pendingTaps.push(u.uid);
+      step(s);
+    }
+  };
+
+  it("eight taps pull somebody off its tongue, unbitten, and leave time to", () => {
+    const s = battleState(1);
+    const m = mimic(s, "tongue_lash", "normal");
+    const u = post(s, 240, 560);
+    for (let n = 0; n < 200 && u.heldBy !== m.uid; n++) step(s);
+    expect(u.heldBy).toBe(m.uid);
+    expect(B.TONGUE_HAULS).toBeGreaterThanOrEqual(36);
+    const { hp } = u;
+    tapsOn(s, u, TAPS_TO_FREE - 1);
+    expect(u.heldBy).toBe(m.uid);
+    tapsOn(s, u, 1);
+    expect(u.heldBy).toBeUndefined();
+    expect(m.bossMove?.over?.how).toBe("hurt");
+    step(s, B.TONGUE_LETS_GO + 2);
+    expect(m.bossMove).toBeUndefined();
+    expect(u.hp).toBe(hp);
+  });
+
+  it("whoever is on the way to its mouth can be tapped out of its hand, and it takes the next", () => {
+    const s = battleState(1);
+    const m = mimic(s, "too_many_arms");
+    const us = [170, 240, 310].map((x) => post(s, x, 370));
+    for (const u of us) u.damage = 0;
+    const held = (): Unit | undefined => us.find((u) => u.heldBy === m.uid);
+    const eaten: string[] = [];
+    for (let k = 0; k < 3; k++) {
+      for (let n = 0; n < 300 && !held(); n++) step(s);
+      const u = held()!;
+      eaten.push(u.uid);
+      const { hp } = u;
+      tapsOn(s, u, TAPS_TO_FREE);
+      expect(u.heldBy).toBeUndefined();
+      expect(u.hp).toBe(hp);
+    }
+    expect(new Set(eaten).size).toBe(3);
+    step(s, 3);
+    expect(m.bossMove?.over).toBeTruthy();
+  });
+
+  it("they leap out of all it marks on the floor, and on Hard notice later by themselves", () => {
+    for (const [id, tier, late] of [["coin_spit", "normal", NOTICE.normal], ["coin_spit", "hard", NOTICE.hard], ["too_many_arms", "elite", NOTICE.elite]] as const) {
+      const s = battleState(1);
+      mimic(s, id, tier);
+      const u = post(s, 240, 400);
+      for (let n = 0; n < 200 && marksOf(s.units).length === 0; n++) step(s);
+      expect(marksOf(s.units)[0].notice).toBe(late);
+      expect(tappable(s.units).map((t) => t.use)).toEqual(["leap"]);
+      const { hp } = u;
+      tapsOn(s, u, 1);
+      expect(u.thrown?.leap).toBe(true);
+      while (marksOf(s.units).length > 0) step(s);
+      step(s, 3);
+      expect(u.hp).toBe(hp);
+    }
   });
 });
 
@@ -306,31 +373,27 @@ describe("the mimic", () => {
       expect([...m.bossMove!.struck!].sort()).toEqual(two.map((u) => u.uid).sort());
     });
 
-    it("whoever is at its mouth comes down from there when it is stunned, or dies", () => {
-      for (const end of ["stun", "death"] as const) {
+    it("whoever is at its mouth comes down from there when it dies, and not for a stun", () => {
+      {
         const { s, m, all } = four();
         while (!all.some((u) => u.heldBy)) step(s);
         step(s, B.MEAL_UP + 1);
         const prey = all.find((u) => u.heldBy)!;
-        if (end === "stun") stun(m);
-        else {
-          m.hp = 1;
-          for (const u of all) u.attackCooldown = 0;
-        }
+        stun(m);
+        step(s, 1);
+        expect(prey.heldBy).toBe(m.uid);
+        m.hp = 1;
+        for (const u of all) u.attackCooldown = 0;
         step(s, 3);
         expect(prey.heldBy).toBeUndefined();
         expect(prey.thrown?.high).toBeGreaterThan(0);
-        // (Dead, that was the last of them: the fight stops there, and the scene lands him.)
-        if (end === "stun") {
-          step(s, 25);
-          expect(prey.thrown).toBeUndefined();
-        }
+        // (That was the last of them: the fight stops there, and the scene lands him.)
         for (const u of all) expect(hasEffect(u, "snare")).toBe(false);
       }
     });
   });
 
-  it.each(["tongue_lash", "snap_shut", "coin_spit", "spider_crawl", "too_many_arms"] as const)("%s: a stun stops it as it winds up", (id) => {
+  it.each(["tongue_lash", "snap_shut", "coin_spit", "spider_crawl", "too_many_arms"] as const)("%s: no stun stops it as it winds up", (id) => {
     const s = battleState(1);
     const m = mimic(s, id);
     post(s, 240, id === "tongue_lash" ? 480 : 360);
@@ -338,7 +401,7 @@ describe("the mimic", () => {
     step(s, 3);
     stun(m);
     step(s, 1);
-    expect(m.bossMove).toBeUndefined();
+    expect(m.bossMove?.id).toBe(id);
   });
 });
 

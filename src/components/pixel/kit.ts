@@ -282,11 +282,23 @@ export function purse(g: Ctx, s: string, kind: Price["kind"]): void {
 
 // --- rarity -----------------------------------------------------------------
 
+/** (Units go from Rare up; gear has a green one below it.) */
 export const RARITY_INK = {
+  uncommon: { c: "l", d: "J", glow: "L", name: "UNCOMMON" },
   rare: { c: "u", d: "U", glow: "m", name: "RARE" },
   epic: { c: "v", d: "V", glow: "V", name: "EPIC" },
   legendary: { c: "H", d: "h", glow: "x", name: "LEGENDARY" },
 } as const satisfies Record<string, { c: Ink; d: Ink; glow: Ink; name: string }>;
+
+/** The alcove of a piece nobody has found yet: bare stone, no light in it. */
+export function darkFrame(g: Ctx, x: number, y: number, w: number, h: number): void {
+  rect(g, x, y, w, h, "k");
+  dither(g, x + 2, y + 2, w - 4, h - 4, "1", 4);
+  rect(g, x + 1, y + 1, w - 2, 1, "3");
+  rect(g, x + 1, y + 1, 1, h - 2, "3");
+  rect(g, x + 1, y + h - 2, w - 2, 1, "2");
+  rect(g, x + w - 2, y + 1, 1, h - 2, "2");
+}
 
 /** The alcove a piece stands in. The furniture differs as well as the colour,
  *  so the rarity still reads without colour. A legendary's crest stands one row
@@ -303,6 +315,8 @@ export function rarityFrame(g: Ctx, x: number, y: number, w: number, h: number, 
   rect(g, x + 1, y + 1, 1, h - 2, q.c);
   rect(g, x + 1, y + h - 2, w - 2, 1, q.d);
   rect(g, x + w - 2, y + 1, 1, h - 2, q.d);
+  // The plainest of them: not even rivets.
+  if (rarity === "uncommon") return;
   if (rarity === "rare") {
     for (const [cx, cy] of [[x + 1, y + 1], [x + w - 3, y + 1], [x + 1, y + h - 3], [x + w - 3, y + h - 3]]) {
       rect(g, cx, cy, 2, 2, "d");

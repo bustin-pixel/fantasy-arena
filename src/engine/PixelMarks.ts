@@ -32,7 +32,7 @@ const FIGURES: Record<string, readonly string[]> = {
 };
 const levels = new Map<number, HTMLCanvasElement>();
 /** The level on its little brass plate, 9 rows tall. */
-function levelPlate(level: number): HTMLCanvasElement {
+export function levelPlate(level: number): HTMLCanvasElement {
   let c = levels.get(level);
   if (c) return c;
   const s = String(level);
@@ -77,6 +77,12 @@ export function pixelBar(ctx: Ctx, k: number, ratio: number, u: Unit, cx: number
     filled(g, x, 0, f, h, HP[u.team]);
     const s = Math.min(w - f, Math.round(w * Math.min(1, u.shieldHp / u.maxHp)));
     if (s > 0) filled(g, x + f, 0, s, h, ["D", "6", "5"]);
+    // A notch for each move he still has to show: he cannot be hurt past it (BossStrength).
+    for (const m of u.marks ?? []) {
+      const at = x + Math.max(1, Math.round(w * m.at));
+      rect(g, at - 1, -2, 3, h + 4, "k");
+      rect(g, at, -1, 1, h + 2, m === u.marks![0] && m.waited !== undefined ? "D" : "F");
+    }
     if (u.castTicks > 0 && u.castTicksMax > 0) under(1 - u.castTicks / u.castTicksMax, ["F", "H", "G"]);
     else if ((u.ultChargeMax ?? 0) > 0) {
       const spree = (u.spreeTicks ?? 0) > 0;
@@ -109,7 +115,7 @@ const AILS: Partial<Record<StatusEffectType, readonly string[]>> = {
 /** Side of a mark with its black line, and how far apart they stand. */
 const AIL = 11;
 const ails = new Map<StatusEffectType, HTMLCanvasElement>();
-function ailMark(type: StatusEffectType): HTMLCanvasElement | null {
+export function ailMark(type: StatusEffectType): HTMLCanvasElement | null {
   const art = AILS[type];
   if (!art) return null;
   let c = ails.get(type);

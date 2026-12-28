@@ -112,6 +112,8 @@ interface LoadedUnit {
   /** Rows from the ground to the top of the head in each view, for boss-size
    *  art; empty for everybody of ordinary size. */
   tall: Partial<Record<Dir8, number>>;
+  /** The same, of everybody. */
+  stands: Partial<Record<Dir8, number>>;
   still: Partial<Record<Dir8, HTMLImageElement>>;
   idle: Partial<Record<Dir8, Strip>>;
   walk: Partial<Record<Dir8, Strip>>;
@@ -290,6 +292,7 @@ const geometry = (m: UnitManifest): LoadedUnit => ({
   ay: m.anchor?.[1] ?? ANCHOR_Y,
   authoredScale: m.authoredScale ?? 1,
   tall: {},
+  stands: {},
   still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
   attack_alts: (m.attack_alts ?? []).map(() => ({})),
   corpse: {},
@@ -405,6 +408,7 @@ function measure(defId: string, out: LoadedUnit, views: [Dir8, HTMLImageElement]
   if (!special && views.length < 2) return;
   try {
     const high = views.map(([d, img]) => [d, out.ay - firstRow(img)] as const);
+    out.stands = Object.fromEntries(high);
     if (special || high.some(([, rows]) => rows > NORMAL_TALL)) out.tall = Object.fromEntries(high);
   } catch {
     // No canvas to spare: the bar sits where everybody's does.
@@ -636,6 +640,12 @@ export function getPixelFrame(
   return standing(unit, dir, state === "idle" ? phase : null, !whole);
 }
 
+/** How much of the pictures of its attack come after the blow has landed, 0..1. */
+export function afterBlow(defId: string): number {
+  const s = manifest?.[defId]?.attack?.s;
+  return s ? 1 - (s.hit ?? 0) / s.frames : 5 / 8;
+}
+
 /** Frame `i` of one of a boss's own moves; null if it has no such clip (yet). */
 export function getMoveFrame(defId: string, dir: number, clip: string, i: number): PixelFrame | null {
   const unit = ensureLoaded(defId) ?? soFar(defId);
@@ -653,6 +663,10 @@ export function getMoveFrame(defId: string, dir: number, clip: string, i: number
   const at = Math.max(0, Math.min(strip.frames - 1, i));
   return { img: strip.img, sx: at * m.cell, cell: m.cell, ax: m.anchor[0], ay: m.anchor[1], authoredScale: unit.authoredScale };
 }
+
+/** Picture `i` of its ordinary attack; as long as that is not here, the unit as it stands. */
+export const getAttackFrame = (defId: string, dir: number, i: number): PixelFrame | null =>
+  getMoveFrame(defId, dir, "attack", i) ?? getPixelFrame(defId, dir, "idle", 0);
 
 const reach = new WeakMap<HTMLImageElement, number>();
 /** The most of it there is above the ground in one of its moves (a head thrown back, arms
@@ -720,6 +734,12 @@ function standing(unit: LoadedUnit, dir: number, phase: number | null, late = fa
 export function bigSpriteHeight(defId: string, dir = 0): number {
   const tall = (loaded.get(defId) ?? soFar(defId))?.tall;
   return tall?.[DIRS[dir]] ?? tall?.s ?? 0;
+}
+
+/** How many sprite pixels anybody stands above the ground in that view; 0 until its art is in. */
+export function spriteHeight(defId: string, dir = 0): number {
+  const rows = (loaded.get(defId) ?? soFar(defId))?.stands;
+  return rows?.[DIRS[dir]] ?? rows?.s ?? 0;
 }
 
 /** The room a big body's pictures need round its feet, in sprite pixels: the larger of its

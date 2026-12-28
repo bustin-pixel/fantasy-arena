@@ -200,6 +200,8 @@ export type SfxKey =
   | "rushBy" | "clawRip"
   // …and in the fight: teeth bared, something shaken in them
   | "snarl" | "worry"
+  // the player's taps: one more pull, loose, up and away (engine/Taps)
+  | "tugs" | "pullsFree" | "springs"
   // the Elder Treant: old wood, roots, and what he grows
   | "woodGroan" | "rootsCreep" | "rootsShoot" | "cageTight" | "cageBreaks" | "sprouting" | "treeFalls" | "brambles"
   // the Rune Golem: his lines of runes, his plates, his ward
@@ -351,6 +353,12 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   snarl(r) { for (let i = 0; i < 15; i++) burst(r, i * 0.052, 0.045, 0.05 + i * 0.006, "bandpass", 360 + i * 26, 250 + i * 12); blip(r, 0.05, 190, 250, 0.7, "triangle", 0.05, 0.2); },
   // the head goes round with something in it
   worry(r) { burst(r, 0, 0.16, 0.2, "bandpass", 1050, 330); blip(r, 0.02, 230, 130, 0.12, "triangle", 0.16); burst(r, 0.13, 0.12, 0.12, "bandpass", 420, 900); },
+  // one more pull at whatever holds it: leather, and a little higher every time
+  tugs(r) { burst(r, 0, 0.05, 0.2, "bandpass", 900, 1500); blip(r, 0, 250, 340, 0.06, "triangle", 0.2, 0.005); },
+  // and it is out: a snap, and a breath of air
+  pullsFree(r) { burst(r, 0, 0.06, 0.28, "bandpass", 2200, 900); ring(r, 0, [990, 1480], 0.24, 0.07); burst(r, 0.05, 0.2, 0.16, "bandpass", 500, 2100); },
+  // two feet off the floor
+  springs(r) { burst(r, 0, 0.16, 0.17, "bandpass", 480, 2000); blip(r, 0, 210, 420, 0.1, "triangle", 0.15, 0.01); },
   // old wood bending: it gives in jerks, and every jerk is a little higher
   woodGroan(r) { [0, 0.11, 0.2, 0.33, 0.42, 0.56, 0.72].forEach((at, i) => { blip(r, at, 205 + i * 14 - (i % 2) * 40, 250 + i * 16 - (i % 2) * 40, 0.13, "triangle", 0.11, 0.03); burst(r, at, 0.06, 0.07, "bandpass", 700 + i * 60, 420); }); burst(r, 0.05, 0.7, 0.05, "bandpass", 1900, 2600); },
   // roots feeling their way under a floor, closer and closer
@@ -846,6 +854,8 @@ export class SfxObserver {
   private vfx = new Set<string>();
   private texts = new Set<string>();
   private traps = new Set<string>();
+  private tugged = new Map<string, number>();
+  private leaping = new Set<string>();
   private banner: string | null = null;
   private lastHitMs = -Infinity;
 
@@ -904,6 +914,18 @@ export class SfxObserver {
         cooldown: u.attackCooldown,
         owed: u.animState !== "attacking" || (!!memo?.owed && u.attackCooldown <= memo.cooldown),
       });
+    }
+
+    // --- the player's taps (engine/Taps) ------
+    for (const u of snap.units) {
+      const was = this.tugged.get(u.uid) ?? 0;
+      const taps = u.struggle?.taps ?? 0;
+      const leaps = !!u.thrown?.leap;
+      if (leaps && !this.leaping.has(u.uid)) play(was > 0 ? "pullsFree" : "springs");
+      else if (taps > was) play("tugs", 0.9 + taps * 0.07);
+      this.tugged.set(u.uid, taps);
+      if (leaps) this.leaping.add(u.uid);
+      else this.leaping.delete(u.uid);
     }
 
     // --- what a boss has grown ------------------------------------------------

@@ -411,7 +411,7 @@ gold; the yield table is executable spec — below every acquisition price, no
 merge→salvage pump), **Forge All** (gold-only chain-merge to fixpoint in
 canonical order; never auto-spends shards — legendary work stays manual),
 **Commission** (500g → any chosen base line at rare 1★, no RNG, signatures
-excluded). Deliberately STATELESS — no new save fields, no version bump; all
+excluded; since 2026-12-28 1,000g → a base line already found, at uncommon 1★). Deliberately STATELESS — no new save fields, no version bump; all
 folds in `meta/blacksmith.ts` over existing fields (NOTES §11). Audio:
 `blacksmithTheme` ("hearth and hammer", A-rooted, anvil backbeats) + the
 smith gibberish voice family (95 Hz gravel) + quench/bellows SFX. Home FAB
@@ -424,6 +424,7 @@ pip = `forgeableStackCount` (merge-ready stacks, self-clearing).
   (never Epic ★★★ or Legendary). Starmetal, 1% from bosses or 1,000 shards,
   makes a Legendary forge certain. Forging takes 4.6 / 7 / 10 seconds by
   quality, and the smith only hammers when given an order. Save v21.
+- Odds, breaking and Starmetal's rarity changed on 2026-12-28 with the gear ladder (below).
 - Still open: "Salvage all free ×N" QoL.
 
 ### Anticipated meta systems (still out of scope)
@@ -573,14 +574,14 @@ Every mode has one, Hard a second, Elite a third. Endless bosses get only the fi
 Thought up for the Bandit King and not picked: powder kegs with lit fuses, stealing a unit's ability,
 snares, archers on the beams, three kings of whom one is real, oil and fire, lights out.
 
-### Mimic, treasure goblin, quicker way to the boss (built 2026-12-27, not merged yet)
+### Mimic, treasure goblin, quicker way to the boss (built 2026-12-27, merged the same day in PR #86)
 
-All three parts of `docs/treasure-rooms-plan.md` are in the local game: ominous paths bring the boss nearer (claw marks,
+All three parts of `docs/treasure-rooms-plan.md` are in the game: ominous paths bring the boss nearer (claw marks,
 then its growl behind the gate), the mimic with five moves in four suits, the goblin with his map and his hideout.
 How it works and what was measured: NOTES §4o. Awaiting the user's verdict.
 Left out because nobody asked: Compendium pages, quests, a guide card, a playable mimic.
 
-### Easier Collection, whole trees, what you own at the forge (built 2026-12-27, not merged yet)
+### Easier Collection, whole trees, what you own at the forge (built 2026-12-27, merged the same day in PR #86)
 
 Six wishes from playing, all in the local game: units are dragged from their cards onto the pedestals (they pop out of
 the box and squirm in the hand); gear is dragged onto a unit's slots, and off again; REMOVE and one-tap EQUIP in a slot's
@@ -593,6 +594,110 @@ foot of the page were taken out again at the user's wish.
 Ideas offered and not picked: what goes up or down before a swap in the info panel's list, an "Equip best" button,
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
+
+### 2x and 3x only where you have won before (built 2026-12-28, merged in PR #87 the same day)
+
+Asked for: in a dungeon, 2x and 3x stay locked until it has been beaten on that difficulty. They carry a padlock, a tap
+says "Beat this dungeon on Hard first", and the fight runs at 1x whatever Settings says. Keys, the arena and Endless are
+not affected. NOTES (the taps section), `speedsOpen`.
+
+### The road to level 99 (all five steps built 2026-12-27 and 28, merged in PR #87 on 2026-12-28)
+
+Step 1: levels to 99, everything a unit does grows with it (the Berserker and the Druid's bear too),
+ability ranks at 20/40/60/80/99, every dungeon with its own monster levels (Normal 1-34, Hard 35-59, Elite 60-84) and a
+measured strength for each mode, XP by the monsters' level, Endless that keeps pace past 30. Step 2, the taps, is there for all
+nine bosses, all nine rares and the mimic (eight taps pull a unit out of jaws, hook, cage, chains, a long stun; one tap makes a
+unit leap out of a mark; 2x and 3x drop to 1x meanwhile). Step 3: bosses live about 90 s and rares about 60 s, notches on the
+health bar hold him until he has shown each move, a boss's Hard move joins in on Normal below half his life, and every one is
+tuned to about 85 / 60 / 35 % won without a tap (Normal / Hard / Elite; tapped well about 90 / 85 / 80; table in the plan). Step 4: XP Stones
+at Grubbins's (1,000 / 5,000 / 20,000 XP for 250 / 1,200 / 4,500 gold, and double XP for ten rooms won for 200), used on a unit's
+own page, stopping five levels under the best unit; save v22. Step 5: keystones, one per dungeon once its Elite is cleared (+1 is
+level 85, +8 is 99, no end): 5 % more monsters with every +, a twist from +2 and a second from +5 (Raging, Bodyguards, Iron Grip,
+Burning Ground), better chests and more shards; a win turns the key up one, two if nobody fell, a loss down one. Wanted later: new moves that set Hard apart again.
+
+Levels to 99 in about 60 hours, all dungeons rebalanced, bosses of 90 s that show every move, taps to break free and to
+leap clear, XP Stones, keystones after Elite. The user's picks, what was measured, every number and the order of building:
+`docs/level-99-plan.md`. Unit talents are wanted later and are not part of it.
+
+**The gear ladder (built 2026-12-28, merged in PR #87 on 2026-12-28).** "I want legendaries to be really rare": one step of gear per mode
+(Epic ★ at the end of Normal, ★★ after Hard, ★★★ after Elite), Legendaries only from the boss of a key, the forge (1,000 Soul Shards)
+and Endless wave 100. Rooms past Normal mostly pay gold and XP; every boss leaves a piece. Hard, Elite and the keys were set again for
+bands in that gear. Picks, numbers and tables: `docs/gear-ladder.md`; code: NOTES §4o. Added the same day: Uncommon
+(green) gear, every piece a step below Rare; two ★★★ make a Rare ★. Then ("Too many rares and epics are still dropping") most of what
+drops became green: 3 Rares an hour in Normal instead of 16, an Epic every two hours or so past it. Commissions are Uncommon ★ for 1,000
+gold and only of pieces already found; Arms & Relics keeps a piece dark and nameless until it is found, and each quality's numbers until
+one that good was held (save v23). Then the forge ("another look at the failing system"): fails 25 / 30 / 40 / 50 % by quality, a crack
+costs a step instead of the piece, half the shards of a failed Legendary come back, Starmetal from 1 boss in 300; and the smith has 20 levels
+of his own, earned by merging, with three branches of talents behind the plate in the bottom left corner of his scene (save v24; NOTES §11).
+
+### Gear upgrades (PLANNED 2026-12-27, Survivor.io only, picks made, SET ASIDE 2026-12-28, nothing built)
+
+**Set aside by the user on 2026-12-28 ("save this for later dont use anything"): kept as a plan and a mockup only,
+nothing of it goes into the game until they ask for it.**
+
+First asked for as Survivor.io's equipment upgrades combined with Conquer 2.0's; after seeing a mockup of Survivor.io's
+half alone the user picked "Survivor.io only" (2026-12-27). So: two identical pieces merge as now but it NEVER FAILS
+(their pick; the fail chances, breaking and Starmetal's one use go), and every piece of gear gets a level (0 to 60,
+gold and the slot's own material, always works, capped by quality and stars, free to take back; about +50 % for a
+fully levelled unit). Levels sit on the piece itself; a merge keeps the higher level and hands the rest back. No Epic
+perk for now. "I want everything to happen in the forge screen": levels and merging in the Smithy's one screen, mocked up and
+approved 2026-12-28 (`public/mockups/forge-screen.html`). Plus,
+gems and Meteor Iron are dropped (the combined plan is kept in `docs/_archive/upgrade-plan-with-plus-and-gems.md`).
+Starmetal keeps its rarity and stands in for the missing twin in a merge that makes a Legendary (picked 2026-12-28).
+Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
+width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
+
+### Unit promotions (PLANNED 2026-12-28, nothing built)
+
+Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
+move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena
+rule ("the left most unit in the warband would be the 'legendary'"; the other three fall back to their born quality
+there, and only there), copies from chests as the way to earn it, and a new look for each quality. Mine, to be judged: a
+duplicate out of a chest gives a copy and still pays its gold; 15 copies for Epic at level 40 and 5,000 gold; 115 in all
+(born Rare) or 50 (born Epic) for Legendary at level 80 and 40,000 gold; it never fails; a promotion adds no health or
+damage. Measured with the game's own chest code: 8 to 33 units an hour out of chests, a starter's copies for Epic at
+hour 13 to 19 and the first unit's for Legendary at about 53 with paths taken at random. The two prices are not measured
+yet. Every number, the rules for the looks and what they cost (about 1,400 new pictures), the order of building (the
+Knight first) and what is still open: `docs/unit-promotions-plan.md`. Build only on the user's go.
+
+### Changing gear at the fire (built 2026-12-27, merged in PR #87 on 2026-12-28)
+
+Between two rooms of a dungeon, while the band sits at the fire, their gear can be swapped: on a computer a click on a
+unit's party box opens its Info panel, as in the Collection; on phones and tablets a BAG button opens a bag. What the
+last chest gave is already there. Counts from the next room. NOTES §11b, "Changing gear at the fire".
+
+### Party boxes on a computer (built 2026-12-27, merged in PR #87 on 2026-12-28)
+
+On a full-screen computer window each of the player's units has a box under the clock on the left: portrait, health
+and shield, what ails it, a cast bar, a bar for every ability with a cooldown, and its pets with a small bar each. Phones and tablets are as they
+were. NOTES §11b, "The party boxes".
+
+### Boon pets leave room for the warband's own (built 2026-12-27, merged in PR #87 on 2026-12-28)
+
+In Endless the wolves and turrets of Kennel Master and War Machine took up the places for summons: with both boons and
+all four units alive a Druid, Warlock, Necromancer, Engineer or Hunter could call up nothing. They no longer count.
+Warbands with a summoner and both boons get about one to two waves further. NOTES, "Summon caps".
+
+### Nothing holds a boss, a rare or the mimic (built 2026-12-27, merged in PR #87 on 2026-12-28)
+
+The nine dungeon bosses, the nine rares and the mimic are immune to stuns, slows, snares, silence, fear and the sheep (asked for: "unstunnable and
+immune to all cc"). A Taunt still turns them, fire and poison still hurt them, frost still cools the Forge Golem's
+meltdown. Their texts say so. Costs little on average (Normal 87 → 85 %, Hard 89 → 86, Elite 79 → 75) but a lot for
+warbands built on control; no boss's numbers were changed for it. Rares lose the band a few
+points (Elite 92 → 89), the mimic more (Hard 95 → 85, Elite 81 → 69). The player's own Archmage and the treasure goblin
+can still be held. NOTES §11. The nine rares and the mimic cannot be pushed either since 2026-12-28 (asked for): a crowd gives way
+and a hit does not rock them, as with the bosses. 15,000 fights before and after: wins 90 → 89 % on Normal, 63 → 61 on Hard, 37 → 36 on Elite
+with nobody tapping; the Slime on Hard moved the most (59 → 48). The mimic's 7,000 fights stayed the same (Hard 63 → 65 %, Elite 59 → 62).
+
+### Everybody shoots something of their own (built 2026-12-27, merged in PR #87 on 2026-12-28)
+
+The user's wish: "like an arrow for an archer a fire ball for a mage etc and have it tie in to their attack animations".
+Until then everybody shot the same small coloured dart from the middle of the body. Now 46 projectiles, painted to match
+whoever shoots them, leave the string, the staff, the muzzle or the hand in the picture that lets go of them, walking or
+standing; spells come out of the staff too, and casters hold it up while one is charging. How it works, and what a new
+unit that shoots needs: NOTES §6, "What flies". Fights come out exactly as before.
+Same day, after "does the ice mage attack animation look slower than the rest?": it did, and so did everybody who strikes
+rarely. Nobody takes longer than 1.2 seconds over a blow any more (giants 1.5) and stands in between. Verdict: "Looks right". The user's verdict the same day: "looks good".
 
 ### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
 A grimdark remake of the whole interface: home, menus, backgrounds and arenas.
@@ -675,7 +780,10 @@ gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were no
   one safe road, one ominous floor and one treasure room.
 - **First Collection visit, one run:** tap a unit → tap Info → the panel
   (tendency, XP, stats, abilities, gear slots) → the Bag guide (equip the piece)
-  → Remove / three warbands / All → "Tap Home" back to the hub.
+  → "Tap Home" back to the hub (the cards on Remove, the three warbands and
+  the All filter were taken out 2026-12-28, asked for).
+  Tapping All in the Collection now also puts out Rare, Epic or Legendary
+  (`pickScope` in HubScreen, asked for the same day); Owned keeps them on.
 - **Legendaries:** plays the first time any locked Legendary is tapped, and ends
   on that unit's own rumor.
 - **Everything else:** one introduction per battle and a short guide inside each

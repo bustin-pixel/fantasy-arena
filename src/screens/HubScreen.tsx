@@ -50,6 +50,7 @@ export function HubScreen() {
     purchaseUnit,
     equipItem,
     unequipItem,
+    spendStone,
     giveItemTo,
   } = useGameState();
   const deck = save.deck;
@@ -386,6 +387,8 @@ export function HubScreen() {
   const pickScope = (s: "owned" | "all") => {
     playSfx("uiTap");
     setScope(s);
+    // All means everybody: it puts out Rare, Epic or Legendary too (asked for).
+    if (s === "all") setRarity(null);
   };
   const pickRarity = (r: Rarity) => {
     playSfx("uiTap");
@@ -435,6 +438,7 @@ export function HubScreen() {
           loadouts={save.loadouts}
           onEquip={(key) => equipItem(detailId, key)}
           onUnequip={(slot) => unequipItem(detailId, slot)}
+          stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, detailId) }}
         />
       )}
     </>

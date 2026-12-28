@@ -8,6 +8,7 @@
 //                 see performBasicAttack / stepProjectiles.
 import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
+import { grownHit } from "../Growth";
 
 export const iceMageKit: UnitKit = {
   roleClass: "ranged",
@@ -23,7 +24,7 @@ export const iceMageKit: UnitKit = {
       target: { x: target.pos.x, y: target.pos.y },
       targetUid: target.uid,
       speed: 320,
-      damage: 20,
+      damage: grownHit(unit, 20),
       team: unit.team,
       sourceUid: unit.uid,
       ability: "frost_blast",

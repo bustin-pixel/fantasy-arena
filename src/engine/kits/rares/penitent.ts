@@ -9,8 +9,8 @@ import type { BossMove, MarkShape, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { priestKit } from "../priest";
-import { along, inMark, thickest, throwClear } from "../../BossMoves";
-import { isPolymorphed, isStunned } from "../../StatusEffectSystem";
+import { along, inMark, leapFree, thickest, throwClear } from "../../BossMoves";
+import { dist } from "@/utils/math";
 import { catchable } from "../direAlpha";
 import {
   CHAINS_CATCH, CHAINS_EVERY, CHAINS_HOLD, CHAINS_LEFT, CRY_HEARD, CRY_TICKS, FALL_GONE, FALL_LANDS, FALL_R, FALL_TICKS, FALLEN_IN, FEATHER_APART, FEATHER_FAR, FEATHER_R,
@@ -24,6 +24,8 @@ const FEATHER: Power = [1.15, 1.5, 1.7];
 const RITES = { two: 2, life: 0.5 };
 const CHAINS: Power = [0.4, 0.5, 0.58];
 const CHAINS_BREAK = 0.05;
+/** So much farther from him lands whoever is tapped loose. */
+const CHAINS_OUT = 34;
 const FALL: Power = [2.2, 2.8, 3.2];
 
 const ownCalled = (unit: Unit, ctx: KitCtx): Unit[] => ctx.allies.filter((a) => a.guards === unit.uid);
@@ -87,7 +89,7 @@ function guilt(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   }
   const held = (mv.holds ?? []).filter((uid) => up(ctx.unitsByUid.get(uid) ?? unit) && ctx.unitsByUid.get(uid)?.heldBy === unit.uid);
   mv.holds = held;
-  const hurt = isStunned(unit) || isPolymorphed(unit) || lost(unit, mv) >= CHAINS_BREAK;
+  const hurt = lost(unit, mv) >= CHAINS_BREAK;
   if (hurt || held.length === 0 || mv.t >= CHAINS_CATCH + CHAINS_HOLD) {
     if (hurt) for (const uid of held) ctx.spawnFloatingText(ctx.unitsByUid.get(uid)!, "Free!", "heal");
     mv.over = { t: mv.t, how: hurt ? "hurt" : "fed" };
@@ -143,4 +145,11 @@ export const rarePenitentKit = rareKit(priestKit, [
     const two = fallen(unit, ctx).slice(0, RITES.two);
     return two.length > 0 && unit.hp < unit.maxHp * 0.85 ? { ticks: RITES_TICKS, stopBefore: RITES_HEARD, aim: { x: unit.pos.x, y: unit.pos.y + 1 }, ties: two.map((u) => u.uid) } : null;
   }, step: rites },
-]);
+], {
+  // One of them is tapped out of the chains: he keeps the other.
+  tornFree(unit, prey) {
+    const mv = unit.bossMove!;
+    mv.holds = mv.holds!.filter((uid) => uid !== prey.uid);
+    leapFree(prey, unit.pos, dist(unit.pos, prey.pos) + CHAINS_OUT);
+  },
+});

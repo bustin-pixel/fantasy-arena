@@ -7,7 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, standsFirm } from "@/data/units";
 import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -46,11 +46,11 @@ function meleeAttackerCount(
  *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it. */
 const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
 
-/** Resolve overlap between all living units by pushing them apart. A boss
- *  (`UnitDef.immovable`) stays put and the other one gives way all the way;
+/** Resolve overlap between all living units by pushing them apart. A boss or
+ *  a rare (`standsFirm`) stays put and the other one gives way all the way;
  *  two of them still split it, or they would stand inside each other. */
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
-  const firm = units.map((u) => getUnitDef(u.defId).immovable === true);
+  const firm = units.map(standsFirm);
   // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
   // hangs in one of the mimic's arms; nor the mimic itself while it sits on somebody.)
   const caged = new Set(
@@ -356,7 +356,7 @@ export function stepMovement(ctx: MovementContext): void {
         // Normalize the move vector and step.
         const len = Math.hypot(mx, my) || 1;
         const to = { x: unit.pos.x + (mx / len) * speed, y: unit.pos.y + (my / len) * speed };
-        if (!stepsInto(unit.team, marks, unit.pos, to)) unit.pos = to;
+        if (!stepsInto(unit, marks, unit.pos, to)) unit.pos = to;
         unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
         continue; // handled this unit's movement
       }
@@ -380,7 +380,7 @@ export function stepMovement(ctx: MovementContext): void {
       // Right behind somebody (`follows`) it keeps their pace.
       const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, d - desiredStop) : speed;
       const on = { x: unit.pos.x + v.x * step, y: unit.pos.y + v.y * step };
-      const to = stepsInto(unit.team, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
+      const to = stepsInto(unit, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
       if (!to) continue;
       unit.pos = to;
       unit.facing = v.x >= 0 ? 1 : -1;

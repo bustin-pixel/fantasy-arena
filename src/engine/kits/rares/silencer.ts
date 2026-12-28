@@ -1,7 +1,7 @@
 // The Silencer, as the rare of the Rogue's Den: he slips half of all blows and goes on
 // his spree as before (he shares both with the Outlaw).
 //   Red Thread — a thread to one of them. When it is drawn in he stands behind that one:
-//     one deadly stab. Hurt him enough, or stun him, and it snaps.
+//     one deadly stab. Hurt him enough and it snaps.
 //   Smoke Bomb — part of the room fills with smoke. Nobody can aim at him in there, and
 //     he strikes out of it, each time from another side.
 //   Shadow Doubles — three shadows, each behind another of them; each stabs once.
@@ -14,7 +14,7 @@ import { dist } from "@/utils/math";
 import { outlawKit } from "../outlaw";
 import { getKit } from "../UnitKit";
 import { inMark, MARK_DEPTH, thickest } from "../../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import { HUSH_HITS, HUSH_THROWS, HUSH_TICKS, SHADE_R, SHADES, SHADES_STAB, SHADES_TICKS, SMOKE_BURSTS, SMOKE_R, SMOKE_SHOWN, SMOKE_STABS, SMOKE_TICKS, THREAD_CUTS, THREAD_TICKS } from "./beats";
 import { at, band, blow, by, inReach, inRoom, lost, rareKit, up, type Power } from "./moves";
 
@@ -45,7 +45,7 @@ function thread(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   mv.life ??= unit.hp + unit.shieldHp;
   const prey = ctx.unitsByUid.get(mv.wants!);
   if (mv.t > THREAD_CUTS) return;
-  if (!prey || !inReach(prey) || isStunned(unit) || isPolymorphed(unit) || lost(unit, mv) >= THREAD_SNAPS) {
+  if (!prey || !inReach(prey) || lost(unit, mv) >= THREAD_SNAPS) {
     ctx.spawnFloatingText(unit, "The thread snaps!", "heal");
     mv.over = { t: mv.t, how: "hurt" };
     mv.ticks = mv.t + 8;

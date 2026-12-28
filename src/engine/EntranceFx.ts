@@ -35,7 +35,7 @@
 // ============================================================================
 import type { Arrival, Unit, Vec2 } from "@/types";
 import { bodyOf } from "@/assets/bodies";
-import { dir8Index, getPixelFrame } from "@/assets/imageSprites";
+import { dir8Index, getAttackFrame, getPixelFrame } from "@/assets/imageSprites";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
 import { GATHER, GATHER_FEET, GATHER_CELL, gatherAt, boneRite, darkRite } from "@/engine/EntranceBones";
@@ -856,7 +856,7 @@ export class EntranceFx {
         break;
       }
       case "images":
-        for (const one of images(t, seed, (d, clip, phase) => getPixelFrame(bodyOf(a.unit), d, clip, phase))) {
+        for (const one of images(t, seed, (d, clip, phase) => (clip === "attack" ? getAttackFrame(bodyOf(a.unit), d, Math.floor(phase * 8)) : getPixelFrame(bodyOf(a.unit), d, clip, phase)))) {
           const p = { x: feet.x + one.x, y: feet.y + one.y };
           out.ground.push((ctx) => inPixels(ctx, p, k, one.under));
           out.bodies.push({ y: at.y + one.y, way: null, draw: (ctx) => inPixels(ctx, p, k, one.body) });

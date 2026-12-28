@@ -3,12 +3,10 @@
 //     2s (onTick, synced to the global clock).
 //   Putrid Spew — belches a cloud over its target's cluster: damage + a lingering
 //     poison + a heavy slow to everything caught in it.
-// Too mindless to fear (wardedAgainst: ["fear"], data) — a menace you can slow or
-// stun but never scare off.
-// Its big moves (engine/BossMoves: marked first, a stun stops the wind-up):
+// Its big moves (engine/BossMoves: marked first; nothing holds a boss, BOSS_WARDS in data/units):
 //   Hook and Drag — every mode, in turn with the Spew. The hook flies at whoever is
 //     farthest away and drags them in.
-//   Fresh Parts — Hard and Elite. Somebody falls near it: it tears an arm off them
+//   Fresh Parts — Hard and Elite, on Normal below half its life. Somebody falls near it: it tears an arm off them
 //     and sews it on. Twice at most (`bossStacks` counts them; they show).
 //   Comes Apart — Elite, once. The killing blow knocks it to pieces: the burst
 //     throws everybody near it back, and the pieces land in the room it made. They crawl
@@ -18,8 +16,10 @@ import type { BossMove, Limb, Unit, Vec2 } from "@/types";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { inMark, throwClear } from "../BossMoves";
-import { applyEffect, isStunned, makeEffect } from "../StatusEffectSystem";
+import { inMark, leapFree, throwClear } from "../BossMoves";
+import { hardMove, owes, shown, whole } from "../BossStrength";
+import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { grownHit } from "../Growth";
 
 const SPEW_RADIUS = 120; // Putrid Spew's cloud around the target
 const ROT_RADIUS = 78; // Rot Aura reach (just past melee)
@@ -35,7 +35,8 @@ const HOOK = {
 export const HOOK_THROWN = secToTicks(0.95);
 export const HOOK_LANDS = HOOK_THROWN + secToTicks(0.3);
 export const HOOK_PULLS = HOOK_LANDS + 3;
-export const HOOK_HOME = HOOK_PULLS + secToTicks(0.6);
+/** (Slowly: there is time to tap him off it, engine/Taps.) */
+export const HOOK_HOME = HOOK_PULLS + secToTicks(2);
 const HOOK_TICKS = HOOK_HOME + secToTicks(0.4);
 const LET_GO = 62; // as near as two bodies stand
 const HOOK_STUN_SEC = 0.8; // after it is let go
@@ -80,13 +81,13 @@ function spew(ctx: KitCtx): boolean {
   for (const e of ctx.enemies) {
     if (e.state === "dead") continue;
     if (dist(target.pos, e.pos) <= SPEW_RADIUS) {
-      ctx.dealDamage(e, 12, unit);
+      ctx.dealDamage(e, grownHit(unit, 12), unit);
       applyEffect(
         e,
         makeEffect("poison", {
           source: unit.uid,
           durationSec: 3,
-          damagePerTick: 4,
+          damagePerTick: grownHit(unit, 4),
           tickIntervalSec: 0.5,
         })
       );
@@ -102,6 +103,7 @@ function spew(ctx: KitCtx): boolean {
     }
   }
   if (hit === 0) return false;
+  shown(unit, "spew");
   ctx.spawnVfx({
     kind: "burn_burst",
     pos: { x: target.pos.x, y: target.pos.y },
@@ -114,7 +116,7 @@ function spew(ctx: KitCtx): boolean {
 
 /** Can the hook take hold of this one? */
 const hookable = (e: Unit): boolean =>
-  e.state !== "dead" && e.spreeTicks <= 0 && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
+  e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
 
 /** The hook goes for whoever stands farthest off (ties by uid). */
 function throwHook(ctx: KitCtx): boolean {
@@ -146,7 +148,19 @@ export function draggedTo(mv: BossMove, t: number): Vec2 {
   return { x: c.x + (mv.from.x + v.x * LET_GO - c.x) * q, y: c.y + (mv.from.y + v.y * LET_GO - c.y) * q };
 }
 
-export const cameEmpty = (mv: BossMove): boolean => mv.t > HOOK_LANDS && !mv.caught;
+export const cameEmpty = (mv: BossMove): boolean => mv.t > HOOK_LANDS && (!mv.caught || !!mv.over);
+
+/** Tapped off it, somebody lands this much farther away. */
+const HOOK_LOSES = 40;
+/** Torn off whoever was on it, the hook is this long on its way home at least. */
+const HOOK_BACK = 12;
+/** …and that is when it starts. */
+export const backFrom = (mv: BossMove): number => Math.min(mv.over!.t, HOOK_HOME - HOOK_BACK);
+function comesOff(mv: BossMove): void {
+  mv.preyUid = undefined;
+  mv.over = { t: mv.t, how: "hurt" };
+  mv.t = backFrom(mv);
+}
 
 function stepHook(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === HOOK_LANDS) {
@@ -168,12 +182,13 @@ function stepHook(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     mv.preyUid = prey.uid;
     mv.caught = at(prey.pos);
     prey.heldBy = unit.uid;
-    applyEffect(prey, makeEffect("stun", { source: unit.uid, durationSec: (HOOK_HOME - HOOK_LANDS) / secToTicks(1) + HOOK_STUN_SEC }));
+    applyEffect(prey, makeEffect("stun", { source: unit.uid, durationSec: (HOOK_HOME - HOOK_LANDS) / secToTicks(1) + HOOK_STUN_SEC, taps: true }));
     return;
   }
   // With nothing on it, it is back twice as fast.
   if (cameEmpty(mv) && mv.t < HOOK_HOME - 1) mv.t++;
   const prey = mv.preyUid ? ctx.unitsByUid.get(mv.preyUid) : undefined;
+  if (prey?.state === "dead" && mv.t < HOOK_HOME) comesOff(mv);
   if (!prey || prey.state === "dead" || prey.heldBy !== unit.uid || mv.t <= HOOK_PULLS) return;
   prey.pos = draggedTo(mv, mv.t);
   if (mv.t >= HOOK_HOME) prey.heldBy = undefined;
@@ -181,7 +196,7 @@ function stepHook(unit: Unit, mv: BossMove, ctx: KitCtx): void {
 
 /** Somebody of theirs lies near enough: the arm is as good as his. */
 function takePart(unit: Unit, body: Unit): boolean {
-  if (!unit.bossTier || unit.bossStacks >= PARTS_MOST || body.state !== "dead" || dist(unit.pos, body.pos) > PARTS_REACH) return false;
+  if (!hardMove(unit) || unit.bossStacks >= PARTS_MOST || body.state !== "dead" || dist(unit.pos, body.pos) > PARTS_REACH) return false;
   unit.fresh = undefined;
   unit.bossMove = { id: "fresh_parts", t: 0, ticks: PARTS_TICKS, stopBefore: PARTS_TORN, from: at(unit.pos), aim: at(body.pos) };
   return true;
@@ -189,7 +204,7 @@ function takePart(unit: Unit, body: Unit): boolean {
 
 function stepParts(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === PARTS_SEWN) {
-    ctx.heal(unit, Math.round(unit.maxHp * PARTS_HEAL));
+    ctx.heal(unit, Math.round(whole(unit) * PARTS_HEAL));
     // A quarter of its first strength each time: what it had, not what it has.
     unit.damage = Math.round((unit.damage * (1 + PARTS_DAMAGE * (unit.bossStacks + 1))) / (1 + PARTS_DAMAGE * unit.bossStacks));
     ctx.spawnFloatingText(unit, "Stronger!", "crit");
@@ -218,7 +233,7 @@ function stepApart(unit: Unit, mv: BossMove, ctx: KitCtx): void {
       const x = unit.pos.x + dx;
       ctx.spawnUnit("sewn_limb", unit.team, { x: x < 34 || x > FIELD_WIDTH - 34 ? unit.pos.x - dx : x, y: unit.pos.y + dy > 640 ? unit.pos.y - dy : unit.pos.y + dy }, (u) => {
         u.limb = limb;
-        u.maxHp = u.hp = Math.max(1, Math.round(unit.maxHp * LIMB_HP));
+        u.maxHp = u.hp = Math.max(1, Math.round(whole(unit) * LIMB_HP));
         u.homeAnchor = at(unit.pos);
       });
     }
@@ -233,7 +248,7 @@ function stepApart(unit: Unit, mv: BossMove, ctx: KitCtx): void {
       continue;
     }
     ctx.devour(a);
-    const gain = Math.round(unit.maxHp * LIMB_GAIN);
+    const gain = Math.round(whole(unit) * LIMB_GAIN);
     mv.gain = (mv.gain ?? 0) + gain;
     ctx.spawnFloatingText(unit, `+${gain}`, "heal");
   }
@@ -252,7 +267,7 @@ export const abominationKit: UnitKit = {
 
   // Rot Aura: poison every enemy in reach on the 2s cadence.
   onTick(unit, ctx) {
-    if (unit.fresh && !unit.bossMove && !isStunned(unit)) {
+    if (unit.fresh && !unit.bossMove) {
       const body = ctx.unitsByUid.get(unit.fresh.uid);
       if (ctx.tick > unit.fresh.until || !body) unit.fresh = undefined;
       else takePart(unit, body);
@@ -266,7 +281,7 @@ export const abominationKit: UnitKit = {
           makeEffect("poison", {
             source: unit.uid,
             durationSec: 2,
-            damagePerTick: 3,
+            damagePerTick: grownHit(unit, 3),
             tickIntervalSec: 0.5,
           })
         );
@@ -278,10 +293,17 @@ export const abominationKit: UnitKit = {
   // nothing in reach, so the cooldown isn't wasted.
   fireAbility(ctx) {
     const { unit } = ctx;
-    const [first, second] = unit.bossPhase === 0 ? [spew, throwHook] : [throwHook, spew];
-    if (first(ctx)) unit.bossPhase = 1 - unit.bossPhase;
+    const spews = unit.bossPhase === 0 && !owes(unit, "hook_and_drag");
+    const [first, second] = spews ? [spew, throwHook] : [throwHook, spew];
+    if (first(ctx)) unit.bossPhase = spews ? 1 : 0;
     else if (!second(ctx)) return false;
     return true;
+  },
+
+  // Tapped off the hook: that comes home without anybody.
+  tornFree(unit, prey) {
+    comesOff(unit.bossMove!);
+    leapFree(prey, unit.pos, dist(unit.pos, prey.pos) + HOOK_LOSES);
   },
 
   stepMove(unit, mv, ctx) {
@@ -296,7 +318,7 @@ export const abominationKit: UnitKit = {
 
   // Fresh Parts: summons have nothing worth sewing on.
   onUnitDeath(unit, victim, _killer, ctx) {
-    if (!unit.bossTier || victim.team === unit.team || SUMMONED_UNIT_IDS.has(victim.defId) || inPieces(unit)) return;
+    if (!hardMove(unit) || victim.team === unit.team || SUMMONED_UNIT_IDS.has(victim.defId) || inPieces(unit)) return;
     if (unit.bossStacks >= PARTS_MOST || dist(unit.pos, victim.pos) > PARTS_REACH) return;
     unit.fresh = { uid: victim.uid, until: ctx.tick + PARTS_KEEP };
   },

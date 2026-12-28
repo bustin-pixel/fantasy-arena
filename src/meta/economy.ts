@@ -5,6 +5,7 @@
 // cycles. All numbers are first-pass straw-men; tune here, nowhere else.
 // ============================================================================
 
+import type { ItemQuality } from "@/data/items";
 import type { Rarity } from "@/types";
 import type { TierId } from "@/data/tiers";
 
@@ -42,26 +43,24 @@ export const DUPLICATE_GOLD: Record<Rarity, number> = {
 export const GOLD_REWARDS = {
   depthsFirstClearBase: 50,
   depthsFirstClearPerFloor: 15,
-  // Replay gold now scales with a dungeon's monsterLevel (replayGoldFor): deeper
+  // Replay gold scales with a dungeon's Normal level (replayGoldFor): deeper
   // dungeons pay more per farm run, so grinding the late chain stays worthwhile.
-  depthsReplayBase: 20,
-  depthsReplayPerLevel: 4, // Depths(Lv1)=24 → fork(Lv10)=60
+  depthsReplayBase: 22,
+  depthsReplayPerLevel: 2.3, // Depths (Lv 1) = 24 → fork (Lv 34) = 100, as before the road to 99
   depthsLoss: 15,
   arenaWin: 40,
   arenaLoss: 10,
 } as const;
 
-/** Replay (non-first-clear) dungeon gold, scaled by the dungeon's monsterLevel. */
-export function replayGoldFor(monsterLevel: number): number {
-  return (
-    GOLD_REWARDS.depthsReplayBase + GOLD_REWARDS.depthsReplayPerLevel * monsterLevel
-  );
+/** Replay (non-first-clear) dungeon gold, scaled by the dungeon's Normal level. */
+export function replayGoldFor(level: number): number {
+  return Math.round(GOLD_REWARDS.depthsReplayBase + GOLD_REWARDS.depthsReplayPerLevel * level);
 }
 
-/** Chance a BOSS-floor replay (re-clearing a boss you've already beaten) drops a
- *  chest — the "farm this boss for gear" loop. The tier is one below the boss's
- *  first-clear tier (bossChestTierFor, meta/rewards). First clears are unchanged. */
-export const BOSS_REPLAY_CHEST_CHANCE = 0.4;
+/** What a boss beaten before leaves, every time, and there is always a piece of gear in it:
+ *  by the mode and not by the dungeon, so a new dungeon pays like the others. (The first
+ *  time is graded by the dungeon: effectiveBossChestTier, meta/rewards. A key: keyChest.) */
+export const BOSS_CHEST: Record<TierId, ChestTier> = { normal: "silver", hard: "gold", elite: "arcane" };
 
 /** Endless survival payout: a flat base plus per-wave-survived gold, granted
  *  regardless of the (always-eventual) wipe. Comparable gold/min to Depths. */
@@ -92,8 +91,9 @@ export function endlessMilestoneChestTier(
  *  meta/rewards.ts) plus arcane from deep endless milestones.
  *
  *  `legendary` sits above them all and is NOT part of the normal ladder economy:
- *  it is the Endless wave-100 completion prize, and otherwise a 1-in-2000 lottery
- *  on any dungeon chest (LEGENDARY_CHEST_DROP_CHANCE). It is deliberately excluded
+ *  the boss of a key drops it once in a long while (relicChance; the user, 2026-12-28:
+ *  "I want legendaries to be really rare", and from key bosses only), and it is the
+ *  Endless wave-100 completion prize. Nothing else gives one. It is deliberately excluded
  *  from CHEST_TIER_ORDER so no `chestBump` can ever climb into it — an Elite-tier
  *  boss bumping two rungs off dragon must not hand out the capstone chest. */
 export type ChestTier =
@@ -126,26 +126,28 @@ export const CHEST_TIER_ORDER: readonly ChestTier[] = [
   "dragon",
 ];
 
-/** Flat chance that ANY dungeon chest award is replaced by the legendary chest.
- *  1 in 2000 — a lottery you are not meant to plan around. Rolled on the run's
- *  seeded RNG, never Math.random. */
-export const LEGENDARY_CHEST_DROP_CHANCE = 0.0005;
+/** The chance that the boss of a key drops the legendary chest in place of his own. The
+ *  game says nothing about it, neither the number nor that there is one (the user picked
+ *  that, 2026-12-28): a complete surprise. */
+export const relicChance = (key: number): number => (key > 0 ? Math.min(0.02, 0.004 + 0.001 * (key - 1)) : 0);
 
 /** The legendary chest's fixed payout. Unlike every other tier its gold is a
  *  flat number rather than a range — this is a ceremony, not a slot machine. */
 export const LEGENDARY_CHEST_GOLD = 2500;
-export const LEGENDARY_CHEST_SHARDS = 250;
+export const LEGENDARY_CHEST_SHARDS = 50;
 
 /** Climb (or descend) the chest ladder by `steps`, clamped at both ends. */
 export function bumpChestTier(tier: ChestTier, steps: number): ChestTier {
   const i = CHEST_TIER_ORDER.indexOf(tier);
+  // (The Reliquary stands on no step: nothing is better, and a Lucky Coin leaves it alone.)
+  if (i < 0) return tier;
   return CHEST_TIER_ORDER[
     Math.min(CHEST_TIER_ORDER.length - 1, Math.max(0, i + steps))
   ];
 }
 
-/** Difficulty-tier reward dials — data/tiers.ts owns the monster-level BANDS;
- *  every reward number lives here. xpMult/goldMult multiply the flat depths
+/** Difficulty-tier reward dials — every reward number lives here, but for XP: that goes
+ *  by the monsters' level (xpPay, meta/leveling). goldMult multiplies the flat depths
  *  payouts (before the Lucky Coin); chestBump climbs the chest ladder
  *  (bumpChestTier, clamped at dragon); the shard entries are each tier's
  *  ONE-TIME boss first-clear payout (capstone = Deep Forge / Eclipse Spire).
@@ -153,7 +155,6 @@ export function bumpChestTier(tier: ChestTier, steps: number): ChestTier {
 export const TIER_REWARDS: Record<
   TierId,
   {
-    xpMult: number;
     goldMult: number;
     chestBump: number;
     shardsBossFirstClear: number;
@@ -161,27 +162,29 @@ export const TIER_REWARDS: Record<
   }
 > = {
   normal: {
-    xpMult: 1,
     goldMult: 1,
     chestBump: 0,
     shardsBossFirstClear: 15,
     shardsBossFirstClearCapstone: 25,
   },
   hard: {
-    xpMult: 2,
     goldMult: 2,
     chestBump: 1,
     shardsBossFirstClear: 15,
     shardsBossFirstClearCapstone: 25,
   },
   elite: {
-    xpMult: 3,
     goldMult: 3,
     chestBump: 2,
     shardsBossFirstClear: 25,
     shardsBossFirstClearCapstone: 40,
   },
 };
+
+/** What the boss is worth at a key (data/keys), every time: a chest, and Soul Shards. Gold
+ *  and the rooms on the way there pay as on Elite. */
+export const keyChest = (key: number): ChestTier => (key >= 5 ? "dragon" : "arcane");
+export const keyShards = (key: number): number => 2 + Math.ceil(key / 3);
 
 /** Chance a chest contains a unit unlock (rolled from the FULL deckable pool,
  *  so duplicates are possible by design — they convert to gold). */
@@ -213,9 +216,16 @@ export const CHEST_GOLD_RANGE: Record<ChestTier, [number, number]> = {
 // POWER numbers live in data/items.ts; keep the split.
 // ---------------------------------------------------------------------------
 
+// THE LADDER (2026-12-28, picked by the user; measured over the 60 hours to level 99 with
+// two pieces of gold in four spent on gear, docs/gear-ladder.md): a warband wears Epic ★ at
+// the end of Normal, Epic ★★ after Hard, Epic ★★★ after Elite, and its first Legendaries
+// from there on: about 2 at level 99, 6 after 100 hours, all 12 after 200 and more. The
+// dungeons' strength (might, BossStrength) is set for a band in that gear. Whatever gives
+// gear has to keep to it.
+
 /** Chance a chest contains an item drop (rolled after gold/unit, so legacy
- *  chest seeds keep their old contents byte-identical). Buffed 2026-07-12 —
- *  the repeatable grind (arena woodens) was starving the merge ladder. */
+ *  chest seeds keep their old contents byte-identical). Two kinds of chest do not go by it:
+ *  a boss's always holds a piece, and an ordinary room's past Normal goes by ROOM_ITEM_CHANCE. */
 export const ITEM_DROP_CHANCE: Record<ChestTier, number> = {
   wooden: 0.5,
   silver: 0.65,
@@ -225,24 +235,29 @@ export const ITEM_DROP_CHANCE: Record<ChestTier, number> = {
   legendary: 1,
 };
 
+/** Past Normal a room pays gold and XP, and only now and then a piece: gear comes from
+ *  bosses, treasure rooms and the goblin (the user, 2026-12-28: "Fewer, better"). */
+export const ROOM_ITEM_CHANCE = 0.04;
+
 /** Item pity: after this many consecutive itemless chests, the next chest is
  *  FORCED to contain an item (rollChest opts.forceItem). The counter lives in
  *  the save (itemPity) and resets whenever any chest drops an item. */
 export const ITEM_PITY_THRESHOLD = 3;
 
-/** Item QUALITY odds by chest tier (normalized weights). Low chests feed the
- *  rare merge ladder; arcane/dragon can shortcut straight to epic/legendary —
- *  without direct high drops, a legendary 3★ would take 256 rare copies. */
-export const ITEM_QUALITY_WEIGHTS: Record<ChestTier, Record<Rarity, number>> = {
-  wooden: { rare: 1, epic: 0, legendary: 0 },
-  silver: { rare: 1, epic: 0, legendary: 0 },
-  gold: { rare: 0.7, epic: 0.3, legendary: 0 },
-  arcane: { rare: 0.35, epic: 0.55, legendary: 0.1 },
-  dragon: { rare: 0.15, epic: 0.55, legendary: 0.3 },
+/** Item QUALITY odds by chest tier (normalized weights). Most of what
+ *  drops is green; a Rare is a find and an Epic an event (the user, 2026-12-28: "Too many
+ *  rares and epics are still dropping"). The climb itself is paid in gold, at the smith's:
+ *  merges and commissions. A Legendary is in one chest only. */
+export const ITEM_QUALITY_WEIGHTS: Record<ChestTier, Record<ItemQuality, number>> = {
+  wooden: { uncommon: 1, rare: 0, epic: 0, legendary: 0 },
+  silver: { uncommon: 0.95, rare: 0.05, epic: 0, legendary: 0 },
+  gold: { uncommon: 0.8, rare: 0.19, epic: 0.01, legendary: 0 },
+  arcane: { uncommon: 0.6, rare: 0.37, epic: 0.03, legendary: 0 },
+  dragon: { uncommon: 0, rare: 0.9, epic: 0.1, legendary: 0 },
   // The whole point of the capstone chest: a guaranteed legendary line. The
   // weight walk in pickWeightedQuality normalises, so {0,0,1} always lands on
   // legendary. (It still drops at 1★ — stars only ever come from merging.)
-  legendary: { rare: 0, epic: 0, legendary: 1 },
+  legendary: { uncommon: 0, rare: 0, epic: 0, legendary: 1 },
 };
 
 /** Extra roll on a themed-dungeon BOSS chest for that dungeon's signature
@@ -254,12 +269,13 @@ export const SIGNATURE_DROP_CHANCE = 0.35;
  *  produces or improves a LEGENDARY costs Soul Shards. Legendary 3★ is the
  *  cap (its slot is unreachable — mergeCost returns null there). */
 export const MERGE_COSTS: Record<
-  Rarity,
+  ItemQuality,
   { gold: [number, number, number]; shards: [number, number, number] }
 > = {
-  rare: { gold: [100, 200, 400], shards: [0, 0, 0] },
-  epic: { gold: [600, 900, 0], shards: [0, 0, 20] },
-  legendary: { gold: [0, 0, 0], shards: [30, 50, 0] },
+  uncommon: { gold: [20, 40, 80], shards: [0, 0, 0] },
+  rare: { gold: [100, 200, 600], shards: [0, 0, 0] },
+  epic: { gold: [1500, 4000, 0], shards: [0, 0, 1000] },
+  legendary: { gold: [0, 0, 0], shards: [1000, 1500, 0] },
 };
 
 /** Soul Shard grants — every source is a ONE-TIME monotonic signal (first
@@ -279,12 +295,12 @@ export const SHARD_REWARDS = {
 export const SHARD_CHEST_DRIP: Partial<
   Record<ChestTier, { chance: number; range: [number, number] }>
 > = {
-  arcane: { chance: 0.35, range: [3, 6] },
-  dragon: { chance: 0.6, range: [6, 12] },
+  arcane: { chance: 0.1, range: [1, 2] },
+  dragon: { chance: 0.2, range: [1, 3] },
   // Guaranteed and fixed. Keeping the shards INSIDE the chest (rather than on
   // the reward alongside it) is what lets the capstone pay identically whether
-  // it came from the Endless wave-100 clear or the 1-in-2000 dungeon lottery —
-  // the chest IS the prize, wherever it was found.
+  // it came from the Endless wave-100 clear or a key's boss — the chest IS the
+  // prize, wherever it was found.
   legendary: {
     chance: 1,
     range: [LEGENDARY_CHEST_SHARDS, LEGENDARY_CHEST_SHARDS],
@@ -301,7 +317,7 @@ export const SHARD_CHEST_DRIP: Partial<
  *  Legendary quality is never sold — that stays a merge/dungeon achievement. */
 export const SHOP_PRICES: Record<"rare" | "epic", number> = {
   rare: 250,
-  epic: 750,
+  epic: 1500,
 };
 
 /** Chance an offered slot rolls epic quality (else rare). */
@@ -313,6 +329,20 @@ export const SHOP_REROLL_COST = 200;
 
 /** Paid rerolls per day. */
 export const SHOP_REROLLS_PER_DAY = 1;
+
+/** XP Stones: always on the counter, as many as you can pay for (rules in meta/stones).
+ *  A first set of prices, picked by the user 2026-12-27 as the plan's; the larger, the
+ *  cheaper by the point. The Double XP Stone was 500 there: measured, ten rooms pay 600
+ *  to 1,600 XP extra on Normal, which a Small Stone or two beat for less, so it is 200,
+ *  a better buy than the others for whoever takes the unit along. `wins`: rooms won that
+ *  pay double. */
+export type StoneId = "small" | "large" | "great" | "double";
+export const XP_STONES: Record<StoneId, { name: string; xp: number; wins: number; price: number }> = {
+  small: { name: "Small XP Stone", xp: 1000, wins: 0, price: 250 },
+  large: { name: "Large XP Stone", xp: 5000, wins: 0, price: 1200 },
+  great: { name: "Great XP Stone", xp: 20000, wins: 0, price: 4500 },
+  double: { name: "Double XP Stone", xp: 0, wins: 10, price: 200 },
+};
 
 /** Premium shelf — DISPLAY-ONLY stub ("the mint isn't open yet"): there is no
  *  payment path, no grants, no prices. Real packs arrive with accounts/backend. */
@@ -344,29 +374,33 @@ export const SHOP_PREMIUM_PACKS: readonly {
  *  evaporate (no merge→salvage pump; the legendary rungs sit at gold-equality
  *  only because their 30/50-shard fees burn). Gold ONLY — a shard yield would
  *  turn salvage into a gold→shards pump on the premium currency. */
-export const SALVAGE_GOLD: Record<Rarity, [number, number, number]> = {
+export const SALVAGE_GOLD: Record<ItemQuality, [number, number, number]> = {
+  uncommon: [5, 10, 20],
   rare: [40, 80, 160],
   epic: [200, 400, 800],
   legendary: [1000, 2000, 4000],
 };
 
 /** How often a forge fails, by the quality being MADE (so rare 3★ → epic 1★ is
- *  an epic forge). The fee is lost either way. Picked by the user 2026-12-25.
- *  A commission, and the guides' free first forge, never fail. */
-export const FORGE_FAIL_CHANCE: Record<Rarity, number> = { rare: 0.05, epic: 0.15, legendary: 0.3 };
-/** How many of those failures also break ONE of the two copies. Only rare
- *  pieces and epic 1★/2★ can break; epic 3★ is hardened and legendary never
- *  breaks (canBreak in meta/blacksmith). */
-export const FORGE_BREAK_CHANCE = 0.25;
+ *  an epic forge), before the smith's talents (meta/smith). Picked by the user
+ *  2026-12-28 (until then 0 / 5 / 15 / 30%). A commission and the guides' free
+ *  first forge never fail. How often a failure also CRACKS a copy, dropping it a
+ *  step, is in meta/smith too (1 in 4, less with talents). */
+export const FORGE_FAIL_CHANCE: Record<ItemQuality, number> = { uncommon: 0.25, rare: 0.3, epic: 0.4, legendary: 0.5 };
+/** The part of a failed Legendary forge's Soul Shards that comes back to
+ *  everybody; the gold of any other failed forge is lost. */
+export const LEGENDARY_SHARDS_BACK = 0.5;
 /** Starmetal: spend one on a legendary forge and it cannot fail. Ultra rare. */
 export const STARMETAL_PRICE = 1000; // Soul Shards, at the Forge
 /** Chance that beating a dungeon's boss turns one up (first kill or replay). */
-export const STARMETAL_BOSS_CHANCE = 0.01;
+export const STARMETAL_BOSS_CHANCE = 1 / 300;
 
-/** Commission: forge a CHOSEN base-pool line at rare 1★, no RNG. Priced 2× the
- *  shop's random rare — exact + unlimited vs cheap + random + daily-limited —
- *  so Grubbins keeps his niche and this stays a late-game gold sink. */
-export const COMMISSION_PRICE = 500;
+/** Commission: forge a copy of a base-pool line the player has found, at uncommon
+ *  1★, no RNG. (Until 2026-12-28: any line, at rare, for 500.) The price is the
+ *  user's. Exact + unlimited vs Grubbins's cheap + random + daily-limited: a gold
+ *  sink for later. At 25 to 100 the climb was as fast as with the rares for 500;
+ *  at 1,000 the first Legendary comes seven hours later (docs/gear-ladder.md). */
+export const COMMISSION_PRICE = 1000;
 
 // ---------------------------------------------------------------------------
 // Quest board (the bulletin board) — daily-notice acquisition numbers. The
@@ -437,8 +471,11 @@ export const WEEKLY_CHEST_TIER: ChestTier = "gold";
  *  This is the one REPEATABLE dragon chest in the economy — it deliberately
  *  softens the "arcane/dragon stay dungeon-capstone achievements" rule above,
  *  because a perfect week is itself a capstone. The Reliquary (legendary) stays
- *  out of reach: it is the monthly saga's finale and the Endless wave-100 prize. */
+ *  out of reach. */
 export const WEEKLY_SWEEP_CHEST_TIER: ChestTier = "dragon";
+/** The monthly saga's last stage: this chest, and the shards its row says. (It
+ *  was the Reliquary until Legendaries became really rare, 2026-12-28.) */
+export const SAGA_FINALE_CHEST: ChestTier = "dragon";
 
 // ---------------------------------------------------------------------------
 // Bestiary rewards — the payouts for discovering, mastering, and completing the

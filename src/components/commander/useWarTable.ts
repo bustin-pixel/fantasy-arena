@@ -26,6 +26,7 @@ import {
   type TalentAllocation,
   type TalentDef,
 } from "@/meta/commander";
+import type { Offer } from "@/components/keep/sheetFit";
 import { useGameState } from "@/state/GameStateContext";
 
 /** A branch's talents, from its root down. */
@@ -37,14 +38,6 @@ export function pointsWords(free: number, total: number): string {
   return total === 0 ? "Win battles to earn talent points" : "All points spent";
 }
 
-/** What the picked talent offers: a button, or what stands in its way. */
-export interface Offer {
-  ranks: number;
-  /** Set while its row is still out of reach. */
-  gate: string | null;
-  buyable: boolean;
-  label: "Maxed" | "No points" | "Learn (1 pt)";
-}
 export function offerOf(t: TalentDef, talents: TalentAllocation, total: number): Offer {
   const ranks = talents[t.id] ?? 0;
   const buyable = canBuyTalent(talents, t.id, total);

@@ -1,4 +1,4 @@
-import type { UnitDef } from "@/types";
+import type { StatusEffectType, Unit, UnitDef } from "@/types";
 import { FIELD_THIRD, FIELD_WIDTH } from "@/utils/constants";
 
 // ============================================================================
@@ -13,6 +13,11 @@ import { FIELD_THIRD, FIELD_WIDTH } from "@/utils/constants";
 // melee range is the contact distance at which melee units stop and swing.
 // With a 32px unit radius (64px body-to-body), 48 keeps them nearly touching.
 const MELEE = 48;
+
+// Nothing holds a dungeon boss, a rare or the mimic (the user, 2026-12-27): no stun, slow,
+// snare, silence, fear or sheep. A Taunt is no such thing, it only tells him whom to hit: a tank still tanks him.
+// Burn, poison and curse hurt him as they hurt anybody.
+const BOSS_WARDS: StatusEffectType[] = ["stun", "slow", "snare", "silence", "fear", "polymorph"];
 
 export const UNITS: Record<string, UnitDef> = {
   ogre: {
@@ -144,7 +149,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Kindling",
         description:
-          "Every third basic attack sets the target ablaze — Burn (3 ticks of 7).",
+          "Every third basic attack sets the target ablaze — Burn (3 ticks of {d7}).",
       },
     ],
   },
@@ -218,7 +223,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Blink",
         description:
-          "Roughly every 5s, when a melee attacker closes in, the mage blinks a safe distance away.",
+          "Roughly every {w5}s, when a melee attacker closes in, the mage blinks a safe distance away.",
       },
     ],
   },
@@ -416,7 +421,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Boar Companion",
         description:
-          "Fights with a pet boar. When the Hunter is attacked, the boar charges the attacker and taunts it off the Hunter — even from across the field. If the boar falls, the Hunter calls a new one after 8s.",
+          "Fights with a pet boar. When the Hunter is attacked, the boar charges the attacker and taunts it off the Hunter — even from across the field. If the boar falls, the Hunter calls a new one after {w8}s.",
       },
     ],
   },
@@ -547,11 +552,13 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 54,
     range: MELEE,
     ability: "slime_split",
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
       {
         name: "Swallow",
         description:
-          "It throws itself at whoever is closest and shuts over them. In its belly acid eats at them until it is hurt enough, or stunned, and spits them out.",
+          "It throws itself at whoever is closest and shuts over them. In its belly acid eats at them. Tap them fast, or hurt it enough, and it spits them out.",
       },
       {
         name: "Big Bounce",
@@ -562,6 +569,10 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Pull Together",
         description:
           "It calls its small slimes home. Each one that gets there heals it and makes it bigger for good. Cut them down on the way.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
     battleScale: 1.8, // the rare of its dungeon: over everybody but the boss
@@ -586,7 +597,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Caustic Aura",
         description:
-          "Its acid body constantly dissolves every enemy nearby — 30% of its damage per second. Skeletons fare far worse: each pulse melts 90% of their remaining bones, and any enemy skeleton that falls inside the aura is slurped into its body, restoring 20 health.",
+          "Its acid body constantly dissolves every enemy nearby — {r30}% of its damage per second. Skeletons fare far worse: each pulse melts 90% of their remaining bones, and any enemy skeleton that falls inside the aura is slurped into its body, restoring {h20} health.",
       },
     ],
   },
@@ -662,7 +673,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Bulwark of Faith",
         description:
-          "Blessing's absorb shields stack on top of other shields (the Knight's Taunt, the Aegis Knight's bank), up to 150 overhealth per ally.",
+          "Blessing's absorb shields stack on top of other shields (the Knight's Taunt, the Aegis Knight's bank), up to {h150} overhealth per ally.",
       },
     ],
   },
@@ -715,12 +726,12 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Field Repairs",
         description:
-          "Every 2s, repairs itself and nearby turrets for 8 HP, keeping its emplacements alive.",
+          "Every 2s, repairs itself and nearby turrets for {h8} HP, keeping its emplacements alive.",
       },
       {
         name: "Turret",
         description:
-          "Its turrets are stationary ranged constructs (70 HP) that hold ground until destroyed. Bounded by the summon cap.",
+          "Its turrets are stationary ranged constructs ({h70} HP) that hold ground until destroyed. Bounded by the summon cap.",
       },
     ],
   },
@@ -796,7 +807,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "belly_flop", // and on Hard and Elite two more moves (kits/bloater)
     color: "#8a9a3b", // pus green
     accent: "#d4e157",
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     traits: [
       {
         name: "Putrid Burst",
@@ -812,7 +823,7 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Feast",
         only: "Hard",
         description:
-          "On Hard and Elite he grabs one of his own Bloatlings, eats it, and heals by all the life it had left. Kill it in his hand, or stun him, before he swallows.",
+          "On Hard and Elite, and on Normal below half his life, he grabs one of his own Bloatlings, eats it, and heals by all the life it had left. Kill it in his hand before he swallows.",
       },
       {
         name: "Bursting",
@@ -822,7 +833,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Too Big to Baa",
-        description: "Far too massive to polymorph — no sheep holds this much.",
+        description: "Far too massive to polymorph — no sheep holds this much. Nothing stuns, slows, roots, silences or scares him.",
       },
     ],
   },
@@ -918,7 +929,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "putrid_spew",
     abilities: ["hook_and_drag"], // and on Hard and Elite two more moves (kits/abomination)
-    wardedAgainst: ["polymorph", "fear"], // a mindless horror — can't be scared or sheeped
+    wardedAgainst: BOSS_WARDS,
     tags: ["undead"],
     color: "#6f7a58", // grey-green stitched flesh
     accent: "#b7c48a",
@@ -932,7 +943,7 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Fresh Parts",
         only: "Hard",
         description:
-          "On Hard and Elite it tears an arm off anyone who falls near it and sews it on: it heals and hits harder for good, up to twice. Stun it while the threads pull, or don't fall near it.",
+          "On Hard and Elite, and on Normal below half its life, it tears an arm off anyone who falls near it and sews it on: it heals and hits harder for good, up to twice. Don't fall near it.",
       },
       {
         name: "Comes Apart",
@@ -942,7 +953,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Mindless",
-        description: "Too mindless to fear and too massive to polymorph.",
+        description: "Too mindless to fear and too massive to polymorph. Nothing stuns, slows, roots or silences it.",
       },
     ],
   },
@@ -962,7 +973,8 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "curse", // signature single-target DoT
     abilities: ["fear_aura"], // Terrify — its AoE second cast
     school: "magic",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     tags: ["undead"],
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#2a2140", // black-violet bone
@@ -983,17 +995,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Ring of the Dead",
         description:
-          "He snares the whole warband, and five skeletons rise in a circle round it.",
+          "He snares the whole warband, and five skeletons rise in a circle round it. Tap your units loose.",
       },
       {
         name: "Grave Hands",
         description:
-          "Circles light up on the floor, and dead hands hold whoever is still standing in one.",
+          "Circles light up on the floor, and dead hands hold whoever is still standing in one. Tap them loose.",
       },
       {
         name: "Soul Jar",
         description:
           "Once, he falls and hides his soul in a jar on the floor. Smash it in time, or he stands up again with a third of his life.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1063,7 +1079,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "in_his_jaws",
     abilities: ["call_of_the_wild"], // and on Hard and Elite two more moves (kits/direAlpha)
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#3f4550", // near-black dire pelt
     accent: "#ef4444", // blood-red eyes
     traits: [
@@ -1074,15 +1090,18 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Into the Dark",
-        only: "Hard",
         description:
-          "On Hard and Elite, at half his life, the dark creeps in from the walls and he slips into it. Two wolves come out. Then he charges across the room, twice, from different sides. Each lane lights up red before he comes.",
+          "At half his life the dark creeps in from the walls and he slips into it. Two wolves come out. Then he charges across the room, twice, from different sides. Each lane lights up red before he comes: tap whoever stands in it and they leap clear.",
       },
       {
         name: "Too Fast to See",
         only: "Elite",
         description:
-          "On Elite, at a third of his life, he tears from wall to wall as nothing but a streak. Nothing can touch him, and his claws do terrible damage to anyone on the red lines. A stun while he roars delays it.",
+          "On Elite, at a third of his life, he tears from wall to wall as nothing but a streak. Nothing can touch him, and his claws do terrible damage to anyone on the red lines. Tap them out of there.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1100,22 +1119,27 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 66,
     range: MELEE,
     ability: "apex_predator",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
       {
         name: "Blood Rage",
         description:
-          "At half life its eyes burn red. For a few seconds it hits twice as fast and takes less damage, until a stun ends it.",
+          "At half life its eyes burn red. For a few seconds it hits twice as fast and takes less damage.",
       },
       {
         name: "Quake",
         description:
-          "It rears up and slams the floor. Everybody in the circle is thrown back and dazed.",
+          "It rears up and slams the floor. Everybody in the circle is thrown back and dazed. Tap them awake.",
       },
       {
         name: "Three Swipes",
         description:
           "Left, right, then straight ahead. Each lights up before it comes.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
     battleScale: 1.27, // the rare of its dungeon: over everybody but the boss
@@ -1192,7 +1216,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 34, // lumbering
     range: MELEE,
     ability: "rune_slam", // and his plates, and on Hard and Elite two more moves (kits/runeGolem)
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#4a5568", // rune-carved stone
     accent: "#38bdf8", // glowing glyphs
     traits: [
@@ -1205,17 +1229,17 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Shifting Ward",
         only: "Hard",
         description:
-          "On Hard and Elite his runes turn magic aside while they glow blue, and weapons while they glow orange. They change every five seconds, so bring both.",
+          "On Hard and Elite, and on Normal below half his life, his runes turn magic aside while they glow blue, and weapons while they glow orange. They change every five seconds, so bring both.",
       },
       {
         name: "Reforge",
         only: "Elite",
         description:
-          "On Elite the pieces of a broken plate lie on the floor. After a few seconds he calls them back and is armoured again, unless your warband smashes them first. A stun while he calls makes him start over.",
+          "On Elite the pieces of a broken plate lie on the floor. After a few seconds he calls them back and is armoured again, unless your warband smashes them first.",
       },
       {
         name: "Too Big to Baa",
-        description: "Far too massive to polymorph — no sheep holds this much.",
+        description: "Far too massive to polymorph — no sheep holds this much. Nothing stuns, slows, roots, silences or scares him.",
       },
     ],
   },
@@ -1236,6 +1260,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "grand_grimoire",
     school: "magic",
     wardedAgainst: ["polymorph"],
+    rareWards: BOSS_WARDS, // (the player's own is held like anybody, and pushed: standsFirm)
     color: "#1e3a8a", // deep arcane blue
     accent: "#fcd34d", // gold filigree
     traits: [
@@ -1344,7 +1369,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 28, // ponderous
     range: MELEE,
     ability: "root_cage", // and on Hard and Elite two more moves (kits/elderTreant)
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#5b4327", // bark brown
     accent: "#4d7c0f", // canopy green
     traits: [
@@ -1357,7 +1382,7 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Saplings",
         only: "Hard",
         description:
-          "On Hard and Elite, once he is hurt, three saplings push up out of the floor and pump life into him through their roots. Cut them down. Fire bites them twice as hard.",
+          "Once he is hurt (on Normal at half his life), three saplings push up out of the floor and pump life into him through their roots. Cut them down. Fire bites them twice as hard.",
       },
       {
         name: "The Forest Closes In",
@@ -1367,7 +1392,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Too Big to Baa",
-        description: "Far too massive to polymorph — no sheep holds this much.",
+        description: "Far too massive to polymorph — no sheep holds this much. Nothing stuns, slows, roots, silences or scares him.",
       },
     ],
   },
@@ -1386,7 +1411,8 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 40,
     range: MELEE,
     ability: "verdant_pulse",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#6b5327", // radiant heartwood
     accent: "#facc15", // golden sap-glow
@@ -1413,7 +1439,11 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Sapping Roots",
         description:
-          "Roots drink from two of your units and heal it, until it is hurt enough to let go.",
+          "Roots drink from two of your units and heal it, until you tap them loose or it is hurt enough to let go.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
   },
@@ -1488,7 +1518,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.34,
     ability: "three_arrows", // and on Hard and Elite two more moves (kits/eclipseWarden)
     school: "magic",
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#3730a3", // deep indigo
     accent: "#fcd34d",
     traits: [
@@ -1505,13 +1535,17 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Eclipse",
         only: "Hard",
         description:
-          "On Hard and Elite the floor turns half gold, half violet. One half lights up and burns, then the other. Your units run across by themselves.",
+          "On Hard and Elite, and on Normal below half his life, the floor turns half gold, half violet. One half lights up and burns, then the other. Your units run across by themselves.",
       },
       {
         name: "Two Wardens",
         only: "Elite",
         description:
           "On Elite, once, at half his life, he comes apart into a golden and a violet Warden, each with a life of his own. When one falls, the other takes in his light: faster, and hits harder.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1532,7 +1566,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.34,
     ability: "three_arrows", // once both lights are in him
     school: "magic",
-    wardedAgainst: ["polymorph", "fear"],
+    wardedAgainst: BOSS_WARDS,
     traits: [{ name: "The Violet Half", description: "Calls the eclipse. When the golden one falls, he takes in his light: faster, and hits harder." }],
     color: "#2e1065",
     accent: "#a78bfa",
@@ -1552,7 +1586,8 @@ export const UNITS: Record<string, UnitDef> = {
     range: FIELD_WIDTH * 0.34,
     ability: "umbral_veil",
     school: "magic",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#0ea5e9", // dawn-blue
     accent: "#fde68a",
@@ -1570,17 +1605,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Trading Places",
         description:
-          "Two of your units swap places.",
+          "Two of your units swap places, and are dazed. Tap them awake.",
       },
       {
         name: "Dark Moon",
         description:
-          "A black moon hangs over him for a few seconds. While it does, nobody in your warband can be healed. A stun brings it down early.",
+          "A black moon hangs over him for a few seconds. While it does, nobody in your warband can be healed.",
       },
       {
         name: "Ring of Twilight",
         description:
           "Two rings roll out from him: the golden one burns, the violet one slows.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1649,7 +1688,8 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 30, // lumbering
     range: MELEE,
     ability: "furnace_breath", // and on Hard and Elite two more moves (kits/forgeGolem)
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
+    feelsCold: true, // frost cools his meltdown, though it never slows him
     color: "#7c2d12", // fire-blackened iron
     accent: "#f97316", // molten glow
     traits: [
@@ -1662,7 +1702,7 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Molten Floor",
         only: "Hard",
         description:
-          "On Hard and Elite his fists crack vents open under your units, and the lava stays for the rest of the fight. The longer it takes, the less floor there is to stand on.",
+          "On Hard and Elite, and on Normal below half his life, his fists crack vents open under your units, and the lava stays for the rest of the fight. The longer it takes, the less floor there is to stand on.",
       },
       {
         name: "Meltdown",
@@ -1672,7 +1712,7 @@ export const UNITS: Record<string, UnitDef> = {
       },
       {
         name: "Too Big to Baa",
-        description: "Far too massive to polymorph — no sheep holds this much.",
+        description: "Far too massive to polymorph — no sheep holds this much. Nothing stuns, slows, roots, silences or scares him.",
       },
     ],
   },
@@ -1691,7 +1731,8 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 40,
     range: MELEE,
     ability: "sentry_protocol",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#78350f", // ancient bronze
     accent: "#fde68a", // gold filigree
@@ -1718,7 +1759,11 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Rocket Fist",
         description:
-          "Its fist flies at whoever stands farthest away and knocks them down.",
+          "Its fist flies at whoever stands farthest away and knocks them down. Tap them awake.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back.",
       },
     ],
   },
@@ -1794,7 +1839,7 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "judgement", // and on Hard and Elite two more moves (kits/fallenSeraph)
     abilities: ["sanctuary"],
     school: "magic",
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#3f3348", // ash-stained ivory gone dusk
     accent: "#e8b04b", // tarnished halo gold
     traits: [
@@ -1812,13 +1857,17 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Choir",
         only: "Hard",
         description:
-          "On Hard and Elite two dead choristers climb out of the floor beside him. While either of them sings, nothing can hurt him. Your units go and silence both.",
+          "Twice in the fight (on Normal once, at half his life) two dead choristers climb out of the floor beside him. While either of them sings, nothing can hurt him. Your units go and silence both.",
       },
       {
         name: "Last Flight",
         only: "Elite",
         description:
           "On Elite, once, at half his life, he flies up out of reach and pours burning light down lanes that light up first. Then he crashes down in the middle and lies there dazed for a moment.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1838,7 +1887,8 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "flash_heal",
     abilities: ["renew"],
     school: "magic",
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#cfc6b8", // ash-dusted alabaster
     accent: "#9db8ff", // cold votive light
@@ -1865,17 +1915,21 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Last Rites",
         description:
-          "He kneels over two of the fallen. If nobody stuns him, they stand up with half their life.",
+          "He kneels over two of the fallen, and they stand up with half their life.",
       },
       {
         name: "Chains of Guilt",
         description:
-          "He chains two of your units to himself, until he is hurt enough to let go.",
+          "He chains two of your units to himself, until you tap them loose or he is hurt enough to let go.",
       },
       {
         name: "The Fall",
         description:
           "He rises out of reach. Watch for his shadow: that is where he comes down.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -1958,7 +2012,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "fan_of_knives", // and his guards, and on Hard and Elite two more moves (kits/banditKing)
     tendency: "executioner",
-    wardedAgainst: ["polymorph", "fear"], // bosses don't fit in a sheep, nor run from anyone
+    wardedAgainst: BOSS_WARDS,
     color: "#4a2c3a", // wine-stained leathers
     accent: "#e8b04b", // stolen crown gold
     traits: [
@@ -1970,19 +2024,23 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Call the Guards",
         description:
-          "He whistles, and two Den Bruisers kick the door in, run to his side and shove everybody back. Behind them he drinks and his wounds close, until both guards are down, he is hurt enough to spill it or a stun knocks the bottle out of his hand.",
+          "He whistles, and two Den Bruisers kick the door in, run to his side and shove everybody back. Behind them he drinks and his wounds close, until both guards are down or he is hurt enough to spill it.",
       },
       {
         name: "Price on a Head",
         only: "Hard",
         description:
-          "On Hard and Elite he throws down a bag of gold, and a wanted poster hangs over whoever has hurt him the most. Two Cutpurses jump off the roof, and everybody goes for that one until your units cut the two down.",
+          "On Hard and Elite, and on Normal below half his life, he throws down a bag of gold, and a wanted poster hangs over whoever has hurt him the most. Two Cutpurses jump off the roof, and everybody goes for that one until your units cut the two down.",
       },
       {
         name: "Hostage",
         only: "Elite",
         description:
-          "On Elite, once, when he is badly hurt, he grabs whoever is closest and holds a blade to its throat. Half of what hits him hurts the hostage instead, until he is stunned or hurt enough to let go.",
+          "On Elite, once, when he is badly hurt, he grabs whoever is closest and holds a blade to its throat. Half of what hits him hurts the hostage instead, until you tap it loose or he is hurt enough to let go.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -2002,7 +2060,8 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "killing_spree",
     tendency: "faithbane", // silences the prayers first
-    wardedAgainst: ["polymorph"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     battleScale: 1.5, // the rare of its dungeon: over everybody but the boss
     color: "#1c1a22", // featureless black mask
     accent: "#b91c1c", // a single red thread
@@ -2020,7 +2079,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Red Thread",
         description:
-          "A red thread runs to one of your units. A moment later he stands behind it for one deadly stab, unless he is stunned or hurt enough first.",
+          "A red thread runs to one of your units. A moment later he stands behind it for one deadly stab, unless he is hurt enough first.",
       },
       {
         name: "Smoke Bomb",
@@ -2036,6 +2095,10 @@ export const UNITS: Record<string, UnitDef> = {
         name: "Hush",
         description:
           "A black knife at your healer or a mage, who then cannot cast for a few seconds.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
       },
     ],
   },
@@ -2181,13 +2244,15 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 62,
     range: 58, // those arms
     ability: "false_bottom",
-    wardedAgainst: ["polymorph", "fear"],
+    wardedAgainst: BOSS_WARDS,
+    immovable: true,
     traits: [
-      { name: "Tongue Lash", description: "Its tongue shoots out along a line and drags whoever is farthest away into its teeth." },
+      { name: "Tongue Lash", description: "Its tongue shoots out along a line and drags whoever is farthest away into its teeth. Tap them fast to pull them loose." },
       { name: "Snap Shut", description: "Hides under its lid, bursts open and bites everybody round it. After that it hangs open and is hurt more." },
       { name: "Coin Spit", description: "Spits a fan of sharp gold." },
       { name: "Spider Crawl", description: "Hard and Elite: scuttles round the room on all fours and jumps the weakest of your units from the other side." },
-      { name: "Too Many Arms", description: "Elite: four more arms grab whoever is near, and it brings them to its mouth one by one. Hurt it enough and it lets go." },
+      { name: "Too Many Arms", description: "Elite: four more arms grab whoever is near, and it brings them to its mouth one by one. Tap them out of its hand, or hurt it enough and it lets go." },
+      { name: "Unstoppable", description: "Nothing stuns, slows, roots, silences, scares or polymorphs it, or pushes it back." },
     ],
     color: "#6b4a2c",
     accent: "#c9a24a",
@@ -2370,6 +2435,13 @@ export function getUnitDef(id: string): UnitDef {
   if (!def) throw new Error(`Unknown unit def: ${id}`);
   return def;
 }
+
+/** Whether nothing pushes it: the bosses, every rare and the mimic (`UnitDef.immovable`). The Archmage
+ *  only when he comes as one; the player's own gives way like anybody. */
+export const standsFirm = (u: Pick<Unit, "defId" | "rare">): boolean => {
+  const def = getUnitDef(u.defId);
+  return def.immovable === true || (!!u.rare && def.rareWards !== undefined);
+};
 
 /** A unit is "melee" if its range is short. Used by AI / kiting logic. */
 export function isMelee(def: UnitDef): boolean {

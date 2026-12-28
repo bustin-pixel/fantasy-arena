@@ -45,6 +45,8 @@ export interface XpGain {
   defId: string;
   before: number;
   after: number;
+  /** A Double XP Stone paid it more than the others. */
+  doubled?: boolean;
 }
 
 export interface WayOn {
@@ -134,6 +136,11 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
   useRewardStings(rewards, gifts.length, phase);
   const f = new Flow(IN, y);
 
+  if (rewards.key) {
+    const { from, to } = rewards.key;
+    const s = to === from ? `Key +${to}` : `Key +${from} \u2192 +${to}`;
+    f.draw("key", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, to > from ? "done" : "gone"), s);
+  }
   if (rewards.firstClear) {
     const s = mode === "endless" ? "New best!" : tier === "normal" ? "First clear!" : `First ${TIER_LABEL[tier]} clear!`;
     f.draw("first", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
@@ -220,20 +227,22 @@ function Climb({ y, xp, gains }: { y: number; xp: number; gains: XpGain[] }) {
         return (
           <XpRow
             key={g.defId} y={top} id={g.defId} from={levelFromXp(g.before)} to={levelFromXp(g.after)} level={levelFromXp(shown[i])}
-            fill={Math.round((IN - 28) * (need === null ? 1 : xpIntoLevel(shown[i]) / need))} top={need === null} done={done}
+            fill={Math.round((IN - 28) * (need === null ? 1 : xpIntoLevel(shown[i]) / need))} top={need === null} done={done} doubled={g.doubled === true}
           />
         );
       })}
     </Box>
   );
 }
-const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done }: { y: number; id: string; from: number; to: number; level: number; fill: number; top: boolean; done: boolean }) {
+const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done, doubled }: { y: number; id: string; from: number; to: number; level: number; fill: number; top: boolean; done: boolean; doubled: boolean }) {
   const def = getUnitDef(id);
   const epoch = useSpriteEpoch();
   const rose = to > from && done;
   const h = ROW + (to > from ? 9 : 0);
   const [a, b] = [levelStatMultipliers(from), levelStatMultipliers(to)];
   const now = `HP ${Math.round(def.hp * a.hp)}\u2192${Math.round(def.hp * b.hp)} \u00b7 DMG ${Math.round(def.damage * a.dmg)}\u2192${Math.round(def.damage * b.dmg)}`;
+  // "Level up!" has the mark's place on the first line: here, as long as there is room.
+  const risen = [doubled ? `${now} \u00b7 XP x2` : now, doubled ? `${now} \u00b7 x2` : now, now].find((s) => textWidth(s, "narrow") <= IN - 26) ?? now;
   return (
     <Box x={0} y={y} w={IN} h={h}>
       <PixelCanvas
@@ -241,25 +250,27 @@ const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done }: {
         draw={(g) => {
           plate(g, 0, 0, 22, 22, "1", RARITY_INK[def.rarity].c, RARITY_INK[def.rarity].d);
           drawFace(g, id, 2, 2, 18);
-          climbHead(g, def.name, `Lv ${level}`, level >= LEVEL_CAP, rose ? "Level up!" : top ? "Max" : "");
+          climbHead(g, def.name, `Lv ${level}`, level >= LEVEL_CAP, rose ? "Level up!" : top ? "Max" : "", doubled && !rose);
           gauge(g, 26, 13, IN - 26, fill, IN - 28, rose ? ["J", "l", "L"] : ["f", "E", "e"], "1");
-          if (rose) text(g, now, 26, 23, "l", { face: "narrow", shadow: "K" });
+          if (rose) text(g, risen, 26, 23, "l", { face: "narrow", shadow: "K" });
         }}
       />
-      <span className="px-sr">{`${def.name}, level ${to}${to > from ? `, level up. ${now}` : ""}`}</span>
+      <span className="px-sr">{`${def.name}, level ${to}${to > from ? `, level up. ${now}` : ""}${doubled ? ", double XP" : ""}`}</span>
     </Box>
   );
 });
 /** Its name, a word on how it did, its level at the far end. */
-function climbHead(g: Ctx, name: string, level: string, top: boolean, note: string): void {
+function climbHead(g: Ctx, name: string, level: string, top: boolean, note: string, doubled = false): void {
   const lw = textWidth(level) + 6;
   rect(g, IN - lw, 1, lw, 10, "k");
   rect(g, IN - lw + 1, 2, lw - 2, 8, "x");
   rect(g, IN - lw + 1, 2, lw - 2, 1, top ? "F" : "G");
   text(g, level, IN - lw + 3, 3, top ? "H" : "F");
-  const nw = note ? textWidth(note, "narrow") + 6 : 0;
+  const xw = doubled ? textWidth("XP x2", "narrow") + 8 : 0;
+  const nw = xw + (note ? textWidth(note, "narrow") + 6 : 0);
   const { s, face } = fitted(name, IN - 26 - lw - nw - 6);
   text(g, s, 26, 3, "D", { face, shadow: "K" });
+  if (doubled) tag(g, IN - lw - xw, 1, "XP x2", "L", "J", "l");
   if (note) tag(g, IN - lw - nw - 2, 1, note, note === "Max" ? "x" : "L", note === "Max" ? "h" : "J", note === "Max" ? "H" : "l");
 }
 

@@ -14,7 +14,7 @@
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
 import type { TierId } from "@/data/tiers";
-import { addXp } from "@/meta/leveling";
+import { payUnits } from "@/meta/stones";
 import { addCommanderXp } from "@/meta/commander";
 import {
   foldBestiarySeen,
@@ -45,6 +45,7 @@ export interface BattleGrantSlice extends ChestGrantSlice {
   weeklyQuests: WeeklyQuestState;
   monthlySaga: MonthlySagaState;
   unitXp: Record<string, number>;
+  xpBoost: Record<string, number>;
   commanderXp: number;
   monsterKills: Record<string, number>;
   bestiary: BestiaryMap;
@@ -53,6 +54,7 @@ export interface BattleGrantSlice extends ChestGrantSlice {
     {
       highestClearedFloor: number;
       clearedTiers?: { hard?: boolean; elite?: boolean };
+      key?: number;
     }
   >;
   questUnlocks: string[];
@@ -79,6 +81,9 @@ export interface BattleGrantCtx {
    *  the first-clear fold: Normal marks highestClearedFloor + gifts; Hard/
    *  Elite flip their clearedTiers flag. */
   tier?: TierId;
+  /** A treasure room, paid as it is entered: a win on the quest board, but no fight was
+   *  won for it, so it neither pays double XP nor counts as one of the ten. */
+  hoard?: boolean;
   /** Current week/month indices, computed at the UI's impure clock edge.
    *  REQUIRED, not optional, on purpose: a caller that silently skipped it
    *  would drop weekly and saga progress for any battle fought without opening
@@ -120,19 +125,29 @@ export function applyChestGrant<S extends BattleGrantSlice>(
   };
 }
 
+/** Whether this battle was a dungeon room won in a fight: what a Double XP Stone counts. */
+export const paysDouble = (ctx: Pick<BattleGrantCtx, "mode" | "outcome" | "hoard">): boolean =>
+  ctx.mode === "depths" && ctx.outcome === "victory" && !ctx.hoard;
+
+/** The key of a dungeon, set to what a run has made of it. */
+export function turnKey<D extends BattleGrantSlice["dungeons"]>(dungeons: D, dungeonId: string, key: number): D {
+  return { ...dungeons, [dungeonId]: { ...(dungeons[dungeonId] ?? { highestClearedFloor: 0 }), key } };
+}
+
 export function applyBattleGrant<S extends BattleGrantSlice>(
   save: S,
   rewards: BattleRewards,
   ctx: BattleGrantCtx
 ): S {
-  // Whole-deck XP: every fielded unit earns the full amount (addXp is the
-  // same clamp the results screen's preview uses, so preview ≡ persisted).
-  const unitXp = { ...save.unitXp };
-  if (rewards.xp > 0) {
-    for (const id of new Set(ctx.deck ?? [])) {
-      unitXp[id] = addXp(unitXp[id] ?? 0, rewards.xp);
-    }
-  }
+  // Whole-deck XP: every fielded unit earns the full amount, and twice that while a
+  // Double XP Stone lasts (payUnits is what the results screen's preview uses, so
+  // preview ≡ persisted).
+  const { unitXp, xpBoost } = payUnits(
+    save,
+    ctx.deck ?? [],
+    rewards.xp,
+    paysDouble(ctx)
+  );
   // Commander XP: the account-wide pool eats the same per-battle amount the
   // deck earns — one feed, so every mode already tuned for unit XP paces the
   // commander identically (meta/commander holds the curve).
@@ -248,6 +263,8 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
       };
     }
   }
+  // A run at a key is over: the key turns.
+  if (rewards.key) dungeons = turnKey(dungeons, ctx.dungeonId, rewards.key.to);
   // Rare-spawn quest completion → the reward unit(s) become purchasable
   // (the Sealed Vault quest pays out two from the one kill).
   const questUnlocks = new Set(save.questUnlocks);
@@ -259,6 +276,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     starmetal: save.starmetal + (rewards.starmetal ?? 0),
     items: folded.items,
     unitXp,
+    xpBoost,
     commanderXp,
     monsterKills,
     bestiary,

@@ -51,6 +51,7 @@ import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
 import { getDungeon } from "@/data/dungeons";
+import { keyCrowd, keyRoom, twistsOf } from "@/data/keys";
 import {
   arenaMirrorMultipliers,
   identityItemMods,
@@ -66,6 +67,7 @@ import {
   ENDLESS_PLAYER_ACTIVE,
   ENDLESS_WAVE_TIME_SEC,
 } from "@/data/endless";
+import { tappable, type TapInput, type TapUse } from "./Taps";
 import { isHoard, type EncounterKind } from "@/data/encounters";
 import type { RoomSecret } from "@/data/roomSecrets";
 import type { TierId } from "@/data/tiers";
@@ -115,6 +117,8 @@ export interface MatchOptions {
    *  band map in data/tiers.ts. A deterministic match input like unitLevels
    *  (never draws RNG). Ignored outside depths. */
   tier?: TierId;
+  /** The key it is fought at, on top of Elite (data/keys); 0 or absent = none. */
+  key?: number;
   /** The previous floor's deploy-time marks (depths descent only). When present,
    *  the warband is fielded on these spots at construction behind an intro hold —
    *  the hook plays a walk-in, then releases the hold to start the countdown.
@@ -223,7 +227,7 @@ export class MatchController {
   private isTreasureRoom = false;
   /** …until one of its chests turns out to be hiding something. */
   private readonly secret: RoomSecret | null;
-  private readonly room: { dungeonId: string; floor: number; tier: TierId };
+  private readonly room: { dungeonId: string; floor: number; tier: TierId; key: number };
   private guest: { kind: RoomSecret["kind"]; uid: string; fate: GuestFate | null } | null = null;
   /** The tap that let it out, and where everybody stood by then: an input, like a
    *  deployment. */
@@ -247,6 +251,7 @@ export class MatchController {
   private spellChargeUsed = false;
   /** Logged commander casts — an input log, like `deployments`/`pickIndices`. */
   private commanderCasts: { tick: number; spell: CommanderSpellId }[] = [];
+  private taps: TapInput[] = [];
   /** Player gear resolved once per defId (missing = bare unit). */
   private playerItems = new Map<string, ItemCarry>();
   /** Arena item mirror: the flat hp/dmg mods every AI unit fights with,
@@ -270,7 +275,7 @@ export class MatchController {
     this.mode = opts.mode ?? "arena";
     this.encounter = opts.encounter ?? "normal";
     this.secret = opts.secret ?? null;
-    this.room = { dungeonId: opts.dungeonId ?? "depths", floor: opts.floor ?? 1, tier: opts.tier ?? "normal" };
+    this.room = { dungeonId: opts.dungeonId ?? "depths", floor: opts.floor ?? 1, tier: opts.tier ?? "normal", key: opts.key ?? 0 };
     this.playerDeck = playerDeck;
     this.enemyDeck = enemyDeck;
     this.unitLevels = opts.unitLevels ?? {};
@@ -298,7 +303,7 @@ export class MatchController {
       }
     }
     resetUidCounter();
-    this.state = createSimState(seed, matchClockSec(this.mode));
+    this.state = createSimState(seed, this.clockSec());
     // Compendium slayer bonuses: player-side only, read at the damage funnel.
     // Identity {} leaves teamMods untouched-in-effect, so slayer-less matches
     // stay byte-identical to pre-feature sims.
@@ -345,8 +350,10 @@ export class MatchController {
     if (this.mode === "depths") {
       this.state.activeCaps = {
         player: DEPTHS_PLAYER_ACTIVE,
-        enemy: DEPTHS_ENEMY_ACTIVE,
+        enemy: DEPTHS_ENEMY_ACTIVE + keyRoom(this.room.key),
+        ...(this.room.key > 0 ? { most: DEPTHS_ENEMY_ACTIVE + 2 } : {}),
       };
+      this.state.twists = twistsOf(getDungeon(this.room.dungeonId), this.room.key);
       if (isHoard(this.encounter)) {
         // A peaceful loot floor: no horde. Field the whole warband now and
         // freeze the sim — BattleScreen drives the chest cinematic, and tick()
@@ -365,7 +372,8 @@ export class MatchController {
           this.encounter,
           opts.isBoss,
           opts.suppressQuestRare,
-          opts.tier
+          opts.tier,
+          this.room.key
         );
         // Descent march-in: field the warband on the previous floor's marks and
         // hold the deployment tick until the hook's walk-in cinematic releases it.
@@ -382,7 +390,7 @@ export class MatchController {
         player: ENDLESS_PLAYER_ACTIVE,
         enemy: ENDLESS_ENEMY_ACTIVE,
       };
-      this.endless = new EndlessController(seed, this.commanderSpell != null);
+      this.endless = new EndlessController(seed, this.commanderSpell != null, averageDeckLevel(playerDeck, this.unitLevels));
     }
   }
 
@@ -418,6 +426,17 @@ export class MatchController {
       spell: this.commanderSpell,
     });
     return true;
+  }
+
+  /** The player taps one of his own (engine/Taps): logged with its tick and taken at the top
+   *  of the next one, like the spell. Returns what it is good for, if anything. */
+  tapUnit(uid: string): TapUse | null {
+    if (this.state.phase !== "battle") return null;
+    const use = tappable(this.state.units).find((t) => t.unit.uid === uid)?.use ?? null;
+    if (!use) return null;
+    this.state.pendingTaps.push(uid);
+    this.taps.push({ tick: this.state.tick, uid });
+    return use;
   }
 
   countActive(team: Team): number {
@@ -893,11 +912,23 @@ export class MatchController {
     state.posts = chests
       .filter((_, i) => i !== secret.chest || secret.kind === "goblin")
       .map((c) => ({ x: c.x, y: c.y - 32, r: 9 }));
-    state.clockTicks = secToTicks(matchClockSec(this.mode));
+    state.clockTicks = secToTicks(this.clockSec());
     if (secret.kind === "mimic") state.castGraceTicks = secToTicks(OPENING_CAST_GRACE_SEC);
-    const { dungeonId, floor, tier } = this.room;
-    const unit = letOut(state, secret, { dungeon: getDungeon(dungeonId), floor, tier, chest, made });
+    const { dungeonId, ...where } = this.room;
+    const unit = letOut(state, secret, { dungeon: getDungeon(dungeonId), ...where, chest, made });
     this.guest = { kind: secret.kind, uid: unit.uid, fate: null };
+  }
+
+  /** More monsters take longer: a key's clock grows with their number. */
+  private clockSec(): number {
+    return Math.round(matchClockSec(this.mode) * keyCrowd(this.room.key));
+  }
+
+  /** Has anybody of the warband fallen and not come back? (A Slime Knight that has pulled
+   *  itself together again has.) */
+  bandFell(): boolean {
+    const band = this.state.units.filter((u) => u.team === "player" && this.playerDeck.includes(u.defId));
+    return band.some((u) => u.state === "dead" && !band.some((o) => o.defId === u.defId && o.state !== "dead"));
   }
 
   /** Who is about in this treasure room, and what has become of it. */
@@ -1118,6 +1149,7 @@ export class MatchController {
       ...(this.commanderCasts.length > 0
         ? { commanderCasts: this.commanderCasts.map((c) => ({ ...c })) }
         : {}),
+      ...(this.taps.length > 0 ? { taps: this.taps.map((t) => ({ ...t })) } : {}),
     };
   }
 }

@@ -21,6 +21,7 @@ import { abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHeal, rankWait } from "../Growth";
 
 // Renew: 5 HP every 1s for 6s (30 total) on the most-wounded ally in range.
 const RENEW_HEAL_PER_TICK = 5;
@@ -83,7 +84,7 @@ export const priestKit: UnitKit = {
   fireAbility(ctx) {
     const best = woundedTarget(ctx);
     if (!best) return false;
-    ctx.heal(best, FLASH_HEAL_AMOUNT);
+    ctx.heal(best, grownHeal(ctx.unit, FLASH_HEAL_AMOUNT));
     healVfx(ctx, best, "heal");
     return true;
   },
@@ -104,13 +105,13 @@ export const priestKit: UnitKit = {
           best,
           makeEffect("regen", {
             source: unit.uid,
-            healPerTick: RENEW_HEAL_PER_TICK,
+            healPerTick: grownHeal(unit, RENEW_HEAL_PER_TICK),
             tickIntervalSec: RENEW_TICK_SEC,
             durationSec: RENEW_DURATION_SEC,
           })
         );
         healVfx(ctx, best, "heal_hot");
-        unit.renewCooldown = abilityCooldownTicks("renew");
+        unit.renewCooldown = Math.round(abilityCooldownTicks("renew") * rankWait(unit));
       }
     }
   },

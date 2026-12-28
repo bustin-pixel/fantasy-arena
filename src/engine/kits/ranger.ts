@@ -10,6 +10,7 @@ import type { Unit } from "@/types";
 import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { dist } from "@/utils/math";
+import { rankPower } from "../Growth";
 
 export const rangerKit: UnitKit = {
   roleClass: "ranged",
@@ -37,13 +38,15 @@ export const rangerKit: UnitKit = {
         });
       for (const e of extras.slice(0, 2)) shots.push(e);
     }
+    // The volley is the ability; the arrow between two of them is a plain one.
+    const damage = shots.length > 1 ? Math.round(unit.damage * rankPower(unit)) : unit.damage;
     for (const t of shots) {
       ctx.spawnProjectile({
         pos: { x: unit.pos.x, y: unit.pos.y },
         target: { x: t.pos.x, y: t.pos.y },
         targetUid: t.uid,
         speed: 380,
-        damage: unit.damage,
+        damage,
         team: unit.team,
         sourceUid: unit.uid,
         ability: "lifesteal", // sentinel: basic shot, no on-hit status

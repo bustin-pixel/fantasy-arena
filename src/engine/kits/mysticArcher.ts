@@ -16,6 +16,7 @@ import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { grownHit } from "../Growth";
 
 const DETONATE = 28; // burst damage when a target reaches 3 stacks
 const CHAIN_RADIUS = 130; // Dark form's chain reach around the primary target
@@ -71,7 +72,7 @@ export const mysticArcherKit: UnitKit = {
       });
       if (target.lightStacks >= 3) {
         // Detonate this target, clear its light stacks, flip to Dark.
-        ctx.dealDamage(target, DETONATE, unit);
+        ctx.dealDamage(target, grownHit(unit, DETONATE), unit);
         target.lightStacks = 0;
         unit.mysticForm = "dark";
         unit.momentumStacks = Math.min(5, unit.momentumStacks + 1); // +15% atk speed/shift
@@ -102,7 +103,7 @@ export const mysticArcherKit: UnitKit = {
           color: "#7c3aed",
         });
         if (e.darkStacks >= 3) {
-          ctx.dealDamage(e, DETONATE, unit);
+          ctx.dealDamage(e, grownHit(unit, DETONATE), unit);
           e.darkStacks = 0;
           flipped = true;
           ctx.spawnVfx({

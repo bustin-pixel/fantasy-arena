@@ -1,16 +1,17 @@
 // The Wildheart, as the rare of the Overgrowth: its pulse, its thorns and the two
 // dryads out of its corpse as before.
 //   Open Heart — hurt, it opens its chest: it mends fast, and "takes 50% less damage"
-//     (the user). A stun shuts it.
+//     (the user).
 //   Bramble Wave — a wall of thorns rolls down the whole floor, with one gap in it.
 //   Sapping Roots — it draws on two of them at once, until it has been hurt enough.
 import type { Box, BossMove, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { FIELD_HEIGHT, FIELD_WIDTH } from "@/utils/constants";
-import { clamp } from "@/utils/math";
+import { clamp, dist } from "@/utils/math";
 import { wildheartKit } from "../wildheart";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
-import { inMark } from "../../BossMoves";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
+import { inMark, leapFree } from "../../BossMoves";
+import { whole } from "../../BossStrength";
 import { HEART_BEAT, HEART_OPENS, HEART_TICKS, SAP_EVERY, SAP_TAKES, SAP_TICKS, WAVE_GOES, WAVE_ROLLS, WAVE_TICKS, WAVE_TOP } from "./beats";
 import { at, band, blow, by, inReach, lost, middle, rareKit, up, type Power } from "./moves";
 
@@ -20,6 +21,8 @@ const WAVE: Power = [1.5, 2, 2.3];
 const GAP = 66;
 const SAP: Power = [0.32, 0.42, 0.48];
 const SAP_LETS_GO = 0.06;
+/** So much farther from it lands whoever is tapped loose. */
+const SAP_OUT = 26;
 
 const heartOpen = (unit: Unit): boolean => unit.bossMove?.id === "open_heart" && unit.bossMove.t >= HEART_OPENS;
 
@@ -40,9 +43,12 @@ function wave(unit: Unit, mv: BossMove, ctx: KitCtx): void {
 
 function sap(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.over || mv.t < SAP_TAKES) return;
-  if (mv.t === SAP_TAKES) mv.life = unit.hp + unit.shieldHp;
+  if (mv.t === SAP_TAKES) {
+    mv.life = unit.hp + unit.shieldHp;
+    for (const uid of mv.ties!) ctx.unitsByUid.get(uid)!.tiedTo = unit.uid;
+  }
   mv.ties = mv.ties!.filter((uid) => up(ctx.unitsByUid.get(uid) ?? unit) && ctx.unitsByUid.has(uid));
-  const hurt = isStunned(unit) || isPolymorphed(unit) || lost(unit, mv) >= SAP_LETS_GO;
+  const hurt = lost(unit, mv) >= SAP_LETS_GO;
   if (hurt || mv.ties.length === 0 || mv.t >= SAP_TICKS - 8) {
     mv.over = { t: mv.t, how: hurt ? "hurt" : "fed" };
     mv.ticks = mv.t + 8;
@@ -68,7 +74,7 @@ export const rareWildheartKit = rareKit(
     { id: "open_heart", every: 15, start: (unit) => (unit.hp <= unit.maxHp * HEART.below ? { ticks: HEART_TICKS, stopBefore: HEART_TICKS - 6, aim: { x: unit.pos.x, y: unit.pos.y + 1 } } : null), step(unit, mv, ctx) {
       const t = mv.t - HEART_OPENS;
       if (t <= 0 || t % HEART_BEAT !== 0 || mv.t > HEART_TICKS - 6) return;
-      ctx.heal(unit, Math.round(unit.maxHp * by(unit, MENDS)));
+      ctx.heal(unit, Math.round(whole(unit) * by(unit, MENDS)));
       mv.hitAt = mv.t;
     } },
     { id: "bramble_wave", every: 12, start: (unit, ctx) => {
@@ -90,5 +96,13 @@ export const rareWildheartKit = rareKit(
       return { ticks: SAP_TICKS, stopBefore: SAP_TAKES, aim: at(two[0].pos), ties: two.map((e) => e.uid) };
     }, step: sap },
   ],
-  { modifyIncomingDamage: (unit, amount) => (heartOpen(unit) ? amount * HEART.takes : amount) }
+  {
+    modifyIncomingDamage: (unit, amount) => (heartOpen(unit) ? amount * HEART.takes : amount),
+    // Its roots come off whoever is tapped loose, and drink on from the other.
+    tornFree(unit, prey) {
+      const mv = unit.bossMove!;
+      mv.ties = mv.ties!.filter((uid) => uid !== prey.uid);
+      leapFree(prey, unit.pos, dist(unit.pos, prey.pos) + SAP_OUT);
+    },
+  }
 );

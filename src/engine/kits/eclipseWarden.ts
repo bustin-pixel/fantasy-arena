@@ -4,7 +4,7 @@
 // His big moves (engine/BossMoves; the user picked them, 2026-12-27):
 //   Three Arrows — every mode. Three circles light up under the band, he shoots at the
 //     sky, and the arrows come down in them one after another.
-//   Eclipse — Hard and Elite (`Unit.warden.sky`). The floor is half gold, half violet.
+//   Eclipse — Hard and Elite, on Normal below half his life (`Unit.warden.sky`). The floor is half gold, half violet.
 //     One half lights up and burns, then the other. He goes on shooting meanwhile.
 //   Two Wardens — Elite, once, at half his life. He comes apart into a golden one (this
 //     unit) and a violet one (`dusk_warden`), each with a life of his own. The golden
@@ -16,7 +16,7 @@ import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp } from "@/utils/math";
 import { inClearing } from "../Brambles";
 import { inMark, isAirborne, MARK_DEPTH, onAir } from "../BossMoves";
-import { isPolymorphed, isStunned } from "../StatusEffectSystem";
+import { hardMove, owes } from "../BossStrength";
 import { mysticArcherKit } from "./mysticArcher";
 import {
   APART, ARROW_EVERY, ARROW_LANDS, ARROW_R, ARROWS_LEAVE, ARROWS_TICKS, ECLIPSE_EVERY, ECLIPSE_FIRST, eclipseNow, HALF_TICK, HALVES_PART, HALVES_STAND,
@@ -26,7 +26,7 @@ import {
 /** What an arrow does, in times his own blow. */
 const ARROW_BLOW = { normal: 3, hard: 3.2, elite: 3 };
 /** What the burning half does each time, and how often the halves change. */
-const SKY = { hard: { burns: 0.9, turns: 2 }, elite: { burns: 0.6, turns: 3 } };
+const SKY = { normal: { burns: 0.75, turns: 2 }, hard: { burns: 0.9, turns: 2 }, elite: { burns: 0.6, turns: 3 } };
 /** Two Wardens: the life of each (of all he had), and how hard each hits. */
 const EACH = { life: 0.26, blow: 0.48 };
 /** The last one: how much harder and faster than he was before they came apart. */
@@ -95,6 +95,8 @@ function stepParting(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t !== HALVES_PART || w.half) return;
   const life = Math.max(1, Math.round(unit.maxHp * EACH.life));
   w.half = "light";
+  // Each has a life of his own from here on.
+  unit.marks = undefined;
   w.whole = unit.damage;
   unit.mysticForm = "light";
   unit.hp = unit.maxHp = life;
@@ -104,6 +106,7 @@ function stepParting(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     u.hp = u.maxHp = life;
     u.damage = unit.damage;
     u.bossTier = unit.bossTier;
+    u.fierce = unit.fierce;
     u.bossStacks = 1;
     u.momentumStacks = unit.momentumStacks;
     u.mysticForm = "dark";
@@ -133,8 +136,9 @@ export const eclipseWardenKit: UnitKit = {
     if (w.half === "both") unit.attackSpeed /= BOTH.faster;
     if (!unit.bossTier) return;
     if (w.sky) stepSky(unit, ctx);
-    else if (w.next > 0) w.next--;
-    if (unit.bossMove || isStunned(unit) || isPolymorphed(unit)) return;
+    else if (owes(unit, "eclipse")) w.next = 0;
+    else if (w.next > 0 && hardMove(unit)) w.next--;
+    if (unit.bossMove) return;
     const from = at(unit.pos);
     const other = w.other ? ctx.unitsByUid.get(w.other) : undefined;
     if (other && !up(other) && w.half !== "both") {
@@ -151,7 +155,7 @@ export const eclipseWardenKit: UnitKit = {
         id: "two_wardens", t: 0, ticks: PART_TICKS, stopBefore: 0, from, aim: { x: mid - APART, y: from.y },
         air: [HALVES_PART, HALVES_STAND], untouchable: true,
       };
-    } else if (w.next === 0 && !w.sky && w.half !== "light") {
+    } else if (w.next === 0 && !w.sky && w.half !== "light" && hardMove(unit)) {
       unit.bossMove = { id: "eclipse", t: 0, ticks: SKY_TICKS, stopBefore: SKY_SPLITS, from, aim: { x: from.x, y: from.y + 1 } };
     }
   },

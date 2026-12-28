@@ -20,11 +20,13 @@ import { amount, Box, HomeButton, Purse, purseSpots, Tap, useFit } from "@/compo
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { describeItemKey, ITEM_LINES, makeItemKey } from "@/data/items";
 import { getUnitDef } from "@/data/units";
-import { SHOP_PREMIUM_PACKS, SHOP_REROLL_COST } from "@/meta/economy";
+import { SHOP_PREMIUM_PACKS, SHOP_REROLL_COST, type StoneId } from "@/meta/economy";
 import { shopPriceFor, type ShopSlotOffer } from "@/meta/shop";
 import type { PlayerSave } from "@/state/persistence";
 import { useShopArt, useWideArt, type ShopArt } from "./art";
 import { CounterScene } from "./CounterScene";
+import { DetailPanel } from "./DetailPanel";
+import { StoneDetails, StoneShelf } from "./StoneShelf";
 import { cardName, GOOD, itemCell, packCell, packLift, packLines, type Cell } from "./goods";
 import { counterLayout, fitScreen, spread, W } from "./layout";
 
@@ -39,6 +41,8 @@ interface Props {
   justBought: number | null;
   /** Slot whose details are open. */
   inspect: number | null;
+  /** The XP Stone whose details are open. */
+  stone: StoneId | null;
   rerollBlocked: boolean;
   rerollNote: string;
   bark: { text: string; nonce: number } | null;
@@ -50,6 +54,8 @@ interface Props {
   onCloseInspect: () => void;
   onBuy: (slotIdx: number) => void;
   onPack: () => void;
+  onStone: (id: StoneId) => void;
+  onBuyStone: (id: StoneId) => void;
 }
 
 export function CounterShop(p: Props) {
@@ -144,6 +150,8 @@ export function CounterShop(p: Props) {
             })}
           </Box>
 
+          <StoneShelf save={p.save} x={at.uiX} w={at.ui} y={at.stoneHead - at.cards} cardsY={at.stones - at.cards} wide={fit.wide} onInspect={p.onStone} />
+
           <Box x={at.uiX} y={at.vaultHead - at.cards} w={at.ui} h={24}>
             <PixelCanvas w={at.ui} h={24} deps={[]} draw={(g) => drawVaultHead(g, at.ui)} />
             <h2 className="px-sr">Premium Vault</h2>
@@ -162,6 +170,7 @@ export function CounterShop(p: Props) {
         </div>
       </div>
 
+      {p.stone && <StoneDetails save={p.save} id={p.stone} k={fit.k} onClose={p.onCloseInspect} onBuy={p.onBuyStone} />}
       {p.inspect !== null && p.stock[p.inspect] && (
         <Details
           save={p.save} offer={p.stock[p.inspect]} sold={p.bought.includes(p.inspect)} firstFree={p.firstFree}
@@ -301,9 +310,6 @@ function drawPack(g: Ctx, w: number, art: ShopArt | null, pack: (typeof SHOP_PRE
 
 // --- the details panel ------------------------------------------------------
 
-const PANEL_W = 183;
-const TEXT_X = 62;
-
 function Details({ save, offer, sold, firstFree, art, k, onClose, onBuy }: {
   save: PlayerSave;
   offer: ShopSlotOffer;
@@ -325,69 +331,24 @@ function Details({ save, offer, sold, firstFree, art, k, onClose, onBuy }: {
     })
     .map((id) => getUnitDef(id).name);
   const cant = !sold && save.gold < shopPriceFor(save, offer);
-  const effects = describeItemKey(key);
 
-  // The panel is as tall as its words need.
-  const side = PANEL_W - TEXT_X - 8;
-  const name = wrapText(line.name, side, "bold");
-  const have = owned > 0 ? `Owned \u00d7${owned}` : "Not owned yet";
-  const worn = wearers.length ? `Worn by ${wearers.join(", ")}` : "";
-  const facts = [`${q.name} ${offer.slot.toUpperCase()}`, ...wrapText(have, side), ...wrapText(worn, side)];
-  const desc = wrapText(line.desc, PANEL_W - 18);
-  const does = effects.map((e) => wrapText(e, PANEL_W - 28));
-  const headH = Math.max(46, name.length * 10 + 3 + facts.length * 10);
-  const descY = 9 + headH + 7;
-  const doesY = descY + desc.length * 10 + 6;
-  const buttonsY = doesY + does.reduce((n, l) => n + l.length * 10 + 2, 0) + 6;
-  const h = buttonsY + 18 + 8;
-
-  const [buyLabel, buyKind, coins]: [string, ButtonKind, string?] =
+  const [label, kind, coins]: [string, ButtonKind, string?] =
     sold ? ["SOLD", "off"]
     : firstFree ? ["TAKE IT (FREE)", "ember"]
     : ["BUY", cant ? "off" : "gold", String(offer.price)];
-  const buyW = PANEL_W - 16 - 58 - 5;
-
   return (
-    <div className="shop-detail-overlay px-overlay" onClick={onClose}>
-      <div
-        className="px-panel" role="dialog" aria-label={`${line.name} details`} onClick={(e) => e.stopPropagation()}
-        style={{ width: PANEL_W * k, height: h * k }}
-      >
-        <PixelCanvas
-          w={PANEL_W} h={h} deps={[art, key, have, worn]}
-          draw={(g) => {
-            rect(g, 0, 0, PANEL_W, h, "k");
-            rect(g, 1, 1, PANEL_W - 2, h - 2, q.c);
-            plate(g, 2, 2, PANEL_W - 4, h - 4, "a", "c", "K");
-            nails(g, 6, 4, PANEL_W - 12, 12);
-            rarityFrame(g, 8, 9, 48, 46, offer.quality);
-            clipped(g, 11, 12, 42, 40, () => good(g, art, itemCell(offer.lineId), 32, 46));
-            name.forEach((l, i) => text(g, l, TEXT_X, 11 + i * 10, "D", { face: "bold", shadow: "K" }));
-            facts.forEach((l, i) => text(g, l, TEXT_X, 14 + (name.length + i) * 10, i === 0 ? q.c : "B", { shadow: "K" }));
-            desc.forEach((l, i) => text(g, l, 9, descY + i * 10, "C", { shadow: "K" }));
-            let y = doesY;
-            for (const l of does) {
-              rect(g, 11, y + 2, 3, 3, "l");
-              l.forEach((s, i) => text(g, s, 19, y + i * 10, "l", { shadow: "K" }));
-              y += l.length * 10 + 2;
-            }
-          }}
-        />
-        <div className="px-sr">
-          <p>{line.name}, {offer.quality} {offer.slot}. {have}. {worn}</p>
-          <p>{line.desc}</p>
-          <ul>{effects.map((e) => <li key={e}>{e}</li>)}</ul>
-        </div>
-        <Tap className="shop-detail-close" x={8} y={buttonsY} w={58} h={19} label="Close" onTap={onClose}>
-          <PixelCanvas w={58} h={19} deps={[]} draw={(g) => button(g, 0, 0, 58, 18, "CLOSE", "iron")} />
-        </Tap>
-        <Tap
-          className="shop-detail-buy" x={71} y={buttonsY} w={buyW} h={19} disabled={sold}
-          label={sold ? "Sold" : firstFree ? "Take it, free" : `Buy for ${offer.price} gold`} onTap={() => onBuy(offer.slotIdx)}
-        >
-          <PixelCanvas w={buyW} h={19} deps={[buyLabel, buyKind, coins]} draw={(g) => button(g, 0, 0, buyW, 18, buyLabel, buyKind, coins)} />
-        </Tap>
-      </div>
-    </div>
+    <DetailPanel
+      name={line.name} ink={q.c} k={k} onClose={onClose} deps={[art, key]}
+      picture={(g) => {
+        rarityFrame(g, 8, 9, 48, 46, offer.quality);
+        clipped(g, 11, 12, 42, 40, () => good(g, art, itemCell(offer.lineId), 32, 46));
+      }}
+      facts={[`${q.name} ${offer.slot.toUpperCase()}`, owned > 0 ? `Owned \u00d7${owned}` : "Not owned yet", wearers.length ? `Worn by ${wearers.join(", ")}` : ""]}
+      desc={line.desc} does={describeItemKey(key)}
+      buy={{
+        label, kind, coins, disabled: sold, go: () => onBuy(offer.slotIdx),
+        say: sold ? "Sold" : firstFree ? "Take it, free" : `Buy for ${offer.price} gold`,
+      }}
+    />
   );
 }

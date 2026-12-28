@@ -10,10 +10,14 @@ import { getSettings, lowGraphics } from "@/state/settings";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { WAR_MARK } from "@/components/battle/art";
 import { useWarFit, WarScale } from "@/components/battle/parts";
+import { ownsGear, WarBagButton, WarBagSheet } from "@/components/battle/WarBag";
+import { KeepUnit } from "@/components/keep/KeepUnit";
+import { KeepScale } from "@/components/keep/parts";
 import { WarBar } from "@/components/battle/WarBar";
 import { WarBoons } from "@/components/battle/WarBoons";
 import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
 import { WarHud, WarLair, WarNews } from "@/components/battle/WarHud";
+import { WarAsk } from "@/components/battle/WarAsk";
 import { WarResult, type WayOn } from "@/components/battle/WarResult";
 import { WarTip } from "@/components/battle/WarTip";
 import { WarSides } from "@/components/battle/WarSides";
@@ -30,8 +34,10 @@ import {
   endlessBestWave,
   highestClearedFloorOf,
   isTierCleared,
+  speedsOpen,
 } from "@/state/persistence";
-import type { TierId } from "@/data/tiers";
+import { keyAfterLoss } from "@/data/keys";
+import { TIER_LABEL, type TierId } from "@/data/tiers";
 import { resultWords } from "@/meta/resultWords";
 import {
   computeBattleRewards,
@@ -62,7 +68,9 @@ import {
   type CeremonyStage,
 } from "@/hooks/ceremony";
 import { getDungeon } from "@/data/dungeons";
-import { addXp, levelFromXp } from "@/meta/leveling";
+import { averageDeckLevel, levelFromXp } from "@/meta/leveling";
+import { payUnits } from "@/meta/stones";
+import { paysDouble } from "@/meta/battleGrant";
 import { buildSlayerBonusTable } from "@/meta/slayer";
 import {
   addCommanderXp,
@@ -73,6 +81,12 @@ import { generateSeed } from "@/utils/rng";
 import { monthIndexLocal, weekIndexLocal } from "@/meta/shop";
 import { playStinger, setMusicTrack } from "@/audio/music";
 import { playSfx } from "@/audio/sfx";
+
+/** The least a finger covers, CSS pixels across. */
+const FINGER_PX = 48;
+/** A long press: so long, and the finger no farther from where it came down. */
+const HOLD_MS = 420;
+const HOLD_SLIP_PX = 14;
 
 interface Props {
   deck: string[];
@@ -99,6 +113,10 @@ interface Props {
    *  match input frozen for the whole run, like the level map. Shifts monster
    *  levels + grades the rewards. Ignored outside "depths". */
   tier?: TierId;
+  /** The key the run is at, on top of Elite (data/keys), 0 = none; and whether anybody of the
+   *  warband has fallen on an earlier floor of it. */
+  keystone?: number;
+  bandHurt?: boolean;
   /** This floor's march-in marks — the previous floor's deploy positions, so
    *  the warband auto-fields on entry (depths floors 2+). Absent = floor 1 /
    *  manual placement. Frozen at mount, a match input like unitLevels. */
@@ -118,13 +136,15 @@ interface Props {
    *  run to the next floor IN PLACE (no atlas). Absent = plain Return to Hub.
    *  `formation` is this floor's deploy marks, carried forward for the march-in;
    *  `map`: the goblin's map was won here, so a boss who was next waits a floor;
-   *  `mimic`: there was one here, so this run has had its last treasure room. */
+   *  `mimic`: there was one here, so this run has had its last treasure room;
+   *  `fell`: somebody of the warband fell here. */
   onContinueDeeper?: (
     dungeonId: string,
     way: OmenArrow,
     formation: FormationMark[] | null,
     map: boolean,
-    mimic: boolean
+    mimic: boolean,
+    fell: boolean
   ) => void;
   /** The boss on THIS floor was defeated — the dungeon is cleared. Shown after
    *  the Dungeon-Cleared beat; App ends the run and returns to the atlas. */
@@ -142,6 +162,8 @@ export function BattleScreen({
   nextIsBoss = false,
   suppressQuestRare = false,
   tier = "normal",
+  keystone = 0,
+  bandHurt = false,
   formation,
   roomTurn = 0,
   roomsSeen = 0,
@@ -150,14 +172,13 @@ export function BattleScreen({
   onContinueDeeper,
   onDungeonCleared,
 }: Props) {
-  const { save, recordResult, grantBattleRewards, grantChest, markGuidesSeen } = useGameState();
+  const { save, recordResult, grantBattleRewards, grantChest, markGuidesSeen, equipItem, unequipItem, spendStone, dropKey } = useGameState();
   // Frozen at mount (useState initializers): the pre-battle XP snapshot and
   // the level map the match runs at. MUST NOT re-derive from live `save` —
   // the post-battle XP grant would change them and re-create the match under
   // the results screen. xpAtStart also feeds the results screen's bars.
-  const [xpAtStart] = useState<Record<string, number>>(() =>
-    Object.fromEntries(deck.map((id) => [id, save.unitXp[id] ?? 0]))
-  );
+  // (Every unit's, not just the band's: the best of them sets where double XP stops.)
+  const [xpAtStart] = useState(() => ({ unitXp: save.unitXp, xpBoost: save.xpBoost }));
   // Commander pool snapshot, frozen for the same reason as xpAtStart.
   const [commanderXpAtStart] = useState<number>(() => save.commanderXp);
   const [unitLevels] = useState<Record<string, number>>(() =>
@@ -197,6 +218,7 @@ export function BattleScreen({
   // road, a cursed floor, a treasure room), so every sign is met at once.
   const [showcase] = useState(() => mode === "depths" && floor === 1 && !nextIsBoss && firstPathsOwed(save));
   const [mapWon, setMapWon] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const lairNext = nextIsBoss && !mapWon;
   // What this treasure room is hiding, if anything: frozen at mount, a match input. A
   // player's first one is always honest, and so is one without the chest scene.
@@ -215,6 +237,8 @@ export function BattleScreen({
       : assignOmens(omenSeed, getDungeon(dungeonId), floor + 1, lairNext, !suppressQuestRare, !mimicHad);
     return mapWon ? withMap(omenSeed, plain) : plain;
   }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad]);
+  // 2x and 3x: only where the dungeon has been beaten on this difficulty before.
+  const [fast] = useState(() => speedsOpen(save, mode, dungeonId, tier));
   // A battle plays itself: keep the phone from dimming or locking mid-fight.
   useWakeLock(getSettings().keepAwake);
   const {
@@ -224,8 +248,11 @@ export function BattleScreen({
     selectCard,
     speed,
     setSpeed,
+    tapAt,
+    tapsNow,
     pickUnitAt,
     inspectUnit,
+    partyNow,
     enemyLedger,
     pickBoon,
     rerollBoons,
@@ -244,6 +271,7 @@ export function BattleScreen({
     regroup,
     playerFormation,
     castCommanderSpell,
+    bandFell,
   } = useBattleEngine(
     deck,
     mode,
@@ -262,12 +290,14 @@ export function BattleScreen({
     commanderSpell,
     roomTurn,
     secret,
-    bossNear
+    bossNear,
+    keystone,
+    fast
   );
   const wrapRef = useRef<HTMLDivElement>(null);
   // How many screen pixels one of the panels' pixels takes.
   const rootRef = useRef<HTMLDivElement>(null);
-  const { k, slim, sides } = useWarFit(rootRef);
+  const { k, keep, rows, slim, sides } = useWarFit(rootRef);
   const recordedRef = useRef(false);
   // Timestamp of the last touch, to suppress the synthetic click a touchscreen
   // fires right after a tap (which would otherwise deploy a second unit).
@@ -286,6 +316,9 @@ export function BattleScreen({
   const [retired, setRetired] = useState(false);
   // uid of the unit whose stat tooltip is open (tap a combatant to inspect).
   const [inspectedUid, setInspectedUid] = useState<string | null>(null);
+  // At the fire: the bag on a phone or a tablet; on a computer whose Info is open.
+  const [bagOpen, setBagOpen] = useState(false);
+  const [infoId, setInfoId] = useState<string | null>(null);
   // Post-victory ceremony: open the reward chest on the floor → gather at the
   // campfire → pick an exit → walk out → App opens the Dungeon Atlas. The GRAPH
   // (which stage follows which, on every branch) lives in hooks/ceremony as a
@@ -386,7 +419,7 @@ export function BattleScreen({
         // Carry this floor's deploy marks forward so the next floor's warband
         // marches in on the same spots. Single advance point → uniform capture
         // across every path (normal/cursed/vault/rare/treasure/lair).
-        onContinueDeeper?.(dungeonId, fx.way, playerFormation(), mapWon, mimicHad);
+        onContinueDeeper?.(dungeonId, fx.way, playerFormation(), mapWon, mimicHad, bandFell());
         break;
     }
   };
@@ -457,6 +490,9 @@ export function BattleScreen({
       if (aliveRef.current) setNews((now) => (now === line ? null : now));
     }, ms);
   };
+
+  /** A tap on 2x or 3x where they are still locked. (Short: one line on every phone.) */
+  const sayShut = () => tell(`Beat this dungeon on ${TIER_LABEL[tier]} first`);
 
   /** The chest that was none, or had somebody in it (data/roomSecrets). */
   const springSecret = (hidden: RoomSecret) => {
@@ -670,8 +706,11 @@ export function BattleScreen({
         // high-water mark (read pre-grant, so the first boss kill at each tier
         // reads as uncleared).
         isBoss,
+        warbandLevel: averageDeckLevel(deck, unitLevels),
         bossCleared: isTierCleared(save, dungeonId, tier),
         tier,
+        key: keystone,
+        anyFell: bandHurt || bandFell(),
       });
       grantBattleRewards(bundle, {
         mode,
@@ -732,6 +771,8 @@ export function BattleScreen({
       unlockedUnits: save.unlockedUnits,
       itemPity: firstItemOwed(save) ? ITEM_PITY_THRESHOLD : save.itemPity,
       tier,
+      key: keystone,
+      dungeonId,
       kind: encounter,
       mimic: secret?.kind === "mimic" ? secret.chest : undefined,
     });
@@ -766,6 +807,7 @@ export function BattleScreen({
         dungeonId,
         deck,
         outcome: "victory",
+        hoard: true,
         tier,
         cycles: { week: weekIndexLocal(), month: monthIndexLocal() },
       }
@@ -787,11 +829,15 @@ export function BattleScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // A tap inspects a tapped unit (either team); on empty space it dismisses any
-  // tooltip and deploys a reinforcement if a slot is open in the player zone.
-  const handleTap = (clientX: number, clientY: number) => {
+  /** A quick tap has something else to do just now, and a unit's card takes a long press:
+   *  somebody may have to be pulled loose, or there are chests to open (and what jumps out
+   *  of one: the goblin, the mimic). */
+  const tapsBusy = () => tapsNow() || outroStage === "chest";
+
+  /** Where on the field a finger is, and half its breadth there. */
+  const fieldAt = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
     // Screen → buffer → world: the buffer is wider than the 480×720 world (the
     // arena fills the margins), so undo the renderer's centering transform.
@@ -801,6 +847,15 @@ export function BattleScreen({
     const by = ((clientY - rect.top) / rect.height) * canvas.height;
     const fx = clamp((bx - offsetX) / scale, 0, FIELD_WIDTH);
     const fy = clamp((by - offsetY) / scale, 0, FIELD_HEIGHT);
+    return { fx, fy, finger: (FINGER_PX / 2 / rect.width) * (canvas.width / scale) };
+  };
+
+  // A tap inspects a tapped unit (either team); on empty space it dismisses any
+  // tooltip and deploys a reinforcement if a slot is open in the player zone.
+  const handleTap = (clientX: number, clientY: number) => {
+    const at = fieldAt(clientX, clientY);
+    if (!at) return;
+    const { fx, fy, finger } = at;
 
     // During the chest beat, a tap on a chest opens it (single reward chest, or
     // a treasure room's three). Takes priority over inspecting a gathered unit.
@@ -816,10 +871,18 @@ export function BattleScreen({
       }
     }
 
+    // Whoever a tap can help comes first.
+    if (tapAt({ x: fx, y: fy }, finger)) {
+      // (A card in the way would be in the way of the next one.)
+      setInspectedUid(null);
+      return;
+    }
+
     const hitUid = pickUnitAt({ x: fx, y: fy });
     if (hitUid) {
       // Tapping the same unit again closes its tooltip; a different unit switches.
-      setInspectedUid((prev) => (prev === hitUid ? null : hitUid));
+      // (Where taps pull units loose, one too early or beside it opens nothing: see press.)
+      setInspectedUid((prev) => (prev === hitUid || tapsBusy() ? null : hitUid));
       return;
     }
     setInspectedUid(null);
@@ -830,6 +893,39 @@ export function BattleScreen({
     }
   };
 
+  // Where a quick tap is for something else a unit's card opens at a long press.
+  const holdRef = useRef<{ timer: number; x: number; y: number } | null>(null);
+  const heldRef = useRef(false);
+  const letUp = () => {
+    if (holdRef.current) window.clearTimeout(holdRef.current.timer);
+    holdRef.current = null;
+  };
+  const press = (x: number, y: number) => {
+    letUp();
+    heldRef.current = false;
+    const at = tapsBusy() ? fieldAt(x, y) : null;
+    const uid = at && pickUnitAt({ x: at.fx, y: at.fy });
+    if (!uid) return;
+    const timer = window.setTimeout(() => {
+      holdRef.current = null;
+      if (!tapsBusy()) return;
+      heldRef.current = true;
+      setInspectedUid(uid);
+    }, HOLD_MS);
+    holdRef.current = { timer, x, y };
+  };
+  const slip = (x: number, y: number) => {
+    const from = holdRef.current;
+    if (from && Math.hypot(x - from.x, y - from.y) > HOLD_SLIP_PX) letUp();
+  };
+  useEffect(() => letUp, []);
+  // No card lies over somebody who has to be tapped, or over what jumps out of a chest.
+  useEffect(() => {
+    if (!ui.tapping && !ui.guest) return;
+    letUp();
+    setInspectedUid(null);
+  }, [ui.tapping, ui.guest]);
+
   // Endless: chime when a new intermission (boon offer) opens.
   const prevIntermissionWave = useRef<number | null>(null);
   useEffect(() => {
@@ -839,7 +935,20 @@ export function BattleScreen({
   }, [ui.intermission]);
 
   // --- the results screen ---
-  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired });
+  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired, key: rewards?.key });
+  const outcome = ui.phase === "victory" ? ui.phase : "defeat";
+  const paid = payUnits(
+    { ...xpAtStart, unitXp: payUnits(xpAtStart, deck, entryXp, false).unitXp },
+    deck,
+    rewards?.xp ?? 0,
+    paysDouble({ mode, outcome })
+  );
+  const xpGains = deck.map((id) => ({
+    defId: id,
+    before: xpAtStart.unitXp[id] ?? 0,
+    after: paid.unitXp[id] ?? 0,
+    doubled: (paid.extra[id] ?? 0) > 0,
+  }));
   const payout = {
     mode,
     dungeonId,
@@ -849,13 +958,9 @@ export function BattleScreen({
     // motion keeps it (its only reveal).
     hideChest: chestOpenedOnFloor,
     // Grant-then-reveal: the save already holds the new XP; the panel animates
-    // the frozen pre-grant snapshot forward with the SAME addXp clamp, so the
+    // the frozen pre-grant snapshot forward with the SAME payUnits, so the
     // preview matches what persisted.
-    xpGains: deck.map((id) => ({
-      defId: id,
-      before: xpAtStart[id] ?? 0,
-      after: addXp(xpAtStart[id] ?? 0, entryXp + (rewards?.xp ?? 0)),
-    })),
+    xpGains,
     commanderGain: {
       before: commanderXpAtStart,
       after: addCommanderXp(commanderXpAtStart, entryXp + (rewards?.xp ?? 0)),
@@ -870,9 +975,23 @@ export function BattleScreen({
       : wonFloor && onContinueDeeper
         ? [
             { label: "Continue Deeper", main: true, go: continueDeeper },
-            { label: "Return to Hub", go: onExit },
+            { label: "Return to Hub", go: leave },
           ]
         : [{ label: "Return to Hub", main: true, go: onExit }];
+  // Walking out on a key turns it down, so it is asked about first. Not before the first
+  // fight has begun, nor once the run is over: then it has turned already.
+  const drops = keystone > 1 && !rewards?.key && (floor > 1 || ui.phase !== "deployment");
+  function leave() {
+    if (!drops) return onExit();
+    playSfx("uiSelect");
+    setLeaving(true);
+  }
+  // While the band sits at the fire its gear can be changed for the next room.
+  const resting = outroStage === "choice";
+  const openInfo = (defId: string) => {
+    playSfx("uiSelect");
+    setInfoId(defId);
+  };
   const buffer = { bufW: canvasRef.current?.width ?? FIELD_WIDTH, bufH: canvasRef.current?.height ?? FIELD_HEIGHT };
 
   return (
@@ -880,7 +999,7 @@ export function BattleScreen({
     <div ref={rootRef} className="screen battle wide war" style={{ "--u": `${k}px` } as CSSProperties}>
       {/* Counter/timer bar sits ABOVE the field in normal flow so units at the
           map's top edge are never hidden under it. */}
-      {!sides && <WarBar ui={ui} mode={mode} onExit={onExit} />}
+      {!sides && <WarBar ui={ui} mode={mode} onExit={leave} />}
       <div className="field-wrap" ref={wrapRef}>
         <canvas
           ref={canvasRef}
@@ -891,26 +1010,44 @@ export function BattleScreen({
             // Skip the synthetic click a touchscreen fires ~300ms after a tap,
             // so one tap deploys one unit (not two on the same spot).
             if (Date.now() - lastTouchRef.current < 600) return;
+            // Nor the one that ends a long press.
+            if (heldRef.current) return void (heldRef.current = false);
             handleTap(e.clientX, e.clientY);
           }}
+          onMouseDown={(e) => {
+            if (Date.now() - lastTouchRef.current >= 600) press(e.clientX, e.clientY);
+          }}
+          onMouseMove={(e) => slip(e.clientX, e.clientY)}
+          onMouseUp={letUp}
+          onMouseLeave={letUp}
           onTouchStart={(e) => {
             lastTouchRef.current = Date.now();
-            const t = e.touches[0];
-            if (t) handleTap(t.clientX, t.clientY);
+            // (Two thumbs in turn: each lands while the other is still down.)
+            for (const t of Array.from(e.changedTouches)) {
+              handleTap(t.clientX, t.clientY);
+              press(t.clientX, t.clientY);
+            }
           }}
+          onTouchMove={(e) => slip(e.changedTouches[0].clientX, e.changedTouches[0].clientY)}
+          onTouchEnd={() => {
+            lastTouchRef.current = Date.now();
+            letUp();
+          }}
+          onTouchCancel={letUp}
         />
         {(!isTreasureRoom || ui.guest === "mimic") && (
-          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} onSpeed={setSpeed} onRegroup={regroup} onCastSpell={castCommanderSpell} />
+          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} fast={fast} onSpeed={setSpeed} onSpeedShut={sayShut} onRegroup={regroup} onCastSpell={castCommanderSpell} />
         )}
         {/* Out of the way of what a chest opened early holds. */}
         {treasureBanner && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>{encounter === "hideout" ? "The goblin's hideout" : "Treasure Room"}</WarNews>}
         {news && <WarNews key={news.say} at={0.18} mark={news.mark}>{news.say}</WarNews>}
-        {outroStage === "choice" &&
+        {resting &&
           (lairNext ? (
             <WarLair onEnter={() => chooseExit("up")} />
           ) : (
             <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
           ))}
+        {resting && !sides && ownsGear(save.items) && <WarBagButton onOpen={() => setBagOpen(true)} />}
         {outroStage === "chest" && chestRevealed && rewards?.chest && (
           <WarFloorLoot
             contents={rewards.chest.contents}
@@ -965,7 +1102,26 @@ export function BattleScreen({
         )}
       </div>
 
-      {sides && <WarSides ui={ui} mode={mode} sides={sides} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={onExit} />}
+      {sides && <WarSides ui={ui} mode={mode} sides={sides} rows={rows} partyNow={partyNow} hand={isTreasureRoom ? [] : ui.hand} onSelect={selectCard} onExit={leave} onOpenUnit={resting ? openInfo : undefined} />}
+      {resting && sides && infoId && (
+        <KeepScale.Provider value={keep}>
+          <KeepUnit
+            defId={infoId}
+            deck={deck}
+            onClose={() => {
+              playSfx("uiClose");
+              setInfoId(null);
+            }}
+            totalXp={save.unitXp[infoId] ?? 0}
+            items={save.items}
+            loadouts={save.loadouts}
+            onEquip={(key) => equipItem(infoId, key)}
+            onUnequip={(slot) => unequipItem(infoId, slot)}
+            stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, infoId) }}
+          />
+        </KeepScale.Provider>
+      )}
+      {resting && !sides && bagOpen && <WarBagSheet deck={deck} onClose={() => setBagOpen(false)} />}
       {!isTreasureRoom && !sides && <WarTray slim={slim} deck={deck} hand={ui.hand} canDeploy={ui.canDeploy} onSelect={selectCard} />}
 
       {/* Endless: the between-wave boon pick. The sim is frozen behind it.
@@ -974,6 +1130,7 @@ export function BattleScreen({
       {mode === "endless" && ui.phase === "battle" && ui.intermission && (
         <WarBoons
           wave={ui.intermission.wave}
+          grown={ui.intermission.grown}
           offers={ui.intermission.offers}
           boonsPicked={ui.boonsPicked}
           onPick={(i) => { playSfx("boonPick"); pickBoon(i); }}
@@ -1006,6 +1163,22 @@ export function BattleScreen({
           rewards={rewards}
           ways={ways}
           {...payout}
+        />
+      )}
+      {leaving && drops && (
+        <WarAsk
+          title="Leave the run?"
+          say={`Your +${keystone} key drops to +${keyAfterLoss(keystone)}.`}
+          stay="Stay"
+          go="Leave"
+          onStay={() => {
+            playSfx("uiClose");
+            setLeaving(false);
+          }}
+          onGo={() => {
+            dropKey(dungeonId, keystone);
+            onExit();
+          }}
         />
       )}
       {/* The new-player guides' between-floor cards, and the arrow over every

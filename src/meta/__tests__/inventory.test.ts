@@ -10,13 +10,17 @@ import {
   giveItem,
   holdersOf,
   mergeCost,
+  bestFound,
+  sanitizeFound,
   sanitizeItems,
+  withFound,
   sanitizeLoadouts,
   unitsLosingFuel,
+  type FoundGear,
   type InventorySlice,
 } from "@/meta/inventory";
 import { MERGE_COSTS } from "@/meta/economy";
-import { makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
+import { ITEM_QUALITIES, makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
 
 const RARE1 = makeItemKey("soldiers_blade", "rare", 1);
 const RARE3 = makeItemKey("soldiers_blade", "rare", 3);
@@ -116,10 +120,10 @@ describe("combineFold", () => {
   });
 
   it("quality-up: two 3★ become the next quality at 1★ (and shards gate legendary)", () => {
-    const after = combineFold(slice({ items: { [EPIC3]: 2 }, soulShards: 100 }), EPIC3);
+    const after = combineFold(slice({ items: { [EPIC3]: 2 }, soulShards: 1000 }), EPIC3);
     expect(after.items[EPIC3]).toBeUndefined(); // stack emptied and pruned
     expect(after.items[LEG1]).toBe(1);
-    expect(after.soulShards).toBe(100 - MERGE_COSTS.epic.shards[2]);
+    expect(after.soulShards).toBe(1000 - MERGE_COSTS.epic.shards[2]);
   });
 
   it("no-ops (returns the same slice) when blocked", () => {
@@ -192,6 +196,33 @@ describe("equip helpers", () => {
     expect(canEquip(s, "knight", RARE1)).toBe(true); // no-op re-equip
     expect(canEquip(slice({ items: { [ARMOR1]: 1 } }), "ogre", ARMOR1)).toBe(true);
     expect(canEquip(slice(), "ogre", "junk:rare:1")).toBe(false);
+  });
+});
+
+describe("what was ever found", () => {
+  const W = "soldiers_blade";
+  const key = (q: "uncommon" | "rare" | "epic" | "legendary", star = 1) => makeItemKey(W, q, star);
+  it("writes down the best quality of each line, and never takes it back", () => {
+    let s: { items: Record<string, number>; found: FoundGear } = withFound({ items: { [key("rare", 3)]: 1, [key("uncommon")]: 4, [makeItemKey("hexblade", "uncommon", 2)]: 1 }, found: {} });
+    expect(s.found).toEqual({ [W]: "rare", hexblade: "uncommon" });
+    s = withFound({ ...s, items: { [key("uncommon")]: 1 } });
+    expect(s.found[W]).toBe("rare");
+    s = withFound({ ...s, items: { [key("epic")]: 1 } });
+    expect(s.found).toEqual({ [W]: "epic", hexblade: "uncommon" });
+    s = { ...s, items: {} };
+    expect(withFound(s)).toBe(s);
+    expect(ITEM_QUALITIES[bestFound(s, W)]).toBe("epic");
+    expect(bestFound(s, "golem_core")).toBe(-1);
+  });
+  it("counts what lies in the bag though nobody wrote it down, but no empty stack", () => {
+    expect(ITEM_QUALITIES[bestFound({ items: { [key("legendary")]: 1 } }, W)]).toBe("legendary");
+    expect(bestFound({ items: { [key("legendary")]: 0 } }, W)).toBe(-1);
+    expect(withFound({ items: { [key("legendary")]: 0 }, found: {} }).found).toEqual({});
+  });
+  it("sanitizeFound keeps only lines and qualities the game knows", () => {
+    expect(sanitizeFound({ [W]: "epic", hexblade: "mythic", nonsense: "rare", golem_core: 3 })).toEqual({ [W]: "epic" });
+    expect(sanitizeFound(null)).toEqual({});
+    expect(sanitizeFound("junk")).toEqual({});
   });
 });
 

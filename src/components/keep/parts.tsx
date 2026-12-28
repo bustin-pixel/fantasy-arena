@@ -3,7 +3,7 @@
 // size, the purses, the notice lane and the tab bar itself.
 // ============================================================================
 
-import { createContext, forwardRef, useCallback, useContext, useEffect, type RefObject } from "react";
+import { createContext, forwardRef, useCallback, useContext, useEffect, type ReactNode, type RefObject } from "react";
 import { prefersReducedMotion } from "@/utils/motion";
 import { dither, purseWidth, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
 import { amount, Box, boxStyle, Purse, useFit } from "@/components/pixel/page";
@@ -18,6 +18,20 @@ export const KeepScale = createContext(1);
 export function usePage(ref: RefObject<HTMLElement>): PageFit {
   const k = useContext(KeepScale);
   return useFit(ref, useCallback((w: number, h: number) => fitPage(k, w, h), [k]));
+}
+
+/** A smaller panel over an open one, in the middle of the page: it scrolls if the
+ *  window is too short, and a tap beside it closes it. */
+export function Paper({ w, h, page, label, onClose, children }: { w: number; h: number; page: { view: number; rows: number }; label: string; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="keep-sheet" onClick={(e) => { e.stopPropagation(); onClose(); }}>
+      <div className="keep-sheet-in" style={{ height: `calc(${Math.max(page.rows, h + 8)} * var(--u))` }}>
+        <div className="px-box" role="dialog" aria-label={label} style={boxStyle({ x: (page.view - w) >> 1, y: Math.max(4, (page.rows - h) >> 1), w, h })} onClick={(e) => e.stopPropagation()}>
+          {children}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Scrolls `ref` just far enough to show these rows (null: leave it be). The

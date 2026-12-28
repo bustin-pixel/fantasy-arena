@@ -5,22 +5,24 @@
 
 import {
   DUNGEONS,
+  dungeonLevel,
   getDungeon,
   isCapstoneDungeon,
   milestoneUnlocksFor,
   monsterLevelFor,
+  recommendedLevel,
   tierForFloorIn,
   type Dungeon,
 } from "@/data/dungeons";
 import type { TrailNode } from "@/data/atlasLayout";
 import { questUnlockIds } from "@/data/depths";
-import { isTierUnlocked, prevTier, TIER_IDS, TIER_LABEL, tierMonsterLevel, type TierId } from "@/data/tiers";
+import { keyAfterLoss, keyAfterWin, keyCrowd, TWISTS, twistsOf } from "@/data/keys";
+import { isTierUnlocked, prevTier, TIER_IDS, TIER_LABEL, type TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
-import { CHEST_LABEL } from "@/meta/economy";
-import { TIER_REWARDS } from "@/meta/economy";
-import { averageDeckLevel, LEVEL_CAP, levelFromXp } from "@/meta/leveling";
+import { BOSS_CHEST, CHEST_LABEL, keyChest, keyShards, TIER_REWARDS } from "@/meta/economy";
+import { averageDeckLevel, LEVEL_CAP, levelFromXp, xpPay } from "@/meta/leveling";
 import { effectiveBossChestTier } from "@/meta/rewards";
-import { isDungeonCleared, isTierCleared, type PlayerSave } from "@/state/persistence";
+import { isDungeonCleared, isTierCleared, keyOf, type PlayerSave } from "@/state/persistence";
 import { markAllSeen, pendingUnlocks, readAtlasSeen } from "./atlasSeen";
 
 export const warbandLevel = (save: PlayerSave): number =>
@@ -82,10 +84,20 @@ export interface FoeFact {
   level: number;
   kind: "fodder" | "rare" | "boss";
 }
+/** What a dungeon is entered at: a difficulty, or its key (data/keys). */
+export type Pick = TierId | "key";
+/** The ones its card has to choose from: the key shows from the day Elite stands open. */
+export const picksOf = (save: PlayerSave, dungeonId: string): Pick[] =>
+  isTierUnlocked("elite", (t) => isTierCleared(save, dungeonId, t)) ? [...TIER_IDS, "key"] : [...TIER_IDS];
+
 export interface DungeonFacts {
   /** Its boss has fallen, on any difficulty. */
   conquered: boolean;
-  tiers: { id: TierId; label: string; open: boolean; done: boolean; why?: string }[];
+  tiers: { id: Pick; label: string; open: boolean; done: boolean; why?: string }[];
+  /** The key it would be entered with, 0 = none. */
+  key: number;
+  /** What the key brings with it, a sentence each. */
+  twists: string[];
   recommended: number;
   underleveled: boolean;
   foes: FoeFact[];
@@ -98,27 +110,42 @@ export interface DungeonFacts {
   secret: string | null;
   enter: string;
 }
-export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, tier: TierId, warbandLv: number): DungeonFacts {
+export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, warbandLv: number): DungeonFacts {
+  const held = keyOf(save, dungeon.id);
+  const tier = pick === "key" ? "elite" : pick;
+  const key = pick === "key" ? Math.max(1, held) : 0;
   const done = (t: TierId) => isTierCleared(save, dungeon.id, t);
   const conquered = isDungeonCleared(save, dungeon.id);
   const known = (id: string, kind: FoeFact["kind"]) => save.bestiary[id]?.encountered === true || (kind === "boss" && conquered);
-  const cleared = done(tier);
+  const cleared = key === 0 && done(tier);
   // One band of monsters serves all of a dungeon's floors; read it off the first.
   const band = tierForFloorIn(dungeon, 1);
-  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier), kind });
+  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier, key), kind });
   const chest = CHEST_LABEL[effectiveBossChestTier(dungeon.id, tier)];
   const gifts = Object.values(milestoneUnlocksFor(dungeon.id)).filter((id) => !save.unlockedUnits.includes(id));
   const pay = TIER_REWARDS[tier];
   const shards = isCapstoneDungeon(dungeon.id) ? pay.shardsBossFirstClearCapstone : pay.shardsBossFirstClear;
-  const level = tierMonsterLevel(dungeon.monsterLevel, tier);
+  const level = dungeonLevel(dungeon, tier, key);
+  // XP next to what the same dungeon pays on Normal.
+  const xp = Math.round((xpPay(level) / xpPay(dungeon.levels.normal)) * 10) / 10;
+  const words = key > 0
+    ? {
+        reward: `Slay the boss for ${keyChest(key) === "arcane" ? "an" : "a"} ${CHEST_LABEL[keyChest(key)]} + ${keyShards(key)} \u25c6`,
+        bonus: `\u00d7${xp} XP \u00b7 \u00d7${pay.goldMult} gold. Win: +${keyAfterWin(key, true)}, or +${keyAfterWin(key, false)} if nobody falls. ${key > 1 ? `Lose: +${keyAfterLoss(key)}` : "Lose: it stays"}`,
+        enter: `Enter Dungeon \u2014 Key +${key}`,
+      }
+    : null;
   return {
     conquered,
-    tiers: TIER_IDS.map((id) => {
+    key,
+    twists: key > 0 ? [`${Math.round((keyCrowd(key) - 1) * 100)}% more monsters`, ...twistsOf(dungeon, key).map((t) => `${TWISTS[t].name}: ${TWISTS[t].says}`)] : [],
+    tiers: picksOf(save, dungeon.id).map((id) => {
+      if (id === "key") return { id, label: held > 0 ? `+${held}` : "Key", open: held > 0, done: false, why: held > 0 ? undefined : `Clear ${TIER_LABEL.elite} first` };
       const [open, below] = [isTierUnlocked(id, done), prevTier(id)];
       return { id, label: TIER_LABEL[id], open, done: done(id), why: open || !below ? undefined : `Clear ${TIER_LABEL[below]} first` };
     }),
-    recommended: Math.min(LEVEL_CAP, level + 1),
-    underleveled: warbandLv < level,
+    recommended: recommendedLevel(dungeon, tier, key),
+    underleveled: warbandLv < Math.min(LEVEL_CAP, level),
     foes: [
       // Cheapest first: the wave's bread before its butter.
       ...Object.keys(band.monsters).sort((a, b) => band.monsters[a] - band.monsters[b]).map((id) => foe(id, "fodder")),
@@ -126,10 +153,11 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, tier: TierId, w
       foe(band.boss, "boss"),
     ],
     cleared,
-    reward: cleared ? `Cleared \u00b7 descend again to farm the boss (${chest})` : `Descend and slay the boss for a ${chest}${tier === "normal" ? " + recruits" : ""}`,
-    bonus: tier === "normal" ? null : `\u00d7${pay.xpMult} XP \u00b7 \u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
+    reward: words ? words.reward : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for a ${chest}${tier === "normal" ? " + recruits" : ""}`,
+    bonus: words ? words.bonus : tier === "normal" ? null : `\u00d7${xp} XP \u00b7 \u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
     gift: tier === "normal" && gifts.length ? `${gifts.length === 1 ? "Recruit" : "Recruits"} on clear: ${gifts.map((id) => getUnitDef(id).name).join(", ")}` : null,
-    secret: openQuest(dungeon, save)?.hint ?? null,
-    enter: cleared ? `Descend Again \u2014 ${TIER_LABEL[tier]}` : tier === "normal" ? "Enter Dungeon" : `Enter Dungeon \u2014 ${TIER_LABEL[tier]}`,
+    // (The other difficulties tell of it: the key's own words need the room.)
+    secret: key > 0 ? null : openQuest(dungeon, save)?.hint ?? null,
+    enter: words ? words.enter : cleared ? `Descend Again \u2014 ${TIER_LABEL[tier]}` : tier === "normal" ? "Enter Dungeon" : `Enter Dungeon \u2014 ${TIER_LABEL[tier]}`,
   };
 }

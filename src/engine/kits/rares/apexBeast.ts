@@ -1,6 +1,6 @@
 // The Apex Beast, as the rare of the Wilds: its pounce and its frenzy as before.
 //   Blood Rage — at half its life, and once more near the end: red eyes, twice as fast,
-//     and "it takes less damage" (the user). A stun puts it out.
+//     and "it takes less damage" (the user).
 //   Quake — it rears up and slams both paws down: whoever is still near is blown off his feet.
 //   Three Swipes — left, right, straight ahead, each lit first.
 import type { BossMove, MarkShape, Unit } from "@/types";
@@ -9,13 +9,14 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { apexBeastKit } from "../apexBeast";
 import { inMark, throwClear } from "../../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../../StatusEffectSystem";
+import { applyEffect, makeEffect } from "../../StatusEffectSystem";
 import { QUAKE_R, QUAKE_SLAMS, QUAKE_TICKS, RAGE_ROARS, RAGE_TICKS, SWIPE_AT, SWIPE_HALF, SWIPE_LIT, SWIPE_R, SWIPE_TICKS } from "./beats";
 import { at, blow, by, inReach, nearest, rareKit, up, wayTo, type Power } from "./moves";
 
 const RAGE = { below: [0.5, 0.2], takes: 0.6, faster: 2, runs: 1.3 };
 const RAGE_SEC: Power = [7, 8, 9];
 const QUAKE: Power = [1.4, 1.9, 2.1];
+const QUAKE_DAZES = 2.4;
 const SWIPE: Power = [1, 1.35, 1.55];
 const TURNS = [-0.78, 0.78, 0];
 
@@ -25,7 +26,7 @@ function quake(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     ctx.dealDamage(e, blow(unit, QUAKE), unit);
     if (!up(e)) continue;
-    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: 1.1 }));
+    applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: QUAKE_DAZES, taps: true }));
     if (!getUnitDef(e.defId).immovable && !e.heldBy) throwClear(e, unit.pos, 176);
   }
 }
@@ -63,15 +64,11 @@ export const rareApexKit = rareKit(
   ],
   {
     // (Its frenzy has just set how fast it strikes.)
-    onTick(unit, ctx) {
+    onTick(unit) {
       const rare = unit.rare!;
       unit.moveSpeed = rare.speed;
       if (!rare.rage) return;
       rare.rage--;
-      if (isStunned(unit) || isPolymorphed(unit)) {
-        rare.rage = 0;
-        ctx.spawnFloatingText(unit, "Calmed!", "heal");
-      }
       if (!rare.rage) return;
       unit.attackSpeed /= RAGE.faster;
       unit.moveSpeed *= RAGE.runs;

@@ -7,7 +7,7 @@
 // --stands: it never walks or strikes (the sheep), so only its idle and its death are taken.
 // --big=1.5: painted at that many times the usual size (the rares), whatever its cell. --south: seen from the front only (the soul jar).
 // --crawls: it walks but never strikes (the Abomination's pieces). --below=<rows>: the rows under its ground point (8).
-const fs = require("fs"), path = require("path"), { put } = require("./squeeze.cjs");
+const fs = require("fs"), path = require("path"), { put } = require("./squeeze.cjs"), { hitOf } = require("./hits.cjs");
 const args = process.argv.slice(2), dry = args.includes("--dry"), walks = args.includes("--walk-attack");
 const [id, dir] = args.filter((a) => !a.startsWith("--"));
 const root = path.join(__dirname, "../../..");
@@ -35,7 +35,7 @@ const row = {
   dirs: DIRS.length > 1 ? ["s", "se", "e", "ne", "n", "sw", "w", "nw"] : DIRS, mirrored: DIRS.length > 1 ? ["sw", "w", "nw"] : [],
   still: Object.fromEntries(DIRS.map((d) => [d, b(`${id}_${d}.png`)])),
   ...Object.fromEntries(ANIMS.map((a) => {
-    const set = Object.fromEntries(DIRS.map((d) => [d, { file: b(`${id}_${d}_${a}.png`), frames: 8, ...(a.startsWith("attack") ? { hit: 3 } : {}) }]));
+    const set = Object.fromEntries(DIRS.map((d) => [d, { file: b(`${id}_${d}_${a}.png`), frames: 8, ...(a.includes("attack") ? { hit: hitOf(id) } : {}) }]));
     return a === "attack_slash" ? ["attack_alts", [set]] : [a, set];
   })),
   ...(walks ? {} : { walk_attack: {} }),

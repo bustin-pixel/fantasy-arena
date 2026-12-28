@@ -15,13 +15,14 @@
 //   drawSpellGround   — marks on the floor, under every unit
 //   drawUnitBack/Front — per-unit layers (stun stars behind / bubble + stars in front)
 //   drawSpellOverlay  — light, sparkles and particles in front of the units
-//   drawSpellProjectile — Fireball / Frost Blast in flight
+// (What flies is engine/ShotFx.)
 // All positions are world px; time is wall-clock seconds.
 // ============================================================================
 
 import { bigness } from "@/assets/bodies";
 import { getUnitDef } from "@/data/units";
-import type { BattleSnapshot, Projectile, Unit } from "@/types";
+import type { BattleSnapshot, Unit, Vec2 } from "@/types";
+import { TICK_RATE } from "@/utils/constants";
 import { prefersReducedMotion } from "@/utils/motion";
 import { around, type Area } from "@/engine/PixelPass";
 
@@ -52,10 +53,8 @@ const SHIELD_OUT = 0.2;
 const SHATTER_SEC = 0.85;
 const STUN_IN = 0.12;
 const STUN_OUT = 0.2;
-const TRAIL_SEC = 0.24;
-/** Shots arc up by this fraction of their flight, to at most ARC_MAX px. */
-const ARC_K = 0.13;
-const ARC_MAX = 24;
+/** A caster has raised its staff after this long, or after most of a short cast. */
+const RAISE_SEC = 0.4;
 
 const PI2 = Math.PI * 2;
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -99,6 +98,9 @@ interface SlamFx {
 }
 interface CastTrack {
   p: number;
+  at: number;
+  /** How long it takes to raise the staff. */
+  raise: number;
   hex: string;
   rgb: string;
 }
@@ -126,11 +128,6 @@ interface ShieldEnd {
   floor: number;
   broke: boolean;
 }
-interface ShotTrack {
-  x0: number;
-  y0: number;
-  trail: { x: number; y: number; at: number }[];
-}
 
 const heals: HealFx[] = [];
 const ticks: TickFx[] = [];
@@ -142,7 +139,6 @@ const shields = new Map<string, ShieldTrack>();
 const shieldEnds: ShieldEnd[] = [];
 const stuns = new Map<string, number>();
 const stunEnds = new Map<string, number>();
-const shots = new Map<string, ShotTrack>();
 /** hitFlash at the last sim tick seen, to spot a fresh hit on a bubble. */
 const flashes = new Map<string, number>();
 const seenVfx = new Set<string>();
@@ -166,7 +162,6 @@ export function resetSpells(): void {
   shieldEnds.length = 0;
   stuns.clear();
   stunEnds.clear();
-  shots.clear();
   flashes.clear();
   seenVfx.clear();
   seenTexts.clear();
@@ -212,27 +207,22 @@ function castLift(p: number, now: number): number {
   return CAST_LIFT * ease(clamp01(p / 0.35)) + 0.8 * Math.sin(now * 6) * clamp01((p - 0.35) / 0.2);
 }
 
-/** How far up a shot is on its arc, and which way it points along it. */
-export function projectileArc(p: Projectile): { lift: number; angle: number } {
-  const s = shots.get(p.id);
-  if (!s) return { lift: 0, angle: p.angle };
-  const tgt = units.get(p.targetUid);
-  const aim = tgt && tgt.state !== "dead" ? tgt.pos : p.target;
-  const done = Math.hypot(p.pos.x - s.x0, p.pos.y - s.y0);
-  const total = done + Math.hypot(aim.x - p.pos.x, aim.y - p.pos.y);
-  if (total < 1) return { lift: 0, angle: p.angle };
-  const k = done / total;
-  const h = Math.min(ARC_MAX, ARC_K * total);
-  const vx = Math.cos(p.angle) * total;
-  const vy = Math.sin(p.angle) * total - 4 * h * (1 - 2 * k);
-  return { lift: 4 * h * k * (1 - k), angle: Math.atan2(vy, vx) };
+/** How far through the pictures of its attack a caster is: they go with the spell, and not
+ *  with its last blow. The later half of them leads up to the moment it lets go, and it
+ *  waits in the last of those till the spell is ready; then come the first. Null for
+ *  whoever is not casting. */
+export function castPhase(u: Unit, now: number): number | null {
+  const c = casts.get(u.uid);
+  if (c) return 0.5 + 0.499 * clamp01((now - c.at) / c.raise);
+  const e = castEnds.find((q) => q.uid === u.uid && q.released);
+  return e && now >= e.at && now - e.at < RELEASE_SEC ? ((now - e.at) / RELEASE_SEC) * 0.4 : null;
 }
 
 // --- where it is all going on ---------------------------------------------------
 
 /** The part of the field any spell is drawn on right now; null when none is.
  *  (For the pixel look, which draws them through a small canvas.) */
-export function spellArea(snap: BattleSnapshot): Area | null {
+export function spellArea(): Area | null {
   let a: Area | null = null;
   const on = (uid: string, x: number, y: number, side: number, up: number, down: number) => {
     const u = units.get(uid);
@@ -249,7 +239,6 @@ export function spellArea(snap: BattleSnapshot): Area | null {
   for (const i of impacts) a = around(a, i.x, i.y, 66, 76, 66);
   for (const s of slams) a = around(a, s.x, s.y, 80, 70, 76);
   for (const e of shieldEnds) if (e.broke) a = around(a, e.x, e.cy, 60, 60, 80);
-  for (const p of snap.projectiles) a = around(a, p.pos.x, p.pos.y, 44, 90, 40);
   return a;
 }
 /** Is anything drawn on this unit itself (its shield, the stars of a stun)? */
@@ -269,6 +258,7 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
   lastTick = snap.tick;
   reduced = prefersReducedMotion();
   units = new Map(snap.units.map((u) => [u.uid, u]));
+  const fighting = snap.phase === "battle";
 
   for (const v of snap.vfx) {
     if (seenVfx.has(v.id)) continue;
@@ -312,13 +302,15 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
     // caster is still free to act) or fizzled (stunned, feared, polymorphed,
     // or dead).
     const c = casts.get(u.uid);
-    // (A boss winding up a big move is on its feet: engine/BossFx.)
-    if (alive && !u.bossMove && u.castTicks > 0 && u.castTicksMax > 0) {
+    // (A boss winding up a big move is on its feet: engine/BossFx. And once the fight
+    // is over the clock stands still, so whatever is still charging goes out.)
+    const charging = u.castTicks > 0 && u.castTicksMax > 0;
+    if (alive && !u.bossMove && charging && fighting) {
       const p = clamp01(1 - u.castTicks / u.castTicksMax);
       if (c) c.p = p;
       else {
         const hex = castHex(u);
-        casts.set(u.uid, { p, hex, rgb: rgbOf(hex) });
+        casts.set(u.uid, { p, at: now, raise: Math.min(RAISE_SEC, (u.castTicksMax / TICK_RATE) * 0.6), hex, rgb: rgbOf(hex) });
       }
     } else if (c) {
       casts.delete(u.uid);
@@ -329,7 +321,7 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
         y: u.pos.y,
         hex: c.hex,
         rgb: c.rgb,
-        released: alive && !incapacitated(u),
+        released: alive && !incapacitated(u) && (fighting || !charging),
       });
     }
 
@@ -371,21 +363,6 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
       if (alive) stunEnds.set(u.uid, now);
     }
   }
-
-  // Shots: remember where each one started so it can arc, and a short trail.
-  const liveShots = new Set<string>();
-  for (const p of snap.projectiles) {
-    liveShots.add(p.id);
-    let s = shots.get(p.id);
-    if (!s) {
-      s = { x0: p.pos.x, y0: p.pos.y, trail: [] };
-      shots.set(p.id, s);
-    }
-    const arc = projectileArc(p);
-    s.trail.push({ x: p.pos.x, y: p.pos.y - arc.lift, at: now });
-    while (s.trail.length > 0 && now - s.trail[0].at > TRAIL_SEC) s.trail.shift();
-  }
-  for (const id of shots.keys()) if (!liveShots.has(id)) shots.delete(id);
 
   // Prune.
   const old = <T extends { at: number }>(list: T[], sec: number) => {
@@ -515,7 +492,7 @@ function stunAlpha(u: Unit, now: number): number {
 // --- ground pass -------------------------------------------------------------
 
 /** Marks on the floor, drawn under every unit. */
-export function drawSpellGround(ctx: Ctx, snap: BattleSnapshot, now: number): void {
+export function drawSpellGround(ctx: Ctx, now: number): void {
   // Rune circles under casters: drawing themselves while the spell charges,
   // flaring out when it goes off, fading if it fizzles.
   for (const [uid, c] of casts) {
@@ -577,24 +554,13 @@ export function drawSpellGround(ctx: Ctx, snap: BattleSnapshot, now: number): vo
     cracks(ctx, s.x, floor, age);
     shockwave(ctx, s.x, floor, age);
   }
-
-  // Shadows under shots in flight.
-  for (const p of snap.projectiles) {
-    const { lift } = projectileArc(p);
-    ctx.save();
-    ctx.globalAlpha = 0.3 * clamp01(1 - lift / 70);
-    ctx.fillStyle = "#000";
-    ctx.beginPath();
-    ctx.ellipse(p.pos.x, p.pos.y + FEET, 5, 1.8, 0, 0, PI2);
-    ctx.fill();
-    ctx.restore();
-  }
 }
 
 // --- overlay pass ------------------------------------------------------------
 
-/** Light, sparkles and particles, drawn in front of every unit. */
-export function drawSpellOverlay(ctx: Ctx, now: number): void {
+/** Light, sparkles and particles, drawn in front of every unit. `tip`: where a caster's
+ *  staff ends on the field, or null for one that has none. */
+export function drawSpellOverlay(ctx: Ctx, now: number, tip: (u: Unit) => Vec2 | null = () => null): void {
   for (const h of heals) {
     const t = units.get(h.uid);
     const tx = t ? t.pos.x : h.x;
@@ -606,7 +572,7 @@ export function drawSpellOverlay(ctx: Ctx, now: number): void {
       arrive = RIBBON_SEC;
       if (src) {
         const p = age / RIBBON_SEC;
-        ribbon(ctx, handOf(src, 0), { x: tx, y: (t ? bodyYOf(t) : ty) - 2 }, clamp01(p - 0.5), clamp01(p),
+        ribbon(ctx, tip(src) ?? handOf(src, 0), { x: tx, y: (t ? bodyYOf(t) : ty) - 2 }, clamp01(p - 0.5), clamp01(p),
           1 - clamp01((age - RIBBON_SEC) / 0.4), h.rgb, now);
       }
     }
@@ -623,17 +589,17 @@ export function drawSpellOverlay(ctx: Ctx, now: number): void {
     if (u) hotMotes(ctx, u.pos.x, u.pos.y + FEET, now - t.at);
   }
 
-  // Casters: energy spiralling into the hand, then the release flash.
+  // Casters: energy spiralling into the staff, then the release flash.
   for (const [uid, c] of casts) {
     const u = units.get(uid);
     if (!u) continue;
-    const hand = handOf(u, reduced ? 0 : castLift(c.p, now));
+    const hand = tip(u) ?? handOf(u, reduced ? 0 : castLift(c.p, now));
     spiral(ctx, hand.x, hand.y, c.p, now, c.rgb);
   }
   for (const e of castEnds) {
     if (!e.released) continue;
     const u = units.get(e.uid);
-    const hand = u ? handOf(u, 0) : { x: e.x + 9, y: e.y - 10 };
+    const hand = u ? tip(u) ?? handOf(u, 0) : { x: e.x + 9, y: e.y - 10 };
     releaseFlash(ctx, hand.x, hand.y, now - e.at, e.rgb);
   }
 
@@ -657,19 +623,6 @@ export function drawSpellOverlay(ctx: Ctx, now: number): void {
   }
 
   for (const e of shieldEnds) if (e.broke) bubbleShatter(ctx, e.x, e.cy, e.r, e.floor, now - e.at);
-}
-
-/** Fireball / Frost Blast in flight. Returns false for any other shot (the
- *  Renderer draws those itself, on the same arc). */
-export function drawSpellProjectile(ctx: Ctx, p: Projectile, now: number): boolean {
-  if (p.ability !== "fireball" && p.ability !== "frost_blast") return false;
-  const { lift, angle } = projectileArc(p);
-  const x = p.pos.x;
-  const y = p.pos.y - lift;
-  const trail = shots.get(p.id)?.trail ?? [];
-  if (p.ability === "fireball") fireball(ctx, x, y, trail, now);
-  else frostBolt(ctx, x, y, angle, trail, now);
-  return true;
 }
 
 // ============================================================================
@@ -906,7 +859,7 @@ function runeCircle(
   });
 }
 
-/** Energy spiralling in to the caster's hand while it charges. */
+/** Energy spiralling in to the caster's staff while it charges. */
 function spiral(ctx: Ctx, cx: number, cy: number, p: number, now: number, rgb: string): void {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
@@ -924,7 +877,7 @@ function spiral(ctx: Ctx, cx: number, cy: number, p: number, now: number, rgb: s
   ctx.restore();
 }
 
-/** The release: a ring and short rays bursting from the hand. */
+/** The release: a ring and short rays bursting from the staff. */
 function releaseFlash(ctx: Ctx, cx: number, cy: number, u: number, rgb: string): void {
   if (u < 0 || u > RELEASE_SEC) return;
   const k = 1 - u / RELEASE_SEC;
@@ -950,68 +903,7 @@ function releaseFlash(ctx: Ctx, cx: number, cy: number, u: number, rgb: string):
   ctx.restore();
 }
 
-// --- spells in flight ---
-
-function fireball(ctx: Ctx, x: number, y: number, trail: { x: number; y: number; at: number }[], now: number): void {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  // Embers shed along the way, rising and cooling from yellow to red.
-  for (let i = 0; i < trail.length; i++) {
-    const s = trail[i];
-    const f = clamp01((now - s.at) / TRAIL_SEC);
-    if (f <= 0 || f >= 1) continue;
-    ctx.fillStyle = `rgba(${Math.round(lerp(253, 220, f))},${Math.round(lerp(200, 60, f))},40,${0.7 * (1 - f)})`;
-    ctx.beginPath();
-    ctx.arc(s.x + (rnd(i, 3) - 0.5) * 2, s.y - f * 9, 3.4 * (1 - f) + 0.4, 0, PI2);
-    ctx.fill();
-  }
-  const g = ctx.createRadialGradient(x, y, 0, x, y, 10);
-  g.addColorStop(0, "rgba(255,251,230,1)");
-  g.addColorStop(0.3, "rgba(253,224,71,0.95)");
-  g.addColorStop(0.6, "rgba(251,146,60,0.6)");
-  g.addColorStop(1, "rgba(251,146,60,0)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, 10, 0, PI2);
-  ctx.fill();
-  ctx.restore();
-}
-
-function frostBolt(
-  ctx: Ctx, x: number, y: number, angle: number, trail: { x: number; y: number; at: number }[], now: number
-): void {
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (let i = 0; i < trail.length; i++) {
-    const s = trail[i];
-    const f = clamp01((now - s.at) / TRAIL_SEC);
-    if (f <= 0 || f >= 1) continue;
-    ctx.fillStyle = `rgba(${i % 2 ? "255,255,255" : "125,211,252"},${0.8 * (1 - f)})`;
-    ctx.fillRect(s.x + (rnd(i, 5) - 0.5) * 5, s.y + (rnd(i, 6) - 0.5) * 5, 1.4, 1.4);
-  }
-  glow(ctx, x, y, 9, "125,211,252", 0.6);
-  ctx.restore();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(angle);
-  ctx.beginPath();
-  ctx.moveTo(9, 0);
-  ctx.lineTo(0, 3.5);
-  ctx.lineTo(-8, 0);
-  ctx.lineTo(0, -3.5);
-  ctx.closePath();
-  ctx.fillStyle = "#bae6fd";
-  ctx.fill();
-  ctx.strokeStyle = "rgba(255,255,255,0.9)";
-  ctx.lineWidth = 0.8;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(9, 0);
-  ctx.lineTo(-8, 0);
-  ctx.strokeStyle = "rgba(255,255,255,0.7)";
-  ctx.stroke();
-  ctx.restore();
-}
+// --- spells that land ---
 
 /** Fireball impact: flash, embers flung out, smoke rising. */
 function fireImpact(ctx: Ctx, x: number, y: number, u: number): void {

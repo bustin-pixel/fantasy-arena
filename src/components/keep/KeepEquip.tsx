@@ -5,12 +5,12 @@
 // ============================================================================
 
 import { useRef } from "react";
-import { describeItemKey, parseItemKey, type ItemKey } from "@/data/items";
+import { describeItemKey, parseItemKey, type ItemKey, type ItemQuality } from "@/data/items";
 import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { equipDelta } from "@/meta/armoury";
 import { availableCount, holdersOf } from "@/meta/inventory";
-import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
+import type { ItemLoadout, ItemLoadouts } from "@/types";
 import { button, clipped, icon, nails, plate, RARITY_INK, rarityFrame, rect, stars, stoneWall, text, textWidth, wrapText, type Ctx } from "@/components/pixel/kit";
 import { Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -154,7 +154,7 @@ const CLEAR = 3;
 export interface RowPlan {
   worn: boolean;
   /** What it has on there now, and whether that comes off. */
-  now: (Starred & { quality: Rarity }) | null;
+  now: (Starred & { quality: ItemQuality }) | null;
   empty: string;
   change: { L: string[]; down: boolean };
   say: string;
@@ -168,7 +168,7 @@ export function rowPlan(id: string, key: ItemKey, level: number, loadout: ItemLo
   const room = w - ROW_X - ROW_END - CLEAR;
   const now = cur && { ...starred(cur.line.name, cur.star, room, "narrow"), quality: cur.quality };
   const delta = equipDelta(id, level, loadout, key);
-  const all = delta.text || describeItemKey(key)[0] || "";
+  const all = delta.text || describeItemKey(key, level)[0] || "";
   // One change to a line when they don't fit side by side.
   const L = worn ? [] : textWidth(all, "narrow") <= room ? [all] : (delta.text ? all.split(" \u00b7 ") : [all]).flatMap((s) => wrapText(s, room, "narrow"));
   const n = (now ? now.L.length + (worn ? 0 : 1) : 1) + L.length;

@@ -8,10 +8,12 @@
 
 import type { ItemLoadouts } from "@/types";
 import { DECKABLE_UNIT_IDS, SLAYER_MONSTER_IDS, UNITS } from "@/data/units";
+import { firstKey } from "@/data/keys";
 import { STARTER_UNIT_IDS } from "@/meta/economy";
 import { TOTAL_XP_CAP } from "@/meta/leveling";
-import { sanitizeItems, sanitizeLoadouts } from "@/meta/inventory";
+import { sanitizeFound, sanitizeItems, sanitizeLoadouts, withFound, type FoundGear } from "@/meta/inventory";
 import { sanitizeShop, type ShopState } from "@/meta/shop";
+import { sanitizeBoost, sanitizeStones, type StoneBag } from "@/meta/stones";
 import { sanitizeQuests, type QuestSaveState } from "@/meta/quests";
 import {
   sanitizeMonthlySaga,
@@ -20,6 +22,7 @@ import {
   type MonthlySagaState,
   type WeeklyQuestState,
 } from "@/meta/questCycles";
+import { freshSmith, sanitizeSmith, type SmithSave } from "@/meta/smith";
 import type { PendingPick } from "@/meta/rewards";
 import {
   freshGuides,
@@ -65,6 +68,9 @@ export interface DungeonProgress {
    *  flags, absent = neither. Normal's cleared signal stays
    *  highestClearedFloor (the gate chain / world map read it). (Save v14.) */
   clearedTiers?: { hard?: boolean; elite?: boolean };
+  /** The key held here (data/keys), once it has been tried: absent, it is what
+   *  `keyOf` says. (Save v22.) */
+  key?: number;
 }
 
 /** A fresh progress map: every known dungeon at floor 0. */
@@ -102,6 +108,21 @@ export function isTierCleared(
 ): boolean {
   if (tier === "normal") return isDungeonCleared(save, dungeonId);
   return save.dungeons[dungeonId]?.clearedTiers?.[tier] === true;
+}
+
+/** Whether 2x and 3x may be used in a battle: a dungeon has to have been beaten on that
+ *  difficulty first (the user, 2026-12-28). A key is Elite, and only held once that is
+ *  beaten. Everywhere else they are always there. */
+export function speedsOpen(save: PlayerSave, mode: string, dungeonId: string, tier: TierId): boolean {
+  return mode !== "depths" || isTierCleared(save, dungeonId, tier);
+}
+
+/** The key held for a dungeon: 0 until its Elite is cleared, then +1 or half the highest
+ *  key there is, until it is tried and has a number of its own. */
+export function keyOf(save: Pick<PlayerSave, "dungeons">, dungeonId: string): number {
+  const d = save.dungeons[dungeonId];
+  if (d?.clearedTiers?.elite !== true) return 0;
+  return d.key ?? firstKey(Object.values(save.dungeons).map((o) => o.key ?? 0));
 }
 
 /** The highest tier this dungeon's ladder has unlocked (Normal → Hard on a
@@ -177,6 +198,13 @@ export interface PlayerSave {
   soulShards: number;
   /** Lumps of Starmetal: one makes a legendary forge certain. (Save v21.) */
   starmetal: number;
+  /** XP Stones bought and not used yet, by kind (meta/stones). (Save v22.) */
+  stones: StoneBag;
+  /** Units a Double XP Stone was used on → dungeon rooms won that still pay them double.
+   *  (Save v22.) */
+  xpBoost: Record<string, number>;
+  /** The best quality ever held of every line of gear (meta/inventory). (Save v23.) */
+  found: FoundGear;
   /** Item inventory: STACK COUNTS keyed by ItemKey "lineId:quality:star"
    *  (equipped copies included — loadouts REFERENCE these stacks). The
    *  invariant references ≤ count is enforced by meta/inventory folds and
@@ -232,6 +260,9 @@ export interface PlayerSave {
    *  owed. Rules in meta/guides. In the save (not a side key) so "Reset all
    *  progress" replays everything. (Save v20.) */
   guides: GuideSaveState;
+  /** The smith's own road: his XP, the talents he was taught, how often in a row he
+   *  has failed, and the pieces that cracked. Rules in meta/smith. (Save v24.) */
+  smith: SmithSave;
 }
 
 // The key names the storage SLOT, not the schema — the version lives inside
@@ -242,7 +273,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 21,
+  version: 24,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -259,7 +290,10 @@ export const DEFAULT_SAVE: PlayerSave = {
   unitXp: {},
   soulShards: 0,
   starmetal: 0,
+  stones: {},
+  xpBoost: {},
   items: {},
+  found: {},
   loadouts: {},
   shop: { day: -1, rerolls: 0, bought: [] },
   quests: { day: -1, refreshes: 0, taken: [], active: [] },
@@ -273,6 +307,7 @@ export const DEFAULT_SAVE: PlayerSave = {
   monthlySaga: { month: -1, stage: 0, progress: 0 },
   pendingPicks: [],
   guides: freshGuides(),
+  smith: freshSmith(),
 };
 
 export function loadSave(): PlayerSave {
@@ -319,6 +354,9 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
             : { hard: true };
         }
       }
+      if (typeof prog?.key === "number" && Number.isFinite(prog.key) && dungeons[id].clearedTiers?.elite) {
+        dungeons[id].key = Math.max(1, Math.floor(prog.key));
+      }
     }
   }
   merged.dungeons = dungeons;
@@ -361,7 +399,12 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   // v21: Starmetal. Older saves simply have none.
   const rawStarmetal = Number(parsed.starmetal ?? 0);
   merged.starmetal = Number.isFinite(rawStarmetal) ? Math.max(0, Math.floor(rawStarmetal)) : 0;
+  // v22: XP Stones and the double XP they give. Older saves have neither.
+  merged.stones = sanitizeStones(parsed.stones);
+  merged.xpBoost = sanitizeBoost(parsed.xpBoost, DECKABLE_UNIT_IDS);
   merged.items = sanitizeItems(parsed.items);
+  // v23: what gear was ever found. An older save has found what is in its bag.
+  merged.found = withFound({ items: merged.items, found: sanitizeFound(parsed.found) }).found;
   merged.loadouts = sanitizeLoadouts(
     parsed.loadouts,
     merged.items,
@@ -428,6 +471,9 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.weeklyQuests = sanitizeWeeklyQuests(parsed.weeklyQuests);
   merged.monthlySaga = sanitizeMonthlySaga(parsed.monthlySaga);
   merged.pendingPicks = sanitizePendingPicks(parsed.pendingPicks);
+
+  // v24: the smith learns. Older saves start with one who has yet to.
+  merged.smith = sanitizeSmith(parsed.smith);
 
   // v20: new-player guides. A save from before they existed is never
   // interrupted: everything reads as seen and no gift is owed (the guides are
@@ -576,6 +622,8 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
     questUnlocks: [...save.questUnlocks],
     endless: { ...save.endless },
     unitXp: { ...save.unitXp },
+    stones: { ...save.stones },
+    xpBoost: { ...save.xpBoost },
     items: { ...save.items },
     loadouts: Object.fromEntries(
       Object.entries(save.loadouts).map(([id, l]) => [id, { ...l }])
@@ -603,6 +651,7 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
       seen: [...save.guides.seen],
       gifts: { ...save.guides.gifts },
     },
+    smith: { xp: save.smith.xp, talents: { ...save.smith.talents }, streak: { ...save.smith.streak }, cracked: { ...save.smith.cracked } },
   };
 }
 

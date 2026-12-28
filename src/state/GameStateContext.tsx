@@ -13,6 +13,8 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { withFound } from "@/meta/inventory";
+import { canTeach, SMITH_RESPEC_GOLD, smithPoints, smithPointsSpent, tidyCracks } from "@/meta/smith";
 import {
   DEFAULT_SAVE,
   loadSave,
@@ -32,6 +34,7 @@ import {
   buyStarmetalFold,
   forgeAllFold,
   forgeFold,
+  mendFold,
   salvageFold,
   type ForgeOutcome,
 } from "@/meta/blacksmith";
@@ -84,7 +87,11 @@ import {
   applyBattleGrant,
   applyChestGrant,
   type BattleGrantCtx,
+  turnKey,
 } from "@/meta/battleGrant";
+import { applyStone, buyStone as buyStoneFold } from "@/meta/stones";
+import type { StoneId } from "@/meta/economy";
+import { keyAfterLoss } from "@/data/keys";
 import { UNITS, DECKABLE_UNIT_IDS } from "@/data/units";
 import {
   buyTalent,
@@ -164,12 +171,24 @@ interface GameStateValue {
   commissionItem: (lineId: string) => void;
   /** Bulk-commission `qty` copies of a base line at once (qty clamped to what
    *  gold affords, atomic) — meta/blacksmith.commissionManyFold. */
-  commissionItems: (lineId: string, qty: number) => void;
+  commissionItems: (lineId: string, qty: number, fine?: number) => void;
+  /** Lift one cracked copy of `key` back up a step, for gold. No-op when blocked. */
+  mendItem: (key: ItemKey) => void;
+  /** Teach the smith one rank of a talent. No-op without a free point or an open row. */
+  teachSmith: (talentId: string) => void;
+  /** Take all his points back for SMITH_RESPEC_GOLD gold. */
+  respecSmith: () => void;
   /** Chain every GOLD-only merge to fixpoint (shards never auto-spent). The
    *  Forge previews via planForgeAll first — meta/blacksmith.forgeAllFold. */
   forgeAll: (outcomes: readonly ForgeOutcome[]) => void;
   /** Buy one lump of Starmetal for STARMETAL_PRICE shards. No-op when short. */
   buyStarmetal: () => void;
+  /** Buy one XP Stone (always in stock). No-op when short: meta/stones.buyStone. */
+  buyStone: (stone: StoneId) => void;
+  /** A run at a key has been left before its end: the key drops (data/keys). */
+  dropKey: (dungeonId: string, from: number) => void;
+  /** Use an XP Stone on a unit. No-op when it would do nothing: meta/stones.applyStone. */
+  spendStone: (stone: StoneId, unitId: string) => void;
   /** Roll the shop's day forward (clears the Home FAB's "new stock" dot).
    *  Callers pass dayIndexLocal() — the impure edge stays outside the fold. */
   visitShop: (todayIdx: number) => void;
@@ -244,7 +263,12 @@ interface GameStateValue {
 const GameStateContext = createContext<GameStateValue | null>(null);
 
 export function GameStateProvider({ children }: { children: ReactNode }) {
-  const [save, setSave] = useState<PlayerSave>(() => loadSave());
+  const [save, setSaveRaw] = useState<PlayerSave>(() => loadSave());
+  // Whatever a change brings into the bag is written down as found.
+  const setSave = useCallback(
+    (change: (s: PlayerSave) => PlayerSave) => setSaveRaw((s) => tidyCracks(withFound(change(s)))),
+    []
+  );
 
   useEffect(() => {
     writeSave(save);
@@ -358,6 +382,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         gold: folded.gold,
         soulShards: folded.soulShards,
         starmetal: folded.starmetal ?? s.starmetal,
+        smith: folded.smith ?? s.smith,
         // The guides' free first forge is spent by this merge.
         guides:
           s.guides.forgeGift === key
@@ -366,14 +391,22 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
       };
     });
   const buyStarmetal = () => setSave((s) => buyStarmetalFold(s));
+  const buyStone = (stone: StoneId) => setSave((s) => buyStoneFold(s, stone));
+  const dropKey = (dungeonId: string, from: number) => setSave((s) => ({ ...s, dungeons: turnKey(s.dungeons, dungeonId, keyAfterLoss(from)) }));
+  const spendStone = (stone: StoneId, unitId: string) => setSave((s) => applyStone(s, stone, unitId));
 
   // ---- blacksmith — folds live in meta/blacksmith (pure, StrictMode-safe,
   // luck is rolled by the screen and passed in); these wrappers only bind them.
   const salvageItem = (key: ItemKey) => setSave((s) => salvageFold(s, key));
   const commissionItem = (lineId: string) =>
     setSave((s) => commissionFold(s, lineId));
-  const commissionItems = (lineId: string, qty: number) =>
-    setSave((s) => commissionManyFold(s, lineId, qty));
+  const commissionItems = (lineId: string, qty: number, fine = 0) =>
+    setSave((s) => commissionManyFold(s, lineId, qty, fine));
+  const mendItem = (key: ItemKey) => setSave((s) => mendFold(s, key));
+  const teachSmith = (talentId: string) =>
+    setSave((s) => (canTeach(s.smith.talents, talentId, smithPoints(s.smith.xp)) ? { ...s, smith: { ...s.smith, talents: { ...s.smith.talents, [talentId]: (s.smith.talents[talentId] ?? 0) + 1 } } } : s));
+  const respecSmith = () =>
+    setSave((s) => (smithPointsSpent(s.smith.talents) === 0 || s.gold < SMITH_RESPEC_GOLD ? s : { ...s, gold: s.gold - SMITH_RESPEC_GOLD, smith: { ...s.smith, talents: {} } }));
   const forgeAll = (outcomes: readonly ForgeOutcome[]) => setSave((s) => forgeAllFold(s, outcomes));
 
   // ---- shop — the folds live in meta/shop (pure, StrictMode-safe); these
@@ -559,9 +592,15 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         giveItemTo,
         forgeItems,
         buyStarmetal,
+        buyStone,
+        spendStone,
+        dropKey,
         salvageItem,
         commissionItem,
         commissionItems,
+        mendItem,
+        teachSmith,
+        respecSmith,
         forgeAll,
         visitShop,
         purchaseShopItem,

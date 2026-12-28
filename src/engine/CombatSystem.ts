@@ -52,12 +52,17 @@ import {
   onProjectileHit,
   type AbilityContext,
 } from "./AbilitySystem";
+import { calledPct, grownHit, grownRider, levelHeal, levelHit, rankWait } from "./Growth";
 import { getKit, type KitCtx } from "./kits/UnitKit";
 import {
   applyItemRider as applyItemRiderTo,
   runSwingEffects,
 } from "./items/swingEffects";
-import { marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, threatTo, wayRound } from "./BossMoves";
+import type { TwistId } from "@/data/keys";
+import { fireMarks, gripHurts, leaveFire, stepFires, stepTwists, tapsToFree, turnsAside, type Fire } from "./Twists";
+import { itself, marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, stillTied, threatTo, wayRound } from "./BossMoves";
+import { holdsAt, stepMarks } from "./BossStrength";
+import { gripOn, takeTaps } from "./Taps";
 import { callIn } from "./Arrivals";
 import { follows, stepMovement, type Post } from "./MovementSystem";
 import { updateTarget } from "./TargetingSystem";
@@ -69,6 +74,7 @@ import {
   isPolymorphed,
   isSilenced,
   isStunned,
+  isWarded,
   makeEffect,
   tickEffects,
   tryConsumeShield,
@@ -214,7 +220,7 @@ export interface SimState {
   /** Per-side concurrent-unit caps. Arena keeps the shared 2; The Depths raises
    *  them (player 4, enemy 8). MatchController sets these at match creation;
    *  the summon flush derives its ceiling from them. */
-  activeCaps: { player: number; enemy: number };
+  activeCaps: { player: number; enemy: number; /** Nobody is called in on their side once so many of them are up (a key: for phones' sake). */ most?: number };
   /** Opening ability grace: ticks remaining during which units hold their active
    *  casts (they still move + basic-attack). MatchController arms this at battle
    *  start; a hand-built sim (tests, direct use) leaves it 0 = no grace. */
@@ -231,7 +237,7 @@ export interface SimState {
     /** Creator's carried equipment — rides INERT unless the spawn's defId is
      *  the gear's owner (Slime Knight rebirth). True summons never activate it. */
     items?: ItemCarry;
-    /** Creator's Summoner's Sigil bonus — spawned units get +frac stats. */
+    /** Creator's Summoner's Sigil bonus and rank — spawned units get +frac stats. */
     sigilPct?: number;
     /** Creator's uid, stamped on the spawn as `spawnedBy` (presentation only). */
     from?: string;
@@ -255,6 +261,11 @@ export interface SimState {
    *  consumed at the TOP of the next tick — a deterministic seam, so a tap's
    *  wall-clock arrival inside a frame can never shift the outcome. Null = none. */
   pendingCommanderSpell: CommanderSpellId | null;
+  /** Whom the player has tapped since the last tick, taken the same way (engine/Taps). */
+  pendingTaps: string[];
+  /** What a key puts into this fight, and the fire on the floor (engine/Twists). */
+  twists: readonly TwistId[];
+  fires: Fire[];
   /** Rally's remaining surge window (ticks): while > 0, player-side outgoing
    *  damage is scaled by 1 + RALLY_SURGE_FRAC. 0 = inactive (the identity). */
   commanderSurgeTicks: number;
@@ -280,7 +291,10 @@ export function createSimState(seed: number, clockSec: number): SimState {
     },
     castGraceTicks: 0,
     pendingCommanderSpell: null,
+    pendingTaps: [],
     commanderSurgeTicks: 0,
+    twists: [],
+    fires: [],
     damageSpawns: [],
     arrivals: [],
     waveBanner: null,
@@ -410,6 +424,7 @@ function makeDamageDealer(
 
   function resolveDamage(target: Unit, amount: number, source: Unit): void {
     if (target.state === "dead") return;
+    if (turnsAside(state, target, () => spawnFloatingText(state, target, "Shielded!", "crit"))) return;
 
     const kit = getKit(target.defId);
 
@@ -513,6 +528,7 @@ function makeDamageDealer(
       magicMult *
       surgeMult *
       itemMult *
+      gripHurts(state, target, source) *
       target.damageTakenMult *
       state.teamMods[target.team].damageTakenMult *
       itemTakenMult;
@@ -558,7 +574,19 @@ function makeDamageDealer(
     } else {
       dmg = Math.round(exact);
     }
-    const shown = dmg; // pre-absorb hit shown as the floating number
+    let shown = dmg; // pre-absorb hit shown as the floating number
+
+    // [seam] Nobody can hurt a boss past a mark on his health bar until he has made the
+    // move it stands for (engine/BossStrength).
+    const least = holdsAt(target);
+    if (least > 0 && target.hp + target.shieldHp - dmg < least) {
+      dmg = shown = Math.max(0, target.hp + target.shieldHp - least);
+      if (target.marks![0].waited === undefined) {
+        target.marks![0].waited = 0;
+        shown = 0; // the word stands where the number would
+        spawnFloatingText(state, target, "Not yet!", "crit");
+      }
+    }
 
     // Absorb shield (overhealth) soaks damage before HP.
     if (target.shieldHp > 0 && dmg > 0) {
@@ -630,6 +658,7 @@ function makeDamageDealer(
       } else {
         transitionTo(target, "dead");
         target.targetUid = null;
+        leaveFire(state, target);
 
         // [seam] kit on-kill reaction on the KILLER (Berserker Bloodthirst now
         // lives in kits/berserker.ts onKill, healing through the funnel).
@@ -684,7 +713,7 @@ function makeDamageDealer(
           // grants a haste burst. Absent on unequipped units.
           if (source.itemMods) {
             if (source.itemMods.killHeal > 0) {
-              heal(source, source.itemMods.killHeal);
+              heal(source, levelHeal(source.level, source.itemMods.killHeal));
             }
             const hok = findItemEffect(source, "hasteOnKill");
             if (hok) {
@@ -766,8 +795,8 @@ function makeDamageDealer(
               continue;
             }
             if (dist(foe.pos, target.pos) > det.radius) continue;
-            if (det.rider) applyItemRider(state, foe, wearer.uid, det.rider);
-            if (det.damage > 0) dealDamage(foe, det.damage, wearer);
+            if (det.rider) applyItemRider(state, foe, wearer.uid, grownRider(wearer, det.rider));
+            if (det.damage > 0) dealDamage(foe, levelHit(wearer.level, det.damage), wearer);
           }
         }
       }
@@ -1012,7 +1041,7 @@ function stepArcaneBarrage(
     target: { x: tgt.pos.x, y: tgt.pos.y },
     targetUid: tgt.uid,
     speed: 360,
-    damage: ARCANE_MISSILE_DAMAGE,
+    damage: grownHit(unit, ARCANE_MISSILE_DAMAGE),
     team: unit.team,
     sourceUid: unit.uid,
     ability: "arcane_barrage",
@@ -1069,7 +1098,7 @@ function stepKillingSpree(
       );
       unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
 
-      dealDamage(target, SPREE_JUMP_DAMAGE, unit);
+      dealDamage(target, grownHit(unit, SPREE_JUMP_DAMAGE), unit);
       spawnVfx(state, {
         kind: "slam",
         pos: { x: target.pos.x, y: target.pos.y },
@@ -1101,7 +1130,8 @@ function stepKillingSpree(
 // headroom rides on the side's concurrent cap: Arena (cap 2) keeps its proven 5/7
 // ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
-// summons (the Slime Knight's blobs) before the win/loss check runs.
+// summons (the Slime Knight's blobs) before the win/loss check runs. What an Endless
+// boon sends along does not count: it would leave the summoners no room of their own.
 const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"]);
 function flushSpawns(
   state: SimState,
@@ -1114,11 +1144,13 @@ function flushSpawns(
       spawn.defId === "bloatling" ||
       spawn.defId === "slime_squire";
     const cap = state.activeCaps[spawn.team] + (isClone ? 5 : 3);
+    const { most } = state.activeCaps;
+    const crowded = most !== undefined && spawn.team === "enemy" && state.arrivals.length + state.units.filter((u) => u.team === "enemy" && u.state !== "dead").length >= most;
     const teamCount = state.units.filter(
-      (u) => u.team === spawn.team && u.state !== "dead"
+      (u) => u.team === spawn.team && u.state !== "dead" && !u.boonPet
     ).length;
     // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
-    if (teamCount >= cap && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
+    if ((teamCount >= cap || crowded) && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1211,7 +1243,7 @@ export function stepSimulation(state: SimState): void {
           pos,
           level: subject.level, // summons inherit their creator's level
           items: subject.latentItems, // carried gear (inert unless owner-defId)
-          sigilPct: subject.itemMods?.summonStatPct,
+          sigilPct: (subject.itemMods?.summonStatPct ?? 0) + calledPct(subject, defId),
           from: subject.uid,
           init,
           sure,
@@ -1257,12 +1289,14 @@ export function stepSimulation(state: SimState): void {
         spawnFloatingText(state, u, "Bulwark", "heal");
       }
     } else if (players.length > 0) {
-      // Arcane Storm: flat damage to every living enemy, attributed to the
+      // Arcane Storm: the same damage to every living enemy (it grows with the
+      // highest level there is on your side), attributed to the
       // lowest-uid living player unit (the funnel needs a source; deterministic
       // by the uid ordering rule). No source left standing = a dead cast.
       const source = [...players].sort((a, b) =>
         a.uid < b.uid ? -1 : 1
       )[0];
+      const storm = levelHit(Math.max(...players.map((u) => u.level)), ARCANE_STORM_DAMAGE);
       for (const e of living.filter((u) => u.team === "enemy")) {
         if (e.state === "dead") continue;
         spawnVfx(state, {
@@ -1272,10 +1306,13 @@ export function stepSimulation(state: SimState): void {
           maxLife: secToTicks(0.4),
           color: "#c9a6ff", // arcane violet crackle
         });
-        dealDamage(e, ARCANE_STORM_DAMAGE, source);
+        dealDamage(e, storm, source);
       }
     }
   }
+
+  // And the player's taps on whoever is held, or stands in the wrong place.
+  if (state.pendingTaps.length > 0) takeTaps(state.pendingTaps.splice(0), state.units, byUid, makeKitCtx, tapsToFree(state));
 
   // 1. Status effect timers + DoT / HoT.
   const { dots, hots } = tickEffects(living);
@@ -1287,6 +1324,7 @@ export function stepSimulation(state: SimState): void {
   }
   eating = false;
   for (const { unit, amount } of hots) heal(unit, amount, true);
+  stepFires(state, byUid, dealDamage);
 
   // Recompute living after DoT (some may have died).
   const alive = state.units.filter((u) => u.state !== "dead");
@@ -1330,7 +1368,7 @@ export function stepSimulation(state: SimState): void {
   };
 
   // The floor that is about to be hit, as it lies at the start of this tick.
-  const marks = marksOf(state.units);
+  const marks = state.fires.length > 0 ? [...marksOf(state.units), ...fireMarks(state)] : marksOf(state.units);
 
   // 2 & 3 & 4. Per-unit AI / state machine. (pendingSpawns is declared above the
   // funnel so the kit context builder can queue ability-driven summons into it.)
@@ -1362,6 +1400,8 @@ export function stepSimulation(state: SimState): void {
     // each migration re-verifies digest().
     {
       const kit = getKit(unit.defId);
+      if (state.twists.length > 0) stepTwists(state, unit, byUid, () => makeKitCtx(unit));
+      if (unit.marks) stepMarks(unit);
       if (kit?.onTick) kit.onTick(unit, makeKitCtx(unit));
     }
 
@@ -1371,9 +1411,14 @@ export function stepSimulation(state: SimState): void {
     if (unit.bossMove && stepBossMove(unit, makeKitCtx(unit))) continue;
     // What the Elder Treant has grown only stands there.
     if (unit.growth) continue;
-    if (unit.thrown || stillHeld(unit, byUid)) {
+    if (unit.knows && !marks.some((m) => unit.knows!.includes(itself(m)))) unit.knows = undefined;
+    if (unit.tiedTo && !stillTied(unit, byUid)) unit.tiedTo = undefined;
+    const held = !unit.thrown && stillHeld(unit, byUid);
+    if (unit.struggle && !gripOn(unit, byUid)) unit.struggle = undefined;
+    if (unit.thrown || held) {
+      // (One who leaps clear of his own will is not stunned.)
+      transitionTo(unit, unit.thrown?.leap ? "moving" : "stunned");
       if (unit.thrown) stepThrown(unit);
-      transitionTo(unit, "stunned");
       continue;
     }
 
@@ -1535,7 +1580,7 @@ export function stepSimulation(state: SimState): void {
           pos,
           level: unit.level, // summons inherit their creator's level
           items: unit.latentItems, // carried gear (inert unless owner-defId)
-          sigilPct: unit.itemMods?.summonStatPct,
+          sigilPct: (unit.itemMods?.summonStatPct ?? 0) + calledPct(unit, defId),
           from: unit.uid,
           init,
           sure,
@@ -1623,6 +1668,7 @@ export function stepSimulation(state: SimState): void {
           // (both ×1 by default; they stack multiplicatively).
           unit.abilityCooldown = Math.round(
             abilityCooldownTicks(unit.ability) *
+              rankWait(unit) *
               (unit.itemMods?.cooldownMult ?? 1) *
               state.teamMods[unit.team].abilityCooldownMult
           );
@@ -1643,6 +1689,7 @@ export function stepSimulation(state: SimState): void {
           // (both ×1 by default; they stack multiplicatively).
           unit.abilityCooldown = Math.round(
             abilityCooldownTicks(unit.ability) *
+              rankWait(unit) *
               (unit.itemMods?.cooldownMult ?? 1) *
               state.teamMods[unit.team].abilityCooldownMult
           );
@@ -1668,7 +1715,7 @@ export function stepSimulation(state: SimState): void {
     // It waits at the edge of a marked patch rather than walk into it.
     const v = dir(unit.pos, target.pos);
     const ahead = { x: unit.pos.x + v.x * 8, y: unit.pos.y + v.y * 8 };
-    const barred = marks.length > 0 && stepsInto(unit.team, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
+    const barred = marks.length > 0 && stepsInto(unit, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
     if (d > reach) {
       transitionTo(unit, barred || unit.post ? "idle" : "moving");
     } else if (unit.attackCooldown > 0 && !barred && !unit.post && follows(unit, target, state.units, d, reach)) {
@@ -1703,6 +1750,8 @@ export function stepSimulation(state: SimState): void {
       const trap = state.traps[i];
       for (const u of state.units) {
         if (u.state === "dead" || u.team === trap.team) continue;
+        // A snare trap cannot hold a boss: it stays set for whoever it can.
+        if (!trap.rider && isWarded(u, "stun")) continue;
         if (dist(u.pos, trap) <= TRAP_RADIUS) {
           if (trap.rider) {
             // A boss hazard (burn/poison vent) — funnel through the shared item
@@ -1852,7 +1901,7 @@ function performBasicAttack(
     // rider every Nth attack — pure UnitDef data, resolved in stepProjectiles.
     const sr = def.basicShotRider;
     const rider =
-      sr && unit.attackCount % sr.everyNthAttack === 0 ? sr.rider : undefined;
+      sr && unit.attackCount % sr.everyNthAttack === 0 ? grownRider(unit, sr.rider, true) : undefined;
     spawnProjectile(state, {
       pos: { x: unit.pos.x, y: unit.pos.y },
       target: { x: target.pos.x, y: target.pos.y },
@@ -1866,7 +1915,7 @@ function performBasicAttack(
       angle: 0,
       basic: true,
       rider,
-      itemRider: itemRiderEff?.rider,
+      itemRider: itemRiderEff && grownRider(unit, itemRiderEff.rider),
     });
   } else {
     // [seam] Warrior Whirlwind (the AoE spin + bleed that replaces the swing) now
@@ -1881,7 +1930,7 @@ function performBasicAttack(
 
     // Equipment on-hit rider lands with the melee swing.
     if (itemRiderEff) {
-      applyItemRider(state, target, unit.uid, itemRiderEff.rider);
+      applyItemRider(state, target, unit.uid, grownRider(unit, itemRiderEff.rider));
     }
 
     // [seam] after the default melee swing lands (open contract 2). Zombie
@@ -2090,5 +2139,6 @@ export function snapshot(state: SimState): BattleSnapshot {
     clockTicks: state.clockTicks,
     waveBanner: state.waveBanner,
     arrivals: state.arrivals,
+    fires: state.fires,
   };
 }

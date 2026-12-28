@@ -25,15 +25,19 @@ export interface Where {
   dungeon: Dungeon;
   floor: number;
   tier: TierId;
+  key: number;
   /** The chest it was, or sat in, and what that one is made of. */
   chest: Vec2;
   made: ChestTier;
 }
 
-/** The mimic's strength against its row in data/units, by difficulty (win tests,
- *  2026-12-27: about one ordinary floor's fight in a single body). */
-const MIMIC_LIFE: Record<TierId, number> = { normal: 1, hard: 1.1, elite: 1.12 };
-const MIMIC_BLOW: Record<TierId, number> = { normal: 1, hard: 1.17, elite: 1.22 };
+/** The mimic's life and blows against its row in data/units, on top of level and might: on
+ *  Hard and Elite it has moves more. It was beaten 97 / 81 / 71 times in a hundred before
+ *  there were taps, and stays that hard (the user, 2026-12-27: "Keep it"): now that lies
+ *  half way between a band nobody taps for (97 / 69 / 58) and one tapped well (100 / 86 / 90),
+ *  in the Epic gear of those stretches (2026-12-28; over three dungeons). */
+const MIMIC_LIFE: Record<TierId, number> = { normal: 1, hard: 1.26, elite: 1.26 };
+const MIMIC_BLOW: Record<TierId, number> = { normal: 1, hard: 1.1, elite: 1.14 };
 
 /** What the goblin can take: so many seconds of this warband's own blows. On his way
  *  through the room a band gets in 6 to 13 of them, by who is in it (measured 2026-12-27).
@@ -42,14 +46,15 @@ const MIMIC_BLOW: Record<TierId, number> = { normal: 1, hard: 1.17, elite: 1.22 
 const GOBLIN_HOLDS = [3, 14.5] as const;
 
 export function letOut(state: SimState, secret: RoomSecret, where: Where): Unit {
-  const { dungeon, floor, tier, chest, made } = where;
+  const { dungeon, floor, tier, key, chest, made } = where;
   const at = { x: chest.x, y: chest.y - FEET };
   const mimic = secret.kind === "mimic";
-  const unit = createUnit(mimic ? "mimic" : "treasure_goblin", "enemy", at, monsterLevelFor(dungeon, "rare", tier));
+  const unit = createUnit(mimic ? "mimic" : "treasure_goblin", "enemy", at, monsterLevelFor(dungeon, "rare", tier, key));
   const deep = floorStatMultipliersIn(dungeon, floor);
+  const might = dungeon.might[tier];
   if (mimic) {
-    unit.maxHp = unit.hp = Math.round(unit.maxHp * deep.hp * MIMIC_LIFE[tier]);
-    unit.damage = Math.round(unit.damage * deep.dmg * MIMIC_BLOW[tier]);
+    unit.maxHp = unit.hp = Math.round(unit.maxHp * deep.hp * might * MIMIC_LIFE[tier]);
+    unit.damage = Math.round(unit.damage * deep.dmg * might * MIMIC_BLOW[tier]);
     unit.rare = makeRare(tier, unit.damage, unit.moveSpeed);
     unit.rare.suit = suitOf(made);
     unit.bossMove = wakes(unit);

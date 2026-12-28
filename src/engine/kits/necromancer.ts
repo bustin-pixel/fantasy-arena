@@ -28,6 +28,7 @@ import {
 } from "../StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
+import { rankWait } from "../Growth";
 
 const NECRO_FEAR_REACH = 210; // a foe must be roughly within Terrify's range to bother
 const RAISE_INTERVAL_SEC = 5; // Raise Dead cadence
@@ -74,7 +75,7 @@ function necroCast(unit: Unit, ctx: KitCtx): void {
     unit.castTicks = abilityCastTimeTicks("curse");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = target.uid;
-    unit.curseCooldown = abilityCooldownTicks("curse");
+    unit.curseCooldown = Math.round(abilityCooldownTicks("curse") * rankWait(unit));
     lockCasting(unit);
     return;
   }
@@ -82,7 +83,7 @@ function necroCast(unit: Unit, ctx: KitCtx): void {
     unit.castTicks = abilityCastTimeTicks("fear_aura");
     unit.castTicksMax = unit.castTicks;
     unit.castTargetUid = null; // AoE → Terrify on completion
-    unit.abilityCooldown = abilityCooldownTicks("fear_aura");
+    unit.abilityCooldown = Math.round(abilityCooldownTicks("fear_aura") * rankWait(unit));
     lockCasting(unit);
     return;
   }

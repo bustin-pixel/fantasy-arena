@@ -33,5 +33,5 @@ browser on 9445 with its own `--user-data-dir`.
 | `endsheet.cjs` | a contact sheet of a recorded run: `TAG`, `TIMES`, `CUT`, `SC`, `COLS`, `OUT` |
 | `sheetr.cjs` | any pictures side by side: `ITEMS="path\|x\|y\|w\|h\|scale;..."`, `COLS`, `OUT` |
 
-Without a browser: `flicker.cjs <id>` lists small marks that vanish or show for one frame of a loop, `install.cjs <id> <folder>` puts a finished creature into the game, `install_moves.cjs <id> boss_moves/out <clip>…` a boss's big moves, `squeeze.cjs <files>` stores pictures small with every pixel the same, `mkgif.cjs <fr folder> <out.gif>`
+Without a browser: `hits.cjs` holds the picture in which each unit strikes or lets go of its shot and writes it into the manifest (`install.cjs` asks it for a new one), `tips.cjs <out.png> 3 <ids>` shows where each shot leaves its unit, with a ruler, `flicker.cjs <id>` lists small marks that vanish or show for one frame of a loop, `install.cjs <id> <folder>` puts a finished creature into the game, `install_moves.cjs <id> boss_moves/out <clip>…` a boss's big moves, `squeeze.cjs <files>` stores pictures small with every pixel the same, `mkgif.cjs <fr folder> <out.gif>`
 makes a GIF of filmed frames, `lineup.cjs <out.png> <scale> <ids>` stands creatures side by side on one ground line, `gifchk.cjs <gifs>` checks GIFs are whole.

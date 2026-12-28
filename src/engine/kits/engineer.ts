@@ -12,6 +12,7 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { isIncapacitated } from "../StatusEffectSystem";
+import { grownHeal } from "../Growth";
 
 const REPAIR = 8;
 const REPAIR_RADIUS = 200;
@@ -25,10 +26,10 @@ export const engineerKit: UnitKit = {
   onTick(unit, ctx) {
     if (isIncapacitated(unit)) return;
     if (ctx.tick % secToTicks(REPAIR_INTERVAL_SEC) !== 0) return;
-    ctx.heal(unit, REPAIR);
+    ctx.heal(unit, grownHeal(unit, REPAIR));
     for (const ally of ctx.allies) {
       if (ally.defId === "turret" && dist(unit.pos, ally.pos) <= REPAIR_RADIUS) {
-        ctx.heal(ally, REPAIR);
+        ctx.heal(ally, grownHeal(unit, REPAIR));
       }
     }
   },

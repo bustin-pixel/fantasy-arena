@@ -2,11 +2,11 @@
 //   Runic Plating — three plates, each good for a fifth of every blow. At 75, 50 and
 //     25 % of his life one of them cracks, glows and bursts (marked first: whoever is
 //     quick steps back). With each one gone he swings faster.
-// Its big moves (engine/BossMoves: marked first, a stun stops the wind-up; a plate
-// that has cracked bursts whatever anybody does):
+// Its big moves (engine/BossMoves: marked first; nothing holds a boss, BOSS_WARDS in
+// data/units):
 //   Rune Slam — every mode. Lines of runes run out from him to the walls like the
 //     spokes of a wheel. His fists come down and they all go off.
-//   Shifting Ward — Hard and Elite. His runes turn magic aside, then weapons, in turn
+//   Shifting Ward — Hard and Elite, on Normal below half his life. His runes turn magic aside, then weapons, in turn
 //     (`Unit.ward`).
 //   Reforge — Elite. The pieces of a burst plate lie on the floor (`rune_plate`,
 //     `Unit.growth`). Those still whole after a while he calls back onto him, and each
@@ -17,7 +17,8 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_WIDTH } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { inMark, isAirborne, MARK_DEPTH } from "../BossMoves";
-import { applyEffect, isPolymorphed, isStunned, makeEffect } from "../StatusEffectSystem";
+import { hardMove, whole } from "../BossStrength";
+import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { CALL_HOME, CALL_LIFTS, CALL_TICKS, PIECES_LIE, PLATE_BURSTS, PLATE_TICKS, SLAM_FALLS, SLAM_TICKS, WARD_EVERY, WARD_FIRST } from "./runeGolemBeats";
 
 export const PLATES = 3;
@@ -40,7 +41,7 @@ const PLATE = { normal: 0.9, hard: 1.1, elite: 1.2 };
 const PLATE_STUN_SEC = 0.8;
 
 /** What gets through a ward, from whom it is up against. */
-const WARD_LETS = { hard: 0.5, elite: 0.55 };
+const WARD_LETS = { normal: 0.6, hard: 0.5, elite: 0.55 };
 
 /** A piece of a plate: its life (part of his). So many blows smash any of them,
  *  however weak the arm. */
@@ -136,7 +137,7 @@ function stepPlate(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (unit.bossTier !== "elite") return;
   for (const p of scattered(unit.pos, piecesOf(unit, ctx).map((u) => u.pos), unit.bossPhase)) {
     ctx.spawnUnit("rune_plate", unit.team, p, (u) => {
-      u.hp = u.maxHp = Math.max(1, Math.round(unit.maxHp * PIECE_LIFE));
+      u.hp = u.maxHp = Math.max(1, Math.round(whole(unit) * PIECE_LIFE));
       u.growth = { kind: "plate", by: unit.uid, t: 0 };
     });
   }
@@ -172,7 +173,7 @@ export const runeGolemKit: UnitKit = {
   },
 
   onTick(unit, ctx) {
-    if (unit.bossTier) {
+    if (unit.ward || hardMove(unit)) {
       const w = (unit.ward ??= { against: "magic", t: -WARD_FIRST });
       if (++w.t >= WARD_EVERY) unit.ward = { against: w.against === "magic" ? "weapons" : "magic", t: 0 };
       if (unit.ward.t === 0) ctx.spawnFloatingText(unit, `Warded: ${unit.ward.against}`, "crit");
@@ -186,7 +187,7 @@ export const runeGolemKit: UnitKit = {
       unit.bossMove = { id: "plate_breaks", t: 0, ticks: PLATE_TICKS, stopBefore: 0, from, aim: facing(unit, ctx), mark: { kind: "plate", pos: from, r: PLATE_R, at: PLATE_BURSTS } };
       return;
     }
-    if (isStunned(unit) || isPolymorphed(unit) || !piecesOf(unit, ctx).some((u) => u.growth!.t >= PIECES_LIE)) return;
+    if (!piecesOf(unit, ctx).some((u) => u.growth!.t >= PIECES_LIE)) return;
     unit.bossMove = { id: "reforge", t: 0, ticks: CALL_TICKS, stopBefore: CALL_LIFTS, from, aim: { x: from.x, y: from.y + 1 } };
   },
 
