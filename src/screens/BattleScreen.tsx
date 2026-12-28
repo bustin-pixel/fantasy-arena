@@ -34,9 +34,10 @@ import {
   endlessBestWave,
   highestClearedFloorOf,
   isTierCleared,
+  speedsOpen,
 } from "@/state/persistence";
 import { keyAfterLoss } from "@/data/keys";
-import type { TierId } from "@/data/tiers";
+import { TIER_LABEL, type TierId } from "@/data/tiers";
 import { resultWords } from "@/meta/resultWords";
 import {
   computeBattleRewards,
@@ -236,6 +237,8 @@ export function BattleScreen({
       : assignOmens(omenSeed, getDungeon(dungeonId), floor + 1, lairNext, !suppressQuestRare, !mimicHad);
     return mapWon ? withMap(omenSeed, plain) : plain;
   }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad]);
+  // 2x and 3x: only where the dungeon has been beaten on this difficulty before.
+  const [fast] = useState(() => speedsOpen(save, mode, dungeonId, tier));
   // A battle plays itself: keep the phone from dimming or locking mid-fight.
   useWakeLock(getSettings().keepAwake);
   const {
@@ -288,7 +291,8 @@ export function BattleScreen({
     roomTurn,
     secret,
     bossNear,
-    keystone
+    keystone,
+    fast
   );
   const wrapRef = useRef<HTMLDivElement>(null);
   // How many screen pixels one of the panels' pixels takes.
@@ -486,6 +490,9 @@ export function BattleScreen({
       if (aliveRef.current) setNews((now) => (now === line ? null : now));
     }, ms);
   };
+
+  /** A tap on 2x or 3x where they are still locked. (Short: one line on every phone.) */
+  const sayShut = () => tell(`Beat this dungeon on ${TIER_LABEL[tier]} first`);
 
   /** The chest that was none, or had somebody in it (data/roomSecrets). */
   const springSecret = (hidden: RoomSecret) => {
@@ -1029,7 +1036,7 @@ export function BattleScreen({
           onTouchCancel={letUp}
         />
         {(!isTreasureRoom || ui.guest === "mimic") && (
-          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} onSpeed={setSpeed} onRegroup={regroup} onCastSpell={castCommanderSpell} />
+          <WarHud ui={ui} mode={mode} sides={sides} speed={speed} fast={fast} onSpeed={setSpeed} onSpeedShut={sayShut} onRegroup={regroup} onCastSpell={castCommanderSpell} />
         )}
         {/* Out of the way of what a chest opened early holds. */}
         {treasureBanner && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>{encounter === "hideout" ? "The goblin's hideout" : "Treasure Room"}</WarNews>}

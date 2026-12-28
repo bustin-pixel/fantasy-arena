@@ -25,12 +25,15 @@ interface Props {
   /** On a computer, where the panels at the arena's sides hang (WarSides). */
   sides: Sides | null;
   speed: number;
+  /** Whether 2x and 3x may be used here; if not, a tap on one is `onSpeedShut`. */
+  fast: boolean;
   onSpeed: (s: number) => void;
+  onSpeedShut: () => void;
   onRegroup: () => void;
   onCastSpell: () => void;
 }
 
-export function WarHud({ ui, mode, sides, speed, onSpeed, onRegroup, onCastSpell }: Props) {
+export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onRegroup, onCastSpell }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
   const quiet = useCountdownSound(ui.startCountdownSec);
@@ -57,7 +60,7 @@ export function WarHud({ ui, mode, sides, speed, onSpeed, onRegroup, onCastSpell
       {next && !sides && <Orders name={next.name} rarity={next.rarity} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
 
       {/* PVP runs at the server's own pace. */}
-      {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} onSpeed={onSpeed} />}
+      {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} fast={fast} onSpeed={onSpeed} onShut={onSpeedShut} />}
       {ui.phase === "battle" && spell && <Spell x={sides ? sides.left + ((SIDE_W - spellWidth(spell.spell)) >> 1) : mid + 3} y={foot} spell={spell} onCast={onCastSpell} />}
     </div>
   );

@@ -739,7 +739,10 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
   every mark after 0.5 / 0.9 / 1.3 s by mode (`NOTICE`, on the mark as `notice`); what burns or tears already (lava, brambles, the dark
   half) at once. A mark that goes over the floor bit by bit names whom it has passed (`done`): no TAP for them.
   An input like the commander's spell: `MatchController.tapUnit` logs tick and uid (`ReplayData.taps`), `takeTaps` runs at the
-  top of the next tick. `tappable(units)` is asked by the fight, the screen, the clock (2x and 3x drop to 1x) and
+  top of the next tick. **2x and 3x are locked in a dungeon until it has been beaten on that
+  difficulty** (the user, 2026-12-28; `speedsOpen` in `state/persistence.ts`, frozen when the battle opens): until then
+  it runs at 1x whatever the default speed in Settings says. A key is Elite, so it is always open there; the arena
+  and Endless are too. `tappable(units)` is asked by the fight, the screen, the clock (2x and 3x drop to 1x) and
   `TapFx.ts`, so what shows a ring can be tapped. On the screen `tapAt` comes before the unit's card; taps in the 0.6 s
   after the last useful one are swallowed. **In such a fight a quick tap never opens a card** (the user, 2026-12-27: "a conflict
   with taping the unit and the info box"): one too early, too late, beside the unit or on the boss does nothing, the card takes a

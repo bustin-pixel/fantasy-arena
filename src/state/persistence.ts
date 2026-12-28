@@ -110,6 +110,13 @@ export function isTierCleared(
   return save.dungeons[dungeonId]?.clearedTiers?.[tier] === true;
 }
 
+/** Whether 2x and 3x may be used in a battle: a dungeon has to have been beaten on that
+ *  difficulty first (the user, 2026-12-28). A key is Elite, and only held once that is
+ *  beaten. Everywhere else they are always there. */
+export function speedsOpen(save: PlayerSave, mode: string, dungeonId: string, tier: TierId): boolean {
+  return mode !== "depths" || isTierCleared(save, dungeonId, tier);
+}
+
 /** The key held for a dungeon: 0 until its Elite is cleared, then +1 or half the highest
  *  key there is, until it is tried and has a number of its own. */
 export function keyOf(save: Pick<PlayerSave, "dungeons">, dungeonId: string): number {

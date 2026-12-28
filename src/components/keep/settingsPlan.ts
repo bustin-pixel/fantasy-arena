@@ -132,7 +132,7 @@ export function settingsPlan(now: SettingsNow, fit: Pick<SettingsFit, "two" | "c
   slider("Effects", "sfxVol");
   gap();
   head("Battle");
-  set("Default speed", "", { kind: "seg", id: "defaultSpeed", options: ["1\u00d7", "2\u00d7", "3\u00d7"], on: s.defaultSpeed - 1 });
+  set("Default speed", "in dungeons once beaten", { kind: "seg", id: "defaultSpeed", options: ["1\u00d7", "2\u00d7", "3\u00d7"], on: s.defaultSpeed - 1 });
   toggle("Damage numbers", "", "damageNumbers");
   toggle("Screen shake", "on kills and crits", "screenShake");
   toggle("Keep screen awake", "during battles", "keepAwake");

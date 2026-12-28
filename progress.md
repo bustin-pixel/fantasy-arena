@@ -595,6 +595,12 @@ Ideas offered and not picked: what goes up or down before a swap in the info pan
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
 
+### 2x and 3x only where you have won before (built 2026-12-28, merged in PR #87 the same day)
+
+Asked for: in a dungeon, 2x and 3x stay locked until it has been beaten on that difficulty. They carry a padlock, a tap
+says "Beat this dungeon on Hard first", and the fight runs at 1x whatever Settings says. Keys, the arena and Endless are
+not affected. NOTES (the taps section), `speedsOpen`.
+
 ### The road to level 99 (all five steps built 2026-12-27 and 28, merged in PR #87 on 2026-12-28)
 
 Step 1: levels to 99, everything a unit does grows with it (the Berserker and the Druid's bear too),
@@ -640,6 +646,19 @@ gems and Meteor Iron are dropped (the combined plan is kept in `docs/_archive/up
 Starmetal keeps its rarity and stands in for the missing twin in a merge that makes a Legendary (picked 2026-12-28).
 Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
 width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
+
+### Unit promotions (PLANNED 2026-12-28, nothing built)
+
+Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
+move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena
+rule ("the left most unit in the warband would be the 'legendary'"; the other three fall back to their born quality
+there, and only there), copies from chests as the way to earn it, and a new look for each quality. Mine, to be judged: a
+duplicate out of a chest gives a copy and still pays its gold; 15 copies for Epic at level 40 and 5,000 gold; 115 in all
+(born Rare) or 50 (born Epic) for Legendary at level 80 and 40,000 gold; it never fails; a promotion adds no health or
+damage. Measured with the game's own chest code: 8 to 33 units an hour out of chests, a starter's copies for Epic at
+hour 13 to 19 and the first unit's for Legendary at about 53 with paths taken at random. The two prices are not measured
+yet. Every number, the rules for the looks and what they cost (about 1,400 new pictures), the order of building (the
+Knight first) and what is still open: `docs/unit-promotions-plan.md`. Build only on the user's go.
 
 ### Changing gear at the fire (built 2026-12-27, merged in PR #87 on 2026-12-28)
 

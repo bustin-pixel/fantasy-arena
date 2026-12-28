@@ -4,6 +4,7 @@ import {
   DEFAULT_SAVE,
   highestUnlockedTier,
   isTierCleared,
+  speedsOpen,
   MAX_USERNAME_LENGTH,
   migrateSave,
   sanitizeAvatarId,
@@ -16,7 +17,7 @@ import {
   type PlayerSave,
 } from "@/state/persistence";
 import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
-import { QUEST_LOCKED_UNITS } from "@/data/dungeons";
+import { DUNGEONS, QUEST_LOCKED_UNITS } from "@/data/dungeons";
 import { DEFAULT_AVATAR_ID } from "@/meta/avatars";
 import { BESTIARY_REWARDS, STARTER_UNIT_IDS } from "@/meta/economy";
 import {
@@ -792,6 +793,20 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
   const withDungeons = (dungeons: PlayerSave["dungeons"]): PlayerSave => ({
     ...migrateSave(null),
     dungeons,
+  });
+
+  it("2x and 3x open once the dungeon is beaten, on each difficulty by itself", () => {
+    const none = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors - 1 } });
+    expect(speedsOpen(none, "depths", "depths", "normal")).toBe(false);
+    const normal = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors } });
+    expect((["normal", "hard", "elite"] as const).map((t) => speedsOpen(normal, "depths", "depths", t))).toEqual([true, false, false]);
+    const elite = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors, clearedTiers: { hard: true, elite: true } } });
+    expect((["normal", "hard", "elite"] as const).map((t) => speedsOpen(elite, "depths", "depths", t))).toEqual([true, true, true]);
+    // Another dungeon has to be beaten for itself.
+    expect(speedsOpen(elite, "depths", "bonefields", "normal")).toBe(false);
+    // The arena and Endless have nothing to beat first.
+    expect(speedsOpen(none, "solo", "depths", "normal")).toBe(true);
+    expect(speedsOpen(none, "endless", "depths", "normal")).toBe(true);
   });
 
   it("normal reads the floor signal; hard/elite read the v14 flags", () => {

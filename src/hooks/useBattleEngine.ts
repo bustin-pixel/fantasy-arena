@@ -310,15 +310,18 @@ export function useBattleEngine(
    *  it has left in the room; engine/ClawMarks). Presentation only. */
   bossNear: BossNear = 0,
   /** The key it is fought at, on top of Elite (data/keys); 0 = none. A match input. */
-  key = 0
+  key = 0,
+  /** Whether 2x and 3x may be used here (persistence speedsOpen). Frozen at mount. */
+  fast = true
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
   const rafRef = useRef<number>(0);
   const accRef = useRef<number>(0);
   const lastRef = useRef<number>(0);
-  // Matches start at the player's preferred speed (PVP is server-paced, 1×).
-  const initialSpeed = mode === "pvp" ? 1 : getSettings().defaultSpeed;
+  // Matches start at the player's preferred speed (PVP is server-paced, and a dungeon
+  // not beaten on this difficulty yet is fought at 1×).
+  const initialSpeed = mode === "pvp" || !fast ? 1 : getSettings().defaultSpeed;
   const speedRef = useRef<number>(initialSpeed);
   const lastTapRef = useRef<{ at: number; pos: Vec2 } | null>(null);
   // Backdrop for this match. Arena rotates through the fantasy themes (picked
@@ -396,11 +399,11 @@ export function useBattleEngine(
   const setSpeed = useCallback(
     (s: number) => {
       // In PVP the sim is server-paced; ignore client speed changes and stay 1×.
-      if (mode === "pvp") return;
+      if (mode === "pvp" || !fast) return;
       speedRef.current = s;
       setSpeedState(s);
     },
-    [mode]
+    [mode, fast]
   );
 
   // (Re)initialize a match whenever the deck, seed or mode changes.
