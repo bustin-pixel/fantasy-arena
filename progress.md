@@ -573,14 +573,14 @@ Every mode has one, Hard a second, Elite a third. Endless bosses get only the fi
 Thought up for the Bandit King and not picked: powder kegs with lit fuses, stealing a unit's ability,
 snares, archers on the beams, three kings of whom one is real, oil and fire, lights out.
 
-### Mimic, treasure goblin, quicker way to the boss (built 2026-12-27, not merged yet)
+### Mimic, treasure goblin, quicker way to the boss (built 2026-12-27, merged the same day in PR #86)
 
-All three parts of `docs/treasure-rooms-plan.md` are in the local game: ominous paths bring the boss nearer (claw marks,
+All three parts of `docs/treasure-rooms-plan.md` are in the game: ominous paths bring the boss nearer (claw marks,
 then its growl behind the gate), the mimic with five moves in four suits, the goblin with his map and his hideout.
 How it works and what was measured: NOTES §4o. Awaiting the user's verdict.
 Left out because nobody asked: Compendium pages, quests, a guide card, a playable mimic.
 
-### Easier Collection, whole trees, what you own at the forge (built 2026-12-27, not merged yet)
+### Easier Collection, whole trees, what you own at the forge (built 2026-12-27, merged the same day in PR #86)
 
 Six wishes from playing, all in the local game: units are dragged from their cards onto the pedestals (they pop out of
 the box and squirm in the hand); gear is dragged onto a unit's slots, and off again; REMOVE and one-tap EQUIP in a slot's
@@ -593,6 +593,16 @@ foot of the page were taken out again at the user's wish.
 Ideas offered and not picked: what goes up or down before a swap in the info panel's list, an "Equip best" button,
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
+
+### Everybody shoots something of their own (built 2026-12-27, not merged yet)
+
+The user's wish: "like an arrow for an archer a fire ball for a mage etc and have it tie in to their attack animations".
+Until then everybody shot the same small coloured dart from the middle of the body. Now 46 projectiles, painted to match
+whoever shoots them, leave the string, the staff, the muzzle or the hand in the picture that lets go of them, walking or
+standing; spells come out of the staff too, and casters hold it up while one is charging. How it works, and what a new
+unit that shoots needs: NOTES §6, "What flies". Fights come out exactly as before.
+Same day, after "does the ice mage attack animation look slower than the rest?": it did, and so did everybody who strikes
+rarely. Nobody takes longer than 1.2 seconds over a blow any more (giants 1.5) and stands in between. Verdict: "Looks right". The user's verdict the same day: "looks good".
 
 ### UI remake: "Black Keep" (concept picked 2026-12-23, in progress)
 A grimdark remake of the whole interface: home, menus, backgrounds and arenas.

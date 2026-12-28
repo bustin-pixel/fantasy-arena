@@ -41,6 +41,7 @@ Two parts: **data** (stats + what the hub detail panel shows) and **behavior** (
    behavior shows in the panel (e.g. Second Wind, Vanish, Frostbite). Pure-stat
    units can omit it.
 5. **Test** — add or extend a spec in `engine/__tests__/<unit>.test.ts`.
+   Does it shoot? Then it needs a projectile of its own as well (§6, "What flies").
 6. **Visibility** — non-summon units appear in the hub automatically via
    `DECKABLE_UNIT_IDS` (everything not in `NON_DECK_UNITS`).
 7. **Verify** — `npm run typecheck` + `npm test`, then open the unit's card in the
@@ -1016,6 +1017,25 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
   a line in `SHADOW_BY_ID` if it is big or flies.
 - **The clips carry all of a body's motion.** `Unit.facing` is 1-bit sim state; which of the eight
   views to draw comes from the target's position (`dir8` in `Renderer`).
+- **What flies (2026-12-27): `engine/ShotFx.ts`.** Everybody who shoots has a projectile of their own: arrows in
+  each archer's colours, flame, ice, bone, a slug, a spinning knife. They are painted in code as whole pixels
+  (`assets/shots.ts`: `SHOT_OF` says who shoots what, `LOADED` the burning, freezing or poisoned one, `SPELL_SHOT`
+  the spells') and leave the staff, the string, the muzzle or the hand (`assets/shotTips.ts`, eight views each) for the
+  middle of the target's body. Presentation only: the simulation's shot still slides over the floor from middle to
+  middle, and all that is read from it is how much of its way is left.
+  - **The picture that lets go of it is `hit` in the manifest**, the same one standing and walking: 3 for bows, guns
+    and throwers, 4 for casters (their light bursts one picture after the staff is up), 5 for three of them.
+    `check/hits.cjs` holds the list and writes it; `install.cjs` asks it. ⚠ `getPixelFrame(…, "attack", phase)` starts
+    at that picture. Whoever counts pictures (an entrance that shows a swing) uses `getAttackFrame(id, dir, i)`.
+  - **How long a blow takes: `engine/Swing.ts`.** The pictures of an attack used to be spread over the whole wait for
+    the next one, so whoever strikes rarely did it in slow motion. Now a blow takes 1.2 seconds at most (giants 1.5),
+    lands when the simulation says so, and in what is left its owner stands and breathes, or walks if a shooter is on
+    the move. An attack has to begin in the standing picture, or there is a jump (`swingArt.test` looks at everybody's).
+  - **A caster's pictures go with the spell** (`castPhase` in `SpellFx`): the staff goes up, waits, and the spell leaves
+    it as it bursts. What is still charging when the fight ends goes out: the clock stands still from then on.
+  - **A new unit that shoots** needs a row in `SHOT_OF` (or an old look), its eight tips, and its `hit` if it is a
+    caster. `check/tips.cjs <out.png> 3 <id>` draws the eight views with a ruler to read the tips from, and a cross on
+    what is written down. `shotFx.test` fails for whoever has none.
 - **The hand-drawn art is kept, not deleted:** `docs/_archive/old-look/` (its README says what is
   where). Nothing loads it. `9ed7c6f` is the last commit with both looks in it.
 

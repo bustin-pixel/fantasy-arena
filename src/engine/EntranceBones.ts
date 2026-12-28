@@ -9,7 +9,7 @@
 // out in sprite pixels round the point between his feet, and use the unit's own
 // approved pictures: nothing about how he looks is decided here.
 // ============================================================================
-import { getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { getAttackFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
 import type { Vec2 } from "@/types";
 import { canvas, clamp01, ease, grit, hash, shadow, TAU, type Ctx } from "@/engine/EntrancePixels";
 
@@ -121,9 +121,8 @@ export interface Rite {
   over: (c: Ctx) => void;
 }
 
-const HIT = 3;
-/** One picture of his attack (the strip is played from the hit onward). */
-const swing = (id: string, i: number) => getPixelFrame(id, 0, "attack", (((i - HIT + 8) % 8) + 0.5) / 8);
+/** One picture of his attack. */
+const swing = (id: string, i: number) => getAttackFrame(id, 0, i);
 const stand = (id: string, t: number) => getPixelFrame(id, 0, "idle", (t / 1100) % 1);
 
 type Pixel = (x: number, y: number, d: Uint8ClampedArray, at: number) => void;

@@ -1,7 +1,7 @@
 # Plan: the mimic, the treasure goblin, and a quicker way to the boss
 
 Asked for on 2026-12-27; every pick below is the user's (question forms, same day). **Built the same day, all three parts**
-("built it all"), not merged yet. How it works: NOTES §4o. Measured at the end: the mimic is beaten 95 of 100 times on Normal, 89
+("built it all") and merged in PR #86. How it works: NOTES §4o. Measured at the end: the mimic is beaten 95 of 100 times on Normal, 89
 on Hard and 83 on Elite by twelve different warbands with fitting gear (those with a single tank lose most, on Elite most
 of all); the goblin is caught about 61 times in 100, from 1 in 4 to nearly always depending on who is after him.
 Their words: "adding a mimic chest for the treasure rooms, have it more likely to be a mimic the more you pick the

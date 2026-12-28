@@ -55,6 +55,8 @@ export function castChainLightning(ctx: KitCtx): boolean {
       life: secToTicks(0.35),
       maxLife: secToTicks(0.35),
       color: "#fde047",
+      // (Only the first comes out of the staff.)
+      fromUid: i === 0 ? unit.uid : undefined,
     });
     hit.add(current.uid);
     from = { x: current.pos.x, y: current.pos.y };

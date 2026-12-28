@@ -234,7 +234,8 @@ const CLAIMS = CASTS + (CAST_MS * 3) / 8;
 const GO_MS = 620;
 
 /** Which way he looks and what he does at one moment. Directions as in
- *  `dir8Index`: 0 is toward the viewer, 4 away, 2 to the right. */
+ *  `dir8Index`: 0 is toward the viewer, 4 away, 2 to the right. An attack is
+ *  shown from its first picture (phase 0) to its last. */
 export type Figure = (dir: number, clip: "idle" | "attack", phase: number) => PixelFrame | null;
 
 const ghosts = new Map<string, HTMLCanvasElement>();
@@ -382,8 +383,7 @@ export function images(t: number, seed: number, figure: Figure): Apparition[] {
         c.restore();
       },
       body: (c) => {
-        // The clip's first picture is the moment the blow lands: start before it.
-        const f = casting ? figure(0, "attack", ((t - CASTS) / CAST_MS + 5 / 8) % 1) : figure(0, "idle", idle);
+        const f = casting ? figure(0, "attack", (t - CASTS) / CAST_MS) : figure(0, "idle", idle);
         if (f && age > 0) blit(c, f, age < BLINK * 0.6, 5 * (1 - clamp01(age / BLINK)), `r${casting}`);
         shaft(c, (age + 90) / (BLINK + 90), seed + 9);
       },
