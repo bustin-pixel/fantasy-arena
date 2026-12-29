@@ -2,7 +2,7 @@ const {decode}=require('./png.cjs');const fs=require('fs'),path=require('path');
 const [,, id, dir]=process.argv;const dirs=['s','se','e','ne','n','nw','w','sw'];
 let minM=999,minAt='',badA=0,cols=new Set(),below=0,cell=0,probs=[];
 const fr=(im,i,c)=>{const o=Buffer.alloc(c*c*4);for(let y=0;y<c;y++)im.data.copy(o,y*c*4,(y*im.w+i*c)*4,(y*im.w+i*c+c)*4);return o;};
-for(const d of dirs){const st=decode(path.join(dir,`${id}_${d}.png`));cell=st.h;const ay=cell-8;
+for(const d of dirs){const st=decode(path.join(dir,`${id}_${d}.png`));cell=st.h;const ay=cell-(+process.env.FOOT||8);
  const S={};for(const a of ['idle','walk','attack','death']){const im=decode(path.join(dir,`${id}_${d}_${a}.png`));S[a]=im;
   if(im.w!==cell*8||im.h!==cell)probs.push(`${d} ${a} size ${im.w}x${im.h}`);
   for(let f=0;f<8;f++){let t=999,b=-1,l=999,r=-1;for(let y=0;y<cell;y++)for(let x=0;x<cell;x++){const p=(y*im.w+f*cell+x)*4,A=im.data[p+3];if(A){if(A!==255)badA++;cols.add(im.data[p]<<16|im.data[p+1]<<8|im.data[p+2]);t=Math.min(t,y);b=Math.max(b,y);l=Math.min(l,x);r=Math.max(r,x);}}

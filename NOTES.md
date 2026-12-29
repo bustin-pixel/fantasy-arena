@@ -1062,6 +1062,85 @@ them at all modes"), on top of what each could do before.
   (the Slime's goes by mode as well: on Hard and Elite it was over in a few seconds). Endless is where it was: the same bands
   reach the same waves with the old rares and with the new.
 
+### 4p. The Burning Rift: its way down, the Fallen King, the Chained Giant, the Fallen Prince (2026-12-29)
+
+- **Where:** `data/rift.ts` (`RIFT`) is a `Dungeon` that is NOT in `DUNGEONS`: those are the chain that Endless, the quests, the keys and the
+  Compendium's books go by. `getDungeon("rift")` finds it, `RIFT_IDS` in `data/units.ts` are its monsters (no slayer list, no book yet).
+  `Dungeon.only` is its one difficulty (no pills on the card, no key), `quarryAlone` keeps others out of the Prince's hall.
+- **It opens** (`riftOpen` in `state/persistence`) when all nine have been won on Elite. That stands in for the Nine Seals quest, and the ordinary Elite chest for the
+  hero turning Legendary; both come with that quest. Dev panel: "The Burning Rift: Let it open" shows it on any save, and plays the opening again.
+- **On the map** the mountains go on for `WORLD.up` rows OVER the old top (row 0 is where it was, so no other place moved): `UP_FROM` and `BENDS` in `keep/atlasPlan.ts` are
+  its road, `country.ts` lays the clouds with the red glow over it while it is shut, `KeepAtlas` has the opening (`RIFT_MS`: clouds draw off, the mountain tears, the demon castle
+  comes up in the fire from picture `TORN.up` on, the road is laid). `rift.png` is the strip: whole, tearing, the castle rising, and from picture `TORN.steps` the castle in its
+  flames, six pictures round and round. The castle is `tools/blender-sprites/keep/castle.py`, on the map and on the dungeon's own page alike. `opensAt` opens the map where it always did unless the marker stands up there.
+  Pictures: `keep/lands.py` and `export_atlas.cjs`.
+- **The way down** is four rooms and the throne, always (`riftWay`: one sign, "Go Deeper"; no treasure rooms, no shorter way): `rift` the Burning Pass, `rift2` the Nine Cells,
+  `rift5` the Fallen Heroes, `rift3` the Prince's hall (he is at home in 15 %), `rift4` the throne room. Each has a `tiers` row of its own. The demons come in at the far end
+  (`GRAVE` in `engine/Arrivals.ts`; hounds' prints and souls' sparks start in the way ahead, `WAY_DOWN` in `EntranceFx`). Rooms measured with eleven bands at level 88: all won,
+  77 to 86 % of the band's life left. Its pictures load last of all in the background (`boot/plan.ts`). Music: the Cathedral's, until it has its own.
+- **To try:** `public/mockups/try.html` with `?way=rift&tier=elite` (from the first room), `?map=rift` (the opening), `?boss=rift&tier=elite`, `?rare=rift&tier=elite`.
+- **Him** (`kits/demonKing.ts`, times in `demonKingBeats.ts`): Whisper, The Brand, and three calls. After two of the first kind comes a call;
+  which one is drawn from the seeded rng, so no two fights are alike. The marks on his bar (`BossStrength`) see to it that all five are shown.
+  Never more than `MOST_DEMONS` alive; all of them go out with him (`Unit.master`, `goesOutWith`).
+- **Whisper** = `Unit.turned` (`engine/Turned.ts`): it stays on its own TEAM and goes for its nearest friend with its plain weapon. Nobody can
+  target it (`targetable`). Ends by time, by taps (`gripOn` → "turned"), with his death, or when no friend is left.
+- **The Brand** = `Unit.branded` + `demon.brand`: a floor mark that `follows` its bearer. A tap makes the bearer leap clear of the OTHERS
+  (`carryClear`), not out of the mark; `post` holds it there till it goes off. The ring (86) has to be wider than two bodies side by side (64).
+- **Winged Fiend** (`kits/wingedFiend.ts`): `mv.from`/`mv.aim` are the way of ONE tick, so the drawing can go on between two (`DemonFx.flying`).
+- **His end:** he kneels (his `death` strip), the floor cracks at 1.9 s, goes from under his knee just before 2.75 s and gives way then: he loses his footing and falls (`KingDrops.ts`: his `fall` strip, a move clip in all eight views, how fast, the slabs, the sword on its own from `arenas/fx/demon_king_sword_fall.png`; he does not fade like other bodies); then he clings to the nearer edge (`KingClings.ts`: all its times, the grit, the claw marks, the stone that breaks out; strip `arenas/fx/demon_king_s_cling.png`, 16 pictures, cut off level at 34 px under the middle of the hole, so `nearRim` in `DemonFx.ts` is a level lip there), and it is over at `KING_GONE`. The band backs off
+  (`backsOff` in `hooks/OutroCinematic.ts`), the chest waits for it (`bossDownMs` in `hooks/ceremony.ts`) and stands in front of the hole.
+  The Giant climbs out of there (below).
+- **He keeps to his throne** (`keepsToHisThrone` in `kits/demonKing.ts`): never more than a step or two from it, so the pit always opens at the same spot.
+- **How hard, the whole fight (level 88, best gear but not all of it, 10 bands x 9 fights, good taps):** any ten bands 7 % (1 % without taps), ten bands led by
+  a starting hero 16 %; the King falls in about half of them. A won fight takes about four and a half minutes. Two tanks and two healers do best (up to more than half),
+  a band with one fighter in front hardly ever wins.
+- **Art:** `tools/blender-sprites/demon/`: `king_full` (cell 320, 24 rows under his feet), `fiend_full` (176, 12), `hound_full` (96, 16): `install.cjs … --below=<rows>`,
+  then `install_moves.cjs` with `FOOT=<rows>` and `install_second.cjs` for his second blow. The throne room is `room_full` (`rift4_*`, no gates); his platform
+  is drawn for `KING_Y` (232) in `engine/Arrivals.ts`, so the two move together. The imp is `void_imp` in other colours
+  (`demon/imp/coal.cjs`: run it again if the Warlock's imp changes). `assets/demonPoints.ts` = palm, mouth, talons, measured on the pictures.
+
+**The Chained Giant** (`kits/demonGiant.ts`, times in `demonGiantBeats.ts`; every pick is the user's, in `docs/road-to-legendary-plan.md`)
+- **One fight, two bars:** the King's `onDeath` calls him in (`Arrivals.callIn`), so the room is not won with the King. He stands at `GIANT_POS`, always the
+  same spot, never moves, and nobody can go behind `EDGE_Y`: the pit is a floor mark (`Rift.ts`, kind `rift`) whose `but` is the floor that is left. Until he is up the
+  band keeps further back (`BACK`): his hands come down there.
+- **Sweep** (mark: an `arc`) and **Crushing Fist** cost a share of the victim's OWN life (`SWEEP.takes`, `FIST`), so a mage and a knight fear them alike. Plain blows go
+  by `BossStrength`. `demon.next` is the hand that strikes next, chosen before the blow, for the picture's sake.
+- **The Deal** (`Deal.ts`): `MatchController.tick` stands still while `dealOpen`; the answer goes in through `answerDeal` (an input like a tap: a replay has to keep it).
+  Who pays is the one with the most life, never the last one standing. `Clock.ts`: drawings go by `clock()`, which stands still with it; his own fire goes by `realClock()`.
+- **His demons** (`kits/giantDemons.ts`), never more than `MOST_OF_HIS`: crawlers (`holds_feet`: whoever is held cannot walk, a tap or a kill frees it), souls (dive and burst),
+  Spitters (gobs burn on the floor), Brutes (fists knock back). All go out with him.
+- **What is drawn where:** `RiftFx.ts` the pit, his flames, the climb, his end, the skull; `GiantFx.ts` blows, marks, the ankles; `EntranceGiant.ts` the ways in. A strip in
+  the manifest may carry `box: [w, h, ax, ay]`: a clip in a cell of its own (`check/install_boxed.cjs`, name ALL clips every time). `assets/giantPoints.ts` is measured on the
+  pictures: draw them again and fill it again. `OVER_EDGE` says in which frames his hands lie on the near floor, that is, over the band.
+- **Art:** `demon/giant_full` (still, idle, blows, call, climb, offer, pit, flames) and `demon/giant_moves` (sweeps, fist, death, skull), each with a `NOTES.md` that says what is in
+  every picture; the four demons are `crawler_full`, `soul_full`, `spitter_full`, `brute_full`. The lip is at row 320 of the cell in blows, offer and fist, 330 in the sweeps, 376 elsewhere.
+- **Large cell, ordinary creature:** the Winged Fiend and the Pit Brute carry `authoredScale: 1` (`install.cjs … --big=1`). With the 2 that a cell of 160 gets by itself they come in at full
+  size and fight at half of it, for they have no `battleScale`.
+- **Traps:** his row needs `corpse: {}`; the white flash is an eighth as strong on him; his health bar has a place of its own in `spriteTopY`; the boss banner hangs lower (`quiet`).
+
+
+**The Fallen Prince**, the rift's rare (`kits/rares/prince.ts`, his court `kits/princeCourt.ts`, times in `princeBeats.ts`; picks in the same plan)
+- **Where:** `RIFT.quest` names him with `chance: 0`: he is not rolled by the room, `riftWay` sends the band to him (`rare_spawn`) or not. His hall is `rift3`, room 4 of 5.
+- **What he gives:** `WaveController.sonFell` (rift, `suppressQuestRare`): the King starts without `CROWN_TAKES` (a quarter) of his life, the marks above that are gone, and his banner has a line
+  (`WaveBanner.says`, `KING_ON_HIS_SON`). So any fight with the King that is NOT after the Prince must have `suppressQuestRare: false`.
+- **Eleven moves through `rareKit`.** `blood_oath` is `urgent` (at 80 % and 27 % of his life), the rest take turns. **Kneel!** is a plain `stun` effect with `taps` and `once` (one tap frees that one):
+  no picture of a kneeling unit exists, on the user's word. **Duel** (`Duel.ts`): `ringOn` is true only while `mv.caught` is set; who is in it has `Unit.duels`; `keepRing` keeps bodies on their
+  side, `walledOff` blows, `TargetingSystem` targets; healing gets in. **Sacrifice** heals only 5 %, once a stab; its victim
+  is `heldBy` him but keeps its place: `resolveCollisions` leaves it out (he shoved it to the wall) and `BossFx` does not hang it in his fist.
+- **Blood Oath:** `onWouldDie` leaves him 1 life as long as a Priestess of his lives; units see that (`OATH_BELOW` in `TargetingSystem`) and turn to her.
+- **Crown a Champion:** `Unit.crowned` and `bulk = 2` (truly twice the size: `TwistFx.doubled`; a bodyguard's `grown` is 1.5). The crown sits where `SITS` in `rareFx/prince.ts` says and
+  follows the head picture by picture (`crownOf`); `Reach.CHAMPION` gives him a boss's room.
+- **How hard (elite, level 88, the King's gear):** with good taps 84 % for bands led by a starting unit, 59 % for any mix; without taps 5 to 13 %. 70 to 105 s (14 fights a band). He heals 9 to 14 % of his life in a whole fight.
+  With the piece of the crown the King falls in 68 % instead of 48 % (bands with a starting hero: 93 instead of 56); the whole last fight is won in 8 instead of 7 % (23 instead of 18).
+  So the piece helps against the King, hardly against the Giant.
+- **Drawn by** `rareFx/prince.ts` (all moves, the court's too, and the piece of the crown), `EntrancePrince.ts` (the ways in), `PrinceFx.ts` (which picture the court is in), points in `assets/princePoints.ts`.
+  The King's shadow is taller than a computer screen has room for: `comesNearer` lets it stand lower there; the mark on the floor stays where it is.
+- **Art:** `demon/prince_full` (cell 200, 12 rows under the feet, `--big=1.5`: he is `battleScale` 1.5 like the other rares), `demon/prince_moves` (256, `FOOT=24`), `demon/court_robe`, `demon/court_wild`,
+  `demon/prince_fx`, the hall `demon/hall_full`; each has a `NOTES.md`.
+- **The banner** stands low for him (`WaveBanner.low`), or it would cover the portal. **His floor waits** 4.6 s before the result panel (`CeremonyCtx.lastDownMs`): the crown piece springs off to the free side,
+  the notice comes at 1.3 s and is gone before the panel, so it cannot lie across the chest's text.
+- An entrance is drawn only when EVERY picture on its list is there (`EntrancePrince`): one missing file and nobody sees a portal.
+
 ### 4o. Treasure rooms: the mimic, the goblin, and the boss that comes nearer (2026-12-27)
 All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
 - **The boss comes nearer:** `goDeeper(run, sign)` (`data/dungeonRun.ts`) is the only way a run goes on. An ominous SIGN takes one
@@ -1326,6 +1405,23 @@ Rules that keep the system sound:
   uses — preview must always equal the persisted value). What a room pays goes by the
   level of its monsters (`xpPay`: 1 at level 1, 5.15 at 84), rounded first, then the loss
   fraction rounds off that; Arena and Endless go by the warband's own level.
+
+### 8b. A promoted unit (2026-12-28, the Knight only, behind a test switch)
+
+- **Quality is a match INPUT** like levels and gear: `MatchController`'s `unitQuality`, stamped as `unit.raised = {to, waits, spent}` in
+  `deploy()` for the player's side, kept in the replay. No `raised` = the unit it was born as, and every `raised` check is behind that,
+  so a fight without promotions is the same to the last byte.
+- **The table is `data/promotions.ts`**: move and body for each quality. `arenaQualities(deck, all)` is the arena rule (only the
+  first of the deck keeps it); the controller applies it itself, so no caller can forget.
+- **Kit seams** (`kits/UnitKit.ts`): `epicMove(unit, ctx, safe)` after `onReactTick` (its wait is `raised.waits.epic`, counted down by
+  `CombatSystem`); `onAllyWouldDie(unit, ally, killer, blow, ctx)`, asked in uid order in `dealDamage` once nothing of the ally's own
+  saved it, returns how much of the blow the saviour takes; `comesBack(unit)` for one who gets up again by himself (the Slime Knight), who
+  is never saved. `onChargeContact` may return true: that WAS its blow, so its next swing waits a full turn.
+- **Once a fight** is `raised.spent`. A dungeon room makes its units anew; Endless does not, so `EndlessController` clears it each wave.
+- **The look**: `bodyOf(unit)` on the field; in menus `assets/wardrobe.ts` (`wornBody`, `wornRarity`). A battle puts on what is worn in
+  THAT fight (`useWardrobe`): in the arena a Legendary Knight further back shows his born look in his box too.
+- A new body needs all 64 pictures (stand, walk, run, both attacks), and its name in `gait.test.ts`.
+- The trial (`state/trial.ts`) is `{}` in a real build. Real promotions go into the save (v26) and replace it.
 
 ### 9. Items are a match INPUT; the inventory is stack counts
 

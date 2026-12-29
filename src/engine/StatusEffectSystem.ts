@@ -23,6 +23,7 @@ export interface StatusFactoryArgs {
   charges?: number;
   cold?: true;
   taps?: true;
+  once?: true;
 }
 
 /** Build (but do not yet attach) a status effect. */
@@ -44,6 +45,7 @@ export function makeEffect(
     charges: args.charges,
     ...(args.cold ? { cold: true } : {}),
     ...(args.taps ? { taps: true } : {}),
+    ...(args.once ? { once: true } : {}),
     source: args.source,
   };
 }

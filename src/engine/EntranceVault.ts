@@ -17,7 +17,7 @@ import type { PixelFrame } from "@/assets/imageSprites";
 import type { Stand } from "@/engine/EntranceGrove";
 import { cell, frameAt } from "@/engine/EntranceWilds";
 import { canvas, clamp01, css, dust, ease, grit, hash, lit, shadow, slab, TAU, type Ctx, type Rgb } from "@/engine/EntrancePixels";
-import { BLUE_FIRE, fireLight, fireRing, fireSparks, MOUTH } from "@/engine/FireRing";
+import { BLUE_FIRE, type Fire, fireLight, fireRing, fireSparks, MOUTH } from "@/engine/FireRing";
 
 type Clip = readonly (readonly [number, number])[];
 const lasts = (clip: Clip, until = Infinity): number => {
@@ -97,14 +97,14 @@ const OUT = 7;
 const SHUTS = OPENS + lasts(CLIMB, 8);
 const SHUT_MS = 200;
 
-export function portal(t: number, seed: number): Stand {
+export function portal(t: number, seed: number, fire: Fire = BLUE_FIRE, strip = "imp_s_portal"): Stand {
   const f = frameAt(CLIMB, t - OPENS);
   const open = t < SHUTS ? clamp01(t / 260) : 1 - (t - SHUTS) / SHUT_MS;
   return {
     shake: STILL,
-    under: (c) => fireLight(c, open, BLUE_FIRE),
+    under: (c) => fireLight(c, open, fire),
     body: (c) => {
-      fireRing(c, t, open, BLUE_FIRE);
+      fireRing(c, t, open, fire);
       if (t >= OPENS) {
         if (f >= OUT) shadow(c, 0, -1, 14, 4.4);
         c.save();
@@ -114,10 +114,10 @@ export function portal(t: number, seed: number): Stand {
           c.ellipse(0, -MOUTH.up, MOUTH.rx + 0.5, MOUTH.ry + 0.5, 0, 0, TAU);
           c.clip();
         }
-        cell(c, "imp_s_portal", f);
+        cell(c, strip, f);
         c.restore();
       }
-      fireSparks(c, t, BLUE_FIRE, seed, 120, SHUTS, SHUTS + SHUT_MS * 0.6);
+      fireSparks(c, t, fire, seed, 120, SHUTS, SHUTS + SHUT_MS * 0.6);
     },
   };
 }

@@ -18,7 +18,7 @@
 // targeting directly (the determinism guardrails).
 // ============================================================================
 
-import type { BossMove, Projectile, Unit } from "@/types";
+import type { BossMove, Projectile, Unit, Vec2 } from "@/types";
 import type { AbilityContext } from "../AbilitySystem";
 import { abominationKit } from "./abomination";
 import { aegisKnightKit } from "./aegisKnight";
@@ -57,6 +57,13 @@ import { rogueKit } from "./rogue";
 import { runeGolemKit, runePlateKit } from "./runeGolem";
 import { seraphKit } from "./seraph";
 import { slimeCloneKit } from "./slime";
+import { demonKingKit } from "./demonKing";
+import { hellhoundKit, riftImpKit } from "./demons";
+import { bloodBatKit, bloodPriestessKit, courtJesterKit, shieldBearerKit } from "./princeCourt";
+import { demonPrinceKit } from "./rares/prince";
+import { demonGiantKit } from "./demonGiant";
+import { ashCrawlerKit, lavaSpitterKit, lostSoulKit, pitBruteKit } from "./giantDemons";
+import { wingedFiendKit } from "./wingedFiend";
 import { rareSlimeKit } from "./rares/slime";
 import { rareLichKit } from "./rares/lich";
 import { rareApexKit } from "./rares/apexBeast";
@@ -161,6 +168,18 @@ export interface UnitKit {
    *  without this one holds on, whatever the player does. */
   tornFree?(unit: Unit, prey: Unit, ctx: KitCtx): void;
 
+  // --- promotions (data/promotions): only ever asked of a unit that has the move ---
+  /** The move its promotion to Epic gave it, ready and free to be made (no stun, no
+   *  silence, not in the quiet first seconds). Comes before its own ability's turn. True if it
+   *  was made: the engine starts the wait. `safe`: would it be out of every marked patch there? */
+  epicMove?(unit: Unit, ctx: KitCtx, safe: (at: Vec2) => boolean): boolean;
+  /** One of its own side is about to die of `blow`, and nothing of its own has saved it.
+   *  Whoever steps in says how much of the blow it takes on itself (and shows it); the ally is left with
+   *  1 health. Whatever state they are in, but alive. */
+  onAllyWouldDie?(unit: Unit, ally: Unit, killer: Unit, blow: number, ctx: KitCtx): number | null;
+  /** It gets up again by itself after this death: nobody need save it. */
+  comesBack?(unit: Unit): boolean;
+
   // --- basic-attack timing split (open contract 2) ---
   /** Before the swing resolves (Assassin Ambush: opening stun + reveal). */
   onBeforeAttack?(unit: Unit, target: Unit, ctx: KitCtx): void;
@@ -185,8 +204,9 @@ export interface UnitKit {
    *  the Orc slams (bonus damage + stagger), the Boar taunts it off the Hunter. The
    *  shared dash driver (stepCharge) stays engine plumbing, field-gated on
    *  chargeTicks like stepArcaneBarrage; this replaces its one defId branch (the
-   *  kit-arms / engine-drives split, as with the Hunter's traps). */
-  onChargeContact?(unit: Unit, target: Unit, ctx: KitCtx): void;
+   *  kit-arms / engine-drives split, as with the Hunter's traps). True: that was its blow,
+   *  and the next comes after its usual wait. */
+  onChargeContact?(unit: Unit, target: Unit, ctx: KitCtx): boolean | void;
 }
 
 export type UnitKitRegistry = Record<string /* defId */, UnitKit>;
@@ -204,6 +224,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   archer: archerKit,
   archmage_double: archmageDoubleKit, // one of the rare Archmage's pictures of himself
   archmage: rareArchmageKit, // Sealed Vault catalyst + playable legendary: Grand Grimoire + Blink
+  ash_crawler: ashCrawlerKit, // the Chained Giant's: has somebody by the feet
   assassin: assassinKit,
   bandit_king: banditKingKit, // Rogue's Den boss: Fan of Knives + Smoke Bomb (bespoke)
   berserker: berserkerKit,
@@ -211,6 +232,8 @@ export const UNIT_KITS: UnitKitRegistry = {
   bloatling: bloatlingKit,
   boar: boarKit,
   bonecaller: bonecallerKit, // Bonefields: Raise Dead (skeletons)
+  demon_giant: demonGiantKit, // …and its second: Sweep, Crushing Fist, The Deal, his demons
+  demon_king: demonKingKit, // the last fight's first half: Whisper, The Brand, his demons
   dire_alpha: direAlphaKit, // The Wilds boss: Call of the Wild + Savage Bite (bespoke)
   dryad: clericKit, // The Overgrowth: Mend (grove healer, reused)
   eclipse_herald: rareHeraldKit, // Eclipse Spire catalyst: Umbral Veil + Duality (bespoke)
@@ -224,10 +247,18 @@ export const UNIT_KITS: UnitKitRegistry = {
   fire_mage: fireMageKit,
   forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
   healer: clericKit,
+  demon_prince: demonPrinceKit, // the rare of the rift: Kneel!, Father's Shadow, Duel, Burning Step, Torrent, his court
+  blood_priestess: bloodPriestessKit, // the Fallen Prince's
+  shield_bearer: shieldBearerKit,
+  blood_bat: bloodBatKit,
+  court_jester: courtJesterKit,
+  hellhound: hellhoundKit, // the Fallen King's: past everybody, at the healer
   holy_knight: holyKnightKit,
   hunter: hunterKit,
   ice_mage: iceMageKit,
   knight: knightKit,
+  lava_spitter: lavaSpitterKit, // the Chained Giant's
+  lost_soul: lostSoulKit, // the Chained Giant's: dives, and bursts
   lich: rareLichKit, // Bonefields catalyst: raise + Curse + Terrify (reused)
   mage: mageKit,
   mimic: mimicKit, // a treasure room's third chest (data/roomSecrets)
@@ -237,9 +268,11 @@ export const UNIT_KITS: UnitKitRegistry = {
   ogre: ogreKit,
   orc: orcKit,
   outlaw: outlawKit,
+  pit_brute: pitBruteKit, // the Chained Giant's
   penitent: rarePenitentKit, // Fallen Cathedral catalyst: Flash Heal + Renew — heals its wave (reused)
   priest: priestKit,
   ranger: rangerKit,
+  rift_imp: riftImpKit, // the Fallen King's
   rogue: rogueKit,
   root_cage: rootCageKit, // the Elder Treant's, round somebody
   rune_golem: runeGolemKit, // Sealed Vault boss: Rune Slam, plates that burst, wards
@@ -257,6 +290,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   warlock: warlockKit, // rare pact summoner: two void imps per cast
   warrior: warriorKit,
   wildheart: rareWildheartKit, // The Overgrowth catalyst: Verdant Pulse + Thorned Hide + Final Bloom (bespoke)
+  winged_fiend: wingedFiendKit, // the Fallen King's: Carry Off
   zombie_shambler: zombieShamblerKit,
 };
 

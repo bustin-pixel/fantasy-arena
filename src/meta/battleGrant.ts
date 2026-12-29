@@ -258,6 +258,8 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
         ...save.dungeons,
         [ctx.dungeonId]: {
           ...prev,
+          // (Where there is only the one difficulty, that is all there is to win.)
+          ...(getDungeon(ctx.dungeonId).only && { highestClearedFloor: getDungeon(ctx.dungeonId).floors }),
           clearedTiers: { ...prev.clearedTiers, [tier]: true },
         },
       };

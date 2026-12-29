@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import type { FormationMark, ItemLoadouts } from "@/types";
 import { useBattleEngine, type BattleMode } from "@/hooks/useBattleEngine";
 import { CHEST_POINT, type OutroDir } from "@/hooks/OutroCinematic";
+import { GIANT_GONE } from "@/engine/RiftFx";
+import { RIFT, riftWay } from "@/data/rift";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
@@ -18,6 +20,7 @@ import { WarBoons } from "@/components/battle/WarBoons";
 import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
 import { WarHud, WarLair, WarNews } from "@/components/battle/WarHud";
 import { WarAsk } from "@/components/battle/WarAsk";
+import { WarDeal } from "@/components/battle/WarDeal";
 import { WarResult, type WayOn } from "@/components/battle/WarResult";
 import { WarTip } from "@/components/battle/WarTip";
 import { WarSides } from "@/components/battle/WarSides";
@@ -72,6 +75,9 @@ import { averageDeckLevel, levelFromXp } from "@/meta/leveling";
 import { payUnits } from "@/meta/stones";
 import { paysDouble } from "@/meta/battleGrant";
 import { buildSlayerBonusTable } from "@/meta/slayer";
+import { arenaQualities, type Qualities } from "@/data/promotions";
+import { useWardrobe } from "@/hooks/useWardrobe";
+import { trialQualities } from "@/state/trial";
 import {
   addCommanderXp,
   resolveCommanderMods,
@@ -184,6 +190,10 @@ export function BattleScreen({
   const [unitLevels] = useState<Record<string, number>>(() =>
     Object.fromEntries(deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)]))
   );
+  // Who of them has been promoted, and is so here. (Its own rule for the arena is the
+  // engine's too: MatchController.)
+  const [unitQuality] = useState<Qualities>(() => (mode === "solo" ? arenaQualities(deck, trialQualities) : mode === "pvp" ? {} : trialQualities));
+  useWardrobe(unitQuality, trialQualities);
   // Equipped items, frozen at mount like unitLevels — a match input. Only the
   // fielded deck's entries matter; the sim resolves + bakes them at deploy.
   const [itemLoadouts] = useState<ItemLoadouts>(() =>
@@ -230,13 +240,19 @@ export function BattleScreen({
   // One mimic, and this run has seen its last treasure room. (Nobody gets to the signs of a
   // room before all of its chests are open, so one that hides here will have been met.)
   const mimicHad = mimicMet || secret?.kind === "mimic";
+  // The rift has no paths to choose from.
+  const inRift = mode === "depths" && dungeonId === RIFT.id;
   const omens = useMemo(() => {
+    if (inRift) {
+      const on = riftWay(omenSeed, floor + 1);
+      return { up: on, left: on, right: on };
+    }
     const plain = showcase
       ? showcaseOmens(omenSeed)
       // No further rare quarry once this run has already met its rare.
       : assignOmens(omenSeed, getDungeon(dungeonId), floor + 1, lairNext, !suppressQuestRare, !mimicHad);
     return mapWon ? withMap(omenSeed, plain) : plain;
-  }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad]);
+  }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad, inRift]);
   // 2x and 3x: only where the dungeon has been beaten on this difficulty before.
   const [fast] = useState(() => speedsOpen(save, mode, dungeonId, tier));
   // A battle plays itself: keep the phone from dimming or locking mid-fight.
@@ -245,6 +261,7 @@ export function BattleScreen({
     canvasRef,
     ui,
     deployAt,
+    answerDeal,
     selectCard,
     speed,
     setSpeed,
@@ -292,7 +309,8 @@ export function BattleScreen({
     secret,
     bossNear,
     keystone,
-    fast
+    fast,
+    unitQuality
   );
   const wrapRef = useRef<HTMLDivElement>(null);
   // How many screen pixels one of the panels' pixels takes.
@@ -736,12 +754,18 @@ export function BattleScreen({
       // "Dungeon Cleared!" card appear). Everything else — a loss, a chestless
       // replay, reduced motion, an ordinary floor — routes to the result card.
       // The grant already happened, so leaving mid-cinematic is safe.
+      // The Fallen Prince leaves a piece of his crown, and his father will feel it (data/rift).
+      const sonDown = dungeonId === RIFT.id && outcome === "victory" && slain.includes("demon_prince");
       ceremonyCtxRef.current = {
         isBoss: mode === "depths" && outcome === "victory" && isBoss,
+        // The Chained Giant burns to ash, and his skull has to have come to rest.
+        bossDownMs: dungeonId === RIFT.id ? GIANT_GONE * 1000 : undefined,
+        lastDownMs: sonDown ? 4600 : undefined,
         isTreasureRoom,
         hasChest: !!bundle.chest,
         reducedMotion: prefersReducedMotion(),
       };
+      if (sonDown) window.setTimeout(() => aliveRef.current && tell("A piece of his crown. The King will be weaker.", WAR_MARK.crown, 3300), 1300);
       // (Among the chests there is only one way for a fight to end the floor.)
       dispatchCeremony({ kind: isTreasureRoom ? "fell" : "resolved" });
     }
@@ -1042,8 +1066,8 @@ export function BattleScreen({
         {treasureBanner && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>{encounter === "hideout" ? "The goblin's hideout" : "Treasure Room"}</WarNews>}
         {news && <WarNews key={news.say} at={0.18} mark={news.mark}>{news.say}</WarNews>}
         {resting &&
-          (lairNext ? (
-            <WarLair onEnter={() => chooseExit("up")} />
+          (lairNext || inRift ? (
+            <WarLair onEnter={() => chooseExit("up")} deeper={!lairNext} />
           ) : (
             <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
           ))}
@@ -1051,7 +1075,7 @@ export function BattleScreen({
         {outroStage === "chest" && chestRevealed && rewards?.chest && (
           <WarFloorLoot
             contents={rewards.chest.contents}
-            anchor={{ x: CHEST_POINT.x, y: CHEST_POINT.y - 34 }}
+            anchor={{ x: CHEST_POINT.x, y: (outroChestPoints()[0]?.point.y ?? CHEST_POINT.y) - 34 }}
             {...buffer}
             onDismiss={() => {
               setChestRevealed(false);
@@ -1163,6 +1187,15 @@ export function BattleScreen({
           rewards={rewards}
           ways={ways}
           {...payout}
+        />
+      )}
+      {ui.deal && (
+        <WarDeal
+          deal={ui.deal}
+          onAnswer={(answer) => {
+            playSfx(answer === "blood" ? "takesDeal" : "giantLives");
+            answerDeal(answer);
+          }}
         />
       )}
       {leaving && drops && (

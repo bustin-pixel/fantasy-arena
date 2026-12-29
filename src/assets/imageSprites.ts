@@ -57,6 +57,8 @@ interface StripEntry {
   frames: number;
   /** Attacks only: index of the frame where the blow lands. */
   hit?: number;
+  /** One of a giant's moves: cut down to what is on it, so many px broad and high, the foot point there. */
+  box?: [w: number, h: number, ax: number, ay: number];
 }
 interface UnitManifest {
   /** Cell geometry for THIS unit. Absent on manifests written before the cell
@@ -107,6 +109,7 @@ export interface Strip {
   frames: number;
   /** Attacks only: index of the frame where the blow lands. See getPixelFrame. */
   hit?: number;
+  box?: StripEntry["box"];
 }
 
 interface LoadedUnit {
@@ -446,8 +449,8 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
   };
   const strips = (set: Partial<Record<Dir8, StripEntry>> | undefined, into: Partial<Record<Dir8, Strip>>) => {
     // `?? {}` covers a manifest exported before that motion existed.
-    for (const [d, { file, frames, hit }] of Object.entries(set ?? {}) as [Dir8, StripEntry][])
-      if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = { img, frames, hit })));
+    for (const [d, { file, frames, hit, box }] of Object.entries(set ?? {}) as [Dir8, StripEntry][])
+      if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = { img, frames, hit, box })));
   };
   ones(m.still, out.still);
   const stills = [...jobs];
@@ -529,6 +532,8 @@ export interface PixelFrame {
    * ship different sizes.
    */
   cell: number;
+  /** Not as high as it is broad (`StripEntry.box`). */
+  high?: number;
   /** Foot point inside the cell — what the blit aligns to the ground line. */
   ax: number;
   ay: number;
@@ -672,11 +677,21 @@ export function getMoveFrame(defId: string, dir: number, clip: string, i: number
     const strip = own ? unit[clip][own] : undefined;
     return strip ? { img: strip.img, sx: (i % strip.frames) * unit.cell, ...geomOf(unit) } : null;
   }
+  // (Its second attack, for one that has no move of that name.)
+  if (unit && clip === "attack2" && !m?.clips.attack2) {
+    const own = facing(manifest?.[defId]?.attack_alts?.[0], unit.attack_alts[0] ?? {}, dir);
+    const strip = own ? unit.attack_alts[0][own] : undefined;
+    return strip ? { img: strip.img, sx: Math.min(i, strip.frames - 1) * unit.cell, ...geomOf(unit) } : null;
+  }
   if (!unit || !m) return null;
   const d = facing(m.clips[clip], unit.moves[clip] ?? {}, dir);
   const strip = d ? unit.moves[clip][d] : undefined;
   if (!strip) return null;
   const at = Math.max(0, Math.min(strip.frames - 1, i));
+  if (strip.box) {
+    const [w, h, ax, ay] = strip.box;
+    return { img: strip.img, sx: at * w, cell: w, high: h, ax, ay, authoredScale: unit.authoredScale };
+  }
   return { img: strip.img, sx: at * m.cell, cell: m.cell, ax: m.anchor[0], ay: m.anchor[1], authoredScale: unit.authoredScale };
 }
 

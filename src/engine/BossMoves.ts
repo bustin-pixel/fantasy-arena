@@ -29,6 +29,9 @@ import { BRAMBLES_LIT } from "./kits/elderTreantBeats";
 import { eclipseNow, SAFE } from "./kits/eclipseWardenBeats";
 import { PRAYER_KNEELS } from "./kits/fallenSeraphBeats";
 import { LAVA_R } from "./kits/forgeGolemBeats";
+import { BRAND_BURNS, BRAND_NOTICED, BRAND_R } from "./kits/demonKingBeats";
+import { SWEEP_DRAGS } from "./kits/demonGiantBeats";
+import { backFrom, riftMark } from "./Rift";
 
 /** The floor is seen at a slant: a mark is this much less deep than wide. */
 export const MARK_DEPTH = 0.8;
@@ -49,6 +52,7 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
   const out: FloorMark[] = [];
   for (const u of units) {
     const mv = u.bossMove;
+    if (u.demon?.opens) out.push(riftMark(u, units));
     if (u.state === "dead") continue;
     const slow = NOTICE[u.bossTier ?? u.rare?.tier ?? "normal"];
     if (u.brambles) {
@@ -62,6 +66,9 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
     }
     // So has lava.
     u.forge?.pools.forEach((p, i) => out.push({ kind: "lava", pos: p, r: LAVA_R, stays: true, at: 0, key: `${u.uid}:lava:${i}`, ownerUid: u.uid, team: u.team, t: 0, notice: AT_ONCE }));
+    // The Fallen King's mark goes about with whoever wears it.
+    const b = u.demon?.brand;
+    if (b) out.push({ kind: "brand", pos: b.pos, r: BRAND_R, follows: b.uid, at: BRAND_BURNS, key: `${u.uid}:brand:${Math.floor(b.t / 8)}`, ownerUid: u.uid, team: u.team, t: b.t, notice: BRAND_NOTICED });
     // Half the floor: it is as bad while it burns.
     const sky = u.warden?.sky && eclipseNow(u.warden.sky);
     if (sky) {
@@ -74,7 +81,7 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
       if (mv.t < since || mv.t >= m.at) return;
       // One that goes about: they pick a new way out now and again.
       const key = `${u.uid}:${i}${m.follows || m.sweeps ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
-      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since, notice: slow, done: OVER_THEM[m.kind]?.(mv.struck ?? [], i) });
+      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since, notice: m.now ? AT_ONCE : slow, done: OVER_THEM[m.kind]?.(mv.struck ?? [], i) });
     });
   }
   return out;
@@ -85,6 +92,7 @@ const all = (struck: string[]): string[] => struck;
 const OVER_THEM: Partial<Record<FloorMark["kind"], (struck: string[], i: number) => string[]>> = {
   thorns: all,
   sweep: all,
+  arm: all,
   breath: all,
   light: (struck, i) => struck.flatMap((s) => (s.startsWith(`${i}:`) ? [s.slice(`${i}:`.length)] : [])),
 };
@@ -135,7 +143,7 @@ export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false):
   if (unit.moveSpeed <= 0 || unit.homeAnchor || unit.brambles) return null;
   let worst: FloorMark | null = null;
   for (const m of marks) {
-    if (!minds(m, unit.team) || m.follows === unit.uid) continue;
+    if (!minds(m, unit.team) || m.follows === unit.uid || (told && m.kind === "rift")) continue;
     if (told ? m.done?.includes(unit.uid) || !inMark(m, unit.pos) : !noticed(m, unit) || !inOrBy(m, unit.pos)) continue;
     if (!worst || m.at - m.t < worst.at - worst.t) worst = m;
   }
@@ -151,6 +159,11 @@ export const stepsInto = (unit: Unit, marks: readonly FloorMark[], from: Vec2, t
 export function wayRound(unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2, goal: Vec2): Vec2 | null {
   const m = marks.find((q) => q.stays && minds(q, unit.team) && inOrBy(q, to));
   if (!m) return null;
+  // Along the edge of the rift, if that gets it anywhere.
+  if (m.but) {
+    const on = { x: to.x, y: from.y };
+    return Math.abs(on.x - from.x) > 0.3 && !stepsInto(unit, marks, from, on) ? on : null;
+  }
   const [px, py] = [from.x - m.pos.x, (from.y - m.pos.y) / MARK_DEPTH];
   const far = Math.hypot(px, py) || 1;
   const step = dist(from, to);
@@ -173,6 +186,7 @@ export function runClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[
 /** Where the shortest way out of `mark` ends: `past` its edge, no nearer to the wall at
  *  the top than `top`. */
 function wayOut(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[], past = CLEAR, top = unit.radius): Vec2 {
+  if (mark.kind === "rift") return backFrom(mark, unit.pos);
   if (mark.but) return wayIn(mark.but, unit.pos, unit.radius + past);
   const others = marks.filter((m) => m.key !== mark.key && m.team !== unit.team);
   // Lava stays, so a way out that ends under a boss would be pushed at for ever.
@@ -217,11 +231,44 @@ const LEAP_MOST = 150;
 /** Tapped: off the floor this tick, and down again beside the mark. It has seen now what
  *  lies there, and does not walk back into it. */
 export function leapClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[]): void {
+  if (mark.kind === "arm" && mark.sweeps) return hopsOver(unit, mark);
   const out = mark.sweeps ? overBeam(unit, mark) : wayOut(unit, mark, marks, units, LEAP_PAST, LEAP_TOP);
   const far = mark.but ? Math.max(1, dist(unit.pos, out) / LEAP_MOST) : 1;
   leapTo(unit, { x: unit.pos.x + (out.x - unit.pos.x) / far, y: unit.pos.y + (out.y - unit.pos.y) / far });
   unit.knows = marks.filter((m) => minds(m, unit.team)).map(itself);
 }
+
+/** Straight up, and down again when the Chained Giant's arm has gone by under it. */
+function hopsOver(unit: Unit, m: FloorMark): void {
+  const to = Math.atan2((unit.pos.y - m.pos.y) / MARK_DEPTH, unit.pos.x - m.pos.x);
+  const arm = m.arc!.way - m.sweeps! * m.arc!.half;
+  const by = (Math.abs(to - arm) / Math.PI) * SWEEP_DRAGS;
+  leapTo(unit, { x: unit.pos.x, y: unit.pos.y }, 40);
+  unit.thrown!.ticks = Math.max(LEAP_TICKS + 2, Math.ceil(by) + 5);
+}
+
+/** Tapped, whoever wears the Fallen King's mark carries it off: one leap, and on from there to where it is
+ *  farthest from all the others. It stays there until it has gone off (his kit takes the post away again). */
+export function carryClear(unit: Unit, units: readonly Unit[], marks: readonly FloorMark[]): void {
+  const rest = units.filter((u) => u !== unit && u.team === unit.team && u.state !== "dead");
+  const others = marks.filter((m) => m.follows !== unit.uid && m.team !== unit.team);
+  let best = -Infinity;
+  let to = at(unit.pos);
+  for (let y = LEAP_TOP + 30; y <= FIELD_HEIGHT - 60; y += 40) {
+    for (let x = 48; x <= FIELD_WIDTH - 48; x += 32) {
+      const p = { x, y };
+      const clear = Math.min(170, ...rest.map((u) => Math.hypot(u.pos.x - x, (u.pos.y - y) / MARK_DEPTH)));
+      // Well clear is enough: then the nearer, the better.
+      const good = clear * 3 - dist(unit.pos, p) - (others.some((m) => inMark(m, p, 10)) ? 500 : 0);
+      if (good > best + 0.01) [best, to] = [good, p];
+    }
+  }
+  const far = Math.max(1, dist(unit.pos, to) / LEAP_MOST);
+  leapTo(unit, { x: unit.pos.x + (to.x - unit.pos.x) / far, y: unit.pos.y + (to.y - unit.pos.y) / far });
+  unit.post = to;
+  unit.branded = { ...unit.branded!, ran: true };
+}
+const at = (p: Vec2): Vec2 => ({ x: p.x, y: p.y });
 
 /** Not away from what swings round, where it would catch up with him, but over it: the near
  *  edge of what lights up is where it is. With a wall close behind it, on round until there
@@ -265,12 +312,11 @@ function outOfLane(m: FloorMark, p: Vec2, dx: number, dy: number, past: number):
 export const THROW_TICKS = secToTicks(0.55);
 
 /** Straight away from `from`, `far` from there: or as near to straight as there is floor. */
-function landing(unit: Unit, from: Vec2, far: number): Vec2 | null {
+function landing(unit: Unit, from: Vec2, far: number, top = LEAP_TOP): Vec2 | null {
   const x = unit.pos.x - from.x;
   const y = unit.pos.y - from.y;
   const away = x === 0 && y === 0 ? Math.PI / 2 : Math.atan2(y, x);
-  // Nobody lands on the wall at the top.
-  const top = 100;
+  // Nobody lands on the wall at the top (nor in the rift: `top`).
   for (let i = 0; i <= 30; i++) {
     // Straight, then a little to the one side, a little to the other, and on round.
     const a = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 15);
@@ -281,8 +327,8 @@ function landing(unit: Unit, from: Vec2, far: number): Vec2 | null {
 }
 
 /** Blow `unit` off its feet, to land `far` from `from`. It can do nothing on the way. */
-export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void {
-  const to = landing(unit, from, far);
+export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
+  const to = landing(unit, from, far, top);
   if (!to) return;
   unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
   unit.heldBy = undefined;

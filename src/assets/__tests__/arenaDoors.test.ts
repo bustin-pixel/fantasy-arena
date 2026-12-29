@@ -24,7 +24,7 @@ const rooms = (readdirSync(DIR) as string[])
 
 describe("the doors at a room's sides", () => {
   it("are there to check", () => {
-    expect(rooms.length).toBe(132);
+    expect(rooms.length).toBe(136);
   });
 
   it("stand in front of the legs of whoever walks through, and behind the farther one", () => {

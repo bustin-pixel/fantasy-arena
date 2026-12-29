@@ -16,7 +16,8 @@ import {
   DUNGEON_IDS,
   isDungeonUnlocked,
 } from "@/data/dungeons";
-import { highestClearedFloorOf, type PlayerSave } from "@/state/persistence";
+import { RIFT } from "@/data/rift";
+import { highestClearedFloorOf, riftOpen, type PlayerSave } from "@/state/persistence";
 
 const KEY = "fantasy-arena:atlas-seen:v1";
 
@@ -55,6 +56,8 @@ export function writeAtlasSeen(seen: AtlasSeen): void {
 export function markAllSeen(save: PlayerSave): void {
   const seen: AtlasSeen = {};
   for (const id of DUNGEON_IDS) seen[id] = highestClearedFloorOf(save, id);
+  // (Not a floor: that its mountain has been seen to open.)
+  if (riftOpen(save)) seen[RIFT.id] = 1;
   writeAtlasSeen(seen);
 }
 
@@ -101,5 +104,7 @@ export function pendingUnlocks(
       unlockedDungeonIds,
     });
   }
+  // The last seal: the way up to the rift leads past the Fallen Cathedral.
+  if (riftOpen(save) && !seen[RIFT.id]) out.push({ dungeonId: "fallen_cathedral", toFloor: 1, clearedFloor: 1, unlockedDungeonIds: [RIFT.id] });
   return out;
 }

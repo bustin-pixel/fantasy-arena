@@ -1,22 +1,25 @@
 // What the map promises at every window, however far a save has come: every
 // place can be read and reached, nothing lies on anything else, and all nine
-// dungeons have their picture, their path and a card with every word on it.
+// dungeons (and the rift behind the last of them) have their picture, their path
+// and a card with every word on it.
 
 import { describe, expect, it, vi } from "vitest";
 import { dungeonFacts, LOCKED_FLOOR, lockedWords, marginNotes } from "@/components/atlas/atlasRules";
 import { canWrite, textWidth } from "@/components/pixel/font";
 import { worldNodes, type TrailNode } from "@/data/atlasLayout";
 import { DUNGEONS, getDungeon } from "@/data/dungeons";
+import { RIFT } from "@/data/rift";
 import { TIER_IDS } from "@/data/tiers";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { along, CARD_PAD, CARD_W, cardPlan, floorsAt, HEAD, headLines, headRows, landFit, lengthOf, namePlate, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type Rect } from "../atlasPlan";
-import { BOARD, FRAME, LANDS, LEFT, TABLE, WORKS, WORLD } from "../atlasSheets";
+import { BOARD, FRAME, LANDS, LEFT, TABLE, TORN, WORKS, WORLD } from "../atlasSheets";
 import { fitPage } from "../fit";
 import { exists, pages, size } from "./helpers";
 
 vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
 
-const IDS = Object.keys(DUNGEONS);
+const NINE = Object.keys(DUNGEONS);
+const IDS = [...NINE, RIFT.id];
 /** The map covers the tab bar as well. */
 const windows = pages.map(({ name, k, w, h }) => ({ name, page: fitPage(k, w, h) }));
 /** A save after each boss, in the order the gates allow. */
@@ -28,7 +31,11 @@ for (let done: string[] = []; ; ) {
   if (!next) break;
   done = [...done, next.id];
 }
-const inside = (r: Rect, w: number, h: number) => r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h;
+// All of them on Elite: the mountain opens. And then the King falls.
+STAGES.push({ name: "the rift open", nodes: worldNodes((id) => (id === RIFT.id ? 0 : getDungeon(id).floors), true), done: NINE });
+STAGES.push({ name: "the King beaten", nodes: worldNodes((id) => getDungeon(id).floors, true), done: IDS });
+/** (The mountains go on over the old top of the map.) */
+const inside = (r: Rect, w: number, h: number) => r.x >= 0 && r.y >= -WORLD.up && r.x + r.w <= w && r.y + r.h <= h;
 const meet = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 describe("the map", () => {
@@ -36,6 +43,7 @@ describe("the map", () => {
     const want: [string, number, number][] = [
       ["world", 195, WORLD.rows], ["world_wide", 540, WORLD.rows], ["atlas_fog", 195, WORLD.rows], ["atlas_fog_wide", 540, WORLD.rows],
       ...IDS.flatMap((id): [string, number, number][] => [[`floor_${id}`, 195, LANDS[id].rows], [`floor_${id}_wide`, 540, LANDS[id].rows]]),
+      ["rift", TORN.w * (TORN.steps + TORN.fires), TORN.h],
       ["board", BOARD.narrow.w, BOARD.narrow.h], ["board_wide", BOARD.wide.w, BOARD.wide.h], ["table", TABLE.w, TABLE.h], ["frame", FRAME.w, FRAME.h], ["works", WORKS.narrow.w, WORKS.narrow.h], ["works_wide", WORKS.wide.w, WORKS.wide.h],
     ];
     for (const [name, w, h] of want) {
@@ -46,7 +54,21 @@ describe("the map", () => {
   });
 
   it("goes through every stage of the game", () => {
-    expect(STAGES.length).toBe(IDS.length + 1);
+    expect(STAGES.length).toBe(NINE.length + 3);
+    for (const s of STAGES.slice(0, -2)) expect(s.nodes.map((n) => n.id), s.name).not.toContain(RIFT.id);
+    for (const s of STAGES.slice(-2)) expect(s.nodes.map((n) => n.id), s.name).toEqual(expect.arrayContaining(IDS));
+  });
+
+  it("leads to the rift past the left of the cathedral, and from nowhere else", () => {
+    const at = placeAt(RIFT.id);
+    const under = placeAt("fallen_cathedral");
+    expect(at.y).toBeLessThan(0);
+    expect([...ROADS.keys()].filter((id) => id === RIFT.id)).toHaveLength(1);
+    const line = route("fallen_cathedral", RIFT.id);
+    expect(Math.min(...line.map((p) => p.x))).toBeLessThan(under.x - 15);
+    // From the den across the way it goes round by the spire and the cathedral.
+    const round = route("rogues_den", RIFT.id);
+    expect(lengthOf(round)).toBeGreaterThan(lengthOf(line) + 50);
   });
 
   it("keeps every name in the window, clear of the others and in its tap", () => {
@@ -128,6 +150,8 @@ describe("the roads", () => {
 
 describe("a dungeon's own page", () => {
   const nobody = DEFAULT_SAVE;
+  /** The rift has one difficulty and no key. */
+  const hasTier = (id: string, t: string) => id !== RIFT.id || t === "elite";
   const veteran: PlayerSave = {
     ...DEFAULT_SAVE,
     dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: [...TIER_IDS] }])) as unknown as PlayerSave["dungeons"],
@@ -137,8 +161,8 @@ describe("a dungeon's own page", () => {
     ...DEFAULT_SAVE,
     dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: { hard: true, elite: true }, key }])),
   });
-  const keyed = IDS.flatMap((id) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28].map((key) => ({ id, lv: 99, f: dungeonFacts(holder(key), getDungeon(id), "key", 99), who: `${id} at +${key}` })));
-  const cards = [...keyed, ...IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))))];
+  const keyed = NINE.flatMap((id) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28].map((key) => ({ id, lv: 99, f: dungeonFacts(holder(key), getDungeon(id), "key", 99), who: `${id} at +${key}` })));
+  const cards = [...keyed, ...IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.filter((t) => hasTier(id, t)).flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))))];
 
   it("has every word of its card, inside the card", () => {
     for (const { f, lv, who } of cards) {
@@ -151,7 +175,8 @@ describe("a dungeon's own page", () => {
       for (const l of p.twists) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
       for (const l of p.secret) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
       expect(canWrite(f.enter) && textWidth(f.enter.toUpperCase(), "bold") <= CARD_W - 20, `${who}: ${f.enter}`).toBe(true);
-      expect((p.foe + 3) * f.foes.length - 3, who).toBeLessThanOrEqual(w);
+      expect((p.foe + 3) * p.abreast - 3, who).toBeLessThanOrEqual(w);
+      expect(Math.ceil(f.foes.length / p.abreast), who).toBeLessThanOrEqual(2);
       expect(p.foe, who).toBeGreaterThanOrEqual(20);
       // Every difficulty done: three ticks still fit in a row, with the key beside them too.
       expect(f.tiers.reduce((n, t) => n + textWidth(t.label) + (f.tiers.length > 3 ? 21 : 23), -3), who).toBeLessThanOrEqual(w);
@@ -161,10 +186,10 @@ describe("a dungeon's own page", () => {
   it("stands in any window, its card under the plate and its path in view", () => {
     for (const { name, page } of windows) {
       for (const id of IDS) {
-        const lines = headLines(DUNGEONS[id].entryHint, page.view);
+        const lines = headLines(getDungeon(id).entryHint, page.view);
         const head = headRows(lines.length);
         expect(lines.every((l) => canWrite(l) && textWidth(l, "narrow") <= page.view - 14), `${id} in ${name}`).toBe(true);
-        expect(textWidth(DUNGEONS[id].name) + 57, `${id} in ${name}`).toBeLessThanOrEqual(page.view - 22);
+        expect(textWidth(getDungeon(id).name) + 57, `${id} in ${name}`).toBeLessThanOrEqual(page.view - 22);
         const h = Math.max(...cards.filter((c) => c.id === id).map((c) => cardPlan(c.f, c.lv).h));
         const at = landFit(page, head, h);
         const who = `${id} in ${name}`;

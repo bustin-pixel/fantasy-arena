@@ -4,6 +4,11 @@
 // production). So in the deployed Netlify build this whole module tree-shakes
 // away and nothing here can touch the live game.
 import { useState, type CSSProperties } from "react";
+import { getUnitDef } from "@/data/units";
+import { PROMOTIONS } from "@/data/promotions";
+import { RARITIES } from "@/data/rarities";
+import { trialQualities, trialRift, tryQuality, tryRift } from "@/state/trial";
+import { readAtlasSeen, writeAtlasSeen } from "@/components/atlas/atlasSeen";
 import { useGameState } from "@/state/GameStateContext";
 
 const wrap: CSSProperties = {
@@ -89,6 +94,40 @@ export function DevPanel() {
           <button style={btn} onClick={dev.grantAllItems}>
             Grant all items
           </button>
+          {/* Try a unit at the quality it could be promoted to (the page starts afresh). */}
+          {Object.keys(PROMOTIONS).map((id) => (
+            <div key={id} style={{ display: "flex", flexWrap: "wrap", gap: 4 }} role="group" aria-label={`${getUnitDef(id).name}'s quality`}>
+              <span style={{ flexBasis: "100%", opacity: 0.8 }}>{getUnitDef(id).name} as:</span>
+              {([null, "epic", "legendary"] as const).map((q) => {
+                const on = (trialQualities[id] ?? null) === q;
+                return (
+                  <button
+                    key={q ?? "born"} aria-pressed={on} onClick={() => tryQuality(id, q)}
+                    style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11, textAlign: "center", ...(on ? { background: "#6d28d9", fontWeight: 700 } : {}) }}
+                  >
+                    {RARITIES[q ?? getUnitDef(id).rarity].label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+          {/* The mountain opens again each time this is pressed, whatever has been won. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} role="group" aria-label="The Burning Rift">
+            <span style={{ flexBasis: "100%", opacity: 0.8 }}>The Burning Rift:</span>
+            {([false, true] as const).map((open) => (
+              <button
+                key={String(open)} aria-pressed={trialRift === open}
+                onClick={() => {
+                  const { rift: _, ...seen } = readAtlasSeen() ?? {};
+                  if (Object.keys(seen).length) writeAtlasSeen(seen);
+                  tryRift(open);
+                }}
+                style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11, textAlign: "center", ...(trialRift === open ? { background: "#6d28d9", fontWeight: 700 } : {}) }}
+              >
+                {open ? "Let it open" : "As earned"}
+              </button>
+            ))}
+          </div>
           <button style={btn} onClick={dev.resetGuides}>
             Reset guides (and gifts)
           </button>

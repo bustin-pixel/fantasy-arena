@@ -25,6 +25,7 @@ import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
 import type { SimState } from "./CombatSystem";
+import { ROARS_LEFT } from "./kits/demonGiantBeats";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
 import { strengthen } from "./BossStrength";
 import { sendAsRare } from "./kits/rares";
@@ -52,6 +53,7 @@ import {
 } from "@/data/encounters";
 import type { TierId } from "@/data/tiers";
 import { keyCrowd } from "@/data/keys";
+import { CROWN_TAKES, KING_ON_HIS_SON, RIFT } from "@/data/rift";
 import { sendGuards } from "./Twists";
 
 /** Spend `budget` on a cost-weighted monster pool (cheap fodder dominates). Pure
@@ -231,7 +233,7 @@ export class WaveController {
       2,
       Math.round(waveBudgetIn(this.dungeon, this.floor) * QUARRY_FODDER_SHARE)
     );
-    this.fodder = this.buildFodder(fodderBudget);
+    this.fodder = this.dungeon.quarryAlone ? [] : this.buildFodder(fodderBudget);
     this.catalyst = this.dungeon.quest!.spawnId;
     this.boss = "";
     this.total = this.fodder.length + 1; // +1 rare (no boss)
@@ -283,6 +285,9 @@ export class WaveController {
       state.waveBanner.ticks--;
       if (state.waveBanner.ticks <= 0) state.waveBanner = null;
     }
+    // What climbs out where the Fallen King fell is announced as it roars.
+    const climbs = state.arrivals.find((a) => a.kind === "climb");
+    if (climbs && climbs.ticks - climbs.age === ROARS_LEFT) state.waveBanner = { kind: "boss", name: getUnitDef(climbs.unit.defId).name, ticks: secToTicks(BOSS_BANNER_SEC), quiet: true };
     if (this.phase === "done") return;
 
     // Telegraph: hold for the pause, then release the rare/boss into `pending`.
@@ -335,6 +340,11 @@ export class WaveController {
     }
   }
 
+  /** The Fallen Prince fell on the way here, and a piece of his crown came along. */
+  private get sonFell(): boolean {
+    return this.dungeon.id === RIFT.id && this.suppressQuestRare;
+  }
+
   /** Enter a telegraph phase: raise the banner NOW and start the pre-spawn pause.
    *  `state` is null only when called from the constructor (no-fodder edge case),
    *  where the banner is stashed and published on the first step. */
@@ -350,6 +360,9 @@ export class WaveController {
       kind: isRare ? "rare" : "boss",
       name: getUnitDef(id).name,
       ticks: secToTicks(BOSS_BANNER_SEC),
+      ...(!isRare && this.sonFell && { says: KING_ON_HIS_SON }),
+      // (The floor opens where the band of it would be.)
+      ...(id === "demon_prince" && { low: true as const }),
     };
     if (state) {
       state.waveBanner = banner;
@@ -406,6 +419,11 @@ export class WaveController {
     unit.damage = Math.round(unit.damage * dmgMult);
     // How strong he is, and the marks on his health bar.
     if (kind === "boss" || kind === "rare") strengthen(unit, this.tier);
+    // The Fallen King feels what became of his son (data/rift).
+    if (kind === "boss" && this.sonFell) {
+      unit.hp = Math.round(unit.maxHp * (1 - CROWN_TAKES));
+      unit.marks = unit.marks?.filter((m) => m.at < 1 - CROWN_TAKES);
+    }
     // The mode decides which big moves the boss has (engine/BossMoves).
     if (kind === "boss") unit.bossTier = this.tier;
     // A rare is bigger, tougher, and has big moves of its own (engine/kits/rares).

@@ -9,6 +9,10 @@ import {
   ARMS_BURST, COINS_FLY, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS, POP_AT, POP_HOPS, POP_LANDS, SHUT_BURSTS, SHUT_CLOSES, TONGUE_BITES, TONGUE_GOES, TONGUE_OUT, WAKE_AT, WAKE_BITES,
   WAVE_GOES, WELL_BURSTS, WELL_OPENS, WISPS_COME,
 } from "@/engine/kits/rares/beats";
+import {
+  CALLS_AT, CROWN_LANDS, CROWN_LEAVES, DUEL_ENDS, DUEL_SHUTS, FLICKS, KNEEL_SAYS, LUNGES, LUNGE_LIT, OATH_SWORN, SACRIFICE_STABS, SHADOW_GROWS, SHADOW_STRIKES, STEPS_GO,
+  TORRENT_AIMS, TORRENT_POURS,
+} from "@/engine/kits/rares/princeBeats";
 
 export type MoveBeats = readonly (readonly [tick: number, sound: SfxKey])[];
 
@@ -56,6 +60,18 @@ const BEATS: Record<RareMoveId, MoveBeats | ((mv: BossMove) => MoveBeats)> = {
   coin_spit: [[2, "swell"], [COINS_FLY - 1, "goldLands"], [COINS_FLY, "knivesFly"]],
   spider_crawl: [[0, "woodGroan"], ...Array.from({ length: 6 }, (_, i) => [CRAWL_DROPS + 2 + i * 8, "boneRattle"] as const), [CRAWL_LEAPS - 8, "snarl"], [CRAWL_LEAPS, "leap"], [CRAWL_LANDS, "chomp"]],
   too_many_arms: [[1, "woodGroan"], [ARMS_BURST - 8, "threads"], [ARMS_BURST, "ripOff"], [ARMS_BURST + 2, "hookBite"]],
+  // The Fallen Prince: his father's fire, and a lighter blade.
+  kneel: [[2, "heatRises"], [KNEEL_SAYS, "shieldGong"], [KNEEL_SAYS + 1, "slam"]],
+  fathers_shadow: [[1, "curse"], [SHADOW_GROWS, "heatRises"], [SHADOW_STRIKES - 4, "rushBy"], [SHADOW_STRIKES, "slam"], [SHADOW_STRIKES + 1, "fireBoom"]],
+  duel: (mv) => [[2, "sword"], ...(mv.over && mv.t < DUEL_SHUTS ? [] : ([[DUEL_SHUTS, "fireRoars"]] as const)), ...(mv.over ? [] : LUNGES.map((n) => [n + LUNGE_LIT, "rushBy"] as const)), ...(mv.over ? [] : ([[DUEL_ENDS, "steamOut"]] as const))],
+  burning_step: [[1, "heatRises"], ...STEPS_GO.map((n) => [n, "fireLane"] as const)],
+  torrent: [[1, "sword"], [TORRENT_AIMS, "brandLit"], [TORRENT_POURS, "fireRoars"], [TORRENT_POURS + 14, "fireRoars"]],
+  blood_oath: [[2, "whispered"], [OATH_SWORN, "curse"]],
+  sacrifice: [[1, "sword"], [SACRIFICE_STABS, "clawRip"], [SACRIFICE_STABS + 3, "roar"]],
+  crown_champion: [[2, "heatRises"], [CROWN_LEAVES, "fireWhoosh"], [CROWN_LANDS, "brandLands"]],
+  calls_shields: [[2, "heatRises"], [CALLS_AT, "fireLane"]],
+  calls_bats: [[2, "sword"], [FLICKS, "splatter"]],
+  calls_jester: [[2, "heatRises"], [CALLS_AT, "fireWhoosh"]],
   // The goblin: gold under him, a voice not unlike his cousin's, and feet.
   goblin_pops: [[2, "coinTick"], [POP_AT[2], "coinShower"], [POP_AT[4], "grubbinsHappy"], [POP_HOPS, "leap"], [POP_LANDS, "bagThrown"]],
   goblin_runs: (mv) => [...Array.from({ length: Math.min(40, 1 + Math.floor(mv.t / 7)) }, (_, i) => [i * 7, "coinTick"] as const)],
@@ -85,6 +101,7 @@ export function rareHeard(u: Unit): Heard[] {
   if (id === "chains_of_guilt" && over) out.push(["loose", 1, "fallApart", 1.2]);
   if (id === "red_thread" && over) out.push(["snaps", 1, "trapSnap", 1.3]);
   if (id === "smoke_bomb") out.push(["stab", mv.struck?.length ?? 0, "clawRip", 1]);
+  if (id === "duel") out.push(["cut", mv.struck?.length ?? 0, "clawRip", 0.9]);
   if (id === "overclock") out.push(["cut", mv.struck?.length ?? 0, "sword", 0.85]);
   if (id === "too_many_arms") {
     out.push(["bites", mv.struck?.length ?? 0, "chomp", 1.15]);

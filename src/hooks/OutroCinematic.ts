@@ -104,6 +104,7 @@ export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): v
     for (let i = list.length - 1; i >= 0; i--) if (list[i].life <= 0) list.splice(i, 1);
   }
   scene.projectiles.length = 0;
+  const king = scene.units.find((u) => u.defId === "demon_king" && u.state === "dead");
   for (const u of scene.units) {
     if (u.state === "dead") continue;
     // Whoever is in the air comes down.
@@ -111,10 +112,26 @@ export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): v
     if (u.animState === "attacking" && sinceMs < LAST_SWING_MS && u.attackCooldown > ticks) {
       u.attackCooldown -= ticks;
       u.animTime += dtMs / 1000;
-    } else {
+    } else if (!backsOff(u, king, dtMs, sinceMs)) {
       setPose(u, "idle", dtMs);
     }
   }
+}
+
+/** The floor is about to give way under the Fallen King (engine/DemonFx): whoever stands where
+ *  the hole will be, or his hands on its edge, gets out of there while he kneels. */
+const HOLE = { x: 150, y: 172, from: 700, speed: 80 };
+function backsOff(u: Unit, king: Unit | undefined, dtMs: number, sinceMs: number): boolean {
+  if (!king || u.thrown || sinceMs < HOLE.from) return false;
+  const out = { x: (u.pos.x - king.pos.x) / HOLE.x, y: (u.pos.y - king.pos.y) / HOLE.y };
+  if (Math.hypot(out.x, out.y) >= 1) return false;
+  // The shortest way out; from right in front of him, straight back.
+  const way = { x: out.x / HOLE.x, y: (out.y || 0.01) / HOLE.y };
+  const far = Math.hypot(way.x, way.y);
+  const step = (HOLE.speed * dtMs) / 1000 / far;
+  u.pos = { x: Math.min(FIELD_WIDTH - 40, Math.max(40, u.pos.x + way.x * step)), y: u.pos.y + way.y * step };
+  setPose(u, "moving", dtMs);
+  return true;
 }
 
 /** Who the player fielded, each in the body they have now: the Slime Knight
@@ -224,13 +241,20 @@ export class OutroCinematic {
     this.bandOnly();
     this.sweepStaleVfx();
     if (reviveFallen) this.reviveFallen();
-    this.chestList = [makeChestState({ ...CHEST_POINT }, tier)];
-    this.facePoint = CHEST_POINT;
+    const spot = this.chestSpot();
+    this.chestList = [makeChestState(spot, tier)];
+    this.facePoint = spot;
     // Only the living walk when the fallen stay down; the arc spreads over them.
     const movers = reviveFallen
       ? this.units
       : this.units.filter((u) => u.state !== "dead");
-    this.begin(this.arcBefore(CHEST_POINT, 46, movers), onSettled, movers);
+    this.begin(this.arcBefore(spot, 46, movers), onSettled, movers);
+  }
+
+  /** Up-field in the middle; where the floor broke under the Fallen King, clear of the hole. */
+  private chestSpot(): Vec2 {
+    const king = this.scene.units.find((u) => u.defId === "demon_king" && u.state === "dead");
+    return { x: CHEST_POINT.x, y: king ? Math.min(FIELD_HEIGHT * 0.7, Math.max(CHEST_POINT.y, king.pos.y + 142)) : CHEST_POINT.y };
   }
 
   /** Treasure room: materialize N chests spread across the up-field and gather

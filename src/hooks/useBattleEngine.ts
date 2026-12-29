@@ -29,8 +29,14 @@ import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir
 import { renderBattle } from "@/engine/Renderer";
 import { shownAt } from "@/engine/BossFx";
 import { tapFight, tappable } from "@/engine/Taps";
+import { clock, standStill } from "@/engine/Clock";
+import { dealOpen, type DealAnswer } from "@/engine/Deal";
+import { climbing } from "@/engine/RiftFx";
+import type { DealShown } from "@/components/battle/WarDeal";
 import type { ChestTier } from "@/meta/economy";
 import { isHoard, type EncounterKind } from "@/data/encounters";
+import { movesOf, type Qualities } from "@/data/promotions";
+import { wornBody } from "@/assets/wardrobe";
 import type { RoomSecret } from "@/data/roomSecrets";
 import { hoardTiers } from "@/meta/rewards";
 import type { GuestFate } from "@/engine/RoomGuests";
@@ -44,6 +50,7 @@ import { POP_AT } from "@/engine/kits/rares/beats";
 import { fetchFirst } from "@/assets/imageSprites";
 import { allInSight, FirstSight } from "@/hooks/firstSight";
 import { ArenaStage } from "@/engine/ArenaStage";
+import { isGiant, onHim } from "@/engine/Rift";
 import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
 import { dungeonBestiaryIds, getDungeon } from "@/data/dungeons";
 import { ENDLESS_REROLLS_START } from "@/data/endless";
@@ -79,6 +86,12 @@ const GONE_MS = 500;
 
 /** The boxes there are to be. The one for loose pets stays once it has come: they do not
  *  last a wave, and the panel is not to come and go with them. */
+/** What the Chained Giant asks for, in what the window says. */
+function dealShown(c: MatchController): DealShown | null {
+  const deal = c.phase === "battle" ? dealOpen(c.state.units) : null;
+  return deal && { defId: deal.prey.defId, heals: Math.round((deal.gain / deal.by.maxHp) * 100) };
+}
+
 function boxesOf({ members, loose }: Party, had: { current: boolean }): string {
   had.current ||= loose.length > 0;
   return [...members.map((m) => m.defId), ...(had.current ? [LOOSE] : [])].join();
@@ -150,6 +163,8 @@ export interface BattleUiState {
   guest: RoomSecret["kind"] | null;
   /** There is somebody to tap (engine/Taps). */
   tapping: boolean;
+  /** The Chained Giant waits for an answer (engine/Deal): nothing moves until he has it. */
+  deal: DealShown | null;
   /** Which of the player's own have come in, in the order of the warband, and LOOSE once
    *  there has been a pet that is none of theirs. */
   party: string;
@@ -181,6 +196,8 @@ export interface UseBattleEngine {
   canvasRef: React.RefObject<HTMLCanvasElement>;
   ui: BattleUiState;
   deployAt: (pos: Vec2) => void;
+  /** What the player says to the Chained Giant. */
+  answerDeal: (answer: DealAnswer) => void;
   selectCard: (index: number) => void;
   speed: number;
   setSpeed: (s: number) => void;
@@ -312,7 +329,10 @@ export function useBattleEngine(
   /** The key it is fought at, on top of Elite (data/keys); 0 = none. A match input. */
   key = 0,
   /** Whether 2x and 3x may be used here (persistence speedsOpen). Frozen at mount. */
-  fast = true
+  fast = true,
+  /** Whom of the band has been promoted (data/promotions). A STABLE object frozen at
+   *  mount, like unitLevels — a match input. Missing = nobody. */
+  unitQuality?: Qualities
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
@@ -391,6 +411,7 @@ export function useBattleEngine(
       commanderSpell: null,
       guest: null,
       tapping: false,
+      deal: null,
       party: marchIn ? playerDeck.slice(0, 4).join() : "",
     };
   });
@@ -417,6 +438,7 @@ export function useBattleEngine(
         floor,
         dungeonId,
         unitLevels,
+        unitQuality,
         itemLoadouts,
         encounter,
         isBoss,
@@ -441,7 +463,7 @@ export function useBattleEngine(
         // skeleton would otherwise boost hits on Necromancer summons here).
         // commanderMods DOES apply — the controller stat-mirrors it onto the
         // AI side, so arena stays a fair fight as the commander levels.
-        { unitLevels, itemLoadouts, commanderMods, commanderSpell }
+        { unitLevels, unitQuality, itemLoadouts, commanderMods, commanderSpell }
       );
     }
     partyRef.current = new PartyWatch(playerDeck.slice(0, 4));
@@ -463,7 +485,8 @@ export function useBattleEngine(
     entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
     if (mode === "depths" || mode === "endless") preloadEntrances();
     const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : controllerRef.current.enemyDeck;
-    const band = playerDeck.slice(0, 4);
+    // (In the pictures they wear here: hooks/useWardrobe.)
+    const band = playerDeck.slice(0, 4).map(wornBody);
     // The walks and blows of whoever fights here come before anybody else's, but
     // not before the room. (Anybody may turn into a sheep at any moment, and
     // nobody deploys it.)
@@ -531,8 +554,11 @@ export function useBattleEngine(
       const dt = sightRef.current?.holds(real) ? 0 : real;
       // (The goblin is chased in his own time: at three times the speed there would be
       // nothing to see. Nor could a finger keep up while there is somebody to tap.)
-      const slow = c.guestNow()?.kind === "goblin" || (speedRef.current > 1 && c.phase === "battle" && tappable(c.state.units).length > 0);
-      accRef.current += dt * (slow ? 1 : speedRef.current);
+      const slow = c.guestNow()?.kind === "goblin" || climbing(c.state) || (speedRef.current > 1 && c.phase === "battle" && tappable(c.state.units).length > 0);
+      // (While somebody makes up their mind the pictures stand still too.)
+      const waiting = c.phase === "battle" && !!dealOpen(c.state.units);
+      standStill(waiting);
+      accRef.current = waiting ? 0 : accRef.current + dt * (slow ? 1 : speedRef.current);
 
       // Fixed-timestep simulation.
       let steps = 0;
@@ -556,7 +582,7 @@ export function useBattleEngine(
       if (c.guestNow()?.kind === "goblin") {
         if (!c.state.units.some((u) => u.bossMove?.id === "goblin_pops" && u.bossMove.t < POP_AT[5])) outroRef.current?.clearOut();
         const goblin = c.state.units.find((u) => u.bossMove?.id === "goblin_runs");
-        if (goblin && goblin.state !== "dead") stageRef.current?.open(goblin.bossMove!.spots!.slice(-1)[0].x > FIELD_WIDTH / 2 ? "e" : "w", now / 1000);
+        if (goblin && goblin.state !== "dead") stageRef.current?.open(goblin.bossMove!.spots!.slice(-1)[0].x > FIELD_WIDTH / 2 ? "e" : "w", clock());
       }
       // Whoever came out of a chest is dealt with: seen to its end, and then the band goes
       // back to the others.
@@ -610,7 +636,7 @@ export function useBattleEngine(
       if (canvas && paint) {
         const ctx = canvas.getContext("2d");
         const leaving = outroRef.current?.leaving() ?? null;
-        if (outroRef.current?.goingDark()) stageRef.current?.goDark(now / 1000);
+        if (outroRef.current?.goingDark()) stageRef.current?.goDark(clock());
         if (ctx)
           renderBattle(ctx, frameSnap, {
             stage: stageRef.current,
@@ -622,6 +648,7 @@ export function useBattleEngine(
                 : Math.min(1, accRef.current / TICK_MS),
             leaving: leaving ? GATE_OF[leaving] : null,
             fading,
+            hero: playerDeck[0],
             placing: c.canDeploy("player") && !!c.nextCard("player"),
             campfire: outroRef.current?.campfire() ?? null,
             chests: outroRef.current?.chests() ?? null,
@@ -662,6 +689,7 @@ export function useBattleEngine(
           commanderSpell: c.commanderSpellStatus(),
           guest: guest && !guest.fate ? guest.kind : null,
           tapping: c.phase === "battle" && tappable(c.state.units).length > 0,
+          deal: dealShown(c),
           party: boxesOf(partyNow(), looseRef),
         });
       }
@@ -670,9 +698,16 @@ export function useBattleEngine(
     };
 
     rafRef.current = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(rafRef.current);
+    return () => {
+      cancelAnimationFrame(rafRef.current);
+      standStill(false);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerDeck.join(","), seedOverride, mode, floor, dungeonId]);
+
+  const answerDeal = useCallback((answer: DealAnswer) => {
+    if (controllerRef.current?.answerDeal(answer)) setUi((prev) => ({ ...prev, deal: null }));
+  }, []);
 
   const deployAt = useCallback((pos: Vec2) => {
     const c = controllerRef.current;
@@ -701,7 +736,7 @@ export function useBattleEngine(
     let best: string | null = null;
     let bestD = Infinity;
     for (const { unit, use } of c.phase === "battle" ? tappable(c.state.units) : []) {
-      const at = shownAt(unit, 0, now / 1000);
+      const at = shownAt(unit, 0, clock());
       const d = Math.hypot(at.x - pos.x, at.y - pos.y);
       if (d <= Math.max(use === "free" ? HELD_REACH : TAP_REACH, finger) && d < bestD) {
         bestD = d;
@@ -740,7 +775,8 @@ export function useBattleEngine(
         best = u.uid;
       }
     }
-    return best;
+    // The Giant is all over the top of the room: wherever nobody else stands, it is him.
+    return best ?? c.state.units.find((u) => isGiant(u) && u.state !== "dead" && onHim(u, pos))?.uid ?? null;
   }, []);
 
   const inspectUnit = useCallback((uid: string): InspectedUnit | null => {
@@ -755,7 +791,7 @@ export function useBattleEngine(
     return {
       uid: tapped.uid,
       name: def.name,
-      rarity: def.rarity,
+      rarity: u.raised?.to ?? def.rarity,
       role: def.role,
       team: u.team,
       hp: Math.ceil(u.hp),
@@ -765,7 +801,7 @@ export function useBattleEngine(
       attackSpeed: u.attackSpeed,
       range: u.range,
       abilityName: u.limb || u.growth ? "" : ABILITIES[u.ability]?.name ?? "",
-      traits: isVaultMage(u) ? [...own, ...VAULT_MAGE_MOVES] : own,
+      traits: isVaultMage(u) ? [...own, ...VAULT_MAGE_MOVES] : [...movesOf(u.defId, u.raised?.to).map((id) => ABILITIES[id].name), ...own],
       effects: u.effects.map((e) => e.type),
       pos: { x: tapped.pos.x, y: tapped.pos.y },
     };
@@ -968,6 +1004,7 @@ export function useBattleEngine(
     canvasRef,
     ui,
     deployAt,
+    answerDeal,
     selectCard,
     speed,
     setSpeed,

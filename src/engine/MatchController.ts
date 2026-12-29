@@ -51,6 +51,7 @@ import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
 import { getDungeon } from "@/data/dungeons";
+import { arenaQualities, movesOf, type Qualities } from "@/data/promotions";
 import { keyCrowd, keyRoom, twistsOf } from "@/data/keys";
 import {
   arenaMirrorMultipliers,
@@ -68,6 +69,7 @@ import {
   ENDLESS_WAVE_TIME_SEC,
 } from "@/data/endless";
 import { tappable, type TapInput, type TapUse } from "./Taps";
+import { dealOpen, type DealAnswer } from "./Deal";
 import { isHoard, type EncounterKind } from "@/data/encounters";
 import type { RoomSecret } from "@/data/roomSecrets";
 import type { TierId } from "@/data/tiers";
@@ -98,6 +100,10 @@ export interface MatchOptions {
   /** Player unit levels by defId (missing = 1). A deterministic match input,
    *  like the seed: baked into stats at createUnit, recorded in the replay. */
   unitLevels?: Record<string, number>;
+  /** Player units promoted above the quality they were born with (data/promotions). A
+   *  deterministic match input, like unitLevels, recorded in the replay. In the arena
+   *  only the first of the warband keeps it. */
+  unitQuality?: Qualities;
   /** Player equipped item keys by defId (missing = bare). A deterministic
    *  match input, like unitLevels: resolved once at construction, baked/read
    *  via Unit.itemMods, recorded in the replay. */
@@ -234,6 +240,7 @@ export class MatchController {
   private sprung: { chest: Vec2; band: { uid: string; pos: Vec2 }[] } | null = null;
   /** Player unit levels by defId (missing = 1). */
   private unitLevels: Record<string, number>;
+  private unitQuality: Qualities;
   /** Arena mirror: AI units fight at the player's average deck level, so the
    *  fair-fight mode stays fair as the player levels. 1 in PvE modes (their
    *  enemies scale by floor/wave instead). */
@@ -252,6 +259,7 @@ export class MatchController {
   /** Logged commander casts — an input log, like `deployments`/`pickIndices`. */
   private commanderCasts: { tick: number; spell: CommanderSpellId }[] = [];
   private taps: TapInput[] = [];
+  private deals: { tick: number; answer: DealAnswer }[] = [];
   /** Player gear resolved once per defId (missing = bare unit). */
   private playerItems = new Map<string, ItemCarry>();
   /** Arena item mirror: the flat hp/dmg mods every AI unit fights with,
@@ -279,6 +287,8 @@ export class MatchController {
     this.playerDeck = playerDeck;
     this.enemyDeck = enemyDeck;
     this.unitLevels = opts.unitLevels ?? {};
+    this.unitQuality = opts.unitQuality ?? {};
+    if (this.mode === "arena") this.unitQuality = arenaQualities(playerDeck, this.unitQuality);
     this.enemyLevel =
       this.mode === "arena"
         ? averageDeckLevel(playerDeck, this.unitLevels)
@@ -439,6 +449,16 @@ export class MatchController {
     return use;
   }
 
+  /** What the player says to the Chained Giant's offer (engine/Deal). The fight has stood still since he
+   *  made it, so it goes on from the very tick it stopped at, however long that took. */
+  answerDeal(answer: DealAnswer): boolean {
+    const deal = this.state.phase === "battle" ? dealOpen(this.state.units) : null;
+    if (!deal) return false;
+    deal.by.bossMove!.answer = answer;
+    this.deals.push({ tick: this.state.tick, answer });
+    return true;
+  }
+
   countActive(team: Team): number {
     return this.state.units.filter(
       (u) => u.team === team && u.state !== "dead"
@@ -533,6 +553,8 @@ export class MatchController {
       level,
       items
     );
+    const to = team === "player" ? this.unitQuality[defId] : undefined;
+    if (to && movesOf(defId, to).length > 0) unit.raised = { to, waits: {}, spent: {} };
     this.state.units.push(unit);
 
     // Commander Bulwark Training: deck deploys arrive shielded (an absorb
@@ -820,7 +842,7 @@ export class MatchController {
    *  true when it just froze the sim. */
   private maybeBrace(): boolean {
     const banner = this.state.waveBanner;
-    if (!banner || (banner.kind !== "boss" && banner.kind !== "rare")) return false;
+    if (!banner || banner.quiet || (banner.kind !== "boss" && banner.kind !== "rare")) return false;
     if (banner === this.lastBracedBanner) return false;
     // Only when the field is clear (the telegraph window) and someone's alive to
     // hold the line — never mid-swarm.
@@ -921,7 +943,8 @@ export class MatchController {
 
   /** More monsters take longer: a key's clock grows with their number. */
   private clockSec(): number {
-    return Math.round(matchClockSec(this.mode) * keyCrowd(this.room.key));
+    const own = this.mode === "depths" ? getDungeon(this.room.dungeonId).clockSec : undefined;
+    return Math.round((own ?? matchClockSec(this.mode)) * keyCrowd(this.room.key));
   }
 
   /** Has anybody of the warband fallen and not come back? (A Slime Knight that has pulled
@@ -1000,6 +1023,7 @@ export class MatchController {
       return;
     }
     if (this.state.phase === "battle") {
+      if (dealOpen(this.state.units)) return; // (nor does anybody set off, or the clock run)
       if (this.mode === "endless") {
         // Survival: between waves the run FREEZES for a boon pick — no spawns, no
         // sim step, no clock decrement (the whole run is then a pure function of
@@ -1141,6 +1165,7 @@ export class MatchController {
       enemyDeck: this.enemyDeck.slice(),
       picks: this.pickIndices.slice(),
       unitLevels: { ...this.unitLevels },
+      ...(Object.keys(this.unitQuality).length > 0 ? { unitQuality: { ...this.unitQuality } } : {}),
       itemLoadouts: structuredClone(this.itemLoadouts),
       slayerBonuses: { ...this.slayerBonuses },
       ...(this.commanderMods
@@ -1150,6 +1175,7 @@ export class MatchController {
         ? { commanderCasts: this.commanderCasts.map((c) => ({ ...c })) }
         : {}),
       ...(this.taps.length > 0 ? { taps: this.taps.map((t) => ({ ...t })) } : {}),
+      ...(this.deals.length > 0 ? { deals: this.deals.map((d) => ({ ...d })) } : {}),
     };
   }
 }

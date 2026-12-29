@@ -5,6 +5,7 @@
 // field never moves. On a computer it is a strip, the names beside the faces.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useContext, useRef, type CSSProperties } from "react";
 import type { HandCard } from "@/hooks/useBattleEngine";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
@@ -63,12 +64,12 @@ export function WarTray({ hand, deck, slim, canDeploy, onSelect }: { hand: HandC
               draw={(g) => {
                 const [x, y] = [2, H - RESERVE_H - 2];
                 if (c.selected) glow(g, x, y, w, RESERVE_H);
-                rarityFrame(g, x, y, w, RESERVE_H, def.rarity);
+                rarityFrame(g, x, y, w, RESERVE_H, wornRarity(c.defId));
                 const half = (w - BUST) >> 1;
                 drawFace(g, c.defId, x + half, y + 2, BUST, half - 2);
                 const under = y + RESERVE_H - 11;
                 rect(g, x + 1, under, w - 2, 10, "a");
-                rect(g, x + 1, under, w - 2, 1, RARITY_INK[def.rarity].d);
+                rect(g, x + 1, under, w - 2, 1, RARITY_INK[wornRarity(c.defId)].d);
                 text(g, def.name, x + (w >> 1), under + 2, c.selected ? "F" : "D", { face, align: "center", shadow: "K" });
                 if (!canDeploy) dim(g, x, y - 1, w, RESERVE_H + 1, 0.66, 0.6);
               }}
@@ -85,7 +86,7 @@ export function WarTray({ hand, deck, slim, canDeploy, onSelect }: { hand: HandC
  *  take its taps. */
 export function Plate({ card: c, x, y, w, h, face, canDeploy, epoch, onTap }: { card: HandCard; x: number; y: number; w: number; h: number; face: Face; canDeploy: boolean; epoch: number; onTap: () => void }) {
   const def = getUnitDef(c.defId);
-  const ink = RARITY_INK[def.rarity];
+  const ink = RARITY_INK[wornRarity(c.defId)];
   return (
     <button
       type="button" className="px-tap war-reserve" style={boxStyle({ x, y, w: w + 4, h })} aria-pressed={c.selected}

@@ -4,6 +4,7 @@
 // earned and every icon. Its rules are components/profile/useProfile.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useRef } from "react";
 import { NO_TITLES, useProfile } from "@/components/profile/useProfile";
 import { getAvatar, DEFAULT_AVATAR_ID } from "@/meta/avatars";
@@ -65,7 +66,7 @@ export function KeepProfile({ onClose }: { onClose: () => void }) {
                   g.save();
                   g.translate(2, 2);
                   if (on) glow(g, 0, 0, ICON.w, ICON.h);
-                  rarityFrame(g, 0, 0, ICON.w, ICON.h, def.rarity);
+                  rarityFrame(g, 0, 0, ICON.w, ICON.h, wornRarity(id));
                   // As tall as the frame is inside, and trimmed to its width.
                   drawFace(g, id, 2, 3, ICON.h - 5, -1);
                   g.restore();

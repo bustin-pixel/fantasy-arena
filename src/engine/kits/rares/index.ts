@@ -17,6 +17,7 @@ const LIFE: Record<string, number | Power> = {
   eclipse_herald: 1.6,
   penitent: 1.6,
   silencer: 1.2,
+  demon_prince: 1,
 };
 export function sendAsRare(unit: Unit, tier: RareState["tier"]): void {
   const more = LIFE[unit.defId];

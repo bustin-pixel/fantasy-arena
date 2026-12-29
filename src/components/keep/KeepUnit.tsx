@@ -5,6 +5,7 @@
 // names are what the guides look for.
 // ============================================================================
 
+import { wornQuality, wornRarity } from "@/assets/wardrobe";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ItemLoadout, ItemLoadouts, ItemSlot } from "@/types";
 import { playSfx } from "@/audio/sfx";
@@ -31,7 +32,7 @@ import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
 import { stoneBlocks, StoneSheet, type StoneStore } from "./KeepStones";
 import { Paper, usePage } from "./parts";
-import { drawUnit, heightOf } from "./sprites";
+import { drawUnit, heightOf, sunk } from "./sprites";
 import { knob, wornPlate } from "./ui";
 
 export interface UnitDetailProps {
@@ -89,7 +90,7 @@ export function KeepUnit(p: UnitDetailProps) {
   const panel = useRef<HTMLDivElement>(null);
   const gear = !p.readonly && !p.locked && items && loadouts && onEquip && onUnequip ? { items, loadouts, onEquip, onUnequip } : null;
   const loadout = gear?.loadouts[defId];
-  const facts = useMemo(() => unitFacts(defId, p.totalXp, loadout), [defId, p.totalXp, loadout]);
+  const facts = useMemo(() => unitFacts(defId, p.totalXp, loadout, p.readonly || p.locked ? null : wornQuality(defId)), [defId, p.totalXp, loadout, p.readonly, p.locked]);
 
   const wear = (key: ItemKey) => {
     playSfx("uiEquip");
@@ -126,7 +127,7 @@ export function KeepUnit(p: UnitDetailProps) {
   const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff, stones: stones && stoneBlocks(defId, stones, stoneArt, (id) => { playSfx("uiTap"); setStone(id); }) });
   const skills = skillBlocks(facts);
   useSpriteEpoch();
-  const niche = nicheFor(heightOf(defId));
+  const niche = nicheFor(heightOf(defId) - sunk(defId));
   const at = infoFit(page, about.h, skills.h, foot.h, niche);
   const { body } = at;
 
@@ -140,7 +141,7 @@ export function KeepUnit(p: UnitDetailProps) {
           <PixelCanvas
             w={at.w + 2} h={at.h + 2} deps={[def.rarity, at.two]}
             draw={(g) => {
-              frame(g, 1, 1, at.w, at.h, def.rarity);
+              frame(g, 1, 1, at.w, at.h, wornRarity(defId));
               const wall = (x: number, y: number, h: number, seed: number) => {
                 clipped(g, x, y, COL, h, () => {
                   stoneWall(g, x, y, COL, h, seed);
@@ -238,13 +239,13 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
   const art = useAlcove();
   const epoch = useSpriteEpoch();
   const { life, weather } = useMotion();
-  const q = RARITY_INK[getUnitDef(id).rarity];
+  const q = RARITY_INK[wornRarity(id)];
   useClock(
     ref, life ? FPS : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
-      const [cx, foot] = [FEET.x, footing(heightOf(id))];
+      const [cx, foot] = [FEET.x, footing(heightOf(id) - sunk(id)) + sunk(id)];
       const more = niche - ALCOVE.h;
       paintAlcove(g, art, weather ? t : 0, more);
       clipped(g, cx - 32, 22 + more, 65, 66, () => {
@@ -311,11 +312,11 @@ function Slot({ slot, x, worn: key, open, away, calls, pieces, grab, onTap }: {
 /** Its name, its rarity, its level, and how full the warband is. */
 function NamePlate({ x, y, id, level, inDeck }: { x: number; y: number; id: string; level: number | null; inDeck: number | null }) {
   const def = getUnitDef(id);
-  const q = RARITY_INK[def.rarity];
+  const q = RARITY_INK[wornRarity(id)];
   const count = inDeck === null ? "" : `${inDeck}/${MAX_DECK} in deck`;
   return (
     <Box className="detail-head px-label" x={x} y={y} w={COL} h={PLATE_H}>
-      <h2 className="px-sr">{`${def.name}, ${def.rarity}${level === null ? "" : `, level ${level}`}. ${count}`}</h2>
+      <h2 className="px-sr">{`${def.name}, ${wornRarity(id)}${level === null ? "" : `, level ${level}`}. ${count}`}</h2>
       <PixelCanvas
         w={COL} h={PLATE_H} deps={[id, level, count]}
         draw={(g) => {

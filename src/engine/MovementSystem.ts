@@ -18,6 +18,8 @@ import {
 import { clamp, dir, dist } from "@/utils/math";
 import { along, bodyDist, sideways, strikeDist } from "./Reach";
 import { isAirborne, stepsInto, wayRound } from "./BossMoves";
+import { keepRing } from "./Duel";
+import { isGiant, keepOut } from "./Rift";
 import { isFeared, isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
 import type { TeamMods } from "./CombatSystem";
 
@@ -53,10 +55,10 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
   const firm = units.map(standsFirm);
   // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
-  // hangs in one of the mimic's arms; nor the mimic itself while it sits on somebody.)
+  // hangs in one of the mimic's arms, or waits for the Prince's sword; nor the mimic itself while it sits on somebody.)
   const caged = new Set(
     units.flatMap((u) => {
-      const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" || u.bossMove?.id === "swallow" ? u.bossMove.preyUid : undefined);
+      const held = u.growth?.holds ?? (["hostage", "swallow", "sacrifice"].includes(u.bossMove?.id ?? "") ? u.bossMove!.preyUid : undefined);
       if (u.state === "dead") return [];
       if (u.bossMove?.id === "too_many_arms") return u.bossMove.ties ?? [];
       return held ? [held] : u.bossMove?.id === "spider_crawl" ? [u.uid] : [];
@@ -70,6 +72,8 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
       if (apart(b, caged)) continue;
       // (The parts of one Slime Knight run together: they do not keep each other from it.)
       if (a.homeAnchor && b.homeAnchor) continue;
+      // (The Chained Giant's own climb out between his arms.)
+      if (a.team === b.team && (isGiant(a) || isGiant(b))) continue;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
       const minDist = a.radius + b.radius;
@@ -395,4 +399,6 @@ export function stepMovement(ctx: MovementContext): void {
 
   units.forEach((u, i) => (u.stride = { x: u.pos.x - were[i].x, y: u.pos.y - were[i].y }));
   resolveCollisions(units, ctx.posts);
+  keepOut(units);
+  keepRing(units);
 }

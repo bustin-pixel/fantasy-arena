@@ -50,6 +50,8 @@ import {
   milestoneUnlocksFor,
   QUEST_LOCKED_UNITS,
 } from "@/data/dungeons";
+import { RIFT } from "@/data/rift";
+import { trialRift } from "./trial";
 import { isTierUnlocked, TIER_IDS, type TierId } from "@/data/tiers";
 
 /** Compendium knowledge of one unit/monster. Encountered = faced it in battle
@@ -94,7 +96,7 @@ export function highestClearedFloorOf(
  *  the same signal the gate chain and world-map "completed" state already read.
  *  (Legacy per-floor saves that reached the last floor read as cleared too.) */
 export function isDungeonCleared(save: PlayerSave, dungeonId: string): boolean {
-  const d = DUNGEONS[dungeonId];
+  const d = DUNGEONS[dungeonId] ?? (dungeonId === RIFT.id ? RIFT : undefined);
   return d != null && highestClearedFloorOf(save, dungeonId) >= d.floors;
 }
 
@@ -110,6 +112,12 @@ export function isTierCleared(
   return save.dungeons[dungeonId]?.clearedTiers?.[tier] === true;
 }
 
+/** Whether the mountain over the Fallen Cathedral has split open: all nine dungeons have been
+ *  won on Elite. (Until the Nine Seals are a quest of their own, each of those is a seal:
+ *  docs/road-to-legendary-plan.md.) */
+export const riftOpen = (save: Pick<PlayerSave, "dungeons">): boolean =>
+  trialRift || DUNGEON_IDS.every((id) => save.dungeons[id]?.clearedTiers?.elite === true);
+
 /** Whether 2x and 3x may be used in a battle: a dungeon has to have been beaten on that
  *  difficulty first (the user, 2026-12-28). A key is Elite, and only held once that is
  *  beaten. Everywhere else they are always there. */
@@ -121,7 +129,8 @@ export function speedsOpen(save: PlayerSave, mode: string, dungeonId: string, ti
  *  key there is, until it is tried and has a number of its own. */
 export function keyOf(save: Pick<PlayerSave, "dungeons">, dungeonId: string): number {
   const d = save.dungeons[dungeonId];
-  if (d?.clearedTiers?.elite !== true) return 0;
+  // (The rift has none.)
+  if (d?.clearedTiers?.elite !== true || !(dungeonId in DUNGEONS)) return 0;
   return d.key ?? firstKey(Object.values(save.dungeons).map((o) => o.key ?? 0));
 }
 
@@ -337,7 +346,7 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
     dungeons.depths.highestClearedFloor = Math.max(0, legacyDepths);
   }
   for (const [id, prog] of Object.entries(parsed.dungeons ?? {})) {
-    if (id in DUNGEONS) {
+    if (id in DUNGEONS || id === RIFT.id) {
       dungeons[id] = {
         highestClearedFloor: Math.max(0, prog?.highestClearedFloor ?? 0),
       };

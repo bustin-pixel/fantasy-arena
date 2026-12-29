@@ -16,6 +16,16 @@
 // about any of this.
 // ============================================================================
 
+import { GIVES, KNEELS } from "@/engine/DemonFx";
+import { SKULL_AT } from "@/engine/RiftFx";
+import { SLIPS } from "@/engine/KingDrops";
+import { CATCHES, CLAWS, LANDS as HE_LANDS, LEFT_HAND, LETS_GO as HE_LETS_GO, RIGHT_HAND, STONE_BREAKS } from "@/engine/KingClings";
+import { EYES_LIT, FIRE_LIT, GRIPS, KING_UP, KING_RISES } from "@/engine/EntranceRift";
+import { BRANDS, CALLS, DIVES, DIVE_TICKS, WHISPERS } from "@/engine/kits/demonKingBeats";
+import { BOMB_LANDS, BOMB_LEAVES, HEAL_BEGINS, HOP_STANDS, HOP_THERE } from "@/engine/kits/rares/princeBeats";
+import { DEAL_ASKS, FIST_HANGS, FIST_SHUTS, FIST_UP, GIANT_CALLS, SQUEEZE_EVERY as FIST_SQUEEZES, SCREAMS, SWEEP_GOES, SWEEP_LIES } from "@/engine/kits/demonGiantBeats";
+import { CLOUD_BEATS, DROP_BEATS, FLAME_BEATS, PORTAL_BEATS, WALL_BEATS } from "@/engine/EntrancePrince";
+import { BRUTE_BEATS, CLIMB_BEATS, CRAWLS_BEATS, POOL_BEATS, SPARKS_BEATS } from "@/engine/EntranceGiant";
 import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, RareMoveId, Unit, VfxLook } from "@/types";
 import { rareBeats, rareHeard, type MoveBeats } from "@/audio/rareBeats";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
@@ -214,6 +224,14 @@ export type SfxKey =
   // the Bandit King: his knives, his whistle, his bottle, his gold, whoever he holds
   | "knivesDrawn" | "knivesFly" | "knivesStick" | "kingWhistles" | "corkPops" | "bottleKnocked" | "bottleBreaks"
   | "bagThrown" | "goldLands" | "posterUp" | "posterTorn" | "kingSeizes" | "kingLaughs" | "bladeNearer" | "kingGrunts"
+  // the Fallen King: his whisper, his mark, his Fiend, the floor that breaks under him
+  | "whispered" | "brandLit" | "brandLands" | "brandBlows" | "fiendCries" | "floorGives" | "kingFalls" | "kingGrabs" | "kingStrains" | "edgeBreaks" | "kingClaws" | "kingLetsGo" | "kingLands"
+  // the Chained Giant: a hand on the edge, the edge gone, up he comes; his arm over the floor, his fist, his offer
+  | "handSlams" | "giantHauls" | "giantRoars" | "armDrags" | "fistShuts" | "squeezes" | "offers" | "takesDeal" | "giantLives" | "giantFades" | "skullRolls"
+  // his demons: dry hands on a floor, a scream, a gob of fire
+  | "crawls" | "ankleHeld" | "soulScreams" | "lavaSpits"
+  // The Fallen Prince and his court.
+  | "fuseLit" | "jesterLaughs" | "bloodFlung" | "princeFalls"
   // Dungeon Atlas map-room ambience (noise-based — no square leads, no drones)
   | "mapRustle" | "torchCrackle" | "mapWhisper";
 
@@ -266,6 +284,51 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   // into the wood: thunk, and the steel sings on
   knivesStick(r) { [0, 0.03, 0.05, 0.09, 0.12].forEach((at, i) => { blip(r, at, 250 - i * 14, 110, 0.07, "triangle", 0.26); burst(r, at, 0.03, 0.2, "bandpass", 1300 + i * 160, 700); }); ring(r, 0.03, [1870, 2440], 0.34, 0.05); },
   // two fingers in his mouth
+// The Fallen King. A voice with no breath in it, close to somebody's ear …
+  whispered(r) { [[0, 0.11, 3300], [0.15, 0.07, 4700], [0.25, 0.16, 2700], [0.48, 0.08, 5200], [0.6, 0.2, 3000], [0.86, 0.12, 4200]].forEach(([at, d, f]) => { burst(r, at, d, 0.17, "bandpass", f, f * 0.72); burst(r, at + 0.02, d, 0.05, "highpass", 6000, 5200); }); blip(r, 0, 311, 294, 1.1, "sine", 0.06, 0.4); blip(r, 0.1, 330, 317, 1, "sine", 0.045, 0.4); },
+  // … his sign catches fire in his palm, and lands on somebody …
+  brandLit(r) { burst(r, 0, 0.6, 0.11, "highpass", 2400, 5200); [220, 262, 311].forEach((f, i) => blip(r, 0.06 + i * 0.13, f, f * 1.02, 0.5, "sine", 0.1, 0.08)); },
+  brandLands(r) { blip(r, 0, 240, 96, 0.2, "triangle", 0.42); burst(r, 0, 0.28, 0.24, "bandpass", 2000, 520); burst(r, 0.06, 0.7, 0.09, "highpass", 4800, 2200); ring(r, 0.02, [466, 494], 0.7, 0.07); },
+  // … and goes off.
+  brandBlows(r) { blip(r, 0, 180, 52, 0.34, "triangle", 0.5); burst(r, 0, 0.1, 0.32, "highpass", 1700, 800); burst(r, 0.01, 0.85, 0.36, "lowpass", 1900, 240); burst(r, 0.12, 0.7, 0.1, "bandpass", 700, 2100); },
+  fiendCries(r) { burst(r, 0, 0.42, 0.16, "bandpass", 1100, 2700); blip(r, 0, 520, 1180, 0.16, "triangle", 0.17, 0.02); blip(r, 0.15, 1180, 430, 0.36, "triangle", 0.15, 0.01); burst(r, 0.18, 0.34, 0.1, "bandpass", 2300, 800); },
+  // The floor of the throne room goes from under him: stone after stone, and the fire below.
+  floorGives(r) { blip(r, 0, 170, 48, 0.5, "triangle", 0.55); burst(r, 0, 1.5, 0.42, "lowpass", 1100, 170); for (let i = 0; i < 14; i++) { const at = 0.05 + i * 0.085 + (i % 3) * 0.02; burst(r, at, 0.07, 0.24 - i * 0.01, "bandpass", 900 - (i % 4) * 160, 380); blip(r, at, 190 - (i % 5) * 18, 90, 0.08, "triangle", 0.2); } burst(r, 0.5, 1.6, 0.12, "bandpass", 420, 1500); },
+  // An iron hand on the edge of it; he hauls; the stone breaks out; his fingers on the floor; nothing; far below.
+  // He goes over: a shout that drops away with him.
+  kingFalls(r) { blip(r, 0, 262, 330, 0.14, "triangle", 0.24, 0.02); blip(r, 0.13, 330, 110, 0.62, "triangle", 0.26, 0.02); burst(r, 0, 0.75, 0.2, "bandpass", 1150, 330); ring(r, 0.12, [1244, 1661], 0.5, 0.05); },
+  kingGrabs(r) { blip(r, 0, 210, 84, 0.16, "triangle", 0.42); burst(r, 0, 0.06, 0.3, "bandpass", 1900, 900); ring(r, 0.005, [742, 1130], 0.22, 0.05); burst(r, 0.05, 0.3, 0.1, "bandpass", 1300, 500); },
+  kingStrains(r) { [[0, 0.55, 131], [0.62, 0.5, 139]].forEach(([at, d, f]) => { blip(r, at, f, f * 1.16, d, "triangle", 0.2, 0.09); burst(r, at, d, 0.13, "bandpass", 520, 880); }); },
+  edgeBreaks(r) { burst(r, 0, 0.05, 0.34, "highpass", 1500, 800); blip(r, 0, 260, 92, 0.18, "triangle", 0.4); for (let i = 0; i < 6; i++) burst(r, 0.07 + i * 0.075, 0.05, 0.2 - i * 0.025, "bandpass", 1000 - (i % 3) * 210, 420); },
+  kingClaws(r) { [0, 0.19].forEach((at) => { burst(r, at, 0.17, 0.15, "bandpass", 3300, 2300); ring(r, at, [1480, 1590], 0.16, 0.03); }); },
+  kingLetsGo(r) { blip(r, 0, 233, 98, 0.95, "triangle", 0.22, 0.04); burst(r, 0, 1, 0.16, "bandpass", 1100, 260); },
+  kingLands(r) { blip(r, 0, 150, 46, 0.5, "sine", 0.42); burst(r, 0, 1.1, 0.24, "lowpass", 640, 150); burst(r, 0.1, 1.2, 0.1, "bandpass", 500, 1700); },
+  // A hand as big as a cart comes down on stone.
+  handSlams(r) { blip(r, 0, 190, 52, 0.34, "triangle", 0.55); burst(r, 0, 0.08, 0.34, "bandpass", 1500, 600); burst(r, 0.02, 0.7, 0.26, "lowpass", 900, 190); ring(r, 0.03, [612, 934], 0.34, 0.05); for (let i = 0; i < 5; i++) burst(r, 0.14 + i * 0.08, 0.05, 0.14 - i * 0.02, "bandpass", 900 - (i % 3) * 180, 400); },
+  // He hauls himself up: iron links over an edge, and breath.
+  giantHauls(r) { for (let i = 0; i < 7; i++) { ring(r, i * 0.09, [980 + (i % 3) * 170, 1510 + (i % 2) * 230], 0.09, 0.05); burst(r, i * 0.09, 0.04, 0.12, "bandpass", 1500 - (i % 3) * 200, 800); } blip(r, 0, 118, 146, 0.7, "triangle", 0.24, 0.12); burst(r, 0.05, 0.7, 0.16, "bandpass", 420, 760); },
+  giantRoars(r) { blip(r, 0, 146, 196, 0.22, "triangle", 0.3, 0.04); blip(r, 0.2, 196, 88, 1.25, "triangle", 0.34, 0.03); blip(r, 0.22, 293, 131, 1.1, "triangle", 0.16, 0.03); burst(r, 0, 1.5, 0.36, "bandpass", 720, 260); burst(r, 0.12, 1.2, 0.15, "bandpass", 1700, 620); burst(r, 0.3, 1.2, 0.09, "highpass", 3200, 1900); },
+  // Flesh and iron over stone, from one side to the other.
+  armDrags(r) { burst(r, 0, 1.05, 0.34, "bandpass", 420, 1050); burst(r, 0.05, 0.95, 0.2, "lowpass", 700, 260); for (let i = 0; i < 11; i++) burst(r, 0.05 + i * 0.088, 0.045, 0.2, "bandpass", 1300 - (i % 4) * 210, 600); ring(r, 0.1, [820, 1240], 0.6, 0.035); },
+  fistShuts(r) { blip(r, 0, 230, 70, 0.2, "triangle", 0.5); burst(r, 0, 0.14, 0.32, "lowpass", 1500, 320); burst(r, 0.03, 0.1, 0.18, "bandpass", 2300, 1100); },
+  squeezes(r) { [0, 0.05, 0.11].forEach((at, i) => burst(r, at, 0.035, 0.2, "bandpass", 1900 - i * 300, 1000)); blip(r, 0, 175, 118, 0.2, "triangle", 0.22, 0.02); burst(r, 0.02, 0.2, 0.12, "bandpass", 640, 380); },
+  // He does not raise his voice.
+  offers(r) { [[0, 0.5, 116], [0.42, 0.36, 98], [0.74, 0.7, 123]].forEach(([at, d, f]) => { blip(r, at, f, f * 0.84, d, "sine", 0.34, 0.08); blip(r, at, f * 2, f * 1.7, d, "triangle", 0.07, 0.08); burst(r, at, d, 0.13, "bandpass", 680, 340); }); burst(r, 0, 1.4, 0.05, "highpass", 3800, 2600); },
+  takesDeal(r) { blip(r, 0, 392, 98, 0.8, "triangle", 0.24, 0.02); burst(r, 0, 0.6, 0.2, "bandpass", 2600, 420); ring(r, 0.05, [466, 659], 0.9, 0.06); burst(r, 0.5, 0.5, 0.12, "lowpass", 700, 200); },
+  giantLives(r) { blip(r, 0, 98, 196, 0.9, "triangle", 0.26, 0.1); burst(r, 0, 1, 0.22, "bandpass", 420, 2100); [0.3, 0.5, 0.7].forEach((at) => burst(r, at, 0.05, 0.1, "bandpass", 1900, 1200)); },
+  // Ash runs down; iron drops into the depth.
+  giantFades(r) { burst(r, 0, 2.4, 0.2, "bandpass", 3200, 700); burst(r, 0.4, 2, 0.16, "lowpass", 900, 200); [0.9, 1.25, 1.7].forEach((at, i) => { ring(r, at, [700 - i * 90, 1090 - i * 120], 0.4, 0.06); blip(r, at, 170 - i * 20, 70, 0.2, "triangle", 0.24); }); },
+  skullRolls(r) { [0, 0.24, 0.47, 0.72, 1.02, 1.4].forEach((at, i) => { blip(r, at, 210 - i * 14, 96, 0.1, "triangle", 0.4 - i * 0.05); burst(r, at, 0.05, 0.2 - i * 0.025, "bandpass", 1250 - i * 90, 620); }); },
+  crawls(r) { [0, 0.13, 0.24].forEach((at, i) => { burst(r, at, 0.09, 0.16, "bandpass", 2300 - i * 260, 1200); blip(r, at, 240 - i * 20, 150, 0.05, "triangle", 0.12); }); },
+  ankleHeld(r) { burst(r, 0, 0.05, 0.26, "bandpass", 1700, 900); blip(r, 0, 250, 120, 0.12, "triangle", 0.3); burst(r, 0.08, 0.3, 0.1, "bandpass", 900, 1700); },
+  // A fuse, spitting. A laugh too high for whoever is laughing. A handful of something wet. His sword and
+  // his crown on the stones, and the fire going out.
+  fuseLit(r) { burst(r, 0, 0.5, 0.07, "highpass", 3800, 5200); [0.08, 0.2, 0.31, 0.43].forEach((at) => burst(r, at, 0.03, 0.1, "bandpass", 5200, 3600)); },
+  jesterLaughs(r) { [1.32, 1.18, 1.32, 1.12, 1.24].forEach((f, i) => { blip(r, i * 0.09, 430 * f, 360 * f, 0.07, "triangle", 0.15, 0.01); burst(r, i * 0.09, 0.05, 0.08, "bandpass", 1500 * f, 1100 * f); }); [0.05, 0.26, 0.4].forEach((at, i) => ring(r, at, [2350 + i * 260], 0.12, 0.045)); },
+  bloodFlung(r) { burst(r, 0, 0.16, 0.16, "bandpass", 700, 1500); burst(r, 0.05, 0.1, 0.1, "lowpass", 900, 300); },
+  princeFalls(r) { burst(r, 0, 1.5, 0.18, "bandpass", 2800, 500); blip(r, 0.05, 210, 88, 0.34, "triangle", 0.24); [0.5, 0.68, 0.79, 0.87].forEach((at, i) => ring(r, at, [1480 - i * 70, 2210 - i * 90], 0.3 - i * 0.05, 0.08 - i * 0.012)); burst(r, 0.5, 0.12, 0.2, "bandpass", 900, 400); },
+  soulScreams(r) { blip(r, 0, 640, 1320, 0.3, "triangle", 0.13, 0.05); blip(r, 0.28, 1320, 720, 0.62, "triangle", 0.12, 0.02); blip(r, 0.05, 965, 1500, 0.7, "sine", 0.05, 0.08); burst(r, 0, 0.95, 0.14, "bandpass", 1600, 3300); },
+  lavaSpits(r) { blip(r, 0, 150, 330, 0.12, "sine", 0.26, 0.02); burst(r, 0.02, 0.18, 0.22, "bandpass", 520, 1500); burst(r, 0.1, 0.25, 0.08, "highpass", 2600, 3800); },
   kingWhistles(r) { blip(r, 0, 1500, 2350, 0.11, "sine", 0.24, 0.02); blip(r, 0.1, 2350, 2250, 0.2, "sine", 0.28, 0.01); blip(r, 0.34, 1700, 2700, 0.12, "sine", 0.25, 0.02); blip(r, 0.45, 2700, 1900, 0.3, "sine", 0.25, 0.01); burst(r, 0, 0.7, 0.035, "highpass", 3200, 4200); },
   // the cork
   corkPops(r) { blip(r, 0, 260, 760, 0.06, "sine", 0.3, 0.005); burst(r, 0, 0.03, 0.16, "bandpass", 1300, 2300); ring(r, 0.13, [1960, 3120], 0.16, 0.035); },
@@ -598,7 +661,9 @@ const RATE: Record<string, number> = {
   archer: 1.0, ranger: 1.05, hunter: 0.95, mystic_archer: 1.1, turret: 1.35,
   mage: 1.0, fire_mage: 0.95, ice_mage: 1.1, electric_mage: 1.15,
   arcane_mage: 1.0, necromancer: 0.8, healer: 1.1, summoner: 0.9, engineer: 1.0,
-  priest: 1.15,
+  demon_prince: 1.05, blood_priestess: 1.1, shield_bearer: 0.9, blood_bat: 1.5, court_jester: 1.2,
+  priest: 1.15, rift_imp: 1.35, demon_king: 0.82, hellhound: 0.95, winged_fiend: 0.95,
+  demon_giant: 1, ash_crawler: 1, lost_soul: 1, pit_brute: 0.9, lava_spitter: 0.95,
 };
 
 /** Melee swing sound per defId (ranged/caster attacks sound on projectile
@@ -609,6 +674,9 @@ const MELEE_SOUND: Record<string, SfxKey> = {
   ogre: "slam", bloater: "slam", zombie_shambler: "slam", boar: "slam", summoner: "slam",
   assassin: "dagger", rogue: "dagger", trickster: "dagger", wolf: "dagger", giant_rat: "dagger",
   slime: "slimeSquish", slime_clone: "slimeSquish", bloatling: "slimeSquish",
+  demon_prince: "sword", shield_bearer: "anvil", blood_bat: "chomp",
+  hellhound: "chomp", winged_fiend: "clawRip",
+  demon_giant: "handSlams", pit_brute: "slam", ash_crawler: "clawRip", lost_soul: "chomp",
 };
 
 /** Projectile-launch sound by the shooter's defId. */
@@ -616,6 +684,7 @@ const SHOT_SOUND: Record<string, SfxKey> = {
   archer: "bow", ranger: "bow", hunter: "bow", turret: "bow",
   mystic_archer: "mysticShot",
   fire_mage: "fireWhoosh",
+  rift_imp: "fireWhoosh", lava_spitter: "lavaSpits", blood_priestess: "bloodFlung",
 };
 
 /** Cast wind-up sound per defId (castTicks starting to count down). */
@@ -625,6 +694,9 @@ const CAST_SOUND: Record<string, SfxKey> = {
 
 /** Death sound overrides (default is the fading sweep). */
 const DEATH_SOUND: Record<string, SfxKey> = {
+  demon_prince: "princeFalls", blood_priestess: "splatter", shield_bearer: "fallApart", blood_bat: "splatter", court_jester: "steamOut",
+  rift_imp: "heatHiss", hellhound: "steamOut", winged_fiend: "fiendCries",
+  demon_giant: "giantFades", ash_crawler: "steamOut", lost_soul: "boneRattle", pit_brute: "slam", lava_spitter: "heatHiss",
   skeleton: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
   bloater: "slimeSquish", bloatling: "slimeSquish",
   slime_knight: "slimeSquish", slime_squire: "slimeSquish",
@@ -650,6 +722,18 @@ const CALLED: ReadonlySet<EntranceKind> = new Set<EntranceKind>([
 ]);
 const BEATS: Partial<Record<EntranceKind, Beats>> = {
   crash: [[LANDS, "slam"]],
+  throne: [[EYES_LIT, "whispered"], [FIRE_LIT, "grateGlows"], [GRIPS, "fireWhoosh"], [KING_RISES, "slam"], [KING_UP, "slam"], [KING_UP + 260, "roar"]],
+  climb: CLIMB_BEATS,
+  over_edge: CRAWLS_BEATS,
+  rift_sparks: SPARKS_BEATS,
+  two_fists: BRUTE_BEATS,
+  lava_pool: POOL_BEATS,
+  hell_portal: PORTAL_BEATS,
+  bat_cloud: CLOUD_BEATS,
+  fire_wall: WALL_BEATS,
+  blood_drop: DROP_BEATS,
+  tall_flame: FLAME_BEATS,
+  prints: [[0, "heatHiss"], [900, "fireWhoosh"], [1250, "snarl"]],
   streak: [...PASSES.map((at) => [at, "rushBy"] as const), ...RIPS.map((at) => [at, "clawRip"] as const), [ROARS, "roar"] as const].sort((a, b) => a[0] - b[0]),
   chain: [[60, "chainRattle"], [CHAIN_LANDS, "deploy"]],
   crate: [[CRATE_LANDS, "slam"]],
@@ -724,6 +808,26 @@ const MOVE_BEATS: Record<Exclude<BossMoveId, RareMoveId>, MoveBeats> = {
   // (What the price does, and whoever he holds, is heard as it happens.)
   price: [[4, "coinTick"], [BAG_THROWN, "bagThrown"], [BAG_LANDS, "goldLands"], [BAG_LANDS + 3, "kingLaughs"]],
   hostage: [[1, "snarl"], [GRABS, "rushBy"]],
+  whisper: [[4, "whispered"], [WHISPERS, "curse"]],
+  brand: [[2, "brandLit"], [BRANDS + 4, "brandLands"]],
+  calls_hounds: [[2, "heatRises"], [CALLS, "roar"]],
+  calls_imps: [[2, "heatRises"], [CALLS, "roar"]],
+  calls_fiend: [[2, "heatRises"], [CALLS, "roar"]],
+  carry_off: [[1, "fiendCries"], [DIVES, "rushBy"], [DIVES + DIVE_TICKS, "hookBite"], [DIVES + DIVE_TICKS + 5, "takesWing"]],
+  // (Each squeeze, and what he is told, is heard as it happens.)
+  arm_sweep: [[1, "chainRattle"], [SWEEP_LIES - 2, "handSlams"], [SWEEP_LIES + 14, "giantHauls"], [SWEEP_GOES, "armDrags"]],
+  crushing_fist: [[1, "chainRattle"], [FIST_HANGS, "rushBy"], [FIST_SHUTS, "fistShuts"]],
+  the_deal: [[2, "giantHauls"], [DEAL_ASKS, "offers"]],
+  calls_crawlers: [[2, "heatRises"], [GIANT_CALLS, "giantRoars"]],
+  calls_souls: [[2, "heatRises"], [GIANT_CALLS, "giantRoars"]],
+  calls_brute: [[2, "heatRises"], [GIANT_CALLS, "giantRoars"]],
+  calls_spitters: [[2, "heatRises"], [GIANT_CALLS, "giantRoars"]],
+  // The Fallen Prince's court.
+  blood_heal: [[2, "whispered"], [HEAL_BEGINS, "heal"], [HEAL_BEGINS + 14, "heal"]],
+  bomb_throw: [[1, "fuseLit"], [BOMB_LEAVES, "bagThrown"], [BOMB_LANDS, "fireBoom"]],
+  jester_hops: [[1, "jesterLaughs"], [6, "fireWhoosh"], [HOP_THERE, "fireWhoosh"], [HOP_STANDS - 2, "jesterLaughs"]],
+  holds_feet: [[0, "ankleHeld"]],
+  soul_dive: [[0, "soulScreams"], [SCREAMS, "rushBy"]],
   into_the_dark: [[0, "snarl"], [DARK_GOES, "rushBy"], ...LANES.flatMap((at) => [[at + 2, "snarl"], [at + LANE_LIT, "rushBy"], [at + LANE_LIT + 2, "clawRip"]] as const)],
   too_fast: [[2, "roar"], [FAST_GOES, "rushBy"], ...Array.from({ length: FAST_PASSES }, (_, i) => [[passAt(i), "rushBy"], [passAt(i) + 2, "clawRip"]] as const).flat(), [FAST_SKIDS + 2, "clawRip"], [FAST_HALTS + 2, "roar"]],
 };
@@ -848,6 +952,8 @@ export class SfxObserver {
   private priced = new Map<string, string>();
   /** Seraphiel, guarded: how lately a blow has slid off him. */
   private told = new Map<string, number>();
+  /** When the Fallen King's mark last went off. */
+  private burned = new Map<string, number>();
   /** What has happened in the middle of the rares' moves. */
   private rares = new Map<string, Map<string, number>>();
   private projectiles = new Set<string>();
@@ -887,6 +993,16 @@ export class SfxObserver {
         }
       } else {
         if (u.state === "dead" && memo.state !== "dead") {
+          if (u.defId === "demon_king" && !first) {
+            window.setTimeout(() => playSfx("ventsCrack"), KNEELS * 1000);
+            window.setTimeout(() => playSfx("floorGives"), GIVES * 1000);
+            // … and he holds on (engine/KingClings).
+            for (const [s, name] of [
+              [SLIPS, "edgeBreaks"], [0.04, "kingFalls"], [LEFT_HAND, "kingGrabs"], [RIGHT_HAND, "kingGrabs"], [RIGHT_HAND + 0.3, "kingStrains"], [STONE_BREAKS, "edgeBreaks"],
+              [CATCHES, "kingGrabs"], [CLAWS, "kingClaws"], [HE_LETS_GO, "kingLetsGo"], [HE_LANDS, "kingLands"],
+            ] as const) window.setTimeout(() => playSfx(name), (GIVES + s) * 1000);
+          }
+          if (u.defId === "demon_giant" && !first) window.setTimeout(() => playSfx("skullRolls"), SKULL_AT * 1000);
           // (Nobody cut it down: it goes back where it came from.)
           // The pieces of a plate go home without a sound of their own.
           // (And the choir has been heard going down already.)
@@ -968,6 +1084,14 @@ export class SfxObserver {
       if (!first) play(on ? "posterUp" : "posterTorn");
     }
 
+    // --- the Fallen King's mark; and his fall ------------------------------------
+    for (const u of snap.units) {
+      if (!u.demon) continue;
+      const at = u.demon.burst?.tick ?? -1;
+      if (at > (this.burned.get(u.uid) ?? -1) && !first) play("brandBlows");
+      this.burned.set(u.uid, at);
+    }
+
     // --- the floor in two halves ----------------------------------------------
     for (const u of snap.units) {
       const now = u.warden?.sky && u.state !== "dead" ? eclipseNow(u.warden.sky) : null;
@@ -1018,6 +1142,7 @@ export class SfxObserver {
         if (cracks > m.cracks && cracks < 5) play("prayerCracks", 1.1 - cracks * 0.06);
         m.cracks = cracks;
       }
+      if (mv.id === "crushing_fist" && mv.preyUid && mv.t > FIST_UP && Math.floor((mv.t - FIST_SHUTS) / FIST_SQUEEZES) > Math.floor((m.t - FIST_SHUTS) / FIST_SQUEEZES)) play("squeezes", 1);
       m.t = mv.t;
       const beats = rareBeats(mv) ?? MOVE_BEATS[mv.id as Exclude<BossMoveId, RareMoveId>];
       if (m.done < beats.length && mv.t >= beats[m.done][0]) play(beats[m.done++][1], rateFor(u.defId));
@@ -1058,7 +1183,7 @@ export class SfxObserver {
         case "frost": play("frostShatter"); break;
         case "burn_burst": play("fireBoom"); break;
         case "lightning": play("zap"); break;
-        case "shield_pop": play("shieldGong"); break;
+        case "shield_pop": case "oath": play("shieldGong"); break;
         // "death" vfx is skipped — the unit state transition already voices it.
       }
     }

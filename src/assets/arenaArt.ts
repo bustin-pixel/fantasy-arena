@@ -84,6 +84,7 @@ const DUNGEON_ROOMS: Partial<Record<ArenaThemeId, string>> = {
   eclipseSpire: "eclipse_spire",
   fallenCathedral: "fallen_cathedral",
   shadowPit: "shadow_pit",
+  rift: "rift",
 };
 const OTHER_ROOMS: Partial<Record<ArenaThemeId, string>> = {
   grassField: "greenfield",
@@ -117,14 +118,20 @@ export function dungeonRoom(
   const room = DUNGEON_ROOMS[theme];
   if (!room) return null;
   if (isBoss) return `${room}4`;
+  if (theme === "rift") return RIFT_WAY[Math.min(floor, RIFT_WAY.length) - 1];
   if (floor <= 1) return room;
   const n = (turn % 2 ? [3, 2, 1] : [2, 3, 1])[(floor - 2) % 3];
   return n === 1 ? room : `${room}${n}`;
 }
 
+/** The rift's, always in this order (data/rift): the Burning Pass, the Nine Cells, the Fallen
+ *  Heroes and the Prince's hall. The throne room is `rift4`. */
+const RIFT_WAY = ["rift", "rift2", "rift5", "rift3"];
+
 /** Every room of a dungeon. */
 export function dungeonRooms(theme: ArenaThemeId): string[] {
   const room = DUNGEON_ROOMS[theme];
+  if (theme === "rift") return [...RIFT_WAY, "rift4"];
   return room ? [room, `${room}2`, `${room}3`, `${room}4`] : [];
 }
 

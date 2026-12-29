@@ -34,6 +34,10 @@ export interface CeremonyCtx {
   isTreasureRoom: boolean;
   /** This floor dropped a reward chest (a chestless replay skips the beat). */
   hasChest: boolean;
+  /** This boss takes longer than the others to be gone. */
+  bossDownMs?: number;
+  /** The same on a floor that is not the boss's (else `LAST_DOWN_MS`). */
+  lastDownMs?: number;
   /** Honour prefers-reduced-motion: skip the cinematic entirely. */
   reducedMotion: boolean;
 }
@@ -110,10 +114,10 @@ export function ceremonyStep(
       if (ctx.isBoss && ctx.hasChest && !ctx.reducedMotion) {
         return {
           stage: "chest",
-          effects: [{ kind: "startChest", reviveFallen: false, delayMs: BOSS_DOWN_MS }],
+          effects: [{ kind: "startChest", reviveFallen: false, delayMs: ctx.bossDownMs ?? BOSS_DOWN_MS }],
         };
       }
-      const delayMs = ctx.isBoss ? BOSS_DOWN_MS : LAST_DOWN_MS;
+      const delayMs = ctx.isBoss ? ctx.bossDownMs ?? BOSS_DOWN_MS : ctx.lastDownMs ?? LAST_DOWN_MS;
       return { stage: "result", effects: [{ kind: "showResult", delayMs }] };
     }
 

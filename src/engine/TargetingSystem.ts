@@ -22,6 +22,7 @@
 
 import type { Growth, Unit } from "@/types";
 import { distSq } from "@/utils/math";
+import { duelsWith, ringOn } from "./Duel";
 import { strikeDist } from "./Reach";
 import { getKit } from "./kits/UnitKit";
 import { getUnitDef, standsFirm } from "@/data/units";
@@ -30,12 +31,13 @@ function alive(u: Unit | undefined): u is Unit {
   return !!u && u.state !== "dead";
 }
 
-/** A unit can be targeted if it's alive and not stealthed (untargetable), nor a
+/** A unit can be targeted if it's alive and not stealthed (untargetable), nor one the Fallen
+ *  King has turned on its own, nor a
  *  boss about to burst, whom nothing can hurt any more, nor one whose bodyguards still
- *  stand (engine/Twists). (Nor somebody in a cage of
+ *  stand (engine/Twists), nor one who fights a duel behind his fire. (Nor somebody in a cage of
  *  roots: updateTarget.) */
 export function targetable(u: Unit | undefined): u is Unit {
-  return alive(u) && !u.bossMove?.untouchable && !u.guarded && !u.effects.some((e) => e.type === "stealth");
+  return alive(u) && !u.bossMove?.untouchable && !u.guarded && !u.turned && !ringOn(u.bossMove) && !u.effects.some((e) => e.type === "stealth");
 }
 
 /** How much farther than its reach a unit goes to save a boss's prey. */
@@ -44,8 +46,13 @@ const TO_THE_PREY = 60;
 /** …and to cut somebody out of a cage of roots. */
 const TO_THE_CAGE = 150;
 
+/** …and so little life the Fallen Prince has left when everybody goes for his Priestess. */
+const OATH_BELOW = 0.06;
+
 /** What a boss has grown, or called, and this one ought to cut down, if any. */
-function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter" | "home"; by: string } | null {
+function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter" | "home" | "oath"; by: string } | null {
+  // (The Fallen Prince's Priestess: he cannot die while she lives.)
+  if (e.master && e.defId === "blood_priestess") return { kind: "oath", by: e.master };
   return e.growth ?? (e.comesHome ? { kind: "home", by: e.comesHome } : e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
 }
 
@@ -60,12 +67,15 @@ function toCut(unit: Unit, unitsByUid: Map<string, Unit>, enemies: readonly Unit
     if (!g || !targetable(e) || unit.damage <= 0 || unit.moveSpeed <= 0) continue;
     // They stand between him and whoever has to get at him; the others shoot past them.
     if (g.kind === "guard" && unit.range > 80) continue;
+    // Whoever shoots goes for her; the others once there is nothing else left to hurt.
+    const by = g.kind === "oath" ? unitsByUid.get(g.by) : undefined;
+    if (by && unit.range <= 80 && by.hp > by.maxHp * OATH_BELOW && strikeDist(unit, e) > reach) continue;
     const d = distSq(unit.pos, e.pos);
     if (g.kind === "cage" ? d > (reach + TO_THE_CAGE) ** 2 : best?.growth?.kind === "cage") continue;
     if (g.kind !== "cage" && strikeDist(unit, e) > reach) {
       if (getKit(unit.defId)?.roleClass === "support") continue;
       // (Nobody can hurt Seraphiel while they sing: no use in staying on him.)
-      const busy = g.kind !== "singer" && g.kind !== "guard" && unit.range <= 80 && unitsByUid.get(g.by)?.targetUid === unit.uid;
+      const busy = g.kind !== "singer" && g.kind !== "guard" && g.kind !== "oath" && unit.range <= 80 && unitsByUid.get(g.by)?.targetUid === unit.uid;
       if (busy && [...unitsByUid.values()].some((o) => o !== unit && o.team === unit.team && alive(o) && !o.heldBy && o.moveSpeed > 0 && o.damage > 0)) continue;
     }
     if (!best || (g.kind === "cage" && best.growth?.kind !== "cage") || d < distSq(unit.pos, best.pos)) best = e;
@@ -169,7 +179,8 @@ export function acquireTarget(
   enemies: Unit[]
 ): string | null {
   const living = enemies.filter(targetable);
-  if (living.length === 0) return null;
+  // (Nobody but him: then they stand round his fire and wait, and the healers can see who is hurt.)
+  if (living.length === 0) return enemies.find((e) => alive(e) && ringOn(e.bossMove))?.uid ?? null;
 
   const inRange = (e: Unit) => strikeDist(unit, e) <= unit.range + unit.radius;
 
@@ -256,6 +267,13 @@ export function updateTarget(
   // target here means it also never enters attack range logic downstream.
   if (unit.homeAnchor) {
     unit.targetUid = null;
+    return;
+  }
+
+  // In a duel there is nobody else.
+  const rival = duelsWith(unit, unitsByUid);
+  if (rival) {
+    unit.targetUid = rival.uid;
     return;
   }
 

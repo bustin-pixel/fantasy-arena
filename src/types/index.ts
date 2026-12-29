@@ -8,6 +8,8 @@
 import type { CommanderMods, SpellId } from "@/meta/commander"; // type-only: meta/commander imports nothing
 
 export type Rarity = "rare" | "epic" | "legendary";
+/** What a unit can be promoted to (data/promotions). */
+export type Quality = Exclude<Rarity, "rare">;
 
 export type Team = "player" | "enemy";
 
@@ -90,12 +92,23 @@ export type AbilityId =
   | "three_arrows"
   | "judgement"
   | "fan_of_knives"
+  | "whisper"
+  | "carry_off"
+  | "crushing_fist"
+  | "holds_feet"
+  | "soul_dive"
+  | "kneel"
+  | "blood_heal"
+  | "jester_hops"
   | "apex_predator"
   | "verdant_pulse"
   | "sentry_protocol"
   | "umbral_veil"
   | "false_bottom"
-  | "sticky_fingers";
+  | "sticky_fingers"
+  // What a promotion brings (data/promotions).
+  | "intercept"
+  | "oathkeeper";
 
 export interface Vec2 {
   x: number;
@@ -199,6 +212,8 @@ export interface UnitDef {
   /** How near the far wall it goes (field y): a tall one that keeps its distance would
    *  back its head off the top of a computer screen. Absent = right up to it. */
   headroom?: number;
+  /** The circle it takes up, if not everybody's 32 px. */
+  radius?: number;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
   /** `only`: a big move the boss has from this mode up (its tag in the panel). A "Hard" one
    *  comes on Normal too, once he is down to half his life (BossStrength.hardMove). */
@@ -229,6 +244,8 @@ export interface ActiveStatusEffect {
   cold?: true;
   /** A boss's or a rare's, and a long one: enough taps shake it off (engine/Taps). */
   taps?: true;
+  /** …and one tap is enough. */
+  once?: true;
   source: string; // unit id that applied it
 }
 
@@ -425,6 +442,26 @@ export interface Unit {
   hunter?: string;
   /** uid of the one with a price on its head: no other will do. */
   hunts?: string;
+  /** The Fallen King's (kits/demonKing): his moves since he last called anybody; ticks until each demon he
+   *  has called is here; the mark he has put on somebody, and whom he marked last; and where
+   *  and when the last one went off. */
+  demon?: { turn: number; coming: number[]; brand?: { uid: string; t: number; pos: Vec2 }; last?: string; burst?: { pos: Vec2; tick: number };
+    /** The Chained Giant: which hand struck last (0 his right, 1 his left). */
+    hand?: 0 | 1;
+    /** …and which he has lifted for the next blow. */
+    next?: 0 | 1;
+    /** The King, in his own room: the floor has broken open under him (engine/Rift). */
+    opens?: true };
+  /** One of his demons (uid of him): it goes out when he falls. */
+  master?: string;
+  /** The Fallen Prince has shut a ring of fire round the two of them (uid of him: engine/Duel). */
+  duels?: string;
+  /** He has crowned it: twice the size, and twice as strong. */
+  crowned?: true;
+  /** He has whispered in its ear: it goes for its own (engine/Turned). */
+  turned?: { by: string; t: number; ticks: number };
+  /** It wears his burning mark; tapped, it has set off away from the others (`post`). */
+  branded?: { by: string; ran?: true };
   /** The Elder Treant's: the forest is closing in on this room. */
   brambles?: Brambles;
   /** Somebody fell near the Abomination while it was busy: who, and until when they
@@ -527,6 +564,17 @@ export interface Unit {
   /** Phasecloak: true once the one-shot below-half stealth has fired. */
   stealthTriggerUsed?: boolean;
 
+  /** It has been promoted (data/promotions). Absent for everybody as they were born.
+   *  `waits`: ticks until the move of that step is ready again; `spent`: it comes once
+   *  a fight, and has. `slam`: the number of blows it had struck when its last rush
+   *  landed (which attack that was drawn as: engine/MixedSwings). */
+  raised?: {
+    to: Quality;
+    waits: Partial<Record<Quality, number>>;
+    spent: Partial<Record<Quality, boolean>>;
+    slam?: number;
+  };
+
   effects: ActiveStatusEffect[];
 
   // ---- presentation-only fields (read by renderer, ignored by sim logic) --
@@ -576,6 +624,11 @@ export type BossMoveId =
   | "three_arrows" | "eclipse" | "two_wardens" | "last_light" // the Eclipse Warden
   | "judgement" | "prayer" | "prayer_breaks" | "choir" | "last_flight" // Seraphiel
   | "fan_of_knives" | "call_guards" | "drinks" | "bottle_drops" | "price" | "hostage" // the Bandit King
+  | "whisper" | "brand" | "calls_hounds" | "calls_imps" | "calls_fiend" // the Fallen King
+  | "carry_off" // his Winged Fiend
+  | "arm_sweep" | "crushing_fist" | "the_deal" | "calls_crawlers" | "calls_souls" | "calls_brute" | "calls_spitters" // the Chained Giant
+  | "holds_feet" | "soul_dive" // his Ash Crawlers and Lost Souls
+  | "blood_heal" | "bomb_throw" | "jester_hops" // the Fallen Prince's Blood Priestess and Court Jester
   | RareMoveId;
 
 /** The big moves of the nine rares (engine/kits/rares). */
@@ -589,6 +642,8 @@ export type RareMoveId =
   | "sun_and_moon" | "trading_places" | "dark_moon" | "ring_of_twilight" // the Eclipse Herald
   | "call_the_fallen" | "ash_feathers" | "last_rites" | "chains_of_guilt" | "the_fall" // the Penitent
   | "red_thread" | "smoke_bomb" | "shadow_doubles" | "hush" // the Silencer
+  | "kneel" | "fathers_shadow" | "duel" | "burning_step" | "torrent" // the Fallen Prince
+  | "blood_oath" | "sacrifice" | "crown_champion" | "calls_shields" | "calls_bats" | "calls_jester" // …and with his demons
   // …and of what a treasure room may be hiding (data/roomSecrets).
   | "mimic_wakes" | "tongue_lash" | "snap_shut" | "coin_spit" | "spider_crawl" | "too_many_arms"
   | "goblin_pops" | "goblin_runs";
@@ -619,6 +674,8 @@ export interface RareState {
   /** The Eclipse Herald: the black moon over the room, and his two rings on the floor. */
   moon?: { t: number; of: number };
   rings?: { ink: "gold" | "violet"; from: Vec2; t: number; struck: string[] }[];
+  /** The Fallen Prince: ticks he still strikes harder for (Sacrifice), and which way the last blow was struck. */
+  fury?: number;
   /** The mimic: what chest it passed for. */
   suit?: "silver" | "gold" | "arcane" | "dragon";
 }
@@ -668,7 +725,11 @@ export interface MarkShape {
     // The rares' (engine/RareFx).
     | "leap" | "hands" | "quake" | "swipe" | "thorns" | "well" | "clock" | "meteor" | "sweep" | "spin" | "fist" | "disc" | "feather" | "fall" | "shade"
     // The mimic's.
-    | "tongue" | "jaws" | "coins" | "snatch" | "arms";
+    | "tongue" | "jaws" | "coins" | "snatch" | "arms"
+    // The Fallen King's; and in the Chained Giant's half the hole in the floor, his arm, his palm, a soul on its way.
+    | "brand" | "rift" | "arm" | "palm" | "soul"
+    // The Fallen Prince's: his father's shadow, his lunge in a duel, his dash, his torrent; and the Jester's bomb.
+    | "shadow" | "lunge" | "dash" | "torrent" | "bomb";
   pos: Vec2;
   /** Brambles, and half the floor in an eclipse: everything but this. */
   but?: Box;
@@ -690,6 +751,8 @@ export interface MarkShape {
   at: number;
   /** The tick it lights up on (none = with the move). */
   since?: number;
+  /** It is burning already: nobody needs a moment to see that. */
+  now?: true;
 }
 /** One of those as it lies there now: `t` ticks since it lit up, `at` counted from there too. */
 export interface FloorMark extends MarkShape {
@@ -752,6 +815,8 @@ export interface BossMove {
   ties?: string[];
   /** A move in several goes: which this is. */
   hop?: number;
+  /** What the player said to the Chained Giant's offer (engine/Deal). */
+  answer?: "heal" | "blood";
   /** It has let go, or missed: when, and why. */
   over?: { t: number; how: "missed" | "hurt" | "flung" | "fed" };
 }
@@ -785,6 +850,8 @@ export interface Projectile {
    *  still lifesteal exactly like the default arrow. The `ability` field can't
    *  answer this: kit shots carry their own tag ("mystic_shift"). */
   basic?: boolean;
+  /** Where it lands the floor burns for a while (the Lava Spitter's). */
+  burnsFloor?: true;
 }
 
 // ---------------------------------------------------------------------------
@@ -919,6 +986,8 @@ export type VfxLook = "heal" | "heal_hot" | "fireball" | "frost_blast" | "ground
 
 export type VfxKind =
   | "slam"
+  /** The Knight's shield before somebody he keeps alive. */
+  | "oath"
   | "frost"
   | "burn_burst"
   | "shield_pop"
@@ -972,6 +1041,12 @@ export interface WaveBanner {
   name: string;
   /** Display ticks remaining. */
   ticks: number;
+  /** The fight goes on under it: nobody falls back into line for this one. */
+  quiet?: true;
+  /** Further down the screen: what is to be seen up there is worth seeing. */
+  low?: true;
+  /** What he says to the warband. */
+  says?: string;
 }
 
 export interface BattleSnapshot {
@@ -1009,6 +1084,18 @@ export type EntranceKind =
   | "charge"
   | "streak"
   | "wake"
+  | "throne"
+  | "prints"
+  | "climb"
+  | "over_edge"
+  | "rift_sparks"
+  | "two_fists"
+  | "lava_pool"
+  | "hell_portal"
+  | "bat_cloud"
+  | "fire_wall"
+  | "blood_drop"
+  | "tall_flame"
   | "roll"
   | "sprout"
   | "grow"
@@ -1051,6 +1138,8 @@ export interface Arrival {
   shown: number;
   /** The side it comes from, where the kind alone does not say. */
   from?: "n" | "w" | "e";
+  /** Whoever called it stood here. */
+  off?: Vec2;
 }
 
 /** Recorded inputs sufficient to replay a match deterministically. */
@@ -1081,6 +1170,9 @@ export interface ReplayData {
   /** Player unit levels by defId (a match input — re-simulation must bake the
    *  same stat multipliers). Absent = everything level 1. */
   unitLevels?: Record<string, number>;
+  /** Player units promoted above the quality they were born with (a match input, like
+   *  unitLevels). Absent = everybody as they were born. */
+  unitQuality?: Readonly<Record<string, Quality>>;
   /** Player equipped items by defId (a match input, like unitLevels — the
    *  same loadouts must be resolved and baked on re-simulation). */
   itemLoadouts?: ItemLoadouts;
@@ -1097,4 +1189,6 @@ export interface ReplayData {
   /** Taps on units held by a boss or standing in his marks (tick + uid): a logged
    *  player input too. Absent = not one that did anything. */
   taps?: { tick: number; uid: string }[];
+  /** What the player said to the Chained Giant's offer. */
+  deals?: { tick: number; answer: "heal" | "blood" }[];
 }

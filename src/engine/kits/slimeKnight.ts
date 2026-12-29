@@ -136,6 +136,7 @@ export const slimeKnightKit: UnitKit = {
   // Divide & Reconvene: burst, then fling (BASE_BLOBS - rebornStage) blobs outward,
   // each stamped with the corpse anchor and the NEXT rebirth stage. At the final
   // stage there are no blobs left to fling — the knight is simply, finally dead.
+  comesBack: (unit) => unit.rebornStage < BASE_BLOBS,
   onDeath(unit, ctx) {
     burst(unit, ctx, grownHit(unit, KNIGHT_BURST), KNIGHT_BURST_RADIUS);
 

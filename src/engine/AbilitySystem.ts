@@ -9,7 +9,7 @@
 // shields, and floating numbers stay centralized and deterministic.
 // ============================================================================
 
-import type { FloatingText, Projectile, Trap, Unit, Vfx } from "@/types";
+import type { FloatingText, Projectile, Trap, Unit, Vec2, Vfx } from "@/types";
 import { ABILITIES } from "@/data/abilities";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
@@ -50,7 +50,9 @@ export interface AbilityContext {
   ) => void;
   /** Call one of its own in from outside: it makes an entrance like any other monster
    *  (engine/Arrivals) and is in the fight in `ticks`. */
-  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void) => void;
+  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void, at?: Vec2) => void;
+  /** Set the floor on fire there for a while (engine/Twists). */
+  lightFire?: (at: Vec2) => void;
   /** Lay a ground trap into the sim (Hunter's Scatter Trap). The generic trigger
    *  (stun on step-on) stays in CombatSystem; the kit just places them. */
   spawnTrap: (trap: Trap) => void;

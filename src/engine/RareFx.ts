@@ -23,6 +23,7 @@ import { heraldLook } from "@/engine/rareFx/herald";
 import { drawJar, lichDead, lichLook, shackle } from "@/engine/rareFx/lich";
 import { mimicLook } from "@/engine/rareFx/mimic";
 import { aloft, penitentLook } from "@/engine/rareFx/penitent";
+import { princeLook } from "@/engine/rareFx/prince";
 import { inSmoke, silencerLook } from "@/engine/rareFx/silencer";
 import { IN_BELLY, slimeLook } from "@/engine/rareFx/slime";
 import { wildheartLook } from "@/engine/rareFx/wildheart";
@@ -40,6 +41,8 @@ const LOOKS: Readonly<Record<string, RareLook>> = {
   eclipse_herald: heraldLook,
   penitent: penitentLook,
   silencer: silencerLook,
+  // (The rift's.)
+  demon_prince: princeLook,
   // (Out of the chests of a treasure room: engine/RoomGuests.)
   mimic: mimicLook,
   treasure_goblin: goblinLook,

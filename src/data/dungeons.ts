@@ -13,6 +13,7 @@
 import type { ArenaThemeId } from "@/assets/arenaThemes";
 import type { ChestTier } from "@/meta/economy"; // leaf constants module — no cycle
 import type { TierId } from "./tiers";
+import { RIFT } from "./rift";
 import { keyLevel } from "./keys";
 import { LEVEL_CAP } from "@/meta/leveling"; // leaf module - no cycle
 import {
@@ -32,6 +33,8 @@ export interface Dungeon {
   name: string;
   /** Backdrop theme (assets/arenaThemes). */
   theme: ArenaThemeId;
+  /** The one difficulty it has (the Burning Rift). Absent: all three, and then its keys. */
+  only?: TierId;
   /** Deepest selectable floor (the floor picker caps here). */
   floors: number;
   /** Monster tables, in floor-range bands (same shape as DEPTHS_TIERS). */
@@ -58,6 +61,8 @@ export interface Dungeon {
   /** The rare-spawn fusion quest hosted here (its `floor` = this dungeon's boss
    *  floor). Absent = no quest. */
   quest?: RareSpawnQuest;
+  /** Nobody comes in before its rare, on a floor that is the rare's own. */
+  quarryAlone?: true;
   /** RNG boss-depth tuning (all optional — dungeonRun.ts supplies the defaults).
    *  In the "hunt for the boss" descent the boss lair sits at a run-seeded random
    *  floor: always safe below `bossMinFloor`, then a chance that ramps each floor
@@ -77,6 +82,8 @@ export interface Dungeon {
   /** Its boss takes hold of somebody (his kit has a `tornFree`): only then does Iron Grip
    *  turn up among its keys' twists (data/keys). */
   bossGrips?: true;
+  /** How long a fight there may last, if not as long as everywhere (constants: DEPTHS_MATCH_TIME_SEC). */
+  clockSec?: number;
   /** Which of its monsters stands beside the boss under Bodyguards. Absent: the dearest. */
   bodyguard?: string;
   /** Chest tier this dungeon's boss pays on its first kill. Absent = "gold"
@@ -464,7 +471,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
 };
 
 export function getDungeon(id: string): Dungeon {
-  const d = DUNGEONS[id];
+  const d = DUNGEONS[id] ?? (id === RIFT.id ? RIFT : undefined);
   if (!d) throw new Error(`Unknown dungeon: ${id}`);
   return d;
 }

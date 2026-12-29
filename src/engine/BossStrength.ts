@@ -49,6 +49,9 @@ export const STRENGTH: Record<string, Strength> = {
   eclipse_warden: { life: [3.7, 3.56, 3.23], blow: [0.26, 0.35, 0.43], marks: [["three_arrows", 0.85, 0.85, 0.85], ["eclipse", 0.5, 0.7, 0.7], ["two_wardens", 0, 0, 0.5]] },
   fallen_seraph: { life: [3.71, 3.24, 2.58], blow: [0.86, 1.17, 1.3], marks: [["judgement", 0.9, 0.9, 0.9], ["prayer", 0.75, 0.8, 0.8], ["choir", 0.5, 0.7, 0.7], ["last_flight", 0, 0, 0.5], ["choir", 0, 0.3, 0.3]] },
   bandit_king: { life: [2.63, 2.5, 2.64], blow: [0.57, 0.95, 1.15], marks: [["fan_of_knives", 0.9, 0.9, 0.9], ["call_guards", 0.75, 0.75, 0.75], ["price", 0.5, 0.6, 0.6], ["hostage", 0, 0, 0.45]] },
+  // The last one (data/rift): he has one mode, and it is this hard.
+  demon_king: { life: [3.8, 3.8, 3.8], blow: [1.85, 1.85, 1.85], marks: [["calls_hounds", 0.93, 0.93, 0.93], ["whisper", 0.82, 0.82, 0.82], ["brand", 0.7, 0.7, 0.7], ["calls_imps", 0.55, 0.55, 0.55], ["calls_fiend", 0.4, 0.4, 0.4]] },
+  demon_giant: { life: [3.2, 3.2, 3.2], blow: [3.1, 3.1, 3.1], marks: [["calls_crawlers", 0.93, 0.93, 0.93], ["arm_sweep", 0.84, 0.84, 0.84], ["crushing_fist", 0.74, 0.74, 0.74], ["calls_souls", 0.62, 0.62, 0.62], ["the_deal", 0.5, 0.5, 0.5], ["calls_spitters", 0.4, 0.4, 0.4], ["calls_brute", 0.3, 0.3, 0.3]] },
   // The rares.
   slime: { life: [2.7, 1.21, 0.85], blow: [1, 0.92, 1.18], marks: 3 },
   lich: { life: [2.1, 1.31, 1.11], blow: [0.74, 0.77, 0.84], marks: 2 },
@@ -59,6 +62,8 @@ export const STRENGTH: Record<string, Strength> = {
   eclipse_herald: { life: [2.9, 2.81, 2.52], blow: [0.74, 0.67, 0.82], marks: 4 },
   penitent: { life: [3.42, 3.29, 3.73], blow: [0.58, 1.26, 1.58], marks: 5 },
   silencer: { life: [2.46, 2.47, 2.51], blow: [0.92, 1.15, 1.31], marks: 4 },
+  // (The rift has one mode.)
+  demon_prince: { life: [2.9, 2.9, 2.9], blow: [3, 3, 3], marks: 8 },
 };
 
 /** The last of a rare's marks stands here. */
@@ -112,6 +117,8 @@ export function shown(unit: Unit, move: Move): void {
 /** Those he makes when his turn to cast comes: at the mark it has come. */
 const CASTS: ReadonlySet<Move | undefined> = new Set<Move>([
   "belly_flop", "feast", "spew", "hook_and_drag", "in_his_jaws", "root_cage", "rune_slam", "furnace_breath", "three_arrows", "judgement", "fan_of_knives", "call_guards",
+  "whisper", "brand", "calls_hounds", "calls_imps", "calls_fiend",
+  "arm_sweep", "crushing_fist", "the_deal", "calls_crawlers", "calls_souls", "calls_brute", "calls_spitters",
 ]);
 /** One tick of standing at a mark. */
 export function stepMarks(unit: Unit): void {

@@ -5,9 +5,10 @@
 // written to it.
 // ============================================================================
 
+import { movesOf } from "@/data/promotions";
 import { ABILITIES } from "@/data/abilities";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
-import type { AbilityId, StatusEffectType, Unit } from "@/types";
+import type { AbilityId, Quality, StatusEffectType, Unit } from "@/types";
 import { secToTicks } from "@/utils/constants";
 
 /** An ability that takes time to come back, or comes once a fight. */
@@ -96,11 +97,15 @@ const TIMERS: Record<string, readonly Timer[]> = {
     { name: ABILITIES.resurrection.name, spent: (u) => u.resurrectionUsed },
   ],
 };
-/** What `defId` has on a timer: nothing, for those who only have a knack. */
-export function timersOf(defId: string): readonly Timer[] {
-  if (TIMERS[defId]) return TIMERS[defId];
-  return ABILITIES[getUnitDef(defId).ability].cooldown > 0 ? [own({ defId })] : [];
-}
+const born = (defId: string): readonly Timer[] => TIMERS[defId] ?? (ABILITIES[getUnitDef(defId).ability].cooldown > 0 ? [own({ defId })] : []);
+/** What `defId` has on a timer: nothing, for those who only have a knack. `to`: with what it
+ *  has been promoted to (the move of a Legendary comes once a fight). */
+export const timersOf = (defId: string, to?: Quality | null): readonly Timer[] => [
+  ...born(defId),
+  ...movesOf(defId, to).map((id, i): Timer =>
+    i ? { name: ABILITIES[id].name, spent: (u) => !!u.raised?.spent.legendary } : by(id, (u) => u.raised?.waits.epic ?? 0)
+  ),
+];
 /** Whether it ever winds up a spell: then its box has a bar for it. */
 export const casts = (defId: string): boolean => (ABILITIES[getUnitDef(defId).ability].castTimeSec ?? 0) > 0;
 
@@ -166,7 +171,7 @@ export class PartyWatch {
       dead,
       cast: !down && u.castTicks > 0 && u.castTicksMax > 0 ? { name: spell(u), part: 1 - u.castTicks / u.castTicksMax } : null,
       ails: down ? [] : [...new Set(u.effects.map((e) => e.type))].filter((t) => t !== "shield"),
-      timers: timersOf(u.defId).map((t) => this.time(u, t, scene)),
+      timers: timersOf(u.defId, u.raised?.to).map((t) => this.time(u, t, scene)),
       pets: [],
     };
   }

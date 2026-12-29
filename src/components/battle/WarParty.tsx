@@ -6,6 +6,7 @@
 // fire a box opens its unit's Info, to change its gear for the next room.
 // ============================================================================
 
+import { wornQuality, wornRarity } from "@/assets/wardrobe";
 import { useRef } from "react";
 import { getUnitDef } from "@/data/units";
 import { ailMark, levelPlate } from "@/engine/PixelMarks";
@@ -47,7 +48,7 @@ const MOST = 6;
 /** Rows over the first of the abilities: portrait, or name, life and spell. */
 const headRows = (defId: string): number => (casts(defId) ? 35 : PORTRAIT + 8);
 export const boxRows = (defId: string): number =>
-  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId).length * STEP + (petsOf(defId) ? PET_ROW : 0) + 3;
+  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId, wornQuality(defId)).length * STEP + (petsOf(defId) ? PET_ROW : 0) + 3;
 /** Rows of all of them, the chains between them too. */
 export const partyRows = (ids: readonly string[]): number => ids.reduce((n, id) => n + boxRows(id) + LINKS, 0);
 
@@ -169,7 +170,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
   iron(g, 1, top + 1, SIDE_W, rows - 2);
 
   const [px, py] = [6, top + 5];
-  rarityFrame(g, px, py, PORTRAIT, PORTRAIT, def.rarity);
+  rarityFrame(g, px, py, PORTRAIT, PORTRAIT, wornRarity(m.defId));
   drawFace(g, m.face, px + 2, py + 2, PORTRAIT - 4);
   if (m.dead) {
     dim(g, px + 1, py + 1, PORTRAIT - 2, PORTRAIT - 2, 0.4, 0);
@@ -185,7 +186,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
   const spare = Math.max(0, Math.floor((w - textWidth(least.s, least.face) - 2) / 11));
   const seen = marks.slice(0, spare);
   const name = fitted(def.name, w - seen.length * 11 - bag - 1);
-  text(g, name.s, x, top + 6, m.dead ? "5" : RARITY_INK[def.rarity].c, { face: name.face, shadow: "K" });
+  text(g, name.s, x, top + 6, m.dead ? "5" : RARITY_INK[wornRarity(m.defId)].c, { face: name.face, shadow: "K" });
   seen.forEach((c, i) => g.drawImage(c, x + w - (i + 1) * 11, top + 3));
   if (rest) icon(g, WAR_MARK.bag, x + w - bag + 1, top + 4);
 

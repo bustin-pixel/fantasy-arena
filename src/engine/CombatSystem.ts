@@ -42,6 +42,7 @@ import {
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { getUnitDef } from "@/data/units";
+import { movesOf } from "@/data/promotions";
 import { EXECUTE_THRESHOLD } from "@/data/boons";
 import { BOUNTY_TOTAL_CAP_FRAC } from "@/data/endless";
 import { createUnit, type ItemCarry } from "@/entities/createUnit";
@@ -59,11 +60,14 @@ import {
   runSwingEffects,
 } from "./items/swingEffects";
 import type { TwistId } from "@/data/keys";
-import { fireMarks, gripHurts, leaveFire, stepFires, stepTwists, tapsToFree, turnsAside, type Fire } from "./Twists";
+import { fireMarks, gripHurts, leaveFire, lightFire, stepFires, stepTwists, tapsToFree, turnsAside, type Fire } from "./Twists";
 import { itself, marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, stillTied, threatTo, wayRound } from "./BossMoves";
 import { holdsAt, stepMarks } from "./BossStrength";
+import { dealOpen } from "./Deal";
+import { atTheRing, walledOff } from "./Duel";
 import { gripOn, takeTaps } from "./Taps";
 import { callIn } from "./Arrivals";
+import { itsOwn, stepTurned } from "./Turned";
 import { follows, stepMovement, type Post } from "./MovementSystem";
 import { along, bodyDist, strikeDist } from "./Reach";
 import { updateTarget } from "./TargetingSystem";
@@ -602,8 +606,10 @@ function makeDamageDealer(
     target.attackedByUid = source.uid;
     // A hit whose whole damage is still sitting in the carry has nothing to
     // report — "-0" floating off a monster is noise, and it reads as a bug.
-    // Nor does a boss that finishes itself off (engine/BossMoves).
-    if (shown > 0 && !target.bossMove?.untouchable) spawnFloatingText(state, target, `-${shown}`, "damage");
+    // Nor does a boss that finishes itself off (engine/BossMoves), or a demon that goes out
+    // with its king (kits/demons).
+    const goesOut = source === target && !!target.master;
+    if (shown > 0 && !goesOut && !target.bossMove?.untouchable) spawnFloatingText(state, target, `-${shown}`, "damage");
 
     // [seam] kit post-hit reaction on a surviving target — gets the ORIGINAL
     // incoming amount (Slime split reads hp thresholds; the Aegis magic bank needs
@@ -654,7 +660,8 @@ function makeDamageDealer(
       }
       // Death-immunity window (e.g. Assassin's Vanish): clamp to 1 HP and survive.
       // (Vanish + Berserker Last Stand now live in their kits' onWouldDie, above.)
-      if (hasEffect(target, "death_immune")) {
+      // (Nor does it die if somebody of its own side takes the blow for it.)
+      if (hasEffect(target, "death_immune") || takenOn(state, target, source, dmg, makeKitCtx)) {
         target.hp = 1;
       } else {
         transitionTo(target, "dead");
@@ -863,7 +870,8 @@ function makeHealer(
       target.shieldHpMax = Math.max(target.shieldHpMax, target.shieldHp);
     }
     const gained = target.hp - before;
-    if (gained > 0) spawnFloatingText(state, target, `+${gained}`, "heal", tick);
+    // (Gear and levels can leave somebody with a fraction of a point at the brim.)
+    if (gained >= 0.5) spawnFloatingText(state, target, `+${Math.round(gained)}`, "heal", tick);
   };
 }
 
@@ -895,6 +903,24 @@ export function reviveUnit(state: SimState, unit: Unit, hpFrac: number): void {
   unit.deathFade = 0;
   unit.hitFlash = 0;
   spawnFloatingText(state, unit, "Revived!", "heal");
+}
+
+/** `ally` is about to die of `blow`: does one of its own side take it on itself (kits'
+ *  onAllyWouldDie)? What that costs comes off its shield first, and never kills it. Part of
+ *  the HP funnel: only ever called from dealDamage. */
+function takenOn(state: SimState, ally: Unit, killer: Unit, blow: number, ctxOf: (u: Unit, damageContext?: boolean) => KitCtx): boolean {
+  for (const u of state.units) {
+    if (!u.raised || u === ally || u.team !== ally.team || u.state === "dead") continue;
+    const cost = getKit(u.defId)?.onAllyWouldDie?.(u, ally, killer, blow, ctxOf(u, true));
+    if (cost == null) continue;
+    const soaked = Math.min(u.shieldHp, cost);
+    u.shieldHp -= soaked;
+    if (u.shieldHp <= 0) u.shieldHpMax = 0;
+    u.hp -= Math.max(0, Math.min(cost - soaked, u.hp - 1));
+    u.hitFlash = HIT_FLASH_TICKS;
+    return true;
+  }
+  return false;
 }
 
 /** Eaten (kits/bloater): off the board without a kill, a burst or a body. */
@@ -965,7 +991,8 @@ const TRAP_RADIUS = 26; // how close a foe must step to trigger it
 // target at CHARGE_SPEED and slams on contact (bonus damage + brief stun). This
 // owns the unit's movement for the duration (MovementSystem skips charging units)
 // so the dash can't be double-applied. Fully deterministic — no randomness.
-function stepCharge(unit: Unit, ctx: KitCtx): void {
+/** True: it got there, and that was its blow. */
+function stepCharge(unit: Unit, ctx: KitCtx): boolean {
   unit.chargeTicks--;
 
   const target = unit.chargeTargetUid
@@ -975,7 +1002,7 @@ function stepCharge(unit: Unit, ctx: KitCtx): void {
     // Target gone — abandon the charge and resume normal AI next tick.
     unit.chargeTicks = 0;
     unit.chargeTargetUid = null;
-    return;
+    return false;
   }
 
   // Slightly beyond the two radii: collision resolution parks units exactly at
@@ -987,7 +1014,7 @@ function stepCharge(unit: Unit, ctx: KitCtx): void {
   if (d <= contact) {
     // [seam] the kit resolves the on-contact effect (Orc slam / Boar taunt); the
     // driver stays defId-free. Field-gated on chargeTicks, like stepArcaneBarrage.
-    getKit(unit.defId)?.onChargeContact?.(unit, target, ctx);
+    const struck = getKit(unit.defId)?.onChargeContact?.(unit, target, ctx) === true;
     ctx.spawnVfx({
       kind: "slam",
       pos: { x: target.pos.x, y: target.pos.y },
@@ -998,7 +1025,7 @@ function stepCharge(unit: Unit, ctx: KitCtx): void {
     unit.chargeTicks = 0;
     unit.chargeTargetUid = null;
     transitionTo(unit, "attacking");
-    return;
+    return struck;
   }
 
   // Dash one step toward the (possibly moving) target.
@@ -1011,6 +1038,7 @@ function stepCharge(unit: Unit, ctx: KitCtx): void {
 
   // Safety cap reached without connecting — end the charge gracefully.
   if (unit.chargeTicks <= 0) unit.chargeTargetUid = null;
+  return false;
 }
 
 // Arcane Mage: Arcane Barrage volley. The kit's fireAbility (kits/arcaneMage.ts)
@@ -1192,6 +1220,8 @@ function flushSpawns(
 
 export function stepSimulation(state: SimState): void {
   if (state.phase !== "battle") return;
+  // The Chained Giant has asked something: until he has his answer nothing moves.
+  if (dealOpen(state.units)) return;
   state.tick++;
   state.clockTicks = Math.max(0, state.clockTicks - 1);
 
@@ -1217,10 +1247,10 @@ export function stepSimulation(state: SimState): void {
   let eating = false;
   const callFor =
     (caller: Unit): KitCtx["callIn"] =>
-    (defId, who, ticks, init) => {
+    (defId, who, ticks, init, at) => {
       const u = createUnit(defId, caller.team, { x: 0, y: 0 }, caller.level);
       init(u);
-      callIn(state, u, who, ticks);
+      callIn(state, u, who, ticks, at);
     };
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
@@ -1250,6 +1280,7 @@ export function stepSimulation(state: SimState): void {
           sure,
         }),
       callIn: callFor(subject),
+      lightFire: (at) => lightFire(state, at, subject.uid),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1349,6 +1380,9 @@ export function stepSimulation(state: SimState): void {
   // One basic attack, and the wait until the next.
   const strike = (unit: Unit, target: Unit, ctx: KitCtx): void => {
     performBasicAttack(state, unit, target, byUid, dealDamage, heal, ctx);
+    untilNext(unit);
+  };
+  const untilNext = (unit: Unit): void => {
     // Berserker's Rhythm (Endless): the live rhythm bonus shrinks the delay on
     // top of the flat attack-speed mod. Identity when rhythmBonus is 0.
     const tm = state.teamMods[unit.team];
@@ -1368,6 +1402,12 @@ export function stepSimulation(state: SimState): void {
     unit.attackCooldown = unit.swingEvery = secToTicks(delay);
   };
 
+  // The quiet first seconds, for whoever keeps them.
+  const opening = (unit: Unit): boolean =>
+    state.castGraceTicks > 0 &&
+    !state.teamMods[unit.team].abilitiesStartReady &&
+    !(unit.itemMods && findItemEffect(unit, "abilityStartsReady"));
+
   // The floor that is about to be hit, as it lies at the start of this tick.
   const marks = state.fires.length > 0 ? [...marksOf(state.units), ...fireMarks(state)] : marksOf(state.units);
 
@@ -1383,6 +1423,7 @@ export function stepSimulation(state: SimState): void {
     if (unit.rejuvCooldown > 0) unit.rejuvCooldown--;
     if (unit.renewCooldown > 0) unit.renewCooldown--;
     if (unit.sanctuaryCooldown > 0) unit.sanctuaryCooldown--;
+    if (unit.raised?.waits.epic) unit.raised.waits.epic--;
 
     // Equipment upkeep (Heartwood regen, Runeward barrier) — pre-gate like kit
     // onTick, so it runs even while stunned. No-op for unequipped units.
@@ -1506,7 +1547,7 @@ export function stepSimulation(state: SimState): void {
     // defId); the kit arms it (Orc fireAbility / Boar onTick) and defines the
     // contact effect (onChargeContact).
     if (unit.chargeTicks > 0) {
-      stepCharge(unit, makeKitCtx(unit));
+      if (stepCharge(unit, makeKitCtx(unit))) untilNext(unit);
       continue;
     }
 
@@ -1514,6 +1555,20 @@ export function stepSimulation(state: SimState): void {
     if (unit.post && dist(unit.pos, unit.post) > 8) {
       transitionTo(unit, "moving");
       continue;
+    }
+
+    // Whispered to: it goes for its own, and does nothing else (engine/Turned).
+    if (unit.turned) {
+      const foe = stepTurned(unit, alive, byUid);
+      if (foe) {
+        if (strikeDist(unit, foe) > unit.range + unit.radius) transitionTo(unit, "moving");
+        else {
+          transitionTo(unit, "attacking");
+          unit.facing = foe.pos.x >= unit.pos.x ? 1 : -1;
+          if (unit.attackCooldown <= 0) strike(unit, foe, { ...makeKitCtx(unit), enemies: itsOwn(unit, alive), allies: [] });
+        }
+        continue;
+      }
     }
 
     const enemies = alive.filter((e) => e.team !== unit.team);
@@ -1545,6 +1600,22 @@ export function stepSimulation(state: SimState): void {
     {
       const kit = getKit(unit.defId);
       if (kit?.onReactTick) kit.onReactTick(unit, makeKitCtx(unit));
+
+      // [seam] ... and the move a promotion to Epic brought (data/promotions), which may
+      // send it off after somebody else altogether.
+      if (
+        kit?.epicMove && unit.raised && !unit.raised.waits.epic && unit.castTicks <= 0 && !isSilenced(unit) && !opening(unit) &&
+        kit.epicMove(unit, makeKitCtx(unit), (at) => !stepsInto(unit, marks, unit.pos, at))
+      ) {
+        unit.raised.waits.epic = Math.round(
+          abilityCooldownTicks(movesOf(unit.defId, "epic")[0]) *
+            rankWait(unit) *
+            (unit.itemMods?.cooldownMult ?? 1) *
+            state.teamMods[unit.team].abilityCooldownMult
+        );
+        transitionTo(unit, "moving");
+        continue;
+      }
     }
 
     // (Trickster Shadow Step + Arcane Mage Blink now fire from the pre-idle
@@ -1609,10 +1680,7 @@ export function stepSimulation(state: SimState): void {
     // Chrono Amulet legendary ("ability starts the battle ready"): the wearer
     // ignores the opening cast grace — its first cast comes before anyone's.
     // The commander's Chronomancer keystone is the team-wide twin.
-    const inOpeningGrace =
-      state.castGraceTicks > 0 &&
-      !state.teamMods[unit.team].abilitiesStartReady &&
-      !(unit.itemMods && findItemEffect(unit, "abilityStartsReady"));
+    const inOpeningGrace = opening(unit);
     const ownsCast = inOpeningGrace
       ? undefined
       : abilityKit?.onActTick?.(unit, abilityCtx);
@@ -1718,14 +1786,14 @@ export function stepSimulation(state: SimState): void {
     const ahead = { x: unit.pos.x + v.x * 8, y: unit.pos.y + v.y * 8 };
     const barred = marks.length > 0 && stepsInto(unit, marks, unit.pos, ahead) && !wayRound(unit, marks, unit.pos, ahead, target.pos);
     if (d > reach) {
-      transitionTo(unit, barred || unit.post ? "idle" : "moving");
+      transitionTo(unit, barred || unit.post || atTheRing(target, unit) ? "idle" : "moving");
     } else if (unit.attackCooldown > 0 && !barred && !unit.post && follows(unit, target, state.units, d, reach)) {
       transitionTo(unit, "moving");
     } else {
       // In range: attack if off cooldown.
       transitionTo(unit, "attacking");
       unit.facing = target.pos.x >= unit.pos.x ? 1 : -1;
-      if (unit.attackCooldown <= 0) strike(unit, target, abilityCtx);
+      if (unit.attackCooldown <= 0 && !walledOff(target, unit)) strike(unit, target, abilityCtx);
     }
   }
 
@@ -2034,6 +2102,7 @@ function stepProjectiles(
           if (source) {
             dealDamage(target, proj.damage, source);
             applyRangedLifesteal(state, source, proj, heal);
+            if (proj.burnsFloor) lightFire(state, target.pos, source.uid);
           }
           // On-hit rider (Ice freeze / Fire burn) — applied generically from the
           // shot's data-descriptor (UnitDef.basicShotRider → proj.rider), so no
@@ -2096,7 +2165,8 @@ function evaluateOutcome(state: SimState): void {
   // left to deploy. This prevents an instant loss when your last active unit
   // dies but you still have cards in hand (they auto-deploy next tick).
   const playerOut = players.length === 0 && state.playerReserves <= 0;
-  const enemyOut = enemies.length === 0 && state.enemyReserves <= 0;
+  // (Somebody may be on the way since this very tick: what climbs out where the Fallen King fell.)
+  const enemyOut = enemies.length === 0 && state.enemyReserves <= 0 && state.arrivals.length === 0;
 
   if (playerOut && enemyOut) {
     state.phase = "draw";

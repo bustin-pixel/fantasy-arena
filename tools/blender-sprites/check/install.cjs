@@ -5,7 +5,8 @@
 // the pictures; a cell of 160 or more is a boss, painted at battlefield size). Other units' rows are left exactly as they were.
 // <id>_<dir>_attack_slash.png in all eight views: a second attack, taken in turn with the first (`attack_alts`).
 // --stands: it never walks or strikes (the sheep), so only its idle and its death are taken.
-// --big=1.5: painted at that many times the usual size (the rares), whatever its cell. --south: seen from the front only (the soul jar).
+// --big=1.5: painted at that many times the usual size (the rares), whatever its cell; --big=1: one of the rank and file, on a
+// large cell only because it is large (the Winged Fiend, the Pit Brute: without it they shrink to half once they fight). --south: seen from the front only (the soul jar).
 // --crawls: it walks but never strikes (the Abomination's pieces). --below=<rows>: the rows under its ground point (8).
 const fs = require("fs"), path = require("path"), { put } = require("./squeeze.cjs"), { hitOf } = require("./hits.cjs");
 const args = process.argv.slice(2), dry = args.includes("--dry"), walks = args.includes("--walk-attack");

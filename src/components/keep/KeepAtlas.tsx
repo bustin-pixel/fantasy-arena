@@ -14,18 +14,20 @@ import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warband
 import { markAllSeen } from "@/components/atlas/atlasSeen";
 import { floorNodes, hash01, markerNodeId, trailSamples, worldNodes, type TrailNode } from "@/data/atlasLayout";
 import { getDungeon, recommendedLevel, type Dungeon } from "@/data/dungeons";
+import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { useGameState } from "@/state/GameStateContext";
-import { highestClearedFloorOf } from "@/state/persistence";
+import { highestClearedFloorOf, riftOpen } from "@/state/persistence";
 import { prefersReducedMotion } from "@/utils/motion";
 import { icon, ICONS, rect, text, textWidth, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { drawWide } from "@/components/pixel/pictures";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { usePicture } from "./art";
-import { floorsAt, HEAD, headLines, headRows, landFit, namePlate, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type NamePlate, type Slip } from "./atlasPlan";
-import { LEFT, WORLD } from "./atlasSheets";
-import { country, floorMark, floorSize, onward, questSeal, stone, stoneRow } from "./country";
+import { CREST, floorsAt, HEAD, headLines, headRows, landFit, namePlate, opensAt, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type NamePlate, type Slip } from "./atlasPlan";
+import { LEFT, TORN, WORLD } from "./atlasSheets";
+import { useClock, useMotion } from "./clock";
+import { country, floorMark, floorSize, onward, questSeal, stone, stoneRow, underCloud } from "./country";
 import { cardRows, LandCard } from "./LandCard";
 import { Mini, type Walk } from "./Mini";
 import { Overlay } from "./Overlay";
@@ -42,6 +44,9 @@ const SHAKE_MS = 380;
 const NOTICE_MS = 2200;
 /** The new stretch of road is laid in this long. */
 const LAY_MS = 750;
+/** The mountain over the Fallen Cathedral, the first time it is seen open: up to it, the clouds draw
+ *  off, it stands there whole, tears in steps, and the demon castle comes up in the fire. */
+const RIFT_MS = { look: 1500, lift: 2000, whole: 700, step: 460, rise: 170, burns: 1300 };
 
 /** Where the miniature was left standing, for the next time the map is opened. */
 let leftAt: string | null = null;
@@ -72,7 +77,9 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
   const [owed, setOwed] = useState(() => owedUnlocks(save));
   const [laying, setLaying] = useState<number | null>(null);
   /** The map as it was before the last road opened, until the fog has lifted. */
-  const [before, setBefore] = useState<TrailNode[] | null>(null);
+  const [before, setBefore] = useState<{ nodes: TrailNode[]; clear: boolean } | null>(null);
+  /** While the rift opens: how far (steps of TORN), under cloud still at -1. */
+  const [tear, setTear] = useState<number | null>(null);
 
   const pageRef = useRef<HTMLDivElement>(null);
   const page = usePage(pageRef);
@@ -83,13 +90,16 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
   // Until its road is laid, the map stands as it did before the boss fell.
   const nodes = useMemo(() => {
     const fresh = new Set(owed.map((p) => p.fromId));
-    return worldNodes((id) => (fresh.has(id) ? 0 : highestClearedFloorOf(save, id))).map((n): TrailNode => (fresh.has(n.id) ? { ...n, state: "completed" } : n));
+    const rift = riftOpen(save) && !owed.some((p) => p.unlockedIds.includes(RIFT.id));
+    return worldNodes((id) => (fresh.has(id) ? 0 : highestClearedFloorOf(save, id)), rift).map((n): TrailNode => (fresh.has(n.id) ? { ...n, state: "completed" } : n));
   }, [save, owed]);
   const [stands, setStands] = useState(() => {
     if (owed.length) return owed[0].fromId;
     return leftAt && nodes.some((n) => n.id === leftAt && n.state !== "locked") ? leftAt : markerNodeId(nodes);
   });
 
+  /** The mountains are out of the clouds. */
+  const clear = nodes.some((n) => n.id === RIFT.id) || (tear !== null && tear >= 0);
   const dungeon = landId === null ? null : getDungeon(landId);
   const warbandLv = warbandLevel(save);
   const hero = save.deck[0];
@@ -219,7 +229,22 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
     void (async () => {
       setLaying(0);
       setStands(next.fromId);
-      await wait(450);
+      if (next.unlockedIds.includes(RIFT.id)) {
+        setTear(-1);
+        await wait(RIFT_MS.look);
+        if (!live) return;
+        playSfx("heatRises");
+        setBefore({ nodes, clear: false });
+        setTear(0);
+        await wait(RIFT_MS.lift + RIFT_MS.whole);
+        for (let i = 1; i <= TORN.steps && live; i++) {
+          if (i < TORN.up) playSfx("floorGives");
+          else if (i === TORN.up) playSfx("armDrags");
+          else if (i === TORN.steps) playSfx("fireRoars");
+          setTear(i);
+          await wait(i < TORN.up ? RIFT_MS.step : i < TORN.steps ? RIFT_MS.rise : RIFT_MS.burns);
+        }
+      } else await wait(450);
       const most = Math.max(...next.unlockedIds.map((id) => stones(ROADS.get(id)!.line).length));
       for (let i = 1; i <= most && live; i++) {
         setLaying(i);
@@ -231,13 +256,16 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
       if (!live) return;
       playSfx("unlockFanfare");
       setStands(goal);
-      setBefore(nodes);
+      // (Over the rift the clouds have gone already.)
+      setBefore(next.unlockedIds.includes(RIFT.id) ? null : { nodes, clear: false });
       open();
       setLaying(null);
+      setTear(null);
     })();
     return () => {
       live = false;
       setLaying(null);
+      setTear(null);
     };
     // `nodes` only changes with `owed` here.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -259,7 +287,7 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
           </Land>
         ) : (
           <World
-            nodes={nodes} before={before} page={page} stands={stands} walk={walk} hero={hero} shaking={shaking} onPlace={onPlace}
+            nodes={nodes} before={before} clear={clear} tear={tear} page={page} stands={stands} walk={walk} hero={hero} shaking={shaking} onPlace={onPlace}
             laying={laying === null ? null : { ids: owed[0]?.unlockedIds ?? [], n: laying }}
           />
         )}
@@ -334,7 +362,9 @@ const signOf = (nodes: readonly TrailNode[]) => nodes.map((n) => `${n.state}${n.
 
 interface WorldProps {
   nodes: TrailNode[];
-  before: TrailNode[] | null;
+  before: { nodes: TrailNode[]; clear: boolean } | null;
+  clear: boolean;
+  tear: number | null;
   page: PageFit;
   stands: string;
   walk: Walk | null;
@@ -344,7 +374,7 @@ interface WorldProps {
   /** The roads being laid, and how many stones of each lie already. */
   laying: { ids: string[]; n: number } | null;
 }
-function World({ nodes, before, page, stands, walk, hero, shaking, onPlace, laying }: WorldProps) {
+function World({ nodes, before, clear, tear, page, stands, walk, hero, shaking, onPlace, laying }: WorldProps) {
   const k = useContext(KeepScale);
   const scroll = useRef<HTMLDivElement>(null);
   const { cols, view, rows } = page;
@@ -354,21 +384,27 @@ function World({ nodes, before, page, stands, walk, hero, shaking, onPlace, layi
   const at = placeAt(stands);
 
   // It opens on the miniature; from there the hand has it.
-  const middle = at.y + up - (rows - HEAD) / 2;
-  const first = useRef(middle);
-  first.current = middle;
+  const first = useRef(0);
+  first.current = opensAt(page, up, stands);
   useLayoutEffect(() => {
     scroll.current?.scrollTo({ top: first.current * k });
   }, [k, tall]);
+  // But for the mountain: that has to be seen.
+  const looksUp = tear !== null;
+  useEffect(() => {
+    if (looksUp) scroll.current?.scrollTo({ top: opensAt({ rows }, up, RIFT.id) * k, behavior: "smooth" });
+  }, [looksUp, rows, up, k]);
 
   return (
     <div ref={scroll} className="keep-map" style={{ top: `calc(${HEAD} * var(--u))` }}>
-      <div className="keep-map-in" style={{ height: `calc(${tall} * var(--u))`, transformOrigin: `calc(${ox + at.x} * var(--u)) calc(${up + at.y - 14} * var(--u))` }}>
-        {before && <Country nodes={before} cols={cols} tall={tall} ox={ox} up={up} />}
-        <Country key={signOf(nodes)} nodes={nodes} cols={cols} tall={tall} ox={ox} up={up} lifting={before !== null} />
+      <div className={`keep-map-in${tear !== null && tear > 0 ? ` keep-quake q${tear % 2}` : ""}`} style={{ height: `calc(${tall} * var(--u))`, transformOrigin: `calc(${ox + at.x} * var(--u)) calc(${up + at.y - 14} * var(--u))` }}>
+        {before && <Country nodes={before.nodes} clear={before.clear} cols={cols} tall={tall} ox={ox} up={up} />}
+        {before && !before.clear && <Glow wide={cols > W} ox={ox} up={up} />}
+        <Country key={`${signOf(nodes)}${clear}`} nodes={nodes} clear={clear} cols={cols} tall={tall} ox={ox} up={up} lifting={before !== null} whole={tear !== null} />
+        {clear ? (tear ?? TORN.steps) > 0 && <Torn step={tear ?? TORN.steps} ox={ox} up={up} /> : <Glow wide={cols > W} ox={ox} up={up} />}
         {laying && laying.n > 0 && (
-          <Box className="px-label" x={ox} y={up} w={W} h={WORLD.h}>
-            <PixelCanvas w={W} h={WORLD.h} deps={[laying.n, laying.ids.join()]} draw={(g) => laying.ids.forEach((id) => stones(ROADS.get(id)!.line).slice(0, laying.n).forEach((p) => stone(g, p, true)))} />
+          <Box className="px-label" x={ox} y={up - CREST} w={W} h={CREST + WORLD.h}>
+            <PixelCanvas w={W} h={CREST + WORLD.h} deps={[laying.n, laying.ids.join()]} draw={(g) => laying.ids.forEach((id) => stones(ROADS.get(id)!.line).slice(0, laying.n).forEach(({ x, y }) => stone(g, { x, y: y + CREST }, true)))} />
           </Box>
         )}
         {notes.map((s) => <Note key={s.id} slip={s} up={up} />)}
@@ -393,22 +429,67 @@ function World({ nodes, before, page, stands, walk, hero, shaking, onPlace, layi
   );
 }
 
-function Country({ nodes, cols, tall, ox, up, lifting }: { nodes: TrailNode[]; cols: number; tall: number; ox: number; up: number; lifting?: boolean }) {
+/** The Burning Rift on the map: its mountain as it tears, the demon castle coming up in it, and
+ *  the fire round that from then on. */
+function Torn({ step, ox, up }: { step: number; ox: number; up: number }) {
+  const strip = usePicture("rift");
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { weather } = useMotion();
+  const { x, y, w, h, steps, fires } = TORN;
+  const burns = step >= steps;
+  useClock(ref, burns && weather ? 6 : 0, (t) => {
+    const g = ref.current?.getContext("2d");
+    if (!g || !strip) return;
+    g.clearRect(0, 0, w, h);
+    g.drawImage(strip, (burns ? steps + (Math.floor(t * 6 + 0.01) % fires) : step) * w, 0, w, h, 0, 0, w, h);
+  }, [strip, step, burns, weather]);
+  return (
+    <Box className="px-label" x={ox + x} y={up + y} w={w} h={h}>
+      <canvas ref={ref} width={w} height={h} className="keep-torn" aria-hidden />
+    </Box>
+  );
+}
+/** Until then: something red under the clouds, coming and going. */
+function Glow({ wide, ox, up }: { wide: boolean; ox: number; up: number }) {
+  const fog = usePicture(wide ? "atlas_fog_wide" : "atlas_fog");
+  const left = wide ? LEFT : 0;
+  return (
+    <Box className="px-label keep-glow" x={ox + Math.max(TORN.x, -left)} y={up + TORN.y} w={TORN.w} h={TORN.h}>
+      <PixelCanvas w={TORN.w} h={TORN.h} deps={[fog, left]} draw={(g) => fog && underCloud(g, fog, left)} />
+    </Box>
+  );
+}
+
+interface CountryProps {
+  nodes: TrailNode[];
+  /** Nothing hides the mountains. */
+  clear: boolean;
+  cols: number;
+  tall: number;
+  ox: number;
+  up: number;
+  lifting?: boolean;
+  /** The mountain has not torn yet (the picture has it open): the clouds take their time over it. */
+  whole?: boolean;
+}
+function Country({ nodes, clear, cols, tall, ox, up, lifting, whole }: CountryProps) {
   const wide = cols > W;
   const land = usePicture(wide ? "world_wide" : "world");
   const fog = usePicture(wide ? "atlas_fog_wide" : "atlas_fog");
+  const strip = usePicture("rift");
   return (
-    <Box className={`px-label${lifting ? " keep-lift" : ""}`} x={0} y={0} w={cols} h={tall}>
+    <Box className={`px-label${lifting ? " keep-lift" : ""}${whole ? " slow" : ""}`} x={0} y={0} w={cols} h={tall}>
       <PixelCanvas
-        w={cols} h={tall} deps={[land, fog, ox, up, signOf(nodes)]}
+        w={cols} h={tall} deps={[land, fog, strip, ox, up, signOf(nodes), clear, whole]}
         draw={(g) => {
           rect(g, 0, 0, cols, tall, "k");
           if (!land || !fog) return;
           const y0 = up - WORLD.up;
-          drawWide(g, country(nodes, land, fog, wide ? LEFT : 0), 0, WORLD.rows, wide ? ox - LEFT : 0, y0, cols);
+          drawWide(g, country(nodes, land, fog, wide ? LEFT : 0, clear), 0, WORLD.rows, wide ? ox - LEFT : 0, y0, cols);
           onward(g, cols, tall, y0, WORLD.rows);
           g.save();
           g.translate(ox, up);
+          if (whole && clear && strip) g.drawImage(strip, 0, 0, TORN.w, TORN.h, TORN.x, TORN.y, TORN.w, TORN.h);
           for (const n of nodes) {
             const road = ROADS.get(n.id);
             if (road && !n.uncharted) stoneRow(g, road.line, n.state !== "locked");

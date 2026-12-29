@@ -20,6 +20,7 @@ import { effectRow, holderLines, PICK_BUTTON, pickPlan, roleLines, skillPlan, ST
 import { stoneBlocks } from "../KeepStones";
 import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
+import { sunk } from "../sprites";
 import { pages, reach, size } from "./helpers";
 
 // It needs a browser canvas as it loads, and nothing here draws.
@@ -32,7 +33,7 @@ const KEYS = Object.values(ITEM_LINES).flatMap((l) => ITEM_QUALITIES.flatMap((q)
 /** Rows of its alcove. */
 const tall = (id: string): number => {
   try {
-    return nicheFor(reach(id).up);
+    return nicheFor(reach(id).up - sunk(id));
   } catch {
     return ALCOVE.h; // no pixel sprite yet
   }
@@ -89,7 +90,8 @@ describe("a unit's Info", () => {
         expect(at.x + at.w, who).toBeLessThanOrEqual(over.view - 1);
         expect(at.y, who).toBeGreaterThanOrEqual(1);
         expect(at.y + at.h, who).toBeLessThanOrEqual(over.rows - 1);
-        expect(at.body.h, who).toBeGreaterThanOrEqual(60);
+        // (The King and the Giant are so tall that on the smallest phone there is, what they can do scrolls sooner.)
+        expect(at.body.h, who).toBeGreaterThanOrEqual(id.startsWith("demon_") ? 30 : 60);
       }
     }
   });
@@ -141,6 +143,7 @@ describe("a unit's Info", () => {
         continue; // no pixel sprite yet
       }
       seen++;
+      if (sunk(id)) continue; // he fills it from wall to wall
       expect(footing(r.up) - r.up, `${id}, top`).toBeGreaterThanOrEqual(0);
       expect(footing(r.up), `${id}, feet`).toBeLessThanOrEqual(nicheFor(r.up) - 2);
       const side = DECKABLE_UNIT_IDS.includes(id) ? 51 : 88;

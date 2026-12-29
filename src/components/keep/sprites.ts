@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { getPixelFrame, getStance, hasStance } from "@/assets/imageSprites";
+import { wornBody } from "@/assets/wardrobe";
 import type { Ctx } from "@/components/pixel/kit";
 
 /** A sheet turned to stone: the padlocked, and those who can't take a place. */
@@ -58,7 +59,7 @@ export interface Stance {
 }
 /** Stands `id` on (x, foot) as it is at `t`. False until its art is here. */
 export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number, { lag = 0, grey, lit }: Stance = {}): boolean {
-  const f = getStance(id, grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
+  const f = getStance(wornBody(id), grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
   if (!f) return false;
   const src = grey ? greyed(f.img) : f.img;
   const [X, Y] = [Math.round(x) - f.ax, Math.round(foot) - f.ay];
@@ -77,7 +78,7 @@ let limp: HTMLCanvasElement | null = null;
  *  `still`: it hangs there quietly. Each row of it is pushed
  *  aside by whole pixels, so none is ever torn or blurred. */
 export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, lean = 0, still = false, grip = GRIP): boolean {
-  const f = (!still && hasStance(id) && getPixelFrame(id, 0, "walk", (t * 2.1) % 1)) || getStance(id, 0);
+  const f = (!still && hasStance(wornBody(id)) && getPixelFrame(wornBody(id), 0, "walk", (t * 2.1) % 1)) || getStance(wornBody(id), 0);
   if (!f) return false;
   const tall = Math.max(1, heightOf(id));
   const pad = SWING + 1;
@@ -104,7 +105,7 @@ export const SWING = 17;
 
 /** Only the shape of it, in one colour: a creature not met yet. */
 export function shadowOf(g: Ctx, id: string, x: number, foot: number, colour: string): boolean {
-  const f = getStance(id, 0);
+  const f = getStance(wornBody(id), 0);
   if (!f) return false;
   g.drawImage(shape(f.img, f.sx, f.cell, colour), Math.round(x) - f.ax, Math.round(foot) - f.ay);
   return true;
@@ -118,10 +119,13 @@ const reaches = new WeakMap<HTMLImageElement, Reach>();
 /** How far `id` reaches either side of its feet as it breathes: a long staff
  *  or a wing. Null until its art is here. */
 export const reachOf = (id: string): [left: number, right: number] | null => measure(id)?.sides ?? null;
+/** The Chained Giant fits no alcove: it is his skull and shoulders that fill it, and so many rows of
+ *  him, hands and all, are below its floor. */
+export const sunk = (id: string): number => (id === "demon_giant" ? 40 : 0);
 /** Rows from its feet to its highest point. */
 export const heightOf = (id: string): number => measure(id)?.up ?? 0;
 function measure(id: string): Reach | null {
-  const f = getStance(id, 0);
+  const f = getStance(wornBody(id), 0);
   if (!f) return null;
   const done = reaches.get(f.img);
   if (done) return done;
@@ -209,6 +213,9 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   eclipse_warden: { up: 88 },
   fallen_seraph: { up: 82 },
   bandit_king: { up: 91, x: 1 },
+  hellhound: { up: 23 },
+  pit_brute: { up: 61 },
+  demon_king: { up: 142 },
 };
 /** Columns across at which the head of anybody else starts: the skull, not what
  *  stands up from it. */
@@ -223,7 +230,7 @@ const LENDS: Record<string, string> = { slime: "slime_clone", mirror_image: "arc
 
 export function drawFace(g: Ctx, who: string, x: number, y: number, size: number, more = 0): boolean {
   const id = LENDS[who] ?? who;
-  const f = getStance(id, 0);
+  const f = getStance(wornBody(id), 0);
   if (!f) return false;
   const face = FACES[id];
   const [left, top] = face ? [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)] : headOf(f, size);

@@ -364,6 +364,59 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       "Five lines light up on the floor, fanned out from his hand; then five poisoned knives fly along them. In turn with it he calls his guards.",
     cooldown: 9,
   },
+  whisper: {
+    id: "whisper",
+    name: "Whisper",
+    description:
+      "He whispers to one of your units and its eyes turn red: it goes for its own friends for five seconds, unless you tap it awake. In turn with it he brands somebody, and calls his demons.",
+    cooldown: 6.5,
+  },
+  kneel: {
+    id: "kneel",
+    name: "Kneel!",
+    description: "One word, and your whole warband is stunned. One tap gets a unit back up. In turn with it he makes his other moves, and calls his demons.",
+    cooldown: 17,
+  },
+  blood_heal: {
+    id: "blood_heal",
+    name: "Blood for the Prince",
+    description: "Blood flows out of her bowl and to the Prince, and he heals. While she lives he cannot die.",
+    cooldown: 6,
+  },
+  jester_hops: {
+    id: "jester_hops",
+    name: "Now You See Me",
+    description: "A flame swallows him, and he is standing behind your warband. His fire bombs go off where they land: tap a unit out of the way.",
+    cooldown: 7,
+  },
+  carry_off: {
+    id: "carry_off",
+    name: "Carry Off",
+    description:
+      "It dives on one of your units, shuts its talons round its shoulders and flies off with it, until it lets it fall. Tap the unit to tear it loose.",
+    cooldown: 11,
+  },
+  crushing_fist: {
+    id: "crushing_fist",
+    name: "Crushing Fist",
+    description:
+      "His hand hangs over one of your units, comes down and shuts; then he holds it before his face and squeezes. Tap the unit to break his grip, or hurt him enough. In turn with it he sweeps the floor with his arm, and calls his demons.",
+    cooldown: 6.5,
+  },
+  holds_feet: {
+    id: "holds_feet",
+    name: "Hold On",
+    description:
+      "It shuts both hands round the ankles of one of your units, which cannot walk until the crawler is dead. Tap the unit to pull it free.",
+    cooldown: 4,
+  },
+  soul_dive: {
+    id: "soul_dive",
+    name: "Dive",
+    description:
+      "It screams, dives at one of your units and bursts where it comes down. Shoot it first, or tap the unit out of the way.",
+    cooldown: 1.5,
+  },
   apex_predator: {
     id: "apex_predator",
     name: "Apex Predator",
@@ -402,6 +455,21 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "sticky_fingers",
     name: "Sticky Fingers",
     description: "What was in the chest is in his sack.",
+    cooldown: 0,
+  },
+  // Promotions (data/promotions).
+  intercept: {
+    id: "intercept",
+    name: "Intercept",
+    description:
+      "Runs to a melee enemy that goes for one of your shooters or healers, or for anybody on your side under 70% health, and slams it with his shield for {d20} damage. It is dazed for 0.8s and must fight him for 4s.",
+    cooldown: 10,
+  },
+  oathkeeper: {
+    id: "oathkeeper",
+    name: "Oathkeeper",
+    description:
+      "Once a battle, one of yours who would die does not: 1 health is left, and nothing can kill it for 3s. The Knight takes that blow himself, up to a third of his health, and whoever dealt it must fight him for 4s.",
     cooldown: 0,
   },
 };

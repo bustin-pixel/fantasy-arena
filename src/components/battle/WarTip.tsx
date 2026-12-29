@@ -7,6 +7,7 @@
 import { useRef, useState } from "react";
 import type { InspectedUnit } from "@/hooks/useBattleEngine";
 import { FIELD_HEIGHT, fieldTransform } from "@/utils/constants";
+import { textWidth } from "@/components/pixel/font";
 import { icon, RARITY_INK, rect, text, wrapText } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -62,14 +63,20 @@ export function WarTip({ unit: u, bufW, bufH, onClose }: { unit: InspectedUnit; 
               g.translate(1, 1);
               text(g, name.s, 7, 7, RARITY_INK[u.rarity].c, { face: name.face, shadow: "k" });
               const at = u.level > 1 ? 10 + levelTag(g, 7, 17, u.level) : 7;
-              tag(g, at, 17, ours ? "You" : "Enemy", ours ? "L" : "o", ours ? "J" : "f", ours ? "l" : "E");
+              // The health needs its room: "HP" goes first, then the label (the bar's colour says whose it is).
+              const side = ours ? "You" : "Enemy";
+              const room = W - 9 - at - (textWidth(side, "narrow") + 6);
+              const bare = `${u.hp} / ${u.maxHp}`;
+              const life = textWidth(`${bare} HP`, "narrow") > room && textWidth(bare, "narrow") <= room ? bare : `${bare} HP`;
+              if (textWidth(life, "narrow") <= room)
+                tag(g, at, 17, side, ours ? "L" : "o", ours ? "J" : "f", ours ? "l" : "E");
               rect(g, 7, 30, W - 14, 7, "k");
               rect(g, 8, 31, W - 16, 5, "1");
               const n = Math.max(f > 0 ? 1 : 0, Math.round((W - 16) * f));
               rect(g, 8, 31, n, 5, ours ? "J" : "Q");
               rect(g, 8, 31, n, 1, ours ? "l" : "f");
               rect(g, 8, 35, n, 1, ours ? "L" : "q");
-              text(g, `${u.hp} / ${u.maxHp} HP`, W - 7, 18, "D", { face: "narrow", align: "right", shadow: "K" });
+              text(g, life, W - 7, 18, "D", { face: "narrow", align: "right", shadow: "K" });
               // How hard, how often, from how far.
               let sx = 7;
               for (const [art, s] of [[MARK.dmg, String(u.damage)], [MARK.atk, `${u.attackSpeed.toFixed(1)}s`], [MARK.range, u.range <= 80 ? "Melee" : "Ranged"]] as const) {

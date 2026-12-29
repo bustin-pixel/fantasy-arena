@@ -16,7 +16,7 @@
 //
 // Deterministic like the rest: no dice, ties by order.
 // ============================================================================
-import type { FloorMark, Unit } from "@/types";
+import type { FloorMark, Unit, Vec2 } from "@/types";
 import { bodyguardOf, floorStatMultipliersIn, monsterLevelFor, type Dungeon } from "@/data/dungeons";
 import { createUnit } from "@/entities/createUnit";
 import { secToTicks } from "@/utils/constants";
@@ -100,12 +100,15 @@ const FIRES_AT_MOST = 9;
 
 export function leaveFire(state: SimState, dead: Unit): void {
   if (dead.team !== "enemy" || dead.growth || dead.limb || dead.eaten || !state.twists.includes("burning_ground")) return;
-  state.fires.push({ x: dead.pos.x, y: dead.pos.y, t: 0, by: dead.uid });
+  lightFire(state, dead.pos, dead.uid);
+}
+export function lightFire(state: SimState, at: Vec2, by: string): void {
+  state.fires.push({ x: at.x, y: at.y, t: 0, by });
   if (state.fires.length > FIRES_AT_MOST) state.fires.shift();
 }
 
 export const fireMarks = (state: SimState): FloorMark[] =>
-  state.fires.map((f) => ({ kind: "lava", pos: { x: f.x, y: f.y }, r: FIRE_R, stays: true, at: 0, key: `fire:${f.by}`, ownerUid: f.by, team: "enemy", t: 0, notice: AT_ONCE }));
+  state.fires.map((f) => ({ kind: "lava", pos: { x: f.x, y: f.y }, r: FIRE_R, stays: true, at: 0, key: `fire:${f.by}:${Math.round(f.x)}:${Math.round(f.y)}`, ownerUid: f.by, team: "enemy", t: 0, notice: AT_ONCE }));
 
 export function stepFires(state: SimState, byUid: Map<string, Unit>, dealDamage: KitCtx["dealDamage"]): void {
   if (state.fires.length === 0) return;

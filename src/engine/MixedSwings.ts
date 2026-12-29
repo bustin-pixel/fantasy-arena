@@ -39,6 +39,8 @@ export const isSecond = (who: number, n: number): boolean => n > 0 && roll(who, 
 
 /** Null for everybody else: they take their attacks in turn. */
 export function mixedTurn(u: Unit): Turn | null {
+  // The Knight's rush ends in a blow with his shield, his second attack; then in turn again.
+  if (u.raised?.slam === u.attackCount) return { landed: 1, next: u.attackCount % 2 };
   if (!AT_RANDOM.has(u.defId)) return null;
   const who = numberOf(u);
   return { landed: isSecond(who, u.attackCount) ? 1 : 0, next: isSecond(who, u.attackCount + 1) ? 1 : 0 };

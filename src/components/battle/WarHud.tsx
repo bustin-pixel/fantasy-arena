@@ -46,7 +46,8 @@ export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onR
     <div className="war-hud" ref={ref}>
       {ui.phase === "deployment" && ui.startCountdownSec != null && <Count n={ui.startCountdownSec} mid={view >> 1} y={Math.round(rows * 0.36)} />}
       {mode === "endless" && ui.phase === "battle" && <Engines momentum={ui.momentumStacks} rhythm={ui.rhythmBonus} view={view} sides={sides} />}
-      {ui.phase === "battle" && ui.banner && <Banner {...ui.banner} view={view} y={Math.round(rows * 0.3)} />}
+      {/* (The Chained Giant roars while his is up: under the band, and not over his face.) */}
+      {ui.phase === "battle" && ui.banner && <Banner {...ui.banner} view={view} y={Math.round(rows * (ui.banner.quiet || ui.banner.low ? 0.66 : 0.3))} />}
 
       {ui.phase === "deployment" && ui.canRegroup && (
         <Regroup
@@ -121,7 +122,7 @@ const BAND = {
   rare: { edge: "H", line: "h", metal: GOLD },
   wave: { edge: "d", line: "b", metal: GOLD },
 } as const;
-function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name: string; view: number; y: number }) {
+function Banner({ kind, name, says, view, y }: { kind: "boss" | "rare" | "wave"; name: string; says?: string; view: number; y: number }) {
   const { edge, line, metal } = BAND[kind];
   const w = Math.min(view, 300);
   const big = kind === "boss" ? "BOSS INCOMING" : name;
@@ -130,10 +131,12 @@ function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name:
   const times = greatWidth(big, 1) <= w - 24 ? 1 : 0;
   const bw = greatWidth(big, times);
   const skulls = kind === "boss" && bw <= w - 52;
+  const words = says ? wrapText(`"${says}"`, w - 24) : [];
+  const h = 44 + (words.length ? words.length * 9 + 2 : 0);
   return (
     <div className="war-banner" role="alert">
-      <Box className="px-label" x={(view - w) >> 1} y={y} w={w} h={44}>
-        <PixelCanvas w={w} h={44} deps={[kind]} draw={(g) => band(g, w, 44, edge, line)} />
+      <Box className="px-label" x={(view - w) >> 1} y={y} w={w} h={h}>
+        <PixelCanvas w={w} h={h} deps={[kind, h]} draw={(g) => band(g, w, h, edge, line)} />
       </Box>
       <Box className="px-label war-blink" x={(view - w) >> 1} y={y} w={w} h={29}>
         <PixelCanvas
@@ -150,6 +153,12 @@ function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name:
         <PixelCanvas w={w} h={10} deps={[small]} draw={(g) => text(g, small, w >> 1, 1, kind === "rare" ? "v" : "C", { align: "center", shadow: "K" })} />
         <span className="px-sr">{kind === "boss" ? `Boss incoming: ${name}` : `${name}. ${small}`}</span>
       </Box>
+      {says && (
+        <Box className="px-label" x={(view - w) >> 1} y={y + 41} w={w} h={words.length * 9}>
+          <PixelCanvas w={w} h={words.length * 9} deps={[says]} draw={(g) => words.forEach((l, i) => text(g, l, w >> 1, i * 9, "F", { align: "center", shadow: "K" }))} />
+          <span className="px-sr">{says}</span>
+        </Box>
+      )}
     </div>
   );
 }
@@ -212,28 +221,29 @@ export function WarNews({ children: s, at, mark }: { children: string; at: numbe
 }
 
 /** The next floor is the boss's own: one way on. */
-export function WarLair({ onEnter }: { onEnter: () => void }) {
+export function WarLair({ onEnter, deeper }: { onEnter: () => void; deeper?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
-  const say = "The boss\u2019s lair lies just ahead\u2026";
+  // (In the rift there is only the one way from any of its rooms.)
+  const [say, go] = deeper ? ["The only way is further down\u2026", "Go Deeper"] : ["The boss\u2019s lair lies just ahead\u2026", "Enter the Lair"];
   const W = 178;
   const x = (view - W) >> 1;
   const y = Math.round(rows * 0.46);
   return (
-    <div className="war-hud war-news" ref={ref} role="dialog" aria-label="The boss lair">
+    <div className="war-hud war-news" ref={ref} role="dialog" aria-label={deeper ? "The way down" : "The boss lair"}>
       <Box className="px-label" x={x} y={y} w={W} h={51}>
         <PixelCanvas
-          w={W} h={51} deps={[]}
+          w={W} h={51} deps={[say]}
           draw={(g) => {
             slab(g, W, 51, "Q", "1");
-            icon(g, SHEET_MARK.skull, 8, 9);
-            text(g, say, 20, 9, "H", { shadow: "K" });
+            if (!deeper) icon(g, SHEET_MARK.skull, 8, 9);
+            text(g, say, deeper ? (W - textWidth(say)) >> 1 : 20, 9, "H", { shadow: "K" });
           }}
         />
         <span className="px-sr">{say}</span>
       </Box>
-      <Tap className="war-press lair-enter" x={x + 34} y={y + 24} w={110} h={20} label="Enter the Lair" onTap={onEnter}>
-        <PixelCanvas w={110} h={20} deps={[]} draw={(g) => button(g, 0, 0, 110, 19, "ENTER THE LAIR", "ember")} />
+      <Tap className="war-press lair-enter" x={x + 34} y={y + 24} w={110} h={20} label={go} onTap={onEnter}>
+        <PixelCanvas w={110} h={20} deps={[go]} draw={(g) => button(g, 0, 0, 110, 19, go.toUpperCase(), "ember")} />
       </Tap>
     </div>
   );

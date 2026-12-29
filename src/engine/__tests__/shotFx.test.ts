@@ -17,7 +17,8 @@ import { battleState, makeDummy, place } from "./helpers";
 
 const { readFileSync } = await import("node:fs" as string);
 const SPEED = 400; // 20 to a tick
-const shooters = UNIT_IDS.filter((id) => UNITS[id].range > 80);
+// (The Court Jester lobs bombs: a move, drawn by rareFx/prince, not a shot.)
+const shooters = UNIT_IDS.filter((id) => UNITS[id].range > 80 && id !== "court_jester");
 const bodies: Bodies = {
   tip: (u) => ({ x: u.pos.x + 10, y: u.pos.y - 30 }),
   heart: (u) => ({ x: u.pos.x, y: u.pos.y - 26 }),

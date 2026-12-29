@@ -4,10 +4,11 @@
 // it could wear. Pure lookups shared by both looks of the panel.
 // ============================================================================
 
+import { movesOf } from "@/data/promotions";
 import { ABILITIES } from "@/data/abilities";
 import { describeItemMods, describeLuckyCoin, parseItemKey, resolveLoadoutMods, type ItemKey } from "@/data/items";
 import { DECKABLE_UNIT_IDS, getUnitDef, isMelee } from "@/data/units";
-import type { ItemLoadout, ItemLoadouts, ItemSlot, UnitDef } from "@/types";
+import type { ItemLoadout, ItemLoadouts, ItemSlot, Quality, UnitDef } from "@/types";
 import { FIELD_WIDTH, MAX_DECK } from "@/utils/constants";
 import { availableCount } from "./inventory";
 import { grown, levelFromXp, nextRankAt, RANK_POWER, RANK_SOONER, rankAt, xpForNext, xpIntoLevel } from "./leveling";
@@ -84,7 +85,8 @@ function rankLine(level: number, waits: boolean): string {
   return `Rank ${rank}: ${does(rank)}.${next ? ` Rank ${rank + 1} at Lv ${next}.` : ""}`;
 }
 
-export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout): UnitFacts {
+/** `raised`: what it has been promoted to, for the moves that brought. */
+export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout, raised: Quality | null = null): UnitFacts {
   const def = getUnitDef(defId);
   const level = totalXp !== undefined ? levelFromXp(totalXp) : 1;
   const mods = resolveLoadoutMods(loadout);
@@ -98,7 +100,7 @@ export function unitFacts(defId: string, totalXp?: number, loadout?: ItemLoadout
   const more = (now: number, base: number) => (now > base ? `+${now - base}` : undefined);
   // Skip the "lifesteal" filler slot (the never-casts convention for summons
   // and Depths monsters) unless the unit actually lifesteals.
-  const abilities = [def.ability, ...(def.abilities ?? [])].filter((id) => !(id === "lifesteal" && def.lifesteal == null));
+  const abilities = [def.ability, ...(def.abilities ?? []), ...movesOf(defId, raised)].filter((id) => !(id === "lifesteal" && def.lifesteal == null));
   const playable = DECKABLE_UNIT_IDS.includes(defId);
   const rank = playable ? rankAt(level) : 0;
 

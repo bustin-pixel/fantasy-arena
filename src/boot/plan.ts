@@ -4,13 +4,15 @@
 // (stances.pack, build/packs.ts), so that nobody ever fights something that is
 // not there. The other dungeons' own rooms
 // and the rest of their monsters come afterwards, while the player is already
-// inside (dungeonArt).
+// inside (dungeonArt); the Burning Rift last of all.
 // ============================================================================
 
 import { dungeonRooms, type ArenaSize } from "@/assets/arenaArt";
 import { CALLED_BODIES, OTHER_BODIES, RICH_SUITS } from "@/assets/bodies";
 import { DUNGEONS, dungeonBestiaryIds } from "@/data/dungeons";
-import { DECKABLE_UNIT_IDS } from "@/data/units";
+import { RAISED_BODIES } from "@/data/promotions";
+import { RIFT } from "@/data/rift";
+import { DECKABLE_UNIT_IDS, RIFT_IDS } from "@/data/units";
 import type { ArtFile } from "./loadArt";
 
 type Sizes = Record<string, number>;
@@ -56,7 +58,11 @@ export function planArt({ folders, units }: ArtList, shape: ArenaSize, phone: bo
     [...names, ...monsters].forEach((n) => later.add(n));
     return { id: d.id, files: [...names.flatMap((n) => rooms[n] ?? []), ...monsters.flatMap(pack)] };
   });
-  for (const id of Object.keys(units)) if (!later.has(id)) hub.push(...pack(id));
+  const rift = [...dungeonRooms(RIFT.theme), ...RIFT_IDS];
+  rift.forEach((n) => later.add(n));
+  dungeons.push({ id: RIFT.id, files: [...dungeonRooms(RIFT.theme).flatMap((n) => rooms[n] ?? []), ...[...RIFT_IDS].flatMap(pack)] });
+  // (A promoted unit's look is fetched before it fights: assets/imageSprites fetchFirst.)
+  for (const id of Object.keys(units)) if (!later.has(id) && !RAISED_BODIES.has(id)) hub.push(...pack(id));
   for (const [name, files] of Object.entries(rooms)) if (!later.has(name)) hub.push(...files);
   return { hub, dungeons };
 }

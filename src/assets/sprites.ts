@@ -80,6 +80,13 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
   // Same 1.25× call-site scaling as the Abomination.
   fallen_seraph: { y: 28, rx: 22, ry: 6.5 },
   bandit_king: { y: 28, rx: 22, ry: 6.5 },
+  demon_king: { y: 27, rx: 36, ry: 9 },
+  // He stands in the rift: there is no floor for a shadow of his.
+  demon_giant: { y: 26, rx: 0, ry: 0 },
+  // On the wing, broad.
+  winged_fiend: { y: 26, rx: 21, ry: 5 },
+  blood_bat: { y: 26, rx: 10, ry: 3 },
+  shield_bearer: { y: 26, rx: 20, ry: 6 },
   // Airborne — it hovers, so the shadow sits on the ground below the talons.
   gargoyle: { y: 24, rx: 12, ry: 4 },
   // Hunched grappler; feet bottom out around y23.5.
@@ -154,6 +161,7 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
   // the source of truth for how big a cell is and where its foot anchor sits,
   // so widening the cell needs no change here and two units may differ.
   const { cell, ax, ay } = frame;
+  const high = frame.high ?? cell;
   if (turned) {
     ctx.translate(Math.round(anchorDX), Math.round(anchorDY) - MIDDLE * k);
     ctx.rotate(-Math.PI / 2);
@@ -166,11 +174,11 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
     frame.sx,
     0,
     cell,
-    cell,
+    high,
     Math.round(anchorDX - ax * k),
     Math.round(anchorDY - ay * k),
     cell * k,
-    cell * k
+    high * k
   );
   ctx.restore();
 }

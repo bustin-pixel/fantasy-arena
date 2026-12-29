@@ -1,5 +1,5 @@
 // The map, the nine dungeons close up, and what the Quests, Commander, Profile and Settings panels stand on, from out/ into the game:
-//   for p in world world_w floor_<each id>: bash keep.sh lands $p ; for p in board board_w table frame works works_w: bash keep.sh sheets $p ; node export_atlas.cjs
+//   for p in world world_w rift_0 .. rift_16 floor_<each id>: bash keep.sh lands $p ; for p in board board_w table frame works works_w: bash keep.sh sheets $p ; node export_atlas.cjs
 // public/sprites/keep/<name>.png and <name>_wide.png; atlas_fog.png and atlas_fog_wide.png: the clouds over what nobody has seen yet.
 // src/components/keep/atlasSheets.ts: their sizes, and where each dungeon's path runs.
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), K = require("../chests/sheet.cjs"), { enc, blank } = require("../grubbins/png.cjs");
@@ -14,8 +14,10 @@ function small(m) {
 }
 let sum = 0; const save = (n, m) => { const b = small(m); sum += b.length; fs.writeFileSync(path.join(G, n + ".png"), b); console.log(n, m.w + "x" + m.h, Math.round(b.length / 102.4) / 10, "KB"); };
 const crop = (m, x, y, w, h) => { const o = blank(w, h); for (let j = 0; j < h; j++) m.data.copy(o.data, j * w * 4, ((y + j) * m.w + x) * 4, ((y + j) * m.w + x + w) * 4); return o; };
-const LEFT = 172, UP = 110, IDS = ["depths", "bonefields", "wilds", "overgrowth", "sealed_vault", "deep_forge", "eclipse_spire", "fallen_cathedral", "rogues_den"], py = fs.readFileSync(path.join(__dirname, "lands.py"), "utf8");
+const LEFT = 172, UP = 182, IDS = ["depths", "bonefields", "wilds", "overgrowth", "sealed_vault", "deep_forge", "eclipse_spire", "fallen_cathedral", "rogues_den", "rift"], py = fs.readFileSync(path.join(__dirname, "lands.py"), "utf8");
 const W1 = load("world"), W2 = load("world_w"); save("world", W1); save("world_wide", W2);
+// the Burning Rift: whole, three steps of its tearing open, seven of the castle coming up, and its fire in six
+const RS = Array.from({ length: 17 }, (_, n) => n).map(n => load("rift_" + n)), strip = blank(RS[0].w * RS.length, RS[0].h); RS.forEach((m, i) => { for (let y = 0; y < m.h; y++) m.data.copy(strip.data, (y * strip.w + i * m.w) * 4, y * m.w * 4, (y + 1) * m.w * 4); }); save("rift", strip);
 const F = Object.fromEntries(IDS.map(id => { const m = load("floor_" + id); save("floor_" + id, crop(m, LEFT, 0, 195, m.h)); save(`floor_${id}_wide`, m); const [, top, foot] = py.match(new RegExp(`\n    ${id}=\\((\\d+), (\\d+),`)); return [id, { top: +top, foot: +foot, rows: m.h }]; }));
 for (const [a, b] of [["board", "board"], ["board_w", "board_wide"], ["table", "table"], ["frame", "frame"], ["works", "works"], ["works_w", "works_wide"]]) save(b, load(a));
 // ---- the clouds: heaps of round puffs, each lit from above, the lower ones in front
@@ -35,6 +37,10 @@ export const WORLD = { rows: ${W1.h}, up: ${UP}, h: 396 } as const;
 export const LANDS: Record<string, { rows: number; top: number; foot: number }> = {
 ${IDS.map(id => `  ${id}: { rows: ${F[id].rows}, top: ${F[id].top}, foot: ${F[id].foot} },`).join("\n")}
 };
+/** The Burning Rift on that map: one picture's size and where it lies, on the
+ *  places' own columns and rows. Whole, then tearing open; from picture up the
+ *  demon castle rises in it; from picture steps it stands, its fire in six. */
+export const TORN = { x: -20, y: -140, w: ${RS[0].w}, h: ${RS[0].h}, up: 4, steps: 11, fires: 6 } as const;
 /** The notice board, narrow and wide; the War Table; the gilt frame; the wheels
  *  behind the Settings, narrow and wide. */
 export const BOARD = { narrow: ${s("board")}, wide: ${s("board_w")} } as const;

@@ -11,6 +11,7 @@
 //   • The Forge Golem's fire, his lava and the heat in him (ForgeFx).
 //   • The Eclipse Warden's arrows, the floor in two halves, and the two of him (WardenFx).
 //   • Seraphiel's light, his prayer, his choir and his last flight (SeraphFx).
+//   • The Fallen King's whisper, his mark, and the Fiend that carries somebody off (DemonFx).
 //   • What the rares do (RareFx).
 //   • What is left behind: cracks and dust, or goo all over half the room.
 //
@@ -34,6 +35,11 @@ import { drawForgeGround, drawForgeOver, drawVentMark, forgeClip, observeForge }
 import { drawRareGround, drawRareOver, inBelly, isRareMove, observeRares, rareClip, rareDead, rareLift, rareRim, swallowed } from "@/engine/RareFx";
 import { armsHold, inItsHand, onTongue, tongueHolds } from "@/engine/rareFx/mimic";
 import { drawGolemGround, drawGolemOver, drawPlateMark, golemClip, observeGolem } from "@/engine/RuneFx";
+import { atTheFoot, behindTheFoot, drawGiantGround, drawGiantOver, giantClip, hisDemonsClip, inHisFist, observeGiant, ownMark } from "@/engine/GiantFx";
+import { drawPit, drawRiftOver, observeRift, onTheLip, pitOpen } from "@/engine/RiftFx";
+import { isGiant } from "@/engine/Rift";
+import { demonClip, drawDemonGround, drawDemonOver, fiendLift, flying as onTheWing, inTalons, observeDemons } from "@/engine/DemonFx";
+import { courtClip } from "@/engine/PrinceFx";
 import { drawTreantGround, observeTreant, treantClip, type Floor } from "@/engine/TreantFx";
 import { TICK_RATE } from "@/utils/constants";
 
@@ -82,7 +88,7 @@ const tremble = (t: number, each: number, a: number, n: number): number => a + (
 const FELL = 14;
 const LIES = 4;
 
-const CLIPS: Record<Exclude<BossMove["id"], RareMoveId>, (mv: BossMove) => [clip: string, frame: number]> = {
+const CLIPS: Record<Exclude<BossMove["id"], RareMoveId>, (mv: BossMove, now: number) => [clip: string | null, frame: number]> = {
   belly_flop: (mv) => {
     const [up, down] = mv.air!;
     const { t } = mv;
@@ -135,6 +141,24 @@ const CLIPS: Record<Exclude<BossMove["id"], RareMoveId>, (mv: BossMove) => [clip
   bottle_drops: banditClip,
   price: banditClip,
   hostage: banditClip,
+  whisper: demonClip,
+  brand: demonClip,
+  calls_hounds: demonClip,
+  calls_imps: demonClip,
+  calls_fiend: demonClip,
+  carry_off: demonClip,
+  arm_sweep: giantClip,
+  crushing_fist: giantClip,
+  the_deal: giantClip,
+  calls_crawlers: giantClip,
+  calls_souls: giantClip,
+  calls_brute: giantClip,
+  calls_spitters: giantClip,
+  blood_heal: courtClip,
+  bomb_throw: courtClip,
+  jester_hops: courtClip,
+  holds_feet: hisDemonsClip,
+  soul_dive: hisDemonsClip,
 };
 
 /** Where a boss's hand is while he holds somebody, by the way he looks: the feet of
@@ -150,6 +174,12 @@ const HOLD: Partial<Record<number, { x: number; y: number; over: boolean }>> = {
 const PULL_TICKS = 6;
 /** Who is held, and by whom. */
 const holders = new Map<string, Unit>();
+/** Whose foot an Ash Crawler has hold of. */
+const feet = new Map<string, Unit>();
+/** … and who has this one's, from the far side of it. */
+export const atItsFeet = (u: Unit): Unit[] => (u.tiedTo ? [...feet].filter(([, prey]) => prey.uid === u.uid).flatMap(([uid]) => clinging.get(uid) ?? []) : []);
+const clinging = new Map<string, Unit>();
+const crept = new Map<string, Vec2>();
 /** The last of them has fallen, and the ticks stand still: whoever is in the air just then
  *  is brought down frame by frame (`settleField` in hooks/OutroCinematic). */
 let ended = false;
@@ -180,8 +210,8 @@ export function bossPose(u: Unit, frac: number, now: number): BossPose | null {
     const [clip, frame] = rareClip(u, mv);
     return { clip, frame, lift: rareLift(u, mv, mv.t + frac), rim: rareRim(u, mv) };
   }
-  const [clip, frame] = CLIPS[mv.id](mv);
-  return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : 0, half: halfShown(u, frac) ?? undefined };
+  const [clip, frame] = CLIPS[mv.id](mv, now);
+  return { clip, frame, lift: mv.id === "belly_flop" ? height(flown(mv, frac)) : mv.id === "last_flight" ? flightLift(u, mv, frac) : mv.id === "carry_off" ? fiendLift(mv, frac, ratio) : 0, half: halfShown(u, frac) ?? undefined };
 }
 
 /** Tapped loose, it goes from where it was held, and not from the floor under that. */
@@ -216,6 +246,8 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
   const mv = by.bossMove!;
   if (mv.id === "in_his_jaws") return inTeeth(u, by, frac, ratio);
   if (mv.id === "hostage") return inHisArm(u, by, frac, ratio);
+  if (mv.id === "carry_off") return inTalons(u, by, frac, ratio);
+  if (mv.id === "crushing_fist") return inHisFist(u, by, ratio);
   if (inBelly(by)) return swallowed(by, ratio, frac);
   if (tongueHolds(by)) return onTongue(by, frac);
   if (armsHold(by)) return inItsHand(by, frac, ratio);
@@ -234,6 +266,8 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
 /** A leap covers more floor in a tick than a step does, so between two ticks it is
  *  drawn on its way. Everybody else: as they are. */
 export function onItsWay(u: Unit, frac: number): Unit {
+  // (He stands where the lip of his pit is drawn: engine/RiftFx.)
+  if (isGiant(u)) return { ...u, pos: onTheLip() ?? u.pos };
   if (u.thrown && u.state !== "dead") {
     const { to } = u.thrown;
     const from = fallsFrom(u, frac).pos;
@@ -242,15 +276,25 @@ export function onItsWay(u: Unit, frac: number): Unit {
   }
   const by = holders.get(u.uid);
   if (by) return { ...u, pos: onHook(by) ? hanging(by.bossMove!, frac) : held(u, by, frac).pos };
+  const foot = feet.get(u.uid);
+  if (foot) {
+    const pos = atTheFoot(u, foot.pos, frac, ratio);
+    crept.set(u.uid, pos);
+    return { ...u, pos };
+  }
+  // (Dead, it lies where it was seen last.)
+  const lies = u.state === "dead" ? crept.get(u.uid) : undefined;
+  if (lies) return { ...u, pos: lies };
   const mv = u.bossMove;
   if (!mv || !isAirborne(u)) return u;
+  if (mv.id === "carry_off") return { ...u, pos: onTheWing(u, frac) };
   const p = flown(mv, frac);
   return { ...u, pos: { x: mv.from.x + (mv.aim.x - mv.from.x) * p, y: mv.from.y + (mv.aim.y - mv.from.y) * p } };
 }
 
 // --- the marks ----------------------------------------------------------------
 
-const FILL: Partial<Record<FloorMark["kind"], string>> = { flop: "214,62,34", hook: "214,62,34", burst: "168,196,52", plate: "72,168,232", vent: "236,108,30", arrow: "252,200,77", pillar: "252,200,77", crash: "252,200,77" };
+const FILL: Partial<Record<FloorMark["kind"], string>> = { flop: "214,62,34", hook: "214,62,34", burst: "168,196,52", plate: "72,168,232", vent: "236,108,30", arrow: "252,200,77", pillar: "252,200,77", brand: "245,130,31", soul: "245,130,31", crash: "252,200,77", bomb: "236,108,30" };
 
 function drawMark(g: Ctx, m: FloorMark, frac: number): void {
   const R = m.r * ratio;
@@ -372,9 +416,16 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   ratio = px;
   ended = !snap.units.some((u) => u.team === "enemy" && u.state !== "dead");
   holders.clear();
+  feet.clear();
+  clinging.clear();
   for (const u of snap.units) {
     if (u.state === "dead") continue;
-    const by = u.heldBy ? snap.units.find((b) => b.uid === u.heldBy && b.bossMove?.preyUid === u.uid) : snap.units.find((b) => letFall(u, b));
+    const prey = u.bossMove?.id === "holds_feet" ? snap.units.find((o) => o.uid === u.bossMove!.wants) : undefined;
+    if (prey) feet.set(u.uid, prey);
+    else crept.delete(u.uid);
+    if (prey && behindTheFoot(u)) clinging.set(u.uid, u);
+    // (Whoever waits for the Fallen Prince's sword stands on its own feet.)
+    const by = u.heldBy ? snap.units.find((b) => b.uid === u.heldBy && b.bossMove?.preyUid === u.uid && b.bossMove.id !== "sacrifice") : snap.units.find((b) => letFall(u, b));
     if (by && by.state !== "dead") holders.set(u.uid, by);
     if (by && by.state !== "dead" && u.heldBy) heldAt.set(u.uid, { pos: onItsWay(u, frac).pos, lift: bossPose(u, frac, now)?.lift ?? 0 });
     else if (!u.thrown) heldAt.delete(u.uid);
@@ -387,6 +438,9 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   observeWarden(snap.units, now, fresh, (snap.tick + frac) / TICK_RATE);
   observeSeraph(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
   observeBandit(snap.units, now, px, fresh, (snap.tick + frac) / TICK_RATE);
+  observeRift(snap, now, frac, px, fresh);
+  observeDemons(snap.units, now, fresh);
+  observeGiant(snap.units, now, fresh);
   observeRares(snap.units, now, px, fresh, snap.tick, frac);
   if (fresh) {
     left.length = 0;
@@ -500,6 +554,9 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
   drawWardenGround(ctx, k, snap.units, frac, ratio, floor);
   drawSeraphGround(ctx, k, snap.units, frac, ratio);
   drawBanditGround(ctx, k, snap.units, frac, ratio, floor);
+  drawPit(ctx, k);
+  drawDemonGround(ctx, k, snap.units, frac, now, ratio, pitOpen());
+  drawGiantGround(ctx, k, snap.units, frac, ratio);
   drawRareGround(ctx, k, snap.units, frac, now, floor);
   for (const a of left) {
     if (a.kind !== "burst" && a.kind !== "flop") continue;
@@ -510,6 +567,7 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
     const by = snap.units.find((u) => u.uid === m.ownerUid);
     const mv = by?.bossMove;
     if (by && mv && isRareMove(by, mv.id)) continue;
+    if (ownMark(m)) continue; // (GiantFx)
     inSpritePixels(ctx, k, m.pos.x, m.pos.y + FEET, (g) => {
       if (m.to) return drawLane(g, m, frac, ratio);
       if (m.kind === "beam") return drawBeamMark(g, m, frac, ratio);
@@ -531,13 +589,16 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
 }
 
 /** Over everybody: what flies. */
-export function drawBossOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: number, now: number, edges: (side: -1 | 1, y: number) => Vec2, floor: Floor): void {
+export function drawBossOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: number, now: number, edges: (side: -1 | 1, y: number) => Vec2, floor: Floor, topOf: (u: Unit) => number): void {
   drawAlphaOver(ctx, k, snap.units, frac, ratio, edges);
   drawGolemOver(ctx, k, snap.units, frac, now, ratio);
   drawForgeOver(ctx, k, snap.units, frac, ratio);
   drawWardenOver(ctx, k, snap.units, frac, ratio, floor);
   drawSeraphOver(ctx, k, snap.units, frac, ratio);
   drawBanditOver(ctx, k, snap.units, frac, ratio, floor);
+  drawDemonOver(ctx, k, snap.units.map((u) => onItsWay(u, frac)), frac, now, ratio, (u) => topOf(u) - (bossPose(u, frac, now)?.lift ?? 0), pitOpen());
+  drawRiftOver(ctx, k);
+  drawGiantOver(ctx, k, snap.units, frac, now, ratio);
   drawRareOver(ctx, k, snap.units, frac, now, floor);
   for (const u of snap.units) {
     const mv = u.bossMove;

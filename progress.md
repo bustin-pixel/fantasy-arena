@@ -717,7 +717,20 @@ Starmetal keeps its rarity and stands in for the missing twin in a merge that ma
 Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
 width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
 
-### Unit promotions (PLANNED 2026-12-28, nothing built)
+### Unit promotions (PLANNED 2026-12-28; the Knight built to try the same day, not committed, not merged)
+
+**Built:** the Epic and Legendary Knight behind a test switch ("dev" button, local build only): both looks with their own run and both
+attacks, Intercept, Oathkeeper, the arena rule, bars and marks in the party boxes. He runs for anybody under 70% health, not 40%
+(at 40% he hardly ever ran). Nothing changes for normal play. Rules and measurements: "Built to try" in the plan doc. Everything below
+is still the plan, except how a promotion is earned, picked anew on 2026-12-28/29: 99 copies and all nine on Hard for Epic; for the first
+Legendary a story quest (the Nine Seals, one of the four starters), ending with a giant Demon in a rift above the Fallen Cathedral; for
+everybody else 199 copies, great deeds and a Demon Heart; a Recruitment tab that sends the bench out for copies: `docs/road-to-legendary-plan.md`.
+Built of it to try (2026-12-29, try page only, not committed): the whole last fight. The Fallen King with his throne room, hellhounds, coal-black imps and
+Winged Fiend; then the Chained Giant with Sweep, Crushing Fist, The Deal and his four demons. And the Fallen Prince with his four demons in a hall of his own
+before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, local, not committed): the mountains above the
+Cathedral lie under cloud with a red glow until all nine are won on Elite, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
+Prince's hall; he is at home in 15 %) and the throne, one way, one difficulty (level 85). NOTES §4p. Not built: copies, the quest line (it will be what opens the rift, and
+what the King's fall pays), Recruitment, the rift's own music and its Compendium pages.
 
 Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
 move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena

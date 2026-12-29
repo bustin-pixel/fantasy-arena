@@ -343,6 +343,11 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
   if (fl < FLASH_FULL) out.white = t.flashPeak;
   else if (fl < FLASH_FULL + FLASH_FADE) out.white = t.flashPeak * (1 - (fl - FLASH_FULL) / FLASH_FADE);
 
+  // (So much of him in white all the time would be all there is to see.)
+  if (u.defId === "demon_king") out.white *= 0.4;
+  if (u.defId === "demon_prince") out.white *= 0.5;
+  if (u.defId === "demon_giant") out.white *= 0.12;
+
   if (dead) {
     const d = t.deadAt === null ? Infinity : now - t.deadAt;
     const linger = lingerOf(u);

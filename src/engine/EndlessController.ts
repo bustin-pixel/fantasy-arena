@@ -831,6 +831,7 @@ export class EndlessController {
       u.lastStandUsed = false;
       u.stealthTriggerUsed = false;
       u.resurrectionUsed = false;
+      if (u.raised) u.raised.spent = {};
       // Fresh Bounty Hunter allowance, measured against this wave's opening max HP.
       u.bountyWaveGain = 0;
       u.bountyBaseHp = u.maxHp;

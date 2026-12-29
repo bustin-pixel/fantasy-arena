@@ -64,7 +64,7 @@ export function createUnit(
     attackSpeed: def.attackSpeed,
     moveSpeed: def.moveSpeed,
     range: def.range,
-    radius: UNIT_RADIUS,
+    radius: def.radius ?? UNIT_RADIUS,
     ability: def.ability,
     ...(def.tendency ? { tendency: def.tendency } : {}),
     damageTakenMult: 1,

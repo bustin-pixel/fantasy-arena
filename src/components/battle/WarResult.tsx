@@ -4,6 +4,7 @@
 // rewards scroll if the window is short; the way on never does.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { memo, useContext, useRef, useState } from "react";
 import type { BattleRewards } from "@/meta/rewards";
 import type { BoonTally } from "@/engine/EndlessController";
@@ -248,7 +249,7 @@ const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done, dou
       <PixelCanvas
         w={IN} h={h} deps={[id, level, fill, rose, epoch]}
         draw={(g) => {
-          plate(g, 0, 0, 22, 22, "1", RARITY_INK[def.rarity].c, RARITY_INK[def.rarity].d);
+          plate(g, 0, 0, 22, 22, "1", RARITY_INK[wornRarity(id)].c, RARITY_INK[wornRarity(id)].d);
           drawFace(g, id, 2, 2, 18);
           climbHead(g, def.name, `Lv ${level}`, level >= LEVEL_CAP, rose ? "Level up!" : top ? "Max" : "", doubled && !rose);
           gauge(g, 26, 13, IN - 26, fill, IN - 28, rose ? ["J", "l", "L"] : ["f", "E", "e"], "1");

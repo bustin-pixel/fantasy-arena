@@ -6,6 +6,7 @@
 // row.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
 import { getUnitDef } from "@/data/units";
@@ -565,13 +566,13 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
     return [
       sheet((g) => {
         if (selected || placing) glow(g, box.x, box.y, box.w, box.h);
-        rarityFrame(g, box.x, box.y, box.w, box.h, def.rarity);
+        rarityFrame(g, box.x, box.y, box.w, box.h, wornRarity(def.id));
         ellipse(g, cx, foot, 12, 3, "K", 2);
       }),
       sheet((g) => {
         const strip = box.y + box.h - 13;
         rect(g, box.x + 2, strip, box.w - 4, 11, "k");
-        rect(g, box.x + 2, strip, box.w - 4, 1, RARITY_INK[def.rarity].d);
+        rect(g, box.x + 2, strip, box.w - 4, 1, RARITY_INK[wornRarity(def.id)].d);
         text(g, name.s, cx, strip + 3, owned ? "D" : "6", { face: name.face, align: "center" });
         if (owned) {
           text(g, `Lv ${level}`, box.x + 4, box.y + 4, "H", { face: "narrow", outline: "k" });

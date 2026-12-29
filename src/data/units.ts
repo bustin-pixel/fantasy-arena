@@ -2044,6 +2044,299 @@ export const UNITS: Record<string, UnitDef> = {
       },
     ],
   },
+  // The Fallen Prince, the rare of the rift: he may be met on the way to his father (kits/rares/prince), and
+  // his four demons (kits/princeCourt).
+  demon_prince: {
+    id: "demon_prince",
+    name: "The Fallen Prince",
+    battleScale: 1.5,
+    immovable: true,
+    rarity: "legendary",
+    role: "Heir to the Rift",
+    hp: 700,
+    damage: 20,
+    attackSpeed: 1.2,
+    moveSpeed: 72,
+    range: MELEE,
+    ability: "kneel", // and all the rest (kits/rares/prince)
+    wardedAgainst: BOSS_WARDS,
+    color: "#26242c", // black plate, never once hit
+    accent: "#f5821f", // the fire on his blade
+    traits: [
+      {
+        name: "Torrent",
+        description: "He points his sword at one of your units and a line lights up; then fire pours along it and leaves whoever it hits burning. Tap the unit and it dives out of the line.",
+      },
+      {
+        name: "Duel",
+        description: "A ring of fire shuts round him and one of your units. Nobody else reaches him in there, but your healing gets in. Tap the unit when his lunge lights up.",
+      },
+      {
+        name: "Father's Shadow",
+        description: "The King's shadow grows up at the end of the room and brings its sword down on a wide strip of the floor.",
+      },
+      {
+        name: "Burning Step",
+        description: "Three quick dashes along lit lines. The floor burns behind him.",
+      },
+      {
+        name: "Blood Oath",
+        description: "While his Blood Priestess lives he cannot die, and she heals him. Your shooters go for her, and once he is nearly dead everybody does.",
+      },
+      {
+        name: "Heir of the Court",
+        description:
+          "He calls Shield Bearers that take blows for him, Blood Bats that carry blood home, and a Jester with fire bombs. He crowns one of them, and it is twice as big and twice as strong; or he stabs one of them to heal and to strike harder.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
+      },
+    ],
+  },
+  blood_priestess: {
+    id: "blood_priestess",
+    name: "Blood Priestess",
+    rarity: "epic",
+    role: "Bearer of the Oath",
+    hp: 120,
+    damage: 9,
+    attackSpeed: 2.2,
+    moveSpeed: 30,
+    range: FIELD_WIDTH * 0.5,
+    ability: "blood_heal",
+    school: "magic",
+    color: "#7a0f18",
+    accent: "#c01f2a",
+  },
+  shield_bearer: {
+    id: "shield_bearer",
+    name: "Shield Bearer",
+    rarity: "rare",
+    role: "Wall of the Court",
+    hp: 160,
+    damage: 10,
+    attackSpeed: 1.9,
+    moveSpeed: 62,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts
+    color: "#3a363e",
+    accent: "#f5821f",
+  },
+  blood_bat: {
+    id: "blood_bat",
+    name: "Blood Bat",
+    rarity: "rare",
+    role: "Thief of Blood",
+    hp: 26,
+    damage: 5,
+    attackSpeed: 1.1,
+    moveSpeed: 96,
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts
+    color: "#4a1420",
+    accent: "#c01f2a",
+  },
+  court_jester: {
+    id: "court_jester",
+    name: "Court Jester",
+    rarity: "rare",
+    role: "Laughs Last",
+    hp: 70,
+    damage: 18,
+    attackSpeed: 3.2,
+    moveSpeed: 60,
+    range: FIELD_WIDTH * 0.6,
+    ability: "jester_hops",
+    color: "#7a1b22",
+    accent: "#f5821f",
+  },
+  // The Fallen King and his demons: the first half of the last fight (data/rift). He was
+  // waiting on his throne; the fight does it all in kits/demonKing.
+  demon_king: {
+    id: "demon_king",
+    name: "The Fallen King",
+    battleScale: 2, // half as tall again as the Bandit King
+    immovable: true,
+    // (Any higher up the room and a computer's screen cuts off his crown.)
+    headroom: 212,
+    rarity: "legendary",
+    role: "Lord of the Rift",
+    hp: 980,
+    damage: 26,
+    attackSpeed: 1.5,
+    moveSpeed: 46, // in no hurry
+    range: MELEE,
+    ability: "whisper", // and The Brand, and his demons (kits/demonKing)
+    wardedAgainst: BOSS_WARDS,
+    color: "#2c2a33", // soot-eaten plate
+    accent: "#f5821f", // the fire in it
+    traits: [
+      {
+        name: "The Brand",
+        description:
+          "A burning mark lands on one unit and goes off after four seconds, hurting everybody near it. Tap that unit and it runs clear of the others.",
+      },
+      {
+        name: "Lord of Demons",
+        description:
+          "He roars, and they come: Hellhounds that run past your front line at the healer, Cinder Imps, and a Winged Fiend that carries somebody off. When he falls, they go out.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
+      },
+    ],
+  },
+  // …and what climbs out of the hole he fell into: the second half (engine/Rift, kits/demonGiant).
+  demon_giant: {
+    id: "demon_giant",
+    name: "The Chained Giant",
+    battleScale: 2,
+    immovable: true,
+    radius: 22, // his foes stand at the edge of the rift, right under his hands
+    rarity: "legendary",
+    role: "What the King Became",
+    hp: 1150,
+    damage: 34,
+    attackSpeed: 2.1,
+    moveSpeed: 0, // he is in it up to his belly, and chained
+    range: MELEE,
+    ability: "crushing_fist", // and Sweep, The Deal, his demons (kits/demonGiant)
+    wardedAgainst: BOSS_WARDS,
+    color: "#7a3323",
+    accent: "#f5821f",
+    traits: [
+      {
+        name: "Sweep",
+        description:
+          "His whole arm drags across the floor from one side to the other. Tap a unit as it comes and it jumps over the arm.",
+      },
+      {
+        name: "The Deal",
+        description:
+          "Once, everything stops and he makes you an offer: he heals, or one of your units loses half its life for the rest of the fight. You tap your answer.",
+      },
+      {
+        name: "Lord of the Pit",
+        description:
+          "He roars, and they climb in: Ash Crawlers that hold your units by the feet, Lost Souls that dive and burst, Lava Spitters, and a Pit Brute that knocks your front line back. When he falls, they go out.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
+      },
+    ],
+  },
+  ash_crawler: {
+    id: "ash_crawler",
+    name: "Ash Crawler",
+    rarity: "rare",
+    role: "Burnt to the Waist",
+    hp: 60,
+    damage: 9,
+    attackSpeed: 1.1,
+    moveSpeed: 62,
+    range: MELEE,
+    ability: "holds_feet",
+    color: "#a59c92",
+    accent: "#f5821f",
+  },
+  lost_soul: {
+    id: "lost_soul",
+    name: "Lost Soul",
+    rarity: "rare",
+    role: "Burning Skull",
+    hp: 24,
+    damage: 26,
+    attackSpeed: 1.4,
+    moveSpeed: 46,
+    range: MELEE,
+    ability: "soul_dive",
+    color: "#e4d8b8",
+    accent: "#f5821f",
+  },
+  pit_brute: {
+    id: "pit_brute",
+    name: "Pit Brute",
+    immovable: true,
+    rarity: "epic",
+    role: "Fists of Stone",
+    hp: 260,
+    damage: 24,
+    attackSpeed: 2.6,
+    moveSpeed: 34, // slow
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts
+    wardedAgainst: ["fear", "polymorph"],
+    color: "#8a3a26",
+    accent: "#f5821f",
+  },
+  lava_spitter: {
+    id: "lava_spitter",
+    name: "Lava Spitter",
+    rarity: "rare",
+    role: "Fire in the Throat",
+    hp: 80,
+    damage: 10,
+    attackSpeed: 3,
+    moveSpeed: 40,
+    range: FIELD_WIDTH * 0.55,
+    ability: "lifesteal", // passive filler — never casts
+    school: "magic",
+    color: "#8a7a3a",
+    accent: "#f5821f",
+  },
+  hellhound: {
+    id: "hellhound",
+    name: "Hellhound",
+    rarity: "rare",
+    role: "Burnt Hunter",
+    hp: 60,
+    damage: 10,
+    attackSpeed: 1.0,
+    moveSpeed: 118, // nothing on four legs is faster
+    range: MELEE,
+    ability: "lifesteal", // passive filler — never casts
+    color: "#2a2528", // burnt black
+    accent: "#f5821f", // the fire behind its ribs
+  },
+  rift_imp: {
+    id: "rift_imp",
+    name: "Cinder Imp",
+    rarity: "rare",
+    role: "Coal and Spite",
+    hp: 44,
+    damage: 9,
+    attackSpeed: 1.3,
+    moveSpeed: 76,
+    range: FIELD_WIDTH * 0.28,
+    ability: "lifesteal", // passive filler — never casts
+    school: "magic",
+    color: "#2b2629", // black as coal, where the Warlock's is red and the Vault's blue
+    accent: "#f5821f",
+  },
+  winged_fiend: {
+    id: "winged_fiend",
+    name: "Winged Fiend",
+    rarity: "epic",
+    role: "Thief of the Air",
+    hp: 180,
+    damage: 16,
+    attackSpeed: 1.5,
+    moveSpeed: 70,
+    range: MELEE,
+    ability: "carry_off",
+    color: "#4a2338", // the colour of a bruise
+    accent: "#ded4b4", // horn and talons
+    traits: [
+      {
+        name: "Carry Off",
+        description:
+          "It dives on one of your units, shuts its talons round its shoulders and flies off with it, until it lets it fall. Tap the unit, or hurt the Fiend badly enough, and it is free.",
+      },
+    ],
+  },
   // The Silencer — the rare Den catalyst (the fusion quest's spawn). The
   // guild's masked executioner (reuses the Outlaw kit: stealth deploy, 50%
   // dodge, Killing Spree). Cut it down with a stealth unit fielded — Assassin,
@@ -2349,12 +2642,18 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
  *  page in the Compendium and are not counted there. */
 export const ROOM_GUEST_IDS = new Set<string>(["mimic", "treasure_goblin"]);
 
+/** The last fight's (data/rift). Nobody can get there yet, so nothing in the finished game
+ *  speaks of them: no page in the Compendium, no count. */
+export const RIFT_IDS = new Set<string>(["demon_king", "hellhound", "rift_imp", "winged_fiend", "demon_giant", "ash_crawler", "lost_soul", "pit_brute", "lava_spitter",
+  "demon_prince", "blood_priestess", "shield_bearer", "blood_bat", "court_jester"]);
+
 /** Unit ids that are NOT selectable cards (summoned at runtime only, or
  *  Depths monsters spawned by the WaveController). Deck/hub filtering ONLY —
  *  for "is this a summon?" semantics use SUMMONED_UNIT_IDS. */
 export const NON_DECK_UNITS = new Set<string>([
   ...SUMMONED_UNIT_IDS,
   ...ROOM_GUEST_IDS,
+  ...RIFT_IDS,
   // Retired from decks 2026-07-12 (was a purchasable legendary): the Slime
   // now exists only as The Depths' floor-5 rare spawn — the Slime Knight
   // quest catalyst (RARE_SPAWN_QUESTS in data/depths.ts).
@@ -2421,7 +2720,7 @@ export const NON_DECK_UNITS = new Set<string>([
  *  rare-quest catalyst) are never tracked. */
 export const SLAYER_MONSTER_IDS = new Set<string>(
   [...NON_DECK_UNITS].filter(
-    (id) => (!SUMMONED_UNIT_IDS.has(id) && !ROOM_GUEST_IDS.has(id)) || id === "skeleton"
+    (id) => (!SUMMONED_UNIT_IDS.has(id) && !ROOM_GUEST_IDS.has(id) && !RIFT_IDS.has(id)) || id === "skeleton"
   )
 );
 

@@ -40,6 +40,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
   // It opens on the hardest difficulty that stands open: on the key only for a band that is
   // near enough to it.
   const [tier, setTier] = useState<Pick>(() => {
+    if (dungeon.only) return dungeon.only;
     const key = dungeonFacts(save, dungeon, "key", warbandLv);
     return key.tiers.some((t) => t.id === "key" && t.open) && !key.underleveled ? "key" : highestUnlockedTier(save, dungeon.id);
   });
@@ -77,7 +78,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
         <h3 className="px-sr">{f.conquered ? "Cleared: " : ""}{dungeon.name}</h3>
       </Box>
 
-      <div className="px-box atlas-tier-pills" role="group" aria-label="Difficulty" style={boxStyle({ x: X, y: at.tiers, w: inner, h: 15 })}>
+      {f.tiers.length > 0 && <div className="px-box atlas-tier-pills" role="group" aria-label="Difficulty" style={boxStyle({ x: X, y: at.tiers, w: inner, h: 15 })}>
         {f.tiers.map(({ id, label, open, done, why }) => {
           const on = id === tier;
           const mark = done ? MARK.check : !open ? ICONS.lock : id === "key" ? KEY : null;
@@ -106,7 +107,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
             </Tap>
           );
         })}
-      </div>
+      </div>}
 
       <Box className="atlas-info-sub" x={X} y={at.level} w={inner} h={p.level.length * 9}>
         <PixelCanvas
@@ -119,12 +120,12 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
         <p className="px-sr">{p.level.join(" ")}</p>
       </Box>
 
-      <div className="px-box atlas-enemies" role="list" style={boxStyle({ x: X, y: at.foes - 4, w: inner, h: p.foe + 14 })}>
+      <div className="px-box atlas-enemies" role="list" style={boxStyle({ x: X, y: at.foes - 4, w: inner, h: Math.ceil(f.foes.length / p.abreast) * (p.foe + 14) })}>
         {f.foes.map((foe, i) => {
           const name = foe.known ? getUnitDef(foe.id).name : "Not met yet";
           const [edge, ink, tagInk] = KIND_INK[foe.kind];
           return (
-            <div key={`${foe.id}${i}`} role="listitem" className="px-box" title={foe.known ? name : "???"} style={boxStyle({ x: i * (p.foe + 3) - 2, y: 0, w: p.foe + 4, h: p.foe + 14 })}>
+            <div key={`${foe.id}${i}`} role="listitem" className="px-box" title={foe.known ? name : "???"} style={boxStyle({ x: (i % p.abreast) * (p.foe + 3) - 2, y: Math.floor(i / p.abreast) * (p.foe + 14), w: p.foe + 4, h: p.foe + 14 })}>
               <PixelCanvas
                 w={p.foe + 4} h={p.foe + 14} deps={[foe.id, foe.known, foe.level, epoch]}
                 draw={(g) => {
