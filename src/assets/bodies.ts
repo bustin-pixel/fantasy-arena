@@ -23,6 +23,8 @@ export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
 const inSuit = (suit: string | undefined): string => (suit && suit !== "silver" ? `mimic_${suit}` : "mimic");
 /** Whoever might come out of these chests of a treasure room. */
 export const guestBodies = (chests: readonly ChestTier[]): string[] => ["treasure_goblin", ...new Set(chests.map((t) => inSuit(suitOf(t))))];
+/** Whoever the units of a warband call up on another's strips (the Engineer: a sentry of the Deep Forge). */
+export const CALLED_BODIES = ["sentry"] as const;
 /** Only Hard and Elite have chests like that. */
 export const RICH_SUITS = ["mimic_arcane", "mimic_dragon"] as const;
 
@@ -43,7 +45,8 @@ export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : u.bulk ?? ge
  *  goes without the plates that have burst (one that is put together again counts once it
  *  is most of one). The rares: the Slime swells with what it has taken in, the Apex Beast
  *  has red eyes while it rages (its moves are drawn once, as it is), and the vault has an
- *  Archmage of its own. The mimic is of the metal of the chest that was none. */
+ *  Archmage of its own. The mimic is of the metal of the chest that was none. An Engineer's
+ *  turrets are sentries of the Deep Forge, and a mirror image has nothing of its own. */
 export function bodyOf(unit: Unit): string {
   if (unit.warden?.half) return `eclipse_warden_${unit.warden.half}`;
   if (isVaultMage(unit)) return "archmage_rare";
@@ -51,6 +54,8 @@ export function bodyOf(unit: Unit): string {
   if ((unit.rare?.grown ?? 0) >= 2) return "slime_grown";
   if (unit.rare?.rage && !unit.bossMove) return "apex_beast_rage";
   if (unit.limb) return `sewn_limb_${unit.limb}`;
+  if (unit.forged) return "sentry";
+  if (unit.defId === "mirror_image") return "archmage";
   if (unit.defId === "rune_golem" && unit.plates !== undefined && unit.plates < 2.5) return `rune_golem_plates${Math.round(unit.plates)}`;
   return unit.defId === "abomination" && unit.bossStacks > 0 ? `abomination_sewn${Math.min(2, unit.bossStacks)}` : unit.defId;
 }

@@ -5,7 +5,7 @@
 // Scenarios are hand-built with harmless skeleton dummies (the Knight's shield
 // and the Ogre's slam mask measured behavior — see helpers.makeDummy).
 import { describe, it, expect } from "vitest";
-import { acquireTarget } from "@/engine/TargetingSystem";
+import { acquireTarget, updateTarget } from "@/engine/TargetingSystem";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import type { Unit } from "@/types";
 import { battleState, place, makeDummy } from "./helpers";
@@ -230,5 +230,61 @@ describe("taunt still wins (locked decision)", () => {
     expect(acquireTarget(necro, uidMap(s), enemiesOf(s, "player"))).toBe(
       taunter.uid
     );
+  });
+});
+
+describe("a fighter in a crowd stays on one of them", () => {
+  /** A Knight with a skeleton at each side and one before him, all after him. */
+  const crowd = (seed: number, id = "knight") => {
+    const s = battleState(seed);
+    const him = place(s, id, "player", 240, 400);
+    const foes = [
+      place(s, "skeleton", "enemy", 195, 400),
+      place(s, "skeleton", "enemy", 285, 400),
+      place(s, "skeleton", "enemy", 240, 335),
+    ].map((u) => makeDummy(u));
+    for (const f of foes) f.targetUid = him.uid;
+    him.targetUid = foes[0].uid;
+    const hitBy = (f: Unit) => {
+      him.attackedByUid = f.uid;
+      updateTarget(him, uidMap(s), enemiesOf(s, "player"));
+      return him.targetUid;
+    };
+    return { s, him, foes, hitBy };
+  };
+
+  it("does not turn to each that lands a hit", () => {
+    const { foes, hitBy } = crowd(20);
+    for (const f of [foes[1], foes[2], foes[0], foes[2], foes[1]]) expect(hitBy(f)).toBe(foes[0].uid);
+  });
+
+  it("goes for the next one when his own falls or gets away", () => {
+    const { him, foes, hitBy } = crowd(21);
+    foes[0].state = "dead";
+    foes[0].hp = 0;
+    expect(hitBy(foes[2])).toBe(foes[2].uid);
+    foes[2].pos.y = 200;
+    expect(hitBy(foes[1])).toBe(foes[1].uid);
+    expect(him.targetUid).toBe(foes[1].uid);
+  });
+
+  it("turns, once, from somebody busy with others to one who is after him", () => {
+    const { foes, hitBy } = crowd(22);
+    foes[0].targetUid = "somebody else";
+    expect(hitBy(foes[1])).toBe(foes[1].uid);
+    for (const f of [foes[2], foes[1], foes[2]]) expect(hitBy(f)).toBe(foes[1].uid);
+  });
+
+  it("a taunt still pulls him away", () => {
+    const { him, foes, hitBy } = crowd(23);
+    him.tauntedByUid = foes[2].uid;
+    him.effects.push({ type: "taunt", ticksLeft: 100, source: foes[2].uid });
+    expect(hitBy(foes[1])).toBe(foes[2].uid);
+  });
+
+  it("shooters turn on whoever hits them, as ever", () => {
+    const { foes, hitBy } = crowd(24, "archer");
+    expect(hitBy(foes[1])).toBe(foes[1].uid);
+    expect(hitBy(foes[2])).toBe(foes[2].uid);
   });
 });

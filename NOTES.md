@@ -327,7 +327,9 @@ Aegis Knight's soak is the answer, which a generic sweep deck lacks).
 - **Boss-replay chests** (`economy.ts` `BOSS_CHEST`, since 2026-12-28; it was a 40 %
   chance before): a beaten boss leaves the chest of the MODE every time, with a piece
   of gear for certain and the signature-line roll intact. See §4o.
-- **Starter is all-rare** (`STARTER_UNIT_IDS` knight/archer/warrior/mage) and
+- **Starter is all-rare** (`STARTER_UNIT_IDS` knight/healer/archer/mage, picked by the user
+  2026-12-28; the Warrior went to The Depths as its gift, in the Cleric's place; save v25 lets
+  whoever played before keep the Warrior, and the Cleric comes on top) and
   **every dungeon gifts a unit on a first clear** (`Dungeon.milestoneUnlocks`,
   `floor → unitId`, read via `milestoneUnlocksFor` — a dungeon owns its own
   facets). INVARIANT (rewards.test): a unit a dungeon's fusion quest REQUIRES is
@@ -1136,6 +1138,39 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
     and throwers, 4 for casters (their light bursts one picture after the staff is up), 5 for three of them.
     `check/hits.cjs` holds the list and writes it; `install.cjs` asks it. ⚠ `getPixelFrame(…, "attack", phase)` starts
     at that picture. Whoever counts pictures (an entrance that shows a swing) uses `getAttackFrame(id, dir, i)`.
+  - **Second attacks (2026-12-28).** `attack_alts` / `walk_attack_alts` in the manifest take turns with the main one, swing by
+    swing: so the Ranger's second is on every second shot, the very ones his volley goes off on. The Mystic Archer's belongs to the
+    shot that sets an enemy off, and his marks sit on the enemy: `engine/MysticShots.ts` looks ahead and says which to show
+    (every third shot on one target; the count starts over with the next). The Cleric's comes at random (`engine/MixedSwings.ts`:
+    about one in three, never twice running, worked out from who he is and which attack it is, so a replay looks the same); while
+    he casts his heal he always holds up the staff. Where a shot leaves in a second attack: `SECOND` in `shotTips.ts`, measured for
+    every shooter that has one drawn (`SECOND_WALKING` for the Hunter, who kneels for it only when he stands; `check/tips.cjs` with
+    the word `second` draws them). They all let go in picture 3, also a caster's whose first attack does so in 4 or 5. Put one in with `check/install_second.cjs <id> <folder>`;
+    `install.cjs` afterwards keeps it. All 32 playable units and summons that had one attack now have two; a mirror image takes
+    the Archmage's in turn (`bodyOf` says it is on his strips).
+  - **Runs (2026-12-28).** `run` in the manifest, for the 17 that fight hand to hand (`install_second.cjs <id> <folder> --run`);
+    whoever has none walks (`getPixelFrame(…, "run")` falls back). `engine/Gait.ts` says who runs, looks only: from 80 px before it
+    can strike, walking the last 28; always in a charge, out of a marked patch and in fear (turned away from what scares it: `facingOf`; since 2026-12-28 a charger flees too, and charges on after); never slowed, held up by others
+    (under a third of its speed: nobody gallops on the spot) or with nobody to go to (the way to the next room); a step once
+    changed is kept half a second. Nobody is any faster for it. A run has the stride of the walk and the same foot in the same
+    picture, so it can change at any step: keep that in every new one. Whoever charges looks at `chargeTargetUid`, not at
+    its own target (`facingOf`): the boar rushed to its Hunter's side sideways (the user spotted it).
+  - **Both arms stay in sight through a shot (2026-12-28).** A hand that flies straight back, or an elbow under a hood, a fur or a
+    wide sleeve, looks like a missing arm. After the release the string hand goes back OUTSIDE the hood; under a deep collar the
+    forearm is drawn over it (`draw_over` in `archers/archer.py`). Look at all eight views, picture by picture, 1 to 5.
+  - **No knees through a long robe (2026-12-28).** Under a robe that hangs to the feet the walk's knees break through the cloth
+    as dark patches. The Mystic Archer's hidden legs are drawn next to nothing wide (`P_COAT` in `archers/archer.py`); the shoes stay.
+  - **No elbow through a cloak (2026-12-28).** An arm drawn back for a blow breaks through the cloth behind him as a brown patch. In the
+    rogue family `tuck()` (`rogues/rogue.py`) holds it just inside cloak and shoulder cape; the forearm that comes out in front, or
+    past the edge from behind, stays free. Not for arms that hang outside on purpose (the Assassin, the Silencer).
+  - **No thigh through a tunic (2026-12-28).** A tunic's skirt modelled as a stiff ring round the hips lets the thighs out as a dark patch
+    under the belt. `over_thighs()` (`archers/archer.py`) lays it over them, frame by frame; a belt pouch goes out with it. For the
+    Archer, the Ranger and the Hunter; the Mystic Archer wears a robe.
+  - **A hand may not melt into the arm (2026-12-28).** Glove, sleeve and what lies behind in one colour lose the hand as soon as it moves.
+    The user picked a dark line round forearm and hand where they cross the body over a lighter glove: `arm_edge` in
+    `archers/variants/hunter.py`, `ranger.py` and `archer.py`. The others inherit the Archer's file, so the Mystic Archer has `arm_edge=None`.
+  - **Hair stays inside the hood (2026-12-28).** The Archer's fringe was a whole cap, a little bigger than the hood: dots on
+    the back of the head, a dash on its side. `in_opening()` in `archers/archer.py` keeps it to the hood's opening.
   - **How long a blow takes: `engine/Swing.ts`.** The pictures of an attack used to be spread over the whole wait for
     the next one, so whoever strikes rarely did it in slow motion. Now a blow takes 1.2 seconds at most (giants 1.5),
     lands when the simulation says so, and in what is left its owner stands and breathes, or walks if a shooter is on
@@ -2054,6 +2089,23 @@ GameStateProvider" once. Reload the page; it is not a real error.
   drifts out of range they switch only when another enemy is in range, else they
   commit to chasing it (no flip-flop between two far targets). Fear is handled
   separately (feared units flee in MovementSystem, can't acquire targets).
+- **A fighter in a crowd stays on one of them** (`TargetingSystem.settled`, 2026-12-28). Melee units and ordinary monsters
+  used to turn to each foe in reach that landed a hit: 119 turns a minute with two or more on them, now about 12. They leave
+  theirs when it falls, gets away or hides, for a taunt or a boss's mark, or, once, when it is busy with others and somebody
+  else is really after them. Shooters still turn on whoever hits them (about once a second in a crowd), and so do bosses,
+  rares and the mimic (`standsFirm`). Ten bands, every boss and rare in every mode, 400 fights each: the wins stay the same
+  (mean +0.1 to +0.4). With the bosses in as well only the Elder Treant moves (Hard 60 to 54, Elite 34 to 25, Normal 83 to 89).
+- **How near two foes stand** (`engine/Reach.ts`, 2026-12-28). A unit's `radius` (32) dates from the big old art: right for the
+  pixel units above and below each other (they are 65 px tall), far too much side by side, where blows struck the air. So
+  between foes a step sideways counts for more: `bodyDist` / `strikeDist` instead of `dist` wherever two bodies touch or a
+  blow is measured, and the old numbers stay (64 touches, 80 is in reach). Blows from the side now land from 51 px instead of
+  72 (middle value), up and down as before. Friends keep their 64 all round, or they cover each other. `half` says how broad
+  somebody is: a new four-legged monster goes into `LONG`. **Bosses and rares get the room their picture takes up** (`ROOM`; the slimmer ones
+  share `SLIM`): the user found them too close, with units standing on the Bloater's belly and the Dire Alpha's head. A new broad
+  boss needs a row: the way from its middle to its side in the pictures facing east and west, less about 14. Arrows fly by
+  `dist` as ever. The parts of a Slime Knight on their way home do not push each other. Ten bands against every boss and rare in
+  every mode, 400 fights each: within 3 wins in 100 of before; the Bloater and Forge Golem (Hard), Rune Golem (Elite), Apex
+  Beast and Wildheart trimmed back in `BossStrength`. Spec: `reach.test.ts`.
 - **Melee units follow, they do not stutter** (`MovementSystem.follows`, 2026-12-26).
   In reach meant "stand", a hair out of reach meant "walk", so behind anybody who backed
   away a melee unit stopped and went up to 10 times a second. Now it swings, walks right up
@@ -2120,7 +2172,8 @@ GameStateProvider" once. Reload the page; it is not a real error.
   Spec: `__tests__/spellFx.test.ts`; variants: `docs/spell-effects-mockups.md`.
 - **Summon entrances live in `engine/SummonFx.ts`** (skeletons rise from graves,
   imps step out of a fire rift, wolves form from leaves, the boar charges in, the
-  turret's crate drops and bursts, slime splits are flung out, the Mirror Image
+  turret's crate drops and bursts (an Engineer's, `Unit.forged`, is a Deep Forge sentry in its own crate:
+  `quickCrate` in `EntranceForge`; what it fires meanwhile leaves as the crate opens), slime splits are flung out, the Mirror Image
   slides off the Archmage, the Dire Alpha's pack runs in, the Wildheart's dryads
   rise from flowers). Same rules as MotionFx/SpellFx. The sim only stamps
   `Unit.spawnedBy` (the spawner's uid) in `flushSpawns`, for every kit

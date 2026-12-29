@@ -10,6 +10,7 @@
 //   spirit — a Spirit Wolf forms from spiralling leaves as a glowing spirit
 //   charge — the Hunter's Boar barrels in from behind and skids to a stop
 //   crate  — a Turret's crate drops, bursts, and the turret ratchets up
+//   forged — an Engineer's: the Deep Forge's own crate, and a sentry in it
 //   goo    — a slime split arcs out of its parent and lands with a splat
 //   split  — a Mirror Image slides out of the Archmage with a shimmer
 //   lope   — the Dire Alpha howls and its wolves run in from either side
@@ -34,7 +35,9 @@ import { SPLITS } from "@/engine/kits/rares/beats";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
 import { prefersReducedMotion } from "@/utils/motion";
-import { inPixels } from "@/engine/EntrancePixels";
+import { fetchFirst } from "@/assets/imageSprites";
+import { QUICK_CRATE, quickBoards, quickCrate } from "@/engine/EntranceForge";
+import { inPixels, picture } from "@/engine/EntrancePixels";
 import { fireLight, fireRing, fireSparks, RED_FIRE } from "@/engine/FireRing";
 import { around, type Area } from "@/engine/PixelPass";
 
@@ -46,6 +49,7 @@ export type Entrance =
   | "spirit"
   | "charge"
   | "crate"
+  | "forged"
   | "goo"
   | "flung"
   | "split"
@@ -110,6 +114,7 @@ const SETTLE: Record<Entrance, number> = {
   spirit: 0.3,
   charge: 0.3,
   crate: 0.5,
+  forged: QUICK_CRATE.out / 1000,
   goo: 0.3,
   flung: 0.5,
   split: 0.2,
@@ -248,6 +253,7 @@ export function entranceOf(u: Unit, phase: MatchPhase): Entrance | null {
   if (phase !== "battle") return null;
   const kind = ENTRANCE_BY_ID[u.defId];
   if (!kind) return null;
+  if (u.forged) return "forged";
   return u.spawnedBy || SUMMONED_UNIT_IDS.has(u.defId) ? kind : null;
 }
 
@@ -269,6 +275,11 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
     const splits = !!u.rare && u.bossMove?.id === "four_of_him" && u.bossMove.t >= SPLITS && !arrivals.has(u.uid);
     if (seen.has(u.uid) && !splits) continue;
     seen.add(u.uid);
+    if (u.defId === "engineer") {
+      // What he will send for is on its way before he does.
+      fetchFirst(["sentry"]);
+      QUICK_CRATE.pictures.forEach(picture);
+    }
     if (baseline || reduced || u.state === "dead") continue;
     // Already seen climbing out or walking in (engine/EntranceFx).
     if (entrances && u.entered && !splits) continue;
@@ -431,6 +442,9 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       if (q < 1) out.sink = TURRET_DEPTH * (1 - easeOutBack(q));
       break;
     }
+    case "forged":
+      out.hidden = s * 1000 < QUICK_CRATE.out; // drawCrated draws it till then
+      break;
     case "flung": {
       const off = srcOffset(a);
       if (s < FLUNG_FLY) {
@@ -533,6 +547,24 @@ function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
 
 // --- draw: ground ------------------------------------------------------------------
 
+/** An Engineer's crate and what climbs out of it. Whole pixels already, and it comes from
+ *  out of sight: not one for the small canvas the others are drawn on. `px`: screen pixels to
+ *  a sprite pixel; `ratio`: sprite pixels to one unit of the field; `top`: the field's y at the
+ *  top of the screen. False if it is not one of those. */
+export function drawCrated(ctx: Ctx, u: Unit, now: number, px: number, ratio: number, top: number): boolean {
+  const a = arrivals.get(u.uid);
+  if (a?.kind !== "forged") return false;
+  const t = (now - a.at) * 1000;
+  const feet = a.y + FEET;
+  if (t >= 0 && u.state !== "dead") inPixels(ctx, { x: a.x, y: feet }, px, (c) => quickCrate(c, t, Math.max(200, (feet - top) * ratio + 60), a.seed));
+  return true;
+}
+/** Still shut in its crate: what it shoots is not to be seen yet. */
+export function inCrate(uid: string, now: number): boolean {
+  const a = arrivals.get(uid);
+  return a?.kind === "forged" && (now - a.at) * 1000 < QUICK_CRATE.open;
+}
+
 /** Marks on the floor, under every unit. */
 export function drawSummonGround(ctx: Ctx, now: number): void {
   if (arrivals.size === 0) return;
@@ -582,6 +614,12 @@ function groundPass(ctx: Ctx, now: number): void {
           ctx.fill();
         }
         dust(ctx, gx, gy, (s - CRATE_LAND) / 0.5);
+        break;
+      case "forged":
+        if (s * 1000 < QUICK_CRATE.empty) break;
+        ctx.globalAlpha = 1 - clamp01((s - LIFE_SEC + 0.6) / 0.55);
+        onFeet(ctx, a, quickBoards);
+        ctx.globalAlpha = 1;
         break;
       case "goo":
         gooGround(ctx, a, s);

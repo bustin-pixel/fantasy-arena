@@ -391,6 +391,9 @@ export interface Unit {
   knows?: string[];
   /** Eaten whole: nothing of it is left to see. */
   eaten?: boolean;
+  /** A turret of an Engineer's: one of the Deep Forge's own (how it looks and how it comes,
+   *  nothing else). */
+  forged?: true;
   /** Which piece of the Abomination this one is (kits/abomination). */
   limb?: Limb;
   /** Grown by the Elder Treant (or off the Rune Golem's back), and there to be cut

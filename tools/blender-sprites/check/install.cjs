@@ -48,7 +48,8 @@ if (process.env.SHAPE) console.log(JSON.stringify(row));
 if (!dry) {
   for (const n of names) put(path.join(dir, n), path.join(out, n));
   for (const n of strips) put(path.join(enter, n), path.join(fx, n));
-  // A boss's own moves come in by install_moves.cjs, and stay.
-  man[id] = { ...row, ...(man[id]?.moves ? { moves: man[id].moves } : {}) };
+  // A boss's own moves come in by install_moves.cjs, a second attack and a run by install_second.cjs, and stay.
+  const kept = Object.fromEntries(["attack_alts", "walk_attack_alts", "run", "moves"].filter((k) => man[id]?.[k] && !row[k]).map((k) => [k, man[id][k]]));
+  man[id] = { ...row, ...kept };
   fs.writeFileSync(file, JSON.stringify(man, null, /^\{\r?\n(\s+)/.exec(text)?.[1] ?? 0) + (text.endsWith("\n") ? "\n" : ""));
 }

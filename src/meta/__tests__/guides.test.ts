@@ -645,7 +645,7 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(24);
+    expect(s.version).toBe(25);
     expect([...s.guides.seen].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);

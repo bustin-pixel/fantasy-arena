@@ -79,6 +79,9 @@ interface UnitManifest {
   /** Optional: manifests exported before idle clips existed have no key. */
   idle?: Partial<Record<Dir8, StripEntry>>;
   walk: Partial<Record<Dir8, StripEntry>>;
+  /** Optional: who fights hand to hand runs over long ways (engine/Gait), on the
+   *  stride of its walk. Whoever has no such strip walks. */
+  run?: Partial<Record<Dir8, StripEntry>>;
   attack: Partial<Record<Dir8, StripEntry>>;
   /** Optional: fire-while-moving strip for ranged units. Only units whose
    *  art has been generated carry the key; everyone else falls back to
@@ -89,6 +92,8 @@ interface UnitManifest {
    *  so on round again). Each is a full set shaped like `attack`. A unit
    *  without the key plays `attack` every swing. See getPixelFrame. */
   attack_alts?: Partial<Record<Dir8, StripEntry>>[];
+  /** Optional: the same attacks on the move, in the same order. */
+  walk_attack_alts?: Partial<Record<Dir8, StripEntry>>[];
   death: Partial<Record<Dir8, StripEntry>>;
   corpse: Partial<Record<Dir8, string>>;
   /** Optional: a boss's own moves (engine/BossFx), in a larger cell than the rest
@@ -117,10 +122,12 @@ interface LoadedUnit {
   still: Partial<Record<Dir8, HTMLImageElement>>;
   idle: Partial<Record<Dir8, Strip>>;
   walk: Partial<Record<Dir8, Strip>>;
+  run: Partial<Record<Dir8, Strip>>;
   attack: Partial<Record<Dir8, Strip>>;
   walk_attack: Partial<Record<Dir8, Strip>>;
   /** Extra attack clips rotated through per swing; empty for most units. */
   attack_alts: Partial<Record<Dir8, Strip>>[];
+  walk_attack_alts: Partial<Record<Dir8, Strip>>[];
   death: Partial<Record<Dir8, Strip>>;
   corpse: Partial<Record<Dir8, HTMLImageElement>>;
   moves: Record<string, Partial<Record<Dir8, Strip>>>;
@@ -293,8 +300,9 @@ const geometry = (m: UnitManifest): LoadedUnit => ({
   authoredScale: m.authoredScale ?? 1,
   tall: {},
   stands: {},
-  still: {}, idle: {}, walk: {}, attack: {}, walk_attack: {}, death: {},
+  still: {}, idle: {}, walk: {}, run: {}, attack: {}, walk_attack: {}, death: {},
   attack_alts: (m.attack_alts ?? []).map(() => ({})),
+  walk_attack_alts: (m.walk_attack_alts ?? []).map(() => ({})),
   corpse: {},
   moves: Object.fromEntries(Object.keys(m.moves?.clips ?? {}).map((clip) => [clip, {}])),
 });
@@ -444,8 +452,8 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
   ones(m.still, out.still);
   const stills = [...jobs];
   ones(m.corpse, out.corpse);
-  for (const kind of ["idle", "walk", "attack", "walk_attack", "death"] as const) strips(m[kind], out[kind]);
-  (m.attack_alts ?? []).forEach((set, k) => strips(set, out.attack_alts[k]));
+  for (const kind of ["idle", "walk", "run", "attack", "walk_attack", "death"] as const) strips(m[kind], out[kind]);
+  for (const kind of ["attack_alts", "walk_attack_alts"] as const) (m[kind] ?? []).forEach((set, k) => strips(set, out[kind][k]));
   for (const [clip, set] of Object.entries(m.moves?.clips ?? {})) strips(set, out.moves[clip]);
 
   const mine = era;
@@ -539,14 +547,16 @@ export interface PixelFrame {
  *
  * `swings` is how many basic attacks the unit has made so far (the sim's
  * `attackCount`, read only). It matters only to a unit with `attack_alts`,
- * which plays a different attack clip on each swing in turn.
+ * which plays a different attack clip on each swing in turn. Whoever does not
+ * take them in turn says which clip the last swing had and which the next one
+ * has (0 the main one).
  */
 export function getPixelFrame(
   defId: string,
   dir: number,
-  state: "idle" | "walk" | "attack" | "walk_attack" | "dead",
+  state: "idle" | "walk" | "run" | "attack" | "walk_attack" | "dead",
   phase: number,
-  swings = 0
+  swings: number | { landed: number; next: number } = 0
 ): PixelFrame | null {
   const whole = ensureLoaded(defId);
   const unit = whole ?? soFar(defId);
@@ -574,41 +584,30 @@ export function getPixelFrame(
     // drawing nothing.
   }
 
-  if (state === "walk_attack") {
-    // Fire-while-moving (ranged kiting/advancing). Attack-timed, so the hit
-    // rotation below applies identically; a unit without walk_attack art
-    // falls through to the plain attack branch — coverage is per-unit.
-    const dm = facing(m?.walk_attack, unit.walk_attack, dir);
-    const strip = dm ? unit.walk_attack[dm] : undefined;
-    if (strip) {
-      const n = strip.frames;
-      const i = (Math.floor(phase * n) + (strip.hit ?? 0)) % n;
-      return { img: strip.img, sx: i * unit.cell, ...geom };
-    }
-  }
-
   if (state === "attack" || state === "walk_attack") {
+    // Fire-while-moving (ranged kiting/advancing) is attack-timed, so all of
+    // this applies to it identically; a unit without walk_attack art plays the
+    // plain attack — coverage is per-unit.
+    const kind = state === "walk_attack" && facing(m?.walk_attack, unit.walk_attack, dir) ? state : "attack";
+    const alts = `${kind}_alts` as const;
     // A unit with `attack_alts` rotates clips, one per swing. The blow that
     // just landed is swing number `swings`, and its clip owns the frames from
     // the hit to the end (the recovery). The frames before the hit are the
     // wind-up for the NEXT swing, so they come from the next clip in the
     // rotation: otherwise a slash would wind up and a stab would land. Every
     // clip starts and ends on the same carry pose, so the hand-over is clean.
-    const sets = unit.attack_alts.length ? [unit.attack, ...unit.attack_alts] : null;
+    const sets = unit[alts].length ? [unit[kind], ...unit[alts]] : null;
+    const [landed, next] = typeof swings === "number" ? [swings - 1, swings] : [swings.landed, swings.next];
     const pick = (swing: number): Strip | undefined => {
       const n = sets ? Math.max(0, swing) % sets.length : 0;
-      const set = sets ? sets[n] : unit.attack;
-      const d = facing(n ? m?.attack_alts?.[n - 1] : m?.attack, set, dir);
+      const set = sets ? sets[n] : unit[kind];
+      const d = facing(n ? m?.[alts]?.[n - 1] : m?.[kind], set, dir);
       // A facing missing from an alternate falls back to the main clip.
       if (d) return set[d];
-      const d0 = facing(m?.attack, unit.attack, dir);
-      return d0 ? unit.attack[d0] : undefined;
+      const d0 = facing(m?.[kind], unit[kind], dir);
+      return d0 ? unit[kind][d0] : undefined;
     };
-    let strip = pick(swings - 1);
-    if (sets && strip) {
-      const landed = Math.floor(phase * strip.frames) + (strip.hit ?? 0);
-      if (landed >= strip.frames) strip = pick(swings);
-    }
+    const strip = pick(landed);
     if (strip) {
       // ⚠ Phase 0 is the moment the blow LANDS — the sim deals damage the tick
       // the attack cooldown re-arms, and the renderer derives phase from that
@@ -620,15 +619,28 @@ export function getPixelFrame(
       // blow is on frame `hit` exactly when damage applies, recovery follows,
       // and the wind-up plays out the tail of the interval leading into the
       // NEXT swing — which is what the wind-up is for.
-      const n = strip.frames;
-      const i = (Math.floor(phase * n) + (strip.hit ?? 0)) % n;
-      return { img: strip.img, sx: i * unit.cell, ...geom };
+      //
+      // The two clips need not strike in the same picture (a staff that glows
+      // up lets go later than a hand that throws). The time before and after
+      // the blow is the main clip's (`afterBlow`: a slow unit stands in
+      // between), so each picture of the one's recovery and of the other's
+      // wind-up gets its share of that.
+      const winds = (sets && pick(next)) || strip;
+      const after = strip.frames - (strip.hit ?? 0);
+      const split = 1 - (pick(0)?.hit ?? 0) / strip.frames;
+      const share = (part: number, of: number) => Math.max(0, Math.min(of - 1, Math.floor(part * of + 1e-9)));
+      const at =
+        phase < split || !winds.hit
+          ? { img: strip.img, sx: ((strip.hit ?? 0) + share(phase / split, after)) * unit.cell }
+          : { img: winds.img, sx: share((phase - split) / (1 - split), winds.hit) * unit.cell };
+      return { ...at, ...geom };
     }
   }
 
-  if (state === "walk") {
+  if (state === "walk" || state === "run") {
+    const dr = state === "run" && m?.run ? facing(m.run, unit.run, dir) : null;
     const dw = facing(m?.walk, unit.walk, dir);
-    const strip = dw ? unit.walk[dw] : undefined;
+    const strip = dr ? unit.run[dr] : dw ? unit.walk[dw] : undefined;
     if (strip) {
       // A walk LOOPS, so wrap rather than clamping to the last frame the way a
       // one-shot attack or death does.
@@ -639,6 +651,10 @@ export function getPixelFrame(
 
   return standing(unit, dir, state === "idle" ? phase : null, !whole);
 }
+
+/** Which of its attacks its last swing was, of those it takes in turn: 0 the main one. */
+export const attackOf = (defId: string, swings: number): number =>
+  Math.max(0, swings - 1) % (1 + (manifest?.[defId]?.attack_alts?.length ?? 0));
 
 /** How much of the pictures of its attack come after the blow has landed, 0..1. */
 export function afterBlow(defId: string): number {

@@ -40,11 +40,11 @@ export const STRENGTH: Record<string, Strength> = {
   // what the band can keep him from has none: Fresh Parts takes somebody to fall, Reforge a
   // piece nobody has smashed.
   // (A new player's first dungeon: on Normal those two hit no harder than their row says.)
-  bloater: { life: [3.1, 2.08, 2.15], blow: [1, 0.75, 0.71], marks: [["belly_flop", 0.85, 0.85, 0.85], ["feast", 0.5, 0.5, 0.5]] },
+  bloater: { life: [3.1, 2.08, 2.15], blow: [1, 0.71, 0.71], marks: [["belly_flop", 0.85, 0.85, 0.85], ["feast", 0.5, 0.5, 0.5]] },
   abomination: { life: [3.4, 2.61, 2.2], blow: [0.58, 0.87, 0.98], marks: [["spew", 0.85, 0.85, 0.85], ["hook_and_drag", 0.65, 0.65, 0.65]] },
   dire_alpha: { life: [3.2, 2.62, 2.71], blow: [0.46, 0.58, 0.62], marks: [["in_his_jaws", 0.85, 0.85, 0.85], ["into_the_dark", 0.5, 0.5, 0.5], ["too_fast", 0, 0, 0.33]] },
   elder_treant: { life: [1.1, 1.47, 1.77], blow: [0.72, 1.26, 1.46], marks: [["root_cage", 0.85, 0.85, 0.85], ["saplings", 0.5, 0.6, 0.6], ["forest", 0, 0, 0.33]] },
-  rune_golem: { life: [2.1, 1.45, 1.31], blow: [1.4, 1.6, 0.96], marks: [["rune_slam", 0.87, 0.87, 0.87], ["plate_breaks", 0.75, 0.75, 0.75], ["plate_breaks", 0.5, 0.5, 0.5], ["plate_breaks", 0.25, 0.25, 0.25]] },
+  rune_golem: { life: [2.1, 1.45, 1.31], blow: [1.4, 1.6, 0.98], marks: [["rune_slam", 0.87, 0.87, 0.87], ["plate_breaks", 0.75, 0.75, 0.75], ["plate_breaks", 0.5, 0.5, 0.5], ["plate_breaks", 0.25, 0.25, 0.25]] },
   forge_golem: { life: [3.3, 3.2, 3.08], blow: [0.82, 0.81, 0.7], marks: [["furnace_breath", 0.85, 0.85, 0.85], ["molten_floor", 0.5, 0.7, 0.7], ["meltdown", 0, 0, 0.5]] },
   eclipse_warden: { life: [3.7, 3.56, 3.23], blow: [0.26, 0.35, 0.43], marks: [["three_arrows", 0.85, 0.85, 0.85], ["eclipse", 0.5, 0.7, 0.7], ["two_wardens", 0, 0, 0.5]] },
   fallen_seraph: { life: [3.71, 3.24, 2.58], blow: [0.86, 1.17, 1.3], marks: [["judgement", 0.9, 0.9, 0.9], ["prayer", 0.75, 0.8, 0.8], ["choir", 0.5, 0.7, 0.7], ["last_flight", 0, 0, 0.5], ["choir", 0, 0.3, 0.3]] },
@@ -52,8 +52,8 @@ export const STRENGTH: Record<string, Strength> = {
   // The rares.
   slime: { life: [2.7, 1.21, 0.85], blow: [1, 0.92, 1.18], marks: 3 },
   lich: { life: [2.1, 1.31, 1.11], blow: [0.74, 0.77, 0.84], marks: 2 },
-  apex_beast: { life: [3.4, 2.41, 2.58], blow: [1.4, 1.31, 1.5], marks: 3 },
-  wildheart: { life: [1.9, 1.32, 0.93], blow: [1.4, 1.61, 1.89], marks: 3 },
+  apex_beast: { life: [3.4, 2.41, 2.58], blow: [1.28, 1.27, 1.47], marks: 3 },
+  wildheart: { life: [1.9, 1.32, 0.93], blow: [1.56, 1.73, 1.89], marks: 3 },
   archmage: { life: [2.6, 2.46, 2.54], blow: [0.66, 0.98, 1.19], marks: 5 },
   ancient_automaton: { life: [2.8, 2.94, 2.72], blow: [1.15, 1.31, 1.56], marks: 3 },
   eclipse_herald: { life: [2.9, 2.81, 2.52], blow: [0.74, 0.67, 0.82], marks: 4 },

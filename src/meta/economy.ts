@@ -9,15 +9,16 @@ import type { ItemQuality } from "@/data/items";
 import type { Rarity } from "@/types";
 import type { TierId } from "@/data/tiers";
 
-/** Units a brand-new save starts with — four rares, the reference power level,
- *  with room to grow into the epics/legendaries earned along the chain. The old
- *  epics (ogre, fire_mage) are now per-dungeon gifts (MILESTONE_UNLOCKS) instead
- *  of freebies. Grandfathered saves (version < 3) unlock everything that existed
- *  at migration time; every existing save also gets these four retro-granted. */
+/** Units a brand-new save starts with, in the order they stand in the first warband:
+ *  a tank, a healer, an archer and a mage, all Rare (picked by the user 2026-12-28; the
+ *  Warrior was the fourth before, and is The Depths' gift now, where the Cleric was). The
+ *  old epics (ogre, fire_mage) are per-dungeon gifts (`milestoneUnlocks`). Grandfathered
+ *  saves (version < 3) unlock everything that existed at migration time; every existing
+ *  save also gets these four retro-granted. */
 export const STARTER_UNIT_IDS = [
   "knight",
+  "healer", // the Cleric
   "archer",
-  "warrior",
   "mage",
 ] as const;
 

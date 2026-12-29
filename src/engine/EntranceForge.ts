@@ -152,6 +152,37 @@ export function crate(t: number, tone: Rgb, seed: number): Stand {
   };
 }
 
+// The same crate for an Engineer's turret (engine/SummonFx). It comes down in the middle of a
+// fight, and shoots from the moment it is there: so all of it takes less than a second.
+const QUICK_LANDS = 230;
+const UNPACKS_QUICK: Clip = [[2, 45], [3, 35], [5, 50], [6, 45], [7, 45], [8, 45], [9, 50], [11, 60], [14, 60], [15, 60], [17, 1]];
+const QUICK_FLAT = QUICK_LANDS + lasts(UNPACKS_QUICK, 9);
+const EARTH: Rgb = [168, 152, 128];
+export const QUICK_CRATE = {
+  /** Its sides are down far enough to shoot out of it. */
+  open: QUICK_LANDS + lasts(UNPACKS_QUICK, 7),
+  /** What is left of the crate lies on the floor. */
+  empty: QUICK_LANDS + lasts(UNPACKS_QUICK, 11),
+  /** It stands on its own feet. */
+  out: QUICK_LANDS + lasts(UNPACKS_QUICK, 17),
+  pictures: ["sentry_s_crate", "sentry_crate_open"],
+} as const;
+/** @param drop from how high it falls (sprite pixels): out of sight. */
+export function quickCrate(c: Ctx, t: number, drop: number, seed: number): void {
+  const fell = clamp01(t / QUICK_LANDS);
+  if (t < QUICK_CRATE.out) shadow(c, 0, -1, t < QUICK_LANDS ? 8 + 15 * fell : t < QUICK_CRATE.empty ? 24 : 13, t < QUICK_LANDS ? 3 + 4 * fell : t < QUICK_CRATE.empty ? 7 : 4.5);
+  const f = t < QUICK_LANDS ? (Math.floor(t / 100) % 2 ? 1 : 0) : frameAt(UNPACKS_QUICK, t - QUICK_LANDS);
+  if (t < QUICK_CRATE.out) cell(c, "sentry_s_crate", f, 0, 0, -Math.round(drop * (1 - fell * fell)));
+  dust(c, t, { at: QUICK_LANDS, n: 9, r: 30, color: EARTH, seed, life: 420 });
+  grit(c, t, { at: QUICK_LANDS, n: 10, colors: [WOOD, lit(WOOD, 1.5), EARTH], vx: 90, vy: 110, seed, spread: 22, lie: 300 });
+  dust(c, t, { at: QUICK_FLAT, n: 9, r: 38, color: EARTH, seed: seed + 5, life: 380 });
+}
+/** The boards that stay behind. */
+export function quickBoards(c: Ctx): void {
+  const img = picture("sentry_crate_open");
+  if (img) c.drawImage(img, -(img.width >> 1), -(img.height - 8));
+}
+
 // -- the Animated Armor -----------------------------------------------------
 
 /** The gate is up, and somebody throws. */

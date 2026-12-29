@@ -65,6 +65,7 @@ import { holdsAt, stepMarks } from "./BossStrength";
 import { gripOn, takeTaps } from "./Taps";
 import { callIn } from "./Arrivals";
 import { follows, stepMovement, type Post } from "./MovementSystem";
+import { along, bodyDist, strikeDist } from "./Reach";
 import { updateTarget } from "./TargetingSystem";
 import {
   applyEffect,
@@ -981,7 +982,7 @@ function stepCharge(unit: Unit, ctx: KitCtx): void {
   // radius-sum apart, so a smaller threshold would never register against a
   // stationary target (the charge would oscillate at the collision boundary).
   const contact = unit.radius + target.radius + 4;
-  const d = dist(unit.pos, target.pos);
+  const d = bodyDist(unit, target);
 
   if (d <= contact) {
     // [seam] the kit resolves the on-contact effect (Orc slam / Boar taunt); the
@@ -1085,7 +1086,7 @@ function stepKillingSpree(
       if (toward.x === 0 && toward.y === 0) {
         toward = { x: 0, y: unit.team === "player" ? -1 : 1 };
       }
-      const standoff = unit.radius + target.radius - 4;
+      const standoff = along(unit, target, toward, unit.radius + target.radius - 4);
       unit.pos.x = clamp(
         target.pos.x - toward.x * standoff,
         unit.radius,
@@ -1710,7 +1711,7 @@ export function stepSimulation(state: SimState): void {
     }
 
     const reach = unit.range + unit.radius;
-    const d = dist(unit.pos, target.pos);
+    const d = strikeDist(unit, target);
 
     // It waits at the edge of a marked patch rather than walk into it.
     const v = dir(unit.pos, target.pos);

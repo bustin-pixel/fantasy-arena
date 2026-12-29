@@ -9,11 +9,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchController } from "@/engine/MatchController";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
+import { bodyOf } from "@/assets/bodies";
+import { QUICK_CRATE } from "@/engine/EntranceForge";
 import {
+  drawCrated,
   drawSummonBack,
   drawSummonGround,
   drawSummonOverlay,
   entranceOf,
+  inCrate,
   observeSummons,
   resetSummons,
   unitSummon,
@@ -179,6 +183,35 @@ describe("SummonFx", () => {
     expect(unitSummon(dryad, at + 0.2).hidden).toBe(true);
     expect(unitSummon(dryad, at + 0.5).sink).toBeGreaterThan(0);
     expect(unitSummon(dryad, at + 1).sink).toBe(0);
+  });
+
+  it("an Engineer's turret comes in the Deep Forge's crate, and is out of it in less than a second", () => {
+    const eng = createUnit("engineer", "player", { x: 300, y: 400 });
+    observeSummons(snap(1, [eng]), T);
+    const turret = createUnit("turret", "player", { x: 340, y: 400 });
+    turret.forged = true;
+    turret.spawnedBy = eng.uid;
+    const at = T + 0.05;
+    observeSummons(snap(2, [eng, turret]), at);
+    expect(entranceOf(turret, "battle")).toBe("forged");
+    expect(bodyOf(turret)).toBe("sentry");
+    expect([unitSummon(turret, at + 0.1).hidden, unitSummon(turret, at + 0.6).hidden]).toEqual([true, true]);
+    expect([inCrate(turret.uid, at + 0.1), inCrate(turret.uid, at + 0.5)]).toEqual([true, false]);
+    expect(QUICK_CRATE.out).toBeLessThan(900);
+    const there = unitSummon(turret, at + QUICK_CRATE.out / 1000 + 0.01);
+    expect([there.hidden, there.bars]).toEqual([false, true]);
+    // Nobody else's does: a boon's and the Automaton's are the old ones.
+    expect(bodyOf(createUnit("turret", "enemy", { x: 0, y: 0 }))).toBe("turret");
+    const { ctx, calls } = fakeCtx();
+    (ctx as unknown as { getTransform: unknown }).getTransform = () => ({ a: 1, d: 1, e: 0, f: 0 });
+    for (let s = 0; s < 2; s += 0.05) {
+      observeSummons(snap(3, [eng, turret]), at + s);
+      expect(drawCrated(ctx, turret, at + s, 1, 1, 0)).toBe(true);
+      drawSummonGround(ctx, at + s);
+    }
+    expect(calls.filter((c) => c === "save").length).toBe(calls.filter((c) => c === "restore").length);
+    observeSummons(snap(4, [eng, turret]), at + 2.2);
+    expect(drawCrated(ctx, turret, at + 2.2, 1, 1, 0)).toBe(false);
   });
 
   it("a summon killed mid-entrance gets no entrance on its body", () => {

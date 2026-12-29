@@ -137,6 +137,16 @@ describe("the party boxes", () => {
     expect([see().members[0].pets, see().loose]).toEqual([[], []]);
   });
 
+  it("an Engineer's turret has the face it is drawn with", () => {
+    const s = battleState(1);
+    const w = new PartyWatch(["engineer"]);
+    const e = place(s, "engineer", "player", 200, 400);
+    const t = place(s, "turret", "player", 240, 400);
+    t.spawnedBy = e.uid;
+    t.forged = true;
+    expect(w.see(s.units, s.tick).members[0].pets).toEqual([{ defId: "sentry", part: 1 }]);
+  });
+
   it("the Slime Knight in pieces is not a fallen one", () => {
     const s = battleState(1);
     const w = new PartyWatch(["slime_knight"]);

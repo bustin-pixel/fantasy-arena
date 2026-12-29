@@ -228,7 +228,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
       "The endless descent beneath the arena — a rising horde, floor after floor.",
     bossChestTier: "silver", // the starter dungeon: a rung below the themed bosses
     milestoneUnlocks: {
-      2: "healer", // Cleric — sustain; the Overgrowth quest needs it
+      2: "warrior", // (the Cleric until he became a starter)
       3: "fire_mage", // burn — the Bonefields quest needs it
       5: "berserker", // epic capstone for downing the Bloater
     },

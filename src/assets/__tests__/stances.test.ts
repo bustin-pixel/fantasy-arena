@@ -116,6 +116,44 @@ describe("how units stand in the menus", () => {
   });
 });
 
+describe("two attacks that do not strike in the same picture", () => {
+  it("whoever has no run walks, and so does one whose run is not here yet", async () => {
+    const orc = { ...unit("orc"), run: strips("orc", "run") };
+    getPixelFrame("orc", 0, "run", 0);
+    getPixelFrame("knight", 0, "run", 0);
+    sendManifest({ ok: true, json: async () => ({ orc, knight: unit("knight") }) });
+    await settle();
+    await arrive((src) => src.includes("knight"));
+    expect(getPixelFrame("knight", 2, "run", 0.3)!.img.src).toBe("knight_e_walk.png");
+    hand(() => true);
+    await settle();
+    expect(getPixelFrame("orc", 2, "run", 0.3)!.img.src).toBe("orc_e_walk.png");
+  });
+
+  it("each shows its blow at the blow, and no tail of the last one once the next begins", async () => {
+    const hit = (kind: string, h: number) => Object.fromEntries(Object.entries(strips("orc", kind)).map(([d, x]) => [d, { ...x, hit: h }]));
+    const orc = { ...unit("orc"), attack: hit("attack", 4), attack_alts: [hit("walk", 3)] };
+    getPixelFrame("orc", 0, "attack", 0);
+    sendManifest({ ok: true, json: async () => ({ orc }) });
+    await settle();
+    for (let i = 0; i < 4; i++) await arrive();
+    const seen = (landed: number, next: number) => {
+      const out: string[] = [];
+      for (let p = 0; p < 1; p += 1 / 64) {
+        const f = getPixelFrame("orc", 0, "attack", p, { landed, next })!;
+        const name = `${/attack|walk/.exec(f.img.src)![0]}${f.sx / 80}`;
+        if (out[out.length - 1] !== name) out.push(name);
+        // The time to the blow and from it is the main one's, whichever it is.
+        expect(out.length > (landed ? 5 : 4), `at ${p}`).toBe(p >= 0.5);
+      }
+      return out.join(" ");
+    };
+    expect(seen(0, 0)).toBe("attack4 attack5 attack6 attack7 attack0 attack1 attack2 attack3");
+    expect(seen(0, 1)).toBe("attack4 attack5 attack6 attack7 walk0 walk1 walk2");
+    expect(seen(1, 0)).toBe("walk3 walk4 walk5 walk6 walk7 attack0 attack1 attack2 attack3");
+  });
+});
+
 describe("a unit whose pictures are not all here", () => {
   const name = (f: ReturnType<typeof getPixelFrame>) => f?.img.src;
   /** Lets the waits between two goes at a pack go by. */

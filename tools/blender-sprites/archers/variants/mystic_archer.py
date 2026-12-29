@@ -101,6 +101,7 @@ VARIANT = dict(
     hood=dict(w=0.124, h=0.130, depth=1.0, peak=0.070),
     mantle=dict(drop=0.064, back=0.024, front=0.020, r=(0.192, 0.150), rag=0.0, teeth=9, trim=0.020),
     coat=dict(hem=0.050, r=(0.212, 0.178), open=5.0, notches=[], trim=0.034),
+    arm_edge=None,        # no line round the arm (the Archer has one)
     straps=[],
     belt=dict(buckle=0.026, pouch=False),
     bow=dict(len=0.440, profile=[(0.0, 0.0), (0.22, 0.036), (0.50, 0.104), (0.78, 0.156), (0.92, 0.140), (1.0, 0.084)],

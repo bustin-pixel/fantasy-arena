@@ -136,7 +136,7 @@ export class PartyWatch {
       const maker = (u.spawnedBy && this.who.get(u.spawnedBy)) || LOOSE;
       const of = this.deck.includes(maker) ? maker : LOOSE;
       if (!pets.has(of)) pets.set(of, []);
-      pets.get(of)!.push({ defId: u.defId, part: Math.max(0, Math.min(1, u.hp / u.maxHp)) });
+      pets.get(of)!.push({ defId: u.forged ? "sentry" : u.defId, part: Math.max(0, Math.min(1, u.hp / u.maxHp)) });
     }
     const members: PartyMember[] = [];
     for (const defId of new Set(this.deck)) {

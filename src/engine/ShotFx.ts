@@ -13,6 +13,7 @@ import { isVaultMage } from "@/assets/bodies";
 import { LOADED, LOOKS, paintShot, SHOT_OF, SPELL_SHOT, WAYS, type Look, type LookId } from "@/assets/shots";
 import { clamp01, hash } from "@/engine/EntrancePixels";
 import { inSpritePixels } from "@/engine/PixelPass";
+import { inCrate } from "@/engine/SummonFx";
 import { disc } from "@/engine/pixels";
 import { TICK_RATE } from "@/utils/constants";
 import { prefersReducedMotion } from "@/utils/motion";
@@ -31,8 +32,8 @@ const FEET = 26;
 
 /** What the picture of a unit knows about it, on the field. */
 export interface Bodies {
-  /** Where its shot leaves it; null for whoever has no such place. */
-  tip(u: Unit): Vec2 | null;
+  /** Where its shot leaves it, or its spell; null for whoever has no such place. */
+  tip(u: Unit, spell?: boolean): Vec2 | null;
   /** The middle of its body, where shots go. */
   heart(u: Unit): Vec2;
 }
@@ -71,12 +72,15 @@ interface Shot {
 }
 
 const shots = new Map<string, Shot>();
+/** Shots of somebody who is not out of his crate yet. */
+const kept = new Set<string>();
 let lastTick = -1;
 let lastWall = -Infinity;
 let count = 0;
 
 export function resetShots(): void {
   shots.clear();
+  kept.clear();
   lastTick = -1;
 }
 
@@ -88,7 +92,7 @@ export function lookOf(p: Projectile, by: Unit | undefined): LookId {
   if (spell) return spell;
   if (!by) return "spark";
   if (isVaultMage(by)) return "mage_wheel_big";
-  const own = (p.rider && LOADED[by.defId]) || SHOT_OF[by.defId];
+  const own = (p.rider && LOADED[by.defId]) || SHOT_OF[by.forged ? "sentry" : by.defId];
   if (typeof own !== "object") return own ?? "spark";
   // (A shot of light or dark keeps the colour of the moment it was fired in.)
   const light = p.ability === "mystic_shift" ? p.color === "#fcd34d" : by.mysticForm !== "dark";
@@ -110,11 +114,11 @@ function face(s: Shot, angle: number): void {
   if (s.turn < 0 || off > 0.7) s.turn = Math.round(at) % WAYS;
 }
 
-function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: Unit | undefined, left: number, bodies: Bodies): Shot {
+function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: Unit | undefined, left: number, bodies: Bodies, late: boolean): Shot {
   const id = lookOf(p, by);
   const look: Look = LOOKS[id];
   const heart = by ? bodies.heart(by) : { x: p.pos.x, y: p.pos.y };
-  let from = (by && bodies.tip(by)) ?? heart;
+  let from = (by && bodies.tip(by, p.ability in SPELL_SHOT)) ?? heart;
   const aim = at ? bodies.heart(at) : { ...p.target };
   const [dx, dy] = [aim.x - heart.x, aim.y - heart.y];
   const gap = Math.hypot(dx, dy) || 1;
@@ -134,7 +138,7 @@ function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: U
   const bend = id === "arcane_missile" ? [3.4, -2.2, 1][others.length % 3] : 1;
   const step = p.speed / TICK_RATE;
   // First seen in mid-air (the game was out of sight for a while): it has come this far already.
-  const gone = by ? Math.hypot(p.pos.x - by.pos.x, p.pos.y - by.pos.y) : 0;
+  const gone = by && !late ? Math.hypot(p.pos.x - by.pos.x, p.pos.y - by.pos.y) : 0;
   const far = Math.max(1, left + (gone > 3 * step ? gone : 0));
   return {
     id, way, from, off, far, step, left,
@@ -171,7 +175,12 @@ function follow(snap: BattleSnapshot, bodies: Bodies, frac: number, now: number)
     let s = shots.get(p.id);
     if (!s) {
       if (!fighting) continue;
-      s = launch(p, snap, units.get(p.sourceUid), at, left, bodies);
+      // It is shot while its crate is still falling: it leaves as the crate opens, and makes up the time.
+      if (inCrate(p.sourceUid, now)) {
+        kept.add(p.id);
+        continue;
+      }
+      s = launch(p, snap, units.get(p.sourceUid), at, left, bodies, kept.delete(p.id));
       shots.set(p.id, s);
     } else if (at && s.lands) {
       const to = bodies.heart(at);
@@ -320,7 +329,7 @@ export function boltStart(v: BattleSnapshot["vfx"][number], by: Unit | undefined
   let at = starts.get(v.id);
   if (!at) {
     if (starts.size > 40) starts.clear();
-    at = (by && bodies.tip(by)) ?? v.pos;
+    at = (by && bodies.tip(by, true)) ?? v.pos;
     starts.set(v.id, at);
   }
   return at;

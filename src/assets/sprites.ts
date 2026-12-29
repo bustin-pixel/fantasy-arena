@@ -43,10 +43,15 @@ interface DrawOpts {
    *  Selects the walk_attack strip during an attack; units without that art
    *  fall back to the plain attack strip inside getPixelFrame. */
   displacing: boolean;
+  /** On its way at a run and not at a walk (engine/Gait). */
+  running?: boolean;
   /** Walking again, but the blow it has just struck is still to be seen. */
   struck?: boolean;
   /** Between two blows, with time to spare: it stands, or walks if it is on the move. */
   resting?: boolean;
+  /** Which of its attacks the last blow was and the next will be, if it does not take them
+   *  in turn (engine/MysticShots). */
+  turn?: { landed: number; next: number } | null;
   /** Drawn as a sheep? The battle says so itself: the body changes inside the
    *  smoke, a moment after the spell (engine/SheepFx). */
   sheep: boolean;
@@ -185,14 +190,12 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
   //     and no attack, because a sheep only stands there (or falls over).
   //   - Bear Form has its own body under the id `summoner_bear`.
   //   - Mirror Image is a translucent 0.95× copy of the Archmage, so it borrows
-  //     the Archmage's strips (see the mirror handling at the blit below).
+  //     the Archmage's strips (assets/bodies; see the mirror handling at the blit below).
   const artId = opts.sheep
     ? "sheep"
     : def.id === "summoner" && unit.transformed
       ? "summoner_bear"
-      : def.id === "mirror_image" && !unit.asBig
-        ? "archmage"
-        : bodyHere(unit);
+      : bodyHere(unit);
 
   // UnitState is idle/moving/attacking/casting/stunned/dead. A cast is an
   // attack as far as the art is concerned; stunned holds the idle pose.
@@ -210,11 +213,13 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
               ? "walk_attack"
               : "attack"
           : unit.animState === "moving"
-            ? "walk"
+            ? opts.running
+              ? "run"
+              : "walk"
             : "idle";
   const frame =
     (opts.move && getMoveFrame(artId, opts.dir8, opts.move.clip, opts.move.frame)) ||
-    getPixelFrame(artId, opts.dir8, state, opts.animPhase, unit.attackCount ?? 0);
+    getPixelFrame(artId, opts.dir8, state, opts.animPhase, opts.turn ?? unit.attackCount ?? 0);
 
   // ⚠ The clips carry all of a body's own motion. A lunge on top of them was
   // tried and the reviewer rejected it ("I do not like the lunge"); do not

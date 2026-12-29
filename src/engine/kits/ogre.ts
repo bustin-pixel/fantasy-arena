@@ -8,7 +8,7 @@ import type { UnitKit, KitCtx } from "./UnitKit";
 import type { Unit } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
-import { dist } from "@/utils/math";
+import { strikeDist } from "@/engine/Reach";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { grownHit } from "../Growth";
 
@@ -44,7 +44,7 @@ export const ogreKit: UnitKit = {
     const { unit, unitsByUid } = ctx;
     const target = unit.targetUid ? unitsByUid.get(unit.targetUid) : null;
     if (!target || target.state === "dead") return false;
-    if (dist(unit.pos, target.pos) > unit.range + unit.radius) return false;
+    if (strikeDist(unit, target) > unit.range + unit.radius) return false;
 
     ctx.dealDamage(target, grownHit(unit, 25), unit);
     applyEffect(

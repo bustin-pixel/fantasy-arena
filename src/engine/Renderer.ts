@@ -10,7 +10,7 @@ import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { FIELD_WIDTH, PLAYER_ZONE, SEC_PER_TICK, fieldTransform } from "@/utils/constants";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { drawUnitSprite, footOf, uidPhase01 } from "@/assets/sprites";
-import { afterBlow, bigSpriteHeight, dir8Index, moveHeight, roomOf, spriteHeight } from "@/assets/imageSprites";
+import { afterBlow, attackOf, bigSpriteHeight, dir8Index, moveHeight, roomOf, spriteHeight } from "@/assets/imageSprites";
 import { tipOf } from "@/assets/shotTips";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
@@ -27,6 +27,8 @@ import { drawSinger, flightLooks, SINGER_TOP } from "@/engine/SeraphFx";
 import { drawSoulJar, prayedFor, rareFaces, rareHides, rareMoveClip, rareStanding, rareTint } from "@/engine/RareFx";
 import { slips } from "@/engine/rareFx/goblin";
 import { JAR_DOWN, JAR_TOP } from "@/engine/rareFx/lich";
+import { mixedTurn } from "@/engine/MixedSwings";
+import { mysticTurn, observeMystic } from "@/engine/MysticShots";
 import { drawGrowth, growthTop } from "@/engine/TreantFx";
 import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
 import { isPolymorphed } from "@/engine/StatusEffectSystem";
@@ -39,6 +41,7 @@ import {
 } from "@/engine/MotionFx";
 import { boltStart, shotsInAir, type Bodies } from "@/engine/ShotFx";
 import { GIANT_SWING_SEC, SWING_SEC, swingAt } from "@/engine/Swing";
+import { gaitOf, type Gait } from "@/engine/Gait";
 import {
   castPhase,
   drawSpellGround,
@@ -51,6 +54,7 @@ import {
   wearsSpell,
 } from "@/engine/SpellFx";
 import {
+  drawCrated,
   drawSummonBack,
   drawSummonGround,
   drawSummonOverlay,
@@ -175,8 +179,10 @@ const barTop = (u: Unit): number => {
 const MAN = 49;
 /** Where shots leave a unit and where they hit it, as it is drawn this moment. */
 const bodiesAt = (now: number): Bodies => ({
-  tip(u) {
-    const at = tipOf(bodyOf(u), looking.get(u.uid) ?? DIR_S);
+  tip(u, spell) {
+    const body = bodyOf(u);
+    const which = spell ? 0 : (mysticTurn(u) ?? mixedTurn(u))?.landed ?? attackOf(body, u.attackCount);
+    const at = tipOf(body, looking.get(u.uid) ?? DIR_S, which, isDisplacing(u));
     const { pos } = onItsWay(u, tickFrac);
     return at && { x: pos.x + at[0] / pixelRatio, y: pos.y + footOf(u.defId) + at[1] / pixelRatio - unitSpell(u, now).lift };
   },
@@ -225,7 +231,7 @@ const DIR_N = 4;
  * The dead keep looking the way they fell, wherever their killer walks to; and
  * a sheep, which has no target, the way it looked before it was one.
  */
-function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
+export function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   const kept = u.state === "dead" || isPolymorphed(u) || isSheep(u.uid) ? looking.get(u.uid) : undefined;
   if (kept !== undefined) return kept;
   // A boss looks where its big move goes, and whoever runs from one, where it runs.
@@ -242,13 +248,21 @@ function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   if (u.heldBy) return heldFacing(u);
   if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
   if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
-  const t = u.targetUid ? posByUid.get(u.targetUid) : undefined;
+  // In fear it turns its back on what scares it and gets away.
+  const scare = u.animState === "moving" ? u.effects.find((e) => e.type === "fear") : undefined;
+  const from = scare && posByUid.get(scare.source);
+  if (from) return dir8Index(u.pos.x - from.x, u.pos.y - from.y);
+  // A charge need not go for whoever it was fighting (a boar rushes to its Hunter's side).
+  const rush = u.chargeTicks > 0 && u.chargeTargetUid ? posByUid.get(u.chargeTargetUid) : undefined;
+  const t = rush ?? (u.targetUid ? posByUid.get(u.targetUid) : undefined);
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
 }
 
 /** The way each unit on the field was last drawn (index into `DIRS`). */
 const looking = new Map<string, number>();
+/** Who runs and who walks (engine/Gait). */
+const gaits = new Map<string, Gait>();
 
 /**
  * Per-unit swing length, in ticks, learned by watching `attackCooldown`.
@@ -289,6 +303,9 @@ function pruneSwingTicks(live: Set<string>): void {
   }
   for (const uid of looking.keys()) {
     if (!live.has(uid)) looking.delete(uid);
+  }
+  for (const uid of gaits.keys()) {
+    if (!live.has(uid)) gaits.delete(uid);
   }
 }
 
@@ -769,6 +786,8 @@ function drawTinted(
   ctx.restore();
 }
 
+/** A spell is cast with the pictures of the first of its attacks. */
+const SPELL = { landed: 0, next: 0 };
 /** What goes over whoever a boss holds, till that one is drawn. */
 const arms = new Map<string, () => void>();
 
@@ -784,7 +803,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   if (mo.hidden && !called) return;
   // A summon's entrance (engine/SummonFx): its rift, crate or sprout stands in
   // the unit's depth slot behind the body, and the body may not be out yet.
-  if (isArriving(u.uid)) piece(ctx, around(null, u.pos.x, u.pos.y, 80, 100, 90), (c) => drawSummonBack(c, u, now));
+  if (isArriving(u.uid) && !drawCrated(ctx, u, now, inPixels, pixelRatio, screenTop)) piece(ctx, around(null, u.pos.x, u.pos.y, 80, 100, 90), (c) => drawSummonBack(c, u, now));
   const sf = unitSummon(u, now);
   if (sf.hidden) return;
   ctx.save();
@@ -831,11 +850,16 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   ctx.restore();
 
   const resting = mo.animPhase >= REST;
+  const fires = u.animState === "attacking" || u.animState === "casting";
+  // (The pictures go with its spell just now, and not with a blow: see animPhaseOf.)
+  const conjures = !u.bossMove && u.state !== "dead" && castPhase(u, now) === phase;
   const opts = {
     dir8: mo.dir8,
+    turn: conjures ? SPELL : mysticTurn(u, fires && !resting && mo.animPhase >= afterBlow(artOf(u))) ?? mixedTurn(u),
     animPhase: resting ? mo.animPhase - REST : mo.animPhase,
     resting,
     displacing: resting ? shootsOnTheMove(u) : isDisplacing(u),
+    running: gaits.get(u.uid)?.running,
     struck: justStruck(u) || (castPhase(u, now) !== null && !u.bossMove),
     sheep: isSheep(u.uid),
     lift,
@@ -1119,6 +1143,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   observeSpells(snap, now);
   observeBossMoves(snap, now, pixelRatio, tickFrac);
   observeSheep(snap, now);
+  observeMystic(snap);
   observeSummons(snap, now, !!arena);
 
   // Whoever is still coming in: worked out first, because an entrance opens
@@ -1241,6 +1266,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     const how = pass ?? (going || fade !== undefined ? { dir: leaving ?? "n", dark: 0, alpha: fade ?? 1 } : null);
     const look = extras?.facings?.get(u.uid) ?? facingOf(u, posByUid);
     looking.set(u.uid, look);
+    gaits.set(u.uid, gaitOf(u, u.targetUid ? posByUid.get(u.targetUid) : undefined, snap.tick, gaits.get(u.uid)));
     if (outOfSight(it) || rareHides(it)) continue;
     if (u.growth) {
       // A cage stands round whoever is in it: half of it behind, half in front.
@@ -1323,7 +1349,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     // Hit sparks burst in front of the bodies.
     for (const s of particles.sparks) drawSpark(c, s.x, s.y, s.p);
     // Heal light, casting energy, impact embers and shards, slam dust.
-    drawSpellOverlay(c, now, bodies.tip);
+    drawSpellOverlay(c, now, (u) => bodies.tip(u, true));
     // Summon entrances: flying dirt, embers, leaves, sparks, goo, sparkles.
     drawSummonOverlay(c, now);
 

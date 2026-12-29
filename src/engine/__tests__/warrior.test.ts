@@ -11,11 +11,11 @@ describe("Warrior — Whirlwind", () => {
     const s = battleState(1);
     const warrior = place(s, "warrior", "player", 240, 600);
     warrior.moveSpeed = 0; // stand and spin so the foes stay in reach
-    // Three foes clustered within the whirlwind's reach (range 48 + radius 32 = 80).
+    // Three foes clustered within the whirlwind's reach (80 up and down, 55 to the side: engine/Reach).
     const foes = [
       makeDummy(place(s, "skeleton", "enemy", 240, 540)),
-      makeDummy(place(s, "skeleton", "enemy", 185, 575)),
-      makeDummy(place(s, "skeleton", "enemy", 295, 575)),
+      makeDummy(place(s, "skeleton", "enemy", 195, 570)),
+      makeDummy(place(s, "skeleton", "enemy", 285, 570)),
     ];
 
     for (let i = 0; i < 40; i++) stepSimulation(s);

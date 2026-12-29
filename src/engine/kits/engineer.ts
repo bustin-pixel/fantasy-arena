@@ -42,6 +42,8 @@ export const engineerKit: UnitKit = {
     ctx.spawnUnit("turret", unit.team, {
       x,
       y: clamp(unit.pos.y, 40, FIELD_HEIGHT - 40),
+    }, (turret) => {
+      turret.forged = true;
     });
     ctx.spawnVfx({
       kind: "slam",

@@ -53,7 +53,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(24);
+    expect(save.version).toBe(25);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -206,15 +206,31 @@ describe("migrateSave", () => {
     }
   });
 
+  it("v25: a new player starts with the Knight, the Cleric, the Archer and the Mage; an older one keeps the Warrior", () => {
+    const fresh = migrateSave(null);
+    expect(fresh.deck).toEqual(["knight", "healer", "archer", "mage"]);
+    expect(fresh.warbands).toEqual([["knight", "healer", "archer", "mage"], [], []]);
+    expect(fresh.unlockedUnits).not.toContain("warrior");
+    // ...and does not find him there after a reload, but for clearing The Depths.
+    expect(migrateSave(fresh).unlockedUnits).not.toContain("warrior");
+    const cleared = migrateSave({ ...fresh, dungeons: { ...fresh.dungeons, depths: { highestClearedFloor: DUNGEONS.depths.floors } } });
+    expect(cleared.unlockedUnits).toEqual(expect.arrayContaining(["warrior", "fire_mage", "berserker"]));
+    // Before v25: his warband stands as it was, and the Cleric comes on top.
+    const four = ["knight", "archer", "warrior", "mage"];
+    const old = migrateSave({ version: 24, deck: four, warbands: [four, [], []], activeWarband: 0, unlockedUnits: four });
+    expect(old.deck).toEqual(four);
+    expect([...old.unlockedUnits].sort()).toEqual(["archer", "healer", "knight", "mage", "warrior"]);
+  });
+
   it("v12: retro-grants per-dungeon gifts for floors already cleared", () => {
     const save = migrateSave({
       version: 11,
       dungeons: {
-        depths: { highestClearedFloor: 3 }, // gifts at F2 (healer) + F3 (fire_mage)
+        depths: { highestClearedFloor: 3 }, // gifts at F2 (warrior) + F3 (fire_mage)
         bonefields: { highestClearedFloor: 5 }, // gift at F5 (holy_knight)
       },
     });
-    expect(save.unlockedUnits).toContain("healer"); // depths F2 — cleared
+    expect(save.unlockedUnits).toContain("warrior"); // depths F2 — cleared
     expect(save.unlockedUnits).toContain("fire_mage"); // depths F3 — cleared
     expect(save.unlockedUnits).not.toContain("berserker"); // depths F5 — not yet
     expect(save.unlockedUnits).toContain("holy_knight"); // bonefields F5 — cleared
@@ -461,7 +477,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(24);
+    expect(save.version).toBe(25);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -661,7 +677,7 @@ describe("migrateSave", () => {
     const old = migrateSave({ version: 21 });
     expect([old.stones, old.xpBoost]).toEqual([{}, {}]);
     const save = migrateSave({
-      version: 24,
+      version: 25,
       stones: { small: 2, great: 1.9, large: -3, double: "x", pebble: 9 } as never,
       xpBoost: { knight: 7, rogue: 0, giant_rat: 4 },
     });

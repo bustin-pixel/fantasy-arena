@@ -1248,6 +1248,29 @@ REACH_WARN = []
 LMAX = UA + FA + FIST - 0.004
 
 
+# ---- the elbows stay under the cloak (the owner, 2026-12-28: "you can see the elbow coming through the cloak"): in the blows, whatever of
+# an arm would break through the cloth from inside is held just within it. The outlaw's coat has sleeves (only his short cape covers
+# an elbow); the assassin's narrow cape leaves his arms free.
+TUCK_UNDER = {"rogue": ("cloak", "mantle"), "trickster": ("cloak", "mantle"), "outlaw": ("mantle",)}
+TUCK_FROM, TUCK_IN = 95.0, 0.022    # degrees round from the front where the cloth covers; how far inside
+TUCK_NEAR = 110.0                   # ... for the near forearms from behind: they come out over the cloth's edge
+TUCK_NEAR_AT = {135: ("fa_r",), 180: ("fa_r", "fa_l"), 225: ("fa_l",)}
+
+
+def tuck(Vr, B, cloth, frm):
+    Vb = xform(np.linalg.inv(B), Vr)
+    for i in range(len(Vb)):
+        x, y, z = Vb[i]
+        r = math.hypot(x, y)
+        if r < 0.05 or abs(math.degrees(math.atan2(x, -y))) < frm:
+            continue
+        h = cloth.ray_cast((0.0, 0.0, z), (x / r, y / r, 0.0), r + TUCK_IN)      # from his middle outwards: cloth before the arm?
+        if h[0] is not None:
+            k = max(h[3] - TUCK_IN, 0.04) / r
+            Vb[i, 0], Vb[i, 1] = x * k, y * k
+    return xform(B, Vb)
+
+
 def pose(anim, f, view_deg):
     """-> dict: world vertex array, anchors and fx parameters for one frame."""
     C = channels(anim, f, view_deg)
@@ -1326,6 +1349,7 @@ def pose(anim, f, view_deg):
         ang = 90.0 * lie + (4.0 if abs(fall) > 1.0 else 0.0)
         piv = np.array([0.0, -0.20 if fd > 0 else 0.16, 0.0])
         Fa = T(piv + (0, fd * 0.30 * lie, 0)) @ R4(rot("x", fd * ang)) @ T(-piv)
+    sheets, cloth = [], None
     W = np.zeros((NV_ALL, 3))
     body = np.zeros(NV_ALL, dtype=bool)
     dag_v = np.zeros(NV_ALL, dtype=bool)
@@ -1343,6 +1367,16 @@ def pose(anim, f, view_deg):
             Vr = xform(Pm, Vc) * (1.0 - w) + xform(hang, Vc) * w
         else:
             Vr = xform(M[p["m"]], p["V"])
+        if anim == "attack" and n in TUCK_UNDER.get(UNIT, ()):
+            sheets.append((Vr, p["F"]))
+        elif anim == "attack" and n[:3] in ("ua_", "fa_") and sheets:
+            if cloth is None:
+                vs_, fs_ = [], []
+                for sv_, sf_ in sheets:
+                    fs_ += [tuple(int(k_) + len(vs_) for k_ in q_) for q_ in sf_]
+                    vs_ += xform(np.linalg.inv(B), sv_).tolist()
+                cloth = BVHTree.FromPolygons(vs_, fs_)
+            Vr = tuck(Vr, B, cloth, TUCK_NEAR if n in TUCK_NEAR_AT.get(view_deg, ()) else TUCK_FROM)
         isbody = GROUPS[p["group"]] not in ("dag_r", "dag_l")
         if fall != 0 and isbody:
             Vr = xform(Fa, Vr)

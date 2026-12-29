@@ -8,7 +8,7 @@
 import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
-import { dist } from "@/utils/math";
+import { strikeDist } from "@/engine/Reach";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { rankPower } from "../Growth";
 
@@ -52,7 +52,7 @@ export const berserkerKit: UnitKit = {
     const reach = unit.range + unit.radius;
     for (const e of ctx.enemies) {
       if (e === target) continue; // primary already took the hit
-      if (dist(unit.pos, e.pos) <= reach) ctx.dealDamage(e, unit.damage, unit);
+      if (strikeDist(unit, e) <= reach) ctx.dealDamage(e, unit.damage, unit);
     }
     ctx.spawnVfx({
       kind: "slam",

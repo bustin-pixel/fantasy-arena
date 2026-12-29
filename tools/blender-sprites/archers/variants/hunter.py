@@ -88,6 +88,7 @@ VARIANT = dict(
                notches=[(150, 26, 0.040), (-120, 22, 0.030), (178, 12, 0.026), (-158, 14, 0.034), (112, 12, 0.026)],
                folds=(7, 0.060), trim=0.026),
     mantle=dict(drop=_FUR_DROP, back=0.016, front=0.070, r=(0.212, 0.166), rag=0.030, teeth=10),
+    arm_edge=-0.060,      # a dark line round the forearm and hand where they cross the body: the glove is the sleeve's brown
     straps=[dict(slope=-0.55, z=0.578, w=0.026, region="tstrap"), dict(slope=0.55, z=0.578, w=0.026, region="tstrap")],
     belt=dict(buckle=0.024, pouch=False),
     bow=dict(len=0.360, profile=[(0.0, 0.0), (0.30, 0.026), (0.60, 0.078), (0.85, 0.128), (1.0, 0.160)],

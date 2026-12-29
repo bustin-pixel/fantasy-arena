@@ -248,4 +248,37 @@ picture in the far hand of most views), and the Assassin's guard was too small a
   before the family was resized; they are at 24 now, the height the game's strips have. Always render it in full: a run with
   `--anims attack` seeds the first and last frame differently and they no longer equal the still.
 - Locks: `SHARED.lock` bdd50b17c7e6, `SHARED.before-stab.lock` 3ace5f9de64d. Backups: `before_grip/`, `out_before_grip/`.
-- Left as it was: a small patch of the Rogue's elbow through the cloak in a few stab frames (it was there before).
+- Left as it was then: a small patch of the Rogue's elbow through the cloak in a few stab frames (put right 2026-12-28, see the last section).
+
+## Right side up, 2026-12-28 (approved: "this version of the rogues are good"; in the local game, without the run)
+
+The owner, on the Assassin's run: "upside down here on the left but then theyre the right side up in the right ... adjust all
+rogue family animations to coincide with dagger placement". From in front both blades hung point down from the fist, in the
+stand, the walk, both attacks and the fall. Now both points are level with the fist or above it in every view and clip.
+
+- `upright/up.py` lays the new hold over `moves/rogue.py` (stand, idle, walk, stabs, death, corpse, run) and `rogue.before-stab.py`
+  (the crossing cut) in memory: no shared file and no lock was changed. `RIGHT_UP` holds where the blades point, one table for all
+  four. `LOW`: the Trickster no longer carries his right dagger raised at the shoulder (the owner: "I dont like how he holds this dagger
+  so far out to the right here, make it like the rest of the rogues"); he has the family's fists and the family's stab now. His blades
+  stay one long, one short. `up.raised.py` and `out_raised/` hold him as he was.
+- `bash upright/all.sh` draws all four into `upright/out/<id>/` (64 files a unit, the cut as `_attack_slash`, the run as `_run`), about
+  40 s; `node upright/check.cjs` compares them with the still, the game's colours and the cell; `bash upright/u.sh stab <id> <out> --bends walk`
+  prints, per view and hand, bend / degrees the blade points up on the picture.
+- From in front and behind (s, n) the first try spread the blades out like wings; the owner: "more to his side like how he runs with
+  them", "more forward from the N facing sprite". So in n both run straight ahead (up the picture, side by side), in s they stand steep
+  and close at his sides (a blade aimed straight at the camera is a stub). `up.wide.py` is that first try.
+- Point down only for the blow itself: a stab or cut straight at the camera (s, and the near hand in se and sw) comes down-screen.
+- Installed with `node upright/install.cjs` (56 files a unit, without the run; the game's old ones in `upright/before_game/`); the run comes with the other runs.
+  `moves/out/<id>/` still holds the run before this.
+
+## The elbow stays under the cloak, 2026-12-28
+
+The owner, with a picture of the Rogue's stab: "you can see the elbow coming through the cloak here". Built, taken out again while they were
+still confirming the daggers, and put in once they had: "I just want the elbow to fix on the version of rogues i okayed with the daggers at
+the side". So the game and `upright/out/` hold the approved daggers with the elbow under the cloth; `upright/out_before_elbow/` is the
+version without it, `elbow/before/` the scripts and locks before, `upright/before_game/` the game's strips before the daggers.
+The same lines are in `rogue.py`, `rogue.before-stab.py` and `moves/rogue.py`. Locks: `SHARED.lock` be3e3839be6f,
+`SHARED.before-stab.lock` cafcbe159192, `moves/SHARED.lock` 8fa4de8bd7d4.
+How it works: `tuck()` (before `pose()`) holds every arm vertex that would leave through the cloth just inside it (0.022), from 95 degrees round
+from the front; the near forearms seen from behind (ne, n, nw) only from 110, or they vanish. Attack clips only. `TUCK_UNDER`: rogue and trickster
+cloak + mantle, outlaw the mantle only (his coat has sleeves), assassin nothing (his narrow cape leaves the arms free; tucked they went thin).

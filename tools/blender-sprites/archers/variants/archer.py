@@ -55,7 +55,7 @@ VARIANT = dict(
     # eyes: `col` the inner pixel, `out` the outer one; `hot` = (inner, outer) on the release; `dim` as they go out in death.
     # shape: "wide" two pixels side by side | "slant" the outer pixel one row up | "dot" one pixel. None = no eyes drawn.
     eyes=dict(col="17141f", out="17141f", hot=("17141f", "17141f"), dim="3a2718", shape="dot", gap=3),
-    face=dict(hair=(0.26, 0.006), c=(0.0, -0.028, 0.100), size=(0.192, 0.190, 0.204), eye_z=0.004),      # an open face in the hood (None = the face is lost in the hood's shadow)
+    face=dict(hair=(0.31, 0.006), c=(0.0, -0.028, 0.100), size=(0.192, 0.190, 0.204), eye_z=0.004),      # an open face in the hood (None = the face is lost in the hood's shadow)
     new_colours=set(),
 
     # ---- shape
@@ -65,6 +65,7 @@ VARIANT = dict(
                notches=[], folds=(7, 0.060), fold_w=1.9, trim=0.0),
     mantle=dict(on=True, drop=0.052, back=0.030, front=0.016, r=(0.172, 0.138), rag=0.0, teeth=9, trim=0.0),
     coat=None,                 # a robe's skirt from the belt down: dict(hem=z, r=(rx, ry), open=deg, notches=[...], trim=0..1)
+    arm_edge=-0.060,      # a dark line round the forearm and hand where they cross the body, as on the Hunter and the Ranger
     straps=[dict(slope=-0.55, z=0.612, w=0.034)],            # across the chest: from his right shoulder (the quiver) to his left hip
     belt=dict(buckle=0.024, pouch=False),
     boots=dict(cuff=0.030),

@@ -595,6 +595,72 @@ Ideas offered and not picked: what goes up or down before a swap in the info pan
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
 
+### One foe at a time (2026-12-28; in the local game, not merged yet)
+
+The user saw the Knight "spin in circles trying to retaliate to every single hit". Melee units and ordinary monsters now see one
+foe through (NOTES, "A fighter in a crowd stays on one of them"). Bosses and shooters are as they were (the user on the bosses: "Leave bosses").
+
+### Closer fighting (2026-12-28; in the local game, not merged yet)
+
+The user saw the gap between two who fight side by side. Foes now stand a third closer sideways, so weapons land; up and down and
+between friends nothing changed. How: `engine/Reach.ts`, NOTES (How near two foes stand). Awaiting the verdict in play.
+
+The same day the user found that boss fights need more space: bosses and rares now get as much room as their picture is broad
+("Yes, more room"), with five of them trimmed to stay as hard.
+
+### Second attacks and runs (drawn 2026-12-28; all of them in the local game since the same day, not merged yet)
+
+**All in (2026-12-28, local, not merged yet; the user: "Yes, all of them"):** the other 25 second attacks, in turn with the first, and
+the 17 runs. When somebody runs: `engine/Gait.ts`, NOTES (Runs). Looks only, no fight changes. What follows is how it came about.
+
+A second attack for the 32 playable units and summons that only had one, a run for the 17 that fight hand to hand (the four of the
+rogue family only got the run). So far they are only drawings: the strips lie in `tools/blender-sprites/<builder>/moves/out/<id>/`,
+brief and tools in `sheets/briefs/` (`MOVES-BRIEF.md`, `movecheck.cjs`, `movegif.cjs`). To put them in: `attack_alts` in the manifest (the
+rotation exists), a second walking shot (`walk_attack` does not rotate yet), release points from `<id>_release.json` for the projectiles,
+a `run` clip and a rule for when a melee unit runs instead of walks (neither exists yet), then squeeze and pack.
+
+After the user's first look (2026-12-28, local, not merged yet): the Mystic Archer's (on the shot that sets an enemy off) and the
+Ranger's (every second shot) are in the local game, walking ones too; `check/install_second.cjs` puts one in, tips in `SECOND`
+(`shotTips.ts`). Redrawn, shown as GIFs and in the local game since (see below): the Electric Mage (throws a bolt from the free hand, no staff slam), the Druid (the same throw with green light and leaves, no staff stamp),
+the Holy Knight (the cut carries on round to his sword side). The rogue family (the user: the daggers are "upside down" from the front):
+both daggers right side up in every direction, standing, walking, running, in both attacks and falling. Those strips lie in
+`tools/blender-sprites/rogues/upright/out/<id>/` (in the game since, see below); how to draw and install them: `rogues/FAMILY-NOTES.md`.
+The four archers' string arm (2026-12-28, local, not merged yet; the user: "their arm is disappearing"): in the first attack, standing
+and walking, it slid under hood, fur and robe while they drew and after they let go. Now it stays in sight in every view that
+faces it (66 strips; `archers/archer.py`, `ATK_HAND` and `draw_over`; the old strips in `archers/arm/before/`).
+The Mystic Archer's knees no longer poke through his robe (2026-12-28, local, not merged yet): walk and both walking shots, 24 strips;
+the old ones in `archers/knees/before/`. The user likes both (2026-12-28).
+The dark patch at the hip of the Archer and the Ranger is gone (2026-12-28, local, not merged yet; the user, with a picture: "could be
+clipping"): their thighs stood out through the tunic, standing, walking, shooting and falling. The Hunter had the same in brown and got
+the same fix (the user: "Yes, fix him too"). 184 pictures; the old ones in `archers/hip/before/game/`. The waiting second shots of the
+Archer and the Hunter (`archers/moves/out/`) were drawn before it: draw them again before they go in.
+The Hunter's hand got lost in his sleeve when he moved (the user, with a picture): a dark line now runs round his forearm and hand, picked
+from three (dark line, lighter glove, both). 56 pictures, local, not merged yet; the old ones in `archers/line/before/`.
+All 102 sprites were then measured for the same fault (2026-12-28, check only): arms on the Warlock, Lich, Berserker, Bonecaller,
+Necromancer, Ranger and Trickster, legs from the side on the Assassin and the Engineer. The user looked: "these look okay actually". They stay as they are, except the Ranger: he got the Hunter's dark line the same day on request
+(72 pictures, local, not merged yet; the old ones in `archers/line/before_ranger/`), and the Archer after him (56 pictures, `archers/line/before_archer/`). The Archer's hair no longer comes through the hood (`archers/hood/before/`). Tool: `check/edges/`.
+The rogue family's daggers right side up are in the local game (2026-12-28, not merged yet; the user: "this version of the rogues are good"): 56
+strips each for all four, without the run; the old ones in `rogues/upright/before_game/`. The Rogue's elbow no longer
+comes through his cloak in the attacks (nor the Trickster's and the Outlaw's); before: `rogues/upright/out_before_elbow/`.
+The second attacks of the Druid, the Electric Mage and the Holy Knight are in the local game too (2026-12-28, not merged yet; the user: "I like
+all of these ... put those in now"), in turn with the first; the Druid's and the mage's walking ones as well.
+The Cleric's is in the local game too (2026-12-28), at random: about every third attack, never twice running (`engine/MixedSwings.ts`);
+his heal keeps the raised staff. The user also asked for all the new attacks' shots to be "rigged right": all 19 shooters looked at in
+eight views, standing and walking. Wrong were the Hunter's walking shot (6 to 8 px too low) and where the Archer's and the Hunter's
+arrow starts (the grip, not the nose); put right. The release points of all of them are in `shotTips.ts`, those not in the game yet too.
+Open: on a computer the health bar crosses the two archers' raised bows seen from behind (`REACHES_UP` in `imageSprites.ts` would lift it).
+
+### The Engineer's turrets are the Deep Forge's (built 2026-12-28, not merged yet)
+
+Asked for: his turrets are drawn as the Sentry and come down in its crate, in under a second (NOTES, summon entrances). Looks only:
+health, damage, range and the first shot are what they were. The boon's turret and the Ancient Automaton's keep the old look.
+
+### A new player starts with Knight, Cleric, Archer and Mage (built 2026-12-28, not merged yet)
+
+The user's pick; it was Knight, Archer, Warrior and Mage. The Cleric was The Depths' gift, so the Warrior is that now.
+Players from before keep the Warrior and get the Cleric as well (save v25). 60 fights a step at levels 1 to 5, bare: the four
+rooms won as before but 6 to 10 s longer, the Bloater 82-90 % → 97-100 % with nobody tapping.
+
 ### 2x and 3x only where you have won before (built 2026-12-28, merged in PR #87 the same day)
 
 Asked for: in a dungeon, 2x and 3x stay locked until it has been beaten on that difficulty. They carry a padlock, a tap
@@ -659,6 +725,16 @@ damage. Measured with the game's own chest code: 8 to 33 units an hour out of ch
 hour 13 to 19 and the first unit's for Legendary at about 53 with paths taken at random. The two prices are not measured
 yet. Every number, the rules for the looks and what they cost (about 1,400 new pictures), the order of building (the
 Knight first) and what is still open: `docs/unit-promotions-plan.md`. Build only on the user's go.
+
+**The Knight's looks (2026-12-28):** mocked up three ways and the user picked row 1, the Crusader: a blue surcoat with
+his cross on the back for Epic, a cloak with a rolled hood and a horse-tail crest for Legendary. Mockups only, not in the
+game: the builder is `tools/blender-sprites/knight2/knight_looks.py` (`--look epic1` and `--look leg1`; `--look rare`
+matches the game's pictures pixel for pixel), the page `public/mockups/knight-looks.html` (gitignored). The user
+approved all three looks as they are the same day ("I like all three rare epic and legendary versions of the crusader
+style"). **His two new moves, picked the same day: Intercept (Epic) and Oathkeeper (Legendary),** from six options
+(the others: Shield Bash, Cover, Challenge, Sunder). Their rules, checked against the engine, what building them means
+and what is to be measured are in the plan under "The Knight's two new moves". Nothing is built; the numbers are first
+guesses. Next is the user's word on what to do first: build him to watch, a shield-slam animation, or his talent page.
 
 ### Changing gear at the fire (built 2026-12-27, merged in PR #87 on 2026-12-28)
 

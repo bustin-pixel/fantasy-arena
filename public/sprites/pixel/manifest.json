@@ -5,7 +5,7 @@
       40,
       72
     ],
-    "version": 1798086382,
+    "version": 1798507711,
     "keep": 8,
     "dirs": [
       "s",
@@ -186,6 +186,84 @@
       "nw": "blender/ogre_corpse_nw.png",
       "w": "blender/ogre_corpse_w.png",
       "sw": "blender/ogre_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/ogre_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/ogre_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/ogre_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/ogre_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/ogre_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/ogre_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/ogre_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/ogre_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/ogre_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/ogre_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/ogre_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/ogre_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/ogre_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/ogre_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/ogre_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/ogre_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "knight": {
@@ -194,7 +272,7 @@
       40,
       72
     ],
-    "version": 1798073285,
+    "version": 1798507710,
     "keep": 8,
     "dirs": [
       "s",
@@ -375,6 +453,84 @@
       "nw": "blender/knight_corpse_nw.png",
       "w": "blender/knight_corpse_w.png",
       "sw": "blender/knight_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/knight_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/knight_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/knight_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/knight_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/knight_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/knight_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/knight_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/knight_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/knight_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/knight_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/knight_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/knight_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/knight_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/knight_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/knight_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/knight_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "orc": {
@@ -383,7 +539,7 @@
       40,
       72
     ],
-    "version": 1798042921,
+    "version": 1798507711,
     "keep": 8,
     "dirs": [
       "s",
@@ -565,7 +721,85 @@
       "w": "blender/orc_corpse_w.png",
       "sw": "blender/orc_corpse_sw.png"
     },
-    "react": {}
+    "react": {},
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/orc_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/orc_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/orc_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/orc_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/orc_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/orc_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/orc_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/orc_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/orc_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/orc_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/orc_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/orc_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/orc_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/orc_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/orc_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/orc_sw_run.png",
+        "frames": 8
+      }
+    }
   },
   "skeleton": {
     "cell": 80,
@@ -573,7 +807,7 @@
       40,
       72
     ],
-    "version": 1798099131,
+    "version": 1798507712,
     "keep": 8,
     "dirs": [
       "s",
@@ -754,6 +988,84 @@
       "nw": "blender/skeleton_corpse_nw.png",
       "w": "blender/skeleton_corpse_w.png",
       "sw": "blender/skeleton_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/skeleton_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/skeleton_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/skeleton_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/skeleton_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/skeleton_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/skeleton_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/skeleton_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/skeleton_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/skeleton_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/skeleton_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/skeleton_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/skeleton_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/skeleton_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/skeleton_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/skeleton_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/skeleton_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "archer": {
@@ -762,7 +1074,7 @@
       40,
       72
     ],
-    "version": 1798158677,
+    "version": 1798507622,
     "keep": 8,
     "dirs": [
       "s",
@@ -984,7 +1296,95 @@
       "nw": "blender/archer_corpse_nw.png",
       "w": "blender/archer_corpse_w.png",
       "sw": "blender/archer_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/archer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/archer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/archer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/archer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/archer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/archer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/archer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/archer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/archer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/archer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/archer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/archer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/archer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/archer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/archer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/archer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "lich": {
     "cell": 120,
@@ -1368,7 +1768,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507622,
     "keep": 8,
     "dirs": [
       "s",
@@ -1590,7 +1990,95 @@
       "nw": "blender/necromancer_corpse_nw.png",
       "w": "blender/necromancer_corpse_w.png",
       "sw": "blender/necromancer_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/necromancer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/necromancer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/necromancer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/necromancer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/necromancer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/necromancer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/necromancer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/necromancer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/necromancer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/necromancer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/necromancer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/necromancer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/necromancer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/necromancer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/necromancer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/necromancer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "fire_mage": {
     "cell": 80,
@@ -1598,7 +2086,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -1820,7 +2308,95 @@
       "nw": "blender/fire_mage_corpse_nw.png",
       "w": "blender/fire_mage_corpse_w.png",
       "sw": "blender/fire_mage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/fire_mage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/fire_mage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/fire_mage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/fire_mage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/fire_mage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/fire_mage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/fire_mage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/fire_mage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/fire_mage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/fire_mage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/fire_mage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/fire_mage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/fire_mage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/fire_mage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/fire_mage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/fire_mage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "seraph": {
     "cell": 80,
@@ -1828,7 +2404,7 @@
       40,
       72
     ],
-    "version": 1798128498,
+    "version": 1798507622,
     "keep": 8,
     "dirs": [
       "s",
@@ -2009,7 +2585,51 @@
       "nw": "blender/seraph_corpse_nw.png",
       "w": "blender/seraph_corpse_w.png",
       "sw": "blender/seraph_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/seraph_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/seraph_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/seraph_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/seraph_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/seraph_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/seraph_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/seraph_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/seraph_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "wolf": {
     "cell": 80,
@@ -2017,7 +2637,7 @@
       40,
       72
     ],
-    "version": 1798123474,
+    "version": 1798507712,
     "keep": 8,
     "dirs": [
       "s",
@@ -2198,6 +2818,84 @@
       "nw": "blender/wolf_corpse_nw.png",
       "w": "blender/wolf_corpse_w.png",
       "sw": "blender/wolf_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/wolf_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/wolf_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/wolf_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/wolf_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/wolf_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/wolf_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/wolf_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/wolf_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/wolf_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/wolf_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/wolf_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/wolf_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/wolf_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/wolf_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/wolf_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/wolf_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "slime": {
@@ -2876,7 +3574,7 @@
       40,
       72
     ],
-    "version": 1798073375,
+    "version": 1798507710,
     "keep": 8,
     "dirs": [
       "s",
@@ -3057,6 +3755,84 @@
       "nw": "blender/aegis_knight_corpse_nw.png",
       "w": "blender/aegis_knight_corpse_w.png",
       "sw": "blender/aegis_knight_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/aegis_knight_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/aegis_knight_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/aegis_knight_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/aegis_knight_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/aegis_knight_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/aegis_knight_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/aegis_knight_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/aegis_knight_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/aegis_knight_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/aegis_knight_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/aegis_knight_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/aegis_knight_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/aegis_knight_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/aegis_knight_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/aegis_knight_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/aegis_knight_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "archmage": {
@@ -3065,7 +3841,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -3287,7 +4063,95 @@
       "nw": "blender/archmage_corpse_nw.png",
       "w": "blender/archmage_corpse_w.png",
       "sw": "blender/archmage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/archmage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/archmage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/archmage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/archmage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/archmage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/archmage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/archmage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/archmage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/archmage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/archmage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/archmage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/archmage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/archmage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/archmage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/archmage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/archmage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "engineer": {
     "cell": 80,
@@ -3295,7 +4159,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507622,
     "keep": 8,
     "dirs": [
       "s",
@@ -3517,7 +4381,95 @@
       "nw": "blender/engineer_corpse_nw.png",
       "w": "blender/engineer_corpse_w.png",
       "sw": "blender/engineer_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/engineer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/engineer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/engineer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/engineer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/engineer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/engineer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/engineer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/engineer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/engineer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/engineer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/engineer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/engineer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/engineer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/engineer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/engineer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/engineer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "outlaw": {
     "cell": 80,
@@ -3525,7 +4477,7 @@
       40,
       72
     ],
-    "version": 1798312550,
+    "version": 1798507713,
     "keep": 8,
     "dirs": [
       "s",
@@ -3750,6 +4702,40 @@
       "nw": "blender/outlaw_corpse_nw.png",
       "w": "blender/outlaw_corpse_w.png",
       "sw": "blender/outlaw_corpse_sw.png"
+    },
+    "run": {
+      "s": {
+        "file": "blender/outlaw_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/outlaw_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/outlaw_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/outlaw_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/outlaw_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/outlaw_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/outlaw_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/outlaw_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "slime_knight": {
@@ -3758,7 +4744,7 @@
       40,
       72
     ],
-    "version": 1798123474,
+    "version": 1798507711,
     "keep": 8,
     "dirs": [
       "s",
@@ -3939,6 +4925,84 @@
       "nw": "blender/slime_knight_corpse_nw.png",
       "w": "blender/slime_knight_corpse_w.png",
       "sw": "blender/slime_knight_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/slime_knight_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/slime_knight_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/slime_knight_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/slime_knight_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/slime_knight_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/slime_knight_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/slime_knight_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/slime_knight_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/slime_knight_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/slime_knight_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/slime_knight_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/slime_knight_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/slime_knight_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/slime_knight_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/slime_knight_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/slime_knight_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "hunter": {
@@ -3947,7 +5011,7 @@
       40,
       72
     ],
-    "version": 1798158677,
+    "version": 1798507623,
     "keep": 8,
     "dirs": [
       "s",
@@ -4169,7 +5233,95 @@
       "nw": "blender/hunter_corpse_nw.png",
       "w": "blender/hunter_corpse_w.png",
       "sw": "blender/hunter_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/hunter_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/hunter_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/hunter_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/hunter_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/hunter_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/hunter_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/hunter_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/hunter_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/hunter_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/hunter_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/hunter_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/hunter_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/hunter_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/hunter_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/hunter_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/hunter_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "mystic_archer": {
     "cell": 80,
@@ -4177,7 +5329,7 @@
       40,
       72
     ],
-    "version": 1798158677,
+    "version": 1798498317,
     "keep": 8,
     "dirs": [
       "s",
@@ -4399,7 +5551,95 @@
       "nw": "blender/mystic_archer_corpse_nw.png",
       "w": "blender/mystic_archer_corpse_w.png",
       "sw": "blender/mystic_archer_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/mystic_archer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/mystic_archer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/mystic_archer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/mystic_archer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/mystic_archer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/mystic_archer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/mystic_archer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/mystic_archer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/mystic_archer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/mystic_archer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/mystic_archer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/mystic_archer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/mystic_archer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/mystic_archer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/mystic_archer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/mystic_archer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "summoner": {
     "cell": 80,
@@ -4407,7 +5647,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798501797,
     "keep": 8,
     "dirs": [
       "s",
@@ -4629,7 +5869,95 @@
       "nw": "blender/summoner_corpse_nw.png",
       "w": "blender/summoner_corpse_w.png",
       "sw": "blender/summoner_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/summoner_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/summoner_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/summoner_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/summoner_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/summoner_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/summoner_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/summoner_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/summoner_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/summoner_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/summoner_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/summoner_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/summoner_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/summoner_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/summoner_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/summoner_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/summoner_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "summoner_bear": {
     "cell": 80,
@@ -4637,7 +5965,7 @@
       40,
       72
     ],
-    "version": 1798123474,
+    "version": 1798507712,
     "keep": 8,
     "dirs": [
       "s",
@@ -4818,6 +6146,84 @@
       "nw": "blender/summoner_bear_corpse_nw.png",
       "w": "blender/summoner_bear_corpse_w.png",
       "sw": "blender/summoner_bear_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/summoner_bear_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/summoner_bear_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/summoner_bear_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/summoner_bear_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/summoner_bear_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/summoner_bear_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/summoner_bear_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/summoner_bear_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/summoner_bear_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/summoner_bear_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/summoner_bear_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/summoner_bear_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/summoner_bear_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/summoner_bear_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/summoner_bear_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/summoner_bear_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "arcane_mage": {
@@ -4826,7 +6232,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -5048,7 +6454,95 @@
       "nw": "blender/arcane_mage_corpse_nw.png",
       "w": "blender/arcane_mage_corpse_w.png",
       "sw": "blender/arcane_mage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/arcane_mage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/arcane_mage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/arcane_mage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/arcane_mage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/arcane_mage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/arcane_mage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/arcane_mage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/arcane_mage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/arcane_mage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/arcane_mage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/arcane_mage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/arcane_mage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/arcane_mage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/arcane_mage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/arcane_mage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/arcane_mage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "assassin": {
     "cell": 80,
@@ -5056,7 +6550,7 @@
       40,
       72
     ],
-    "version": 1798312551,
+    "version": 1798507713,
     "keep": 8,
     "dirs": [
       "s",
@@ -5281,6 +6775,40 @@
       "nw": "blender/assassin_corpse_nw.png",
       "w": "blender/assassin_corpse_w.png",
       "sw": "blender/assassin_corpse_sw.png"
+    },
+    "run": {
+      "s": {
+        "file": "blender/assassin_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/assassin_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/assassin_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/assassin_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/assassin_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/assassin_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/assassin_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/assassin_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "berserker": {
@@ -5289,7 +6817,7 @@
       40,
       72
     ],
-    "version": 1798158677,
+    "version": 1798507710,
     "keep": 8,
     "dirs": [
       "s",
@@ -5470,6 +6998,84 @@
       "nw": "blender/berserker_corpse_nw.png",
       "w": "blender/berserker_corpse_w.png",
       "sw": "blender/berserker_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/berserker_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/berserker_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/berserker_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/berserker_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/berserker_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/berserker_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/berserker_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/berserker_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/berserker_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/berserker_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/berserker_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/berserker_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/berserker_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/berserker_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/berserker_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/berserker_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "electric_mage": {
@@ -5478,7 +7084,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798501797,
     "keep": 8,
     "dirs": [
       "s",
@@ -5700,7 +7306,95 @@
       "nw": "blender/electric_mage_corpse_nw.png",
       "w": "blender/electric_mage_corpse_w.png",
       "sw": "blender/electric_mage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/electric_mage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/electric_mage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/electric_mage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/electric_mage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/electric_mage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/electric_mage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/electric_mage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/electric_mage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/electric_mage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/electric_mage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/electric_mage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/electric_mage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/electric_mage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/electric_mage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/electric_mage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/electric_mage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "holy_knight": {
     "cell": 80,
@@ -5708,7 +7402,7 @@
       40,
       72
     ],
-    "version": 1798073375,
+    "version": 1798507712,
     "keep": 8,
     "dirs": [
       "s",
@@ -5889,6 +7583,84 @@
       "nw": "blender/holy_knight_corpse_nw.png",
       "w": "blender/holy_knight_corpse_w.png",
       "sw": "blender/holy_knight_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/holy_knight_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/holy_knight_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/holy_knight_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/holy_knight_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/holy_knight_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/holy_knight_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/holy_knight_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/holy_knight_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/holy_knight_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/holy_knight_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/holy_knight_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/holy_knight_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/holy_knight_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/holy_knight_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/holy_knight_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/holy_knight_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "ice_mage": {
@@ -5897,7 +7669,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -6119,7 +7891,95 @@
       "nw": "blender/ice_mage_corpse_nw.png",
       "w": "blender/ice_mage_corpse_w.png",
       "sw": "blender/ice_mage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/ice_mage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/ice_mage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/ice_mage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/ice_mage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/ice_mage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/ice_mage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/ice_mage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/ice_mage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/ice_mage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/ice_mage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/ice_mage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/ice_mage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/ice_mage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/ice_mage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/ice_mage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/ice_mage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "priest": {
     "cell": 80,
@@ -6127,7 +7987,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507622,
     "keep": 8,
     "dirs": [
       "s",
@@ -6349,7 +8209,95 @@
       "nw": "blender/priest_corpse_nw.png",
       "w": "blender/priest_corpse_w.png",
       "sw": "blender/priest_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/priest_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/priest_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/priest_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/priest_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/priest_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/priest_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/priest_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/priest_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/priest_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/priest_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/priest_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/priest_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/priest_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/priest_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/priest_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/priest_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "rogue": {
     "cell": 80,
@@ -6357,7 +8305,7 @@
       40,
       72
     ],
-    "version": 1798312549,
+    "version": 1798507713,
     "keep": 8,
     "dirs": [
       "s",
@@ -6582,6 +8530,40 @@
       "nw": "blender/rogue_corpse_nw.png",
       "w": "blender/rogue_corpse_w.png",
       "sw": "blender/rogue_corpse_sw.png"
+    },
+    "run": {
+      "s": {
+        "file": "blender/rogue_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/rogue_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/rogue_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/rogue_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/rogue_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/rogue_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/rogue_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/rogue_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "trickster": {
@@ -6590,7 +8572,7 @@
       40,
       72
     ],
-    "version": 1798312552,
+    "version": 1798507713,
     "keep": 8,
     "dirs": [
       "s",
@@ -6815,6 +8797,40 @@
       "nw": "blender/trickster_corpse_nw.png",
       "w": "blender/trickster_corpse_w.png",
       "sw": "blender/trickster_corpse_sw.png"
+    },
+    "run": {
+      "s": {
+        "file": "blender/trickster_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/trickster_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/trickster_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/trickster_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/trickster_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/trickster_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/trickster_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/trickster_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "healer": {
@@ -6823,7 +8839,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798491594,
     "keep": 8,
     "dirs": [
       "s",
@@ -7045,7 +9061,95 @@
       "nw": "blender/healer_corpse_nw.png",
       "w": "blender/healer_corpse_w.png",
       "sw": "blender/healer_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/healer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/healer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/healer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/healer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/healer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/healer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/healer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/healer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/healer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/healer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/healer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/healer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/healer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/healer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/healer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/healer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "mage": {
     "cell": 80,
@@ -7053,7 +9157,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -7275,7 +9379,95 @@
       "nw": "blender/mage_corpse_nw.png",
       "w": "blender/mage_corpse_w.png",
       "sw": "blender/mage_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/mage_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/mage_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/mage_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/mage_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/mage_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/mage_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/mage_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/mage_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/mage_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/mage_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/mage_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/mage_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/mage_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/mage_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/mage_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/mage_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "ranger": {
     "cell": 80,
@@ -7283,7 +9475,7 @@
       40,
       72
     ],
-    "version": 1798158677,
+    "version": 1798504858,
     "keep": 8,
     "dirs": [
       "s",
@@ -7505,7 +9697,95 @@
       "nw": "blender/ranger_corpse_nw.png",
       "w": "blender/ranger_corpse_w.png",
       "sw": "blender/ranger_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/ranger_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/ranger_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/ranger_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/ranger_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/ranger_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/ranger_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/ranger_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/ranger_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/ranger_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/ranger_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/ranger_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/ranger_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/ranger_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/ranger_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/ranger_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/ranger_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "warlock": {
     "cell": 80,
@@ -7513,7 +9793,7 @@
       40,
       72
     ],
-    "version": 1798137633,
+    "version": 1798507621,
     "keep": 8,
     "dirs": [
       "s",
@@ -7735,7 +10015,95 @@
       "nw": "blender/warlock_corpse_nw.png",
       "w": "blender/warlock_corpse_w.png",
       "sw": "blender/warlock_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/warlock_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/warlock_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/warlock_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/warlock_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/warlock_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/warlock_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/warlock_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/warlock_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/warlock_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/warlock_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/warlock_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/warlock_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/warlock_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/warlock_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/warlock_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/warlock_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "warrior": {
     "cell": 80,
@@ -7743,7 +10111,7 @@
       40,
       72
     ],
-    "version": 1798073375,
+    "version": 1798507710,
     "keep": 8,
     "dirs": [
       "s",
@@ -7924,6 +10292,84 @@
       "nw": "blender/warrior_corpse_nw.png",
       "w": "blender/warrior_corpse_w.png",
       "sw": "blender/warrior_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/warrior_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/warrior_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/warrior_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/warrior_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/warrior_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/warrior_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/warrior_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/warrior_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/warrior_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/warrior_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/warrior_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/warrior_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/warrior_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/warrior_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/warrior_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/warrior_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "void_imp": {
@@ -7932,7 +10378,7 @@
       40,
       72
     ],
-    "version": 1798099131,
+    "version": 1798507623,
     "keep": 8,
     "dirs": [
       "s",
@@ -8113,7 +10559,51 @@
       "nw": "blender/void_imp_corpse_nw.png",
       "w": "blender/void_imp_corpse_w.png",
       "sw": "blender/void_imp_corpse_sw.png"
-    }
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/void_imp_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/void_imp_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/void_imp_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/void_imp_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/void_imp_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/void_imp_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/void_imp_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/void_imp_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
   },
   "slime_clone": {
     "cell": 80,
@@ -8734,7 +11224,7 @@
       40,
       72
     ],
-    "version": 1798123474,
+    "version": 1798507712,
     "keep": 8,
     "dirs": [
       "s",
@@ -8915,6 +11405,84 @@
       "nw": "blender/slime_squire_corpse_nw.png",
       "w": "blender/slime_squire_corpse_w.png",
       "sw": "blender/slime_squire_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/slime_squire_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/slime_squire_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/slime_squire_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/slime_squire_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/slime_squire_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/slime_squire_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/slime_squire_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/slime_squire_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/slime_squire_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/slime_squire_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/slime_squire_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/slime_squire_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/slime_squire_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/slime_squire_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/slime_squire_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/slime_squire_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "boar": {
@@ -8923,7 +11491,7 @@
       40,
       72
     ],
-    "version": 1798142213,
+    "version": 1798507711,
     "keep": 8,
     "dirs": [
       "s",
@@ -9104,6 +11672,84 @@
       "nw": "blender/boar_corpse_nw.png",
       "w": "blender/boar_corpse_w.png",
       "sw": "blender/boar_corpse_sw.png"
+    },
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/boar_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/boar_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/boar_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/boar_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/boar_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/boar_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/boar_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/boar_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "run": {
+      "s": {
+        "file": "blender/boar_s_run.png",
+        "frames": 8
+      },
+      "se": {
+        "file": "blender/boar_se_run.png",
+        "frames": 8
+      },
+      "e": {
+        "file": "blender/boar_e_run.png",
+        "frames": 8
+      },
+      "ne": {
+        "file": "blender/boar_ne_run.png",
+        "frames": 8
+      },
+      "n": {
+        "file": "blender/boar_n_run.png",
+        "frames": 8
+      },
+      "nw": {
+        "file": "blender/boar_nw_run.png",
+        "frames": 8
+      },
+      "w": {
+        "file": "blender/boar_w_run.png",
+        "frames": 8
+      },
+      "sw": {
+        "file": "blender/boar_sw_run.png",
+        "frames": 8
+      }
     }
   },
   "giant_rat": {

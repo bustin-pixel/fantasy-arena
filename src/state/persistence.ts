@@ -273,7 +273,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 24,
+  version: 25,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -502,6 +502,9 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
       )
     );
     for (const id of STARTER_UNIT_IDS) owned.add(id);
+    // v25: the Cleric took the Warrior's place among the starters. Whoever played
+    // before that keeps the Warrior (and has just been handed the Cleric).
+    if ((parsed.version ?? 1) < 25) owned.add("warrior");
     // v12: retro-grant per-dungeon gifts the player has already earned — any
     // gift whose floor is at/below that dungeon's cleared high-water mark.
     // Idempotent + monotonic (only ever adds), so it's safe on every load and

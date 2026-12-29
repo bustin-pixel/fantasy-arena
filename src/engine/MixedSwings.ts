@@ -1,0 +1,45 @@
+// ============================================================================
+// Who has two attacks and mixes them at random. Asked for on 2026-12-28 for the
+// Cleric: his second one should come "randomly, not one after the other". So it
+// turns up now and again, about every third attack and after a different number of
+// ordinary ones each time, and never twice in a row.
+//
+// Presentation only: the fight is the same whichever he shows. Nothing is rolled
+// here: each attack has a number that follows from who he is, where he first stood
+// and which attack it is, so a replay shows the same fight picture for picture.
+// ============================================================================
+import type { Unit } from "@/types";
+import type { Turn } from "@/engine/MysticShots";
+
+const AT_RANDOM: ReadonlySet<string> = new Set(["healer"]);
+
+/** An own number for every fighter, made the first time it is drawn. */
+const own = new WeakMap<Unit, number>();
+function numberOf(u: Unit): number {
+  let n = own.get(u);
+  if (n === undefined) {
+    n = 2166136261;
+    for (const c of `${u.uid}:${Math.round(u.pos.x)}:${Math.round(u.pos.y)}`) n = Math.imul(n ^ c.charCodeAt(0), 16777619);
+    own.set(u, n);
+  }
+  return n;
+}
+
+/** Attack `n` of somebody, on a scale without rhyme or reason. */
+function roll(who: number, n: number): number {
+  let t = (who + Math.imul(n, 0x6d2b79f5)) | 0;
+  t = Math.imul(t ^ (t >>> 15), 1 | t);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return (t ^ (t >>> 14)) >>> 0;
+}
+
+/** Is attack `n` (the first is 1) the second kind? When its number tops both its neighbours': one in
+ *  three does, and never two side by side. */
+export const isSecond = (who: number, n: number): boolean => n > 0 && roll(who, n) > roll(who, n - 1) && roll(who, n) >= roll(who, n + 1);
+
+/** Null for everybody else: they take their attacks in turn. */
+export function mixedTurn(u: Unit): Turn | null {
+  if (!AT_RANDOM.has(u.defId)) return null;
+  const who = numberOf(u);
+  return { landed: isSecond(who, u.attackCount) ? 1 : 0, next: isSecond(who, u.attackCount + 1) ? 1 : 0 };
+}

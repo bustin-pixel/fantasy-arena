@@ -8,6 +8,7 @@ import { stepSimulation } from "@/engine/CombatSystem";
 import { sendAsRare } from "@/engine/kits/rares";
 import { makeRare } from "@/engine/kits/rares/moves";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
+import { bodyDist } from "@/engine/Reach";
 import { HIT_FLASH_TICKS } from "@/utils/constants";
 import type { SimState } from "@/engine/CombatSystem";
 import type { Unit } from "@/types";
@@ -60,7 +61,7 @@ describe("bosses, rares and the mimic cannot be pushed", () => {
     for (let i = 0; i < 40; i++) stepSimulation(s);
     expect(boss.pos).toEqual({ x: 240, y: 300 });
     for (const u of crowd) {
-      const gap = Math.hypot(u.pos.x - boss.pos.x, u.pos.y - boss.pos.y);
+      const gap = bodyDist(u, boss); // (a foe at his side stands nearer: engine/Reach)
       expect(gap).toBeGreaterThan(u.radius + boss.radius - 6);
     }
   });

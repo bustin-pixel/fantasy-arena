@@ -194,6 +194,46 @@ describe("shots", () => {
     }
   });
 
+  it("a second attack lets go in one and the same picture from every side, and from a place of its own", () => {
+    type Strips = Record<string, { hit?: number }>;
+    type Row = { attack?: Strips; attack_alts?: Strips[]; walk_attack?: Strips; walk_attack_alts?: Strips[] };
+    const manifest: Record<string, Row> = JSON.parse(readFileSync("public/sprites/pixel/manifest.json", "utf8"));
+    const two = shooters.filter((id) => manifest[id]?.attack_alts);
+    expect(two).toEqual(expect.arrayContaining(["ranger", "mystic_archer", "healer"]));
+    for (const id of two) {
+      const row = manifest[id];
+      expect(row.walk_attack_alts?.length ?? 0, id).toBe(Object.keys(row.walk_attack ?? {}).length ? row.attack_alts!.length : 0);
+      // (Drawn to let go in the fourth, a caster's too, whose first attack glows up longer.)
+      const at = [...row.attack_alts!, ...(row.walk_attack_alts ?? [])].flatMap((s) => Object.values(s).map((x) => x.hit));
+      expect([...new Set(at)], `${id}: ${at.join(" ")}`).toEqual([3]);
+      for (let d = 0; d < 8; d++) {
+        expect(tipOf(id, d, 1), `${id}, view ${d}`).not.toBeNull();
+        expect(tipOf(id, d, 1), `${id}, view ${d}`).not.toEqual(tipOf(id, d));
+      }
+    }
+  });
+
+  it("the Hunter goes down on a knee for his second one, but not when he walks", () => {
+    for (let d = 0; d < 8; d++) {
+      expect(tipOf("hunter", d, 1, true)![1], `view ${d}`).toBeLessThan(tipOf("hunter", d, 1)![1] - 5);
+      expect(tipOf("hunter", d, 0, true)).toEqual(tipOf("hunter", d));
+      expect(tipOf("healer", d, 1, true)).toEqual(tipOf("healer", d, 1));
+    }
+  });
+
+  it("a mirror image takes its attacks in turn as the Archmage does, and lets go where he does", () => {
+    const image = createUnit("mirror_image", "player", { x: 0, y: 0 });
+    expect(bodyOf(image)).toBe("archmage");
+    for (let d = 0; d < 8; d++) expect(tipOf(bodyOf(image), d, 1)).toEqual(tipOf("archmage", d, 1));
+  });
+
+  it("an Engineer's turret shoots what a sentry shoots", () => {
+    const t = createUnit("turret", "player", { x: 0, y: 0 });
+    expect(lookOf(shot(t, orc), t)).toBe("cannonball");
+    t.forged = true;
+    expect(lookOf(shot(t, orc), t)).toBe("hot_bolt");
+  });
+
   it("every picture has something on it and nothing cut off at its edge", () => {
     for (const id of Object.keys(LOOKS) as LookId[]) {
       for (let way = 0; way < WAYS; way += 5) {

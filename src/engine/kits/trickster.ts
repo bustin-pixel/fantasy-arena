@@ -10,6 +10,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, MATCH_TIME_SEC, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
+import { along } from "@/engine/Reach";
 import { applyEffect, isStealthed, isWarded, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
 import { grownHit, rankedTicks } from "../Growth";
@@ -51,7 +52,7 @@ function shadowStep(unit: Unit, ctx: KitCtx): boolean {
   if (toward.x === 0 && toward.y === 0) {
     toward = { x: 0, y: unit.team === "player" ? -1 : 1 };
   }
-  const standoff = unit.radius + victim.radius - 4;
+  const standoff = along(unit, victim, toward, unit.radius + victim.radius - 4);
   unit.pos.x = clamp(victim.pos.x - toward.x * standoff, unit.radius, FIELD_WIDTH - unit.radius);
   unit.pos.y = clamp(victim.pos.y - toward.y * standoff, unit.radius, FIELD_HEIGHT - unit.radius);
   unit.facing = victim.pos.x >= unit.pos.x ? 1 : -1;

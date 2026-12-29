@@ -7,7 +7,7 @@
 import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
-import { dist } from "@/utils/math";
+import { strikeDist } from "@/engine/Reach";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { grownHit, rankPower } from "../Growth";
 
@@ -22,7 +22,7 @@ export const warriorKit: UnitKit = {
     const reach = unit.range + unit.radius;
     for (const e of ctx.enemies) {
       if (e.state === "dead") continue;
-      if (dist(unit.pos, e.pos) <= reach) {
+      if (strikeDist(unit, e) <= reach) {
         ctx.dealDamage(e, Math.round(unit.damage * rankPower(unit)), unit);
         applyEffect(
           e,

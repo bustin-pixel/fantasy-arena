@@ -16,8 +16,9 @@ import {
   SEC_PER_TICK,
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
+import { along, bodyDist, sideways, strikeDist } from "./Reach";
 import { isAirborne, stepsInto, wayRound } from "./BossMoves";
-import { isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
+import { isFeared, isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
 import type { TeamMods } from "./CombatSystem";
 
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
@@ -37,7 +38,7 @@ function meleeAttackerCount(
   for (const u of units) {
     if (u.uid === excludeUid) continue;
     if (u.state === "dead" || u.team === target.team) continue;
-    if (dist(u.pos, target.pos) <= contact) count++;
+    if (bodyDist(u, target) <= contact) count++;
   }
   return count;
 }
@@ -67,10 +68,13 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
     for (let j = i + 1; j < units.length; j++) {
       const b = units[j];
       if (apart(b, caged)) continue;
+      // (The parts of one Slime Knight run together: they do not keep each other from it.)
+      if (a.homeAnchor && b.homeAnchor) continue;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
       const minDist = a.radius + b.radius;
-      let d = Math.hypot(dx, dy);
+      const real = Math.hypot(dx, dy);
+      let d = Math.hypot(dx * sideways(a, b), dy);
       if (d === 0) {
         // Deterministic nudge based on uid ordering.
         if (firm[j] && !firm[i]) a.pos.x -= 0.5;
@@ -79,12 +83,12 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
       }
       // Ignore tiny overlaps (slop) so units settled in a crowd aren't shoved a
       // fraction of a pixel every tick — that micro-correction read as jitter.
-      const penetration = minDist - d;
+      const penetration = (minDist - d) * (real > 0 ? real / d : 1);
       if (penetration > COLLISION_SLOP) {
         const aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
         const bShare = penetration - aShare;
-        const nx = dx / d;
-        const ny = dy / d;
+        const nx = dx / (real || d);
+        const ny = dy / (real || d);
         a.pos.x -= nx * aShare;
         a.pos.y -= ny * aShare;
         b.pos.x += nx * bShare;
@@ -140,6 +144,7 @@ export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reac
   if (unit.state === "moving" && d > Math.max(near, reach - EDGE)) return true;
   const v = dir(unit.pos, target.pos);
   const pace = Math.hypot(target.stride.x, target.stride.y);
+  const gains = Math.hypot(target.stride.x * sideways(unit, target), target.stride.y);
   // Already walking, it goes by how fast the other one is: somebody who runs in a
   // circle gets nearer one tick and farther the next.
   const walking = unit.state === "moving";
@@ -147,7 +152,7 @@ export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reac
   const left = unit.attackCooldown;
   const every = Math.max(unit.swingEvery ?? left, 1);
   // Time to raise the weapon, if the target will still be in reach by then.
-  if (left <= every * PLANT && d + pace * left <= reach) return false;
+  if (left <= every * PLANT && d + gains * left <= reach) return false;
   if (walking) {
     // Right behind them it walks on for as long as that takes it anywhere.
     const own = unit.stride ? Math.hypot(unit.stride.x, unit.stride.y) : 0;
@@ -199,8 +204,9 @@ export function stepMovement(ctx: MovementContext): void {
 
   for (const unit of units) {
     // An Orc mid-charge has its movement driven by CombatSystem (stepCharge);
-    // skip it here so the dash isn't applied twice in one tick.
-    if (unit.chargeTicks > 0) continue;
+    // skip it here so the dash isn't applied twice in one tick. In fear nobody
+    // drives it: then it flees like anybody else, and charges on afterwards.
+    if (unit.chargeTicks > 0 && !isFeared(unit)) continue;
 
     // An Outlaw mid-Killing-Spree is teleported by CombatSystem (stepKillingSpree);
     // skip it here so normal movement never fights the blink.
@@ -288,7 +294,7 @@ export function stepMovement(ctx: MovementContext): void {
     const target = unit.targetUid ? unitsByUid.get(unit.targetUid) : null;
     if (!target || target.state === "dead") continue;
 
-    const d = dist(unit.pos, target.pos);
+    const d = strikeDist(unit, target);
     const stopDist = unit.range + unit.radius * 0.5;
 
     const isMeleeRange = unit.range <= 80;
@@ -378,7 +384,7 @@ export function stepMovement(ctx: MovementContext): void {
     ) {
       const v = dir(unit.pos, target.pos);
       // Right behind somebody (`follows`) it keeps their pace.
-      const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, d - desiredStop) : speed;
+      const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, along(unit, target, v, d - desiredStop)) : speed;
       const on = { x: unit.pos.x + v.x * step, y: unit.pos.y + v.y * step };
       const to = stepsInto(unit, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
       if (!to) continue;

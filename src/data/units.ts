@@ -7,7 +7,7 @@ import { FIELD_THIRD, FIELD_WIDTH } from "@/utils/constants";
 // systems. Ranges that the spec describes relative to the field are resolved
 // to pixels here so the data stays declarative.
 //
-// melee range = UNIT_RADIUS*2-ish contact distance (~70px center-to-center)
+// melee range = UNIT_RADIUS*2-ish contact distance (~70px center-to-center; side by side ~50: engine/Reach)
 // ============================================================================
 
 // melee range is the contact distance at which melee units stop and swing.

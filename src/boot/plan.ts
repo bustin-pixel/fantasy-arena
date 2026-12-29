@@ -8,7 +8,7 @@
 // ============================================================================
 
 import { dungeonRooms, type ArenaSize } from "@/assets/arenaArt";
-import { OTHER_BODIES, RICH_SUITS } from "@/assets/bodies";
+import { CALLED_BODIES, OTHER_BODIES, RICH_SUITS } from "@/assets/bodies";
 import { DUNGEONS, dungeonBestiaryIds } from "@/data/dungeons";
 import { DECKABLE_UNIT_IDS } from "@/data/units";
 import type { ArtFile } from "./loadArt";
@@ -33,7 +33,7 @@ export interface ArtPlan {
  *  only where there is space for them. */
 export function planArt({ folders, units }: ArtList, shape: ArenaSize, phone: boolean): ArtPlan {
   const first = DUNGEONS[AT_THE_GATE];
-  const ready = new Set<string>([...DECKABLE_UNIT_IDS, ...dungeonRooms(first.theme), ...dungeonBestiaryIds(first)]);
+  const ready = new Set<string>([...DECKABLE_UNIT_IDS, ...CALLED_BODIES, ...dungeonRooms(first.theme), ...dungeonBestiaryIds(first)]);
   const hub: ArtFile[] = [];
   const rooms: Record<string, ArtFile[]> = {};
   for (const [dir, files] of Object.entries(folders)) {
