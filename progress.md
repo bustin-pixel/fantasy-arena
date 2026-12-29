@@ -648,6 +648,10 @@ The Cleric's is in the local game too (2026-12-28), at random: about every third
 his heal keeps the raised staff. The user also asked for all the new attacks' shots to be "rigged right": all 19 shooters looked at in
 eight views, standing and walking. Wrong were the Hunter's walking shot (6 to 8 px too low) and where the Archer's and the Hunter's
 arrow starts (the grip, not the nose); put right. The release points of all of them are in `shotTips.ts`, those not in the game yet too.
+The Engineer's right arm was lost facing up-right (2026-12-28, the user with a screenshot; approved, not merged yet): navy sleeve on navy
+coat, forearm and gun in front of his belly. There he now holds the gun level at his right side with both hands, the sleeve has a dark line and
+a light edge. Eight pictures, the other seven directions untouched. The user asked whether it fits "the rest of the angles, all animations":
+lay all eight directions side by side before showing a fix to one. Builder: `engineer/engineer.py` (now with the second attack); old ones in `engineer/arm/before/`.
 Open: on a computer the health bar crosses the two archers' raised bows seen from behind (`REACHES_UP` in `imageSprites.ts` would lift it).
 
 ### The Engineer's turrets are the Deep Forge's (built 2026-12-28, not merged yet)

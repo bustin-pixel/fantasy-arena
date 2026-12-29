@@ -80,7 +80,7 @@ ELEV = math.radians(float(arg("--elev", 30)))  # measured off the roster (halo, 
 ALL_DIRS = [("s", 0), ("se", 45), ("e", 90), ("ne", 135), ("n", 180), ("nw", 225), ("w", 270), ("sw", 315)]
 LEFT = (225, 270, 315)     # the views in which he faces the picture's left
 DIRS = [d for d in ALL_DIRS if not arg("--dirs") or d[0] in arg("--dirs").split(",")]
-ANIMS = [a for a in ["idle", "walk", "attack", "death", "walk_attack"] if a == "idle" or not arg("--anims") or a in arg("--anims").split(",")]
+ANIMS = [a for a in ["idle", "walk", "attack", "death", "walk_attack", "attack2", "walk_attack2"] if a == "idle" or not arg("--anims") or a in arg("--anims").split(",")]
 PARTIAL = QUICK or bool(arg("--dirs")) or bool(arg("--anims"))
 BG_SAND, BG_DARK = "b39a6e", "3a3a40"
 
@@ -121,7 +121,7 @@ RAMPS = {  # shadow, base, light, highlight
     "gauge":   ("ded4b4", "ded4b4", "ded4b4", "ded4b4"),
     "bore":    ("17141f", "17141f", "17141f", "17141f"),
 }
-FX = {"amber": "f59e0b", "core": "fff0c4", "smoke": "8d97a6"}    # the muzzle flash (the unit's accent), its white core, a wisp of smoke
+FX = {"amber": "f59e0b", "core": "fff0c4", "smoke": "8d97a6", "smokelt": "b4bdc9"}    # the muzzle flash (the unit's accent), its white core, a wisp of smoke
 PAL = []
 
 
@@ -616,6 +616,15 @@ def gun_E(A):
     return unitv(e)
 
 
+# (arm) seen from behind on his right the gun hand comes round to his side, so that the forearm shows
+CARRY_G = {135: np.array([float(v) for v in arg("--ne-g", "0.250,-0.050,0.390").split(",")])}
+CARRY_A = {135: unitv([float(v) for v in arg("--ne-a", "-0.15,-0.90,-0.40").split(",")])}
+NE_FAR = tuple(float(v) for v in arg("--ne-far", "0.80,0.55,0.10").split(","))      # from the left fist towards his left elbow (torso space)
+NE_S2 = float(arg("--ne-s2", 0.185))
+HIP_UP = float(arg("--hip-up", 0.03))
+CARRY_P = {135: tuple(float(v) for v in arg("--ne-pole", "0.35,1.0,-0.4").split(","))}
+
+
 def base_pose():
     return dict(
         b=(0.0, 0.0, 0.0), p_yaw=0.0, p_pitch=0.0, p_roll=0.0,       # pelvis (and all above it)
@@ -679,6 +688,35 @@ ATT = [
 POLE_AIM = (1.0, 0.25, -0.45)                        # the firing arm's elbow stands out to his right
 
 
+# ---- THE SECOND ATTACK (attack2): FROM THE HIP (channel space, as the first one). The gun never goes near his eye:
+# he turns from the waist and drags it round to his right hip (1), sinks and coils there, the barrel level across
+# him (2), swings it forward and fires from the hip (3); the kick throws the muzzle up and rocks him back on to his
+# heels (4); he comes forward again (5), and it drops back to the carry (6). The feet never move.
+ATT2 = [
+    None,
+    dict(bz=-1, pitch=3, yaw=35, h_pitch=1, h_roll=1, G=(0.150, -0.180, 0.415), A=(-0.64, -0.74, -0.14), s2=0.185),
+    dict(bz=-2, pitch=9, yaw=48, h_pitch=-3, h_roll=2, G=(0.175, -0.165, 0.405), A=(-0.60, -0.80, 0.00), s2=0.175),
+    dict(bz=0, pitch=-3, yaw=27, h_pitch=-2, h_roll=2, G=(0.125, -0.185, 0.425), A=(-0.20, -0.97, 0.10), s2=0.175, flash=3),
+    dict(bz=0, pitch=-11, yaw=21, h_pitch=-8, h_roll=0, G=(0.130, -0.150, 0.450), A=(-0.12, -0.90, 0.42), s2=0.175, flash=4),
+    dict(bz=0, pitch=-5, yaw=22, h_pitch=-3, h_roll=0, G=(0.125, -0.170, 0.435), A=(-0.26, -0.93, 0.18), s2=0.185, flash=5),
+    dict(bz=0, pitch=1, yaw=23, h_pitch=0, h_roll=0, G=(0.115, -0.176, 0.420), A=(-0.50, -0.80, -0.24), s2=0.195, flash=6),
+    None,     # 7 = the carry, exactly
+]
+# (arm) seen from behind on his right the shot from the hip stays at his right side all the way: grip, direction
+ATT2_NE = {1: dict(G=(0.250, -0.020, 0.385), A=(-0.02, -0.94, 0.02), s2=0.185),
+           2: dict(G=(0.250, 0.010, 0.375), A=(0.00, -0.94, 0.12), s2=0.175),
+           3: dict(G=(0.245, -0.070, 0.400), A=(-0.12, -0.97, 0.10), s2=0.175),
+           4: dict(G=(0.245, -0.030, 0.425), A=(-0.08, -0.90, 0.42), s2=0.175),
+           5: dict(G=(0.245, -0.045, 0.410), A=(-0.06, -0.93, 0.18), s2=0.185),
+           6: dict(G=(0.250, -0.050, 0.395), A=(0.02, -0.94, 0.00), s2=0.195)}
+POLE_HIP = (0.90, 0.55, -0.20)                       # the elbow of the firing arm stands out behind him
+# the smoke of that shot, frame by frame: it stays where the gun went off and climbs and thins, whatever he does.
+# (px along the barrel, px up, px to the side, radius)
+SMOKE2 = {4: ((3.0, 1.0, 0.5, 3.0), (6.0, 2.0, -1.5, 2.4), (4.5, 3.5, 1.5, 2.2)),
+          5: ((3.5, 6.0, 0.5, 2.5), (6.0, 8.0, -1.5, 1.9), (4.5, 10.5, 1.5, 1.4)),
+          6: ((4.0, 12.0, 0.5, 1.0), (6.0, 14.0, -1.5, 0.6), (3.5, 15.5, 1.5, 0.3))}
+
+
 # ---- THE WALKING SHOT (walk_attack). The game draws this strip in place of the attack while he fires and MOVES, at
 # the same frame index, and may swap between the two at any frame. So from the hips up it IS the attack, frame for
 # frame -- the same channels, the same gun, flash and embers -- and under it the walk's legs take one whole cycle (the
@@ -723,8 +761,14 @@ def walk_under(C, f):
 def channels(anim, f, view_deg):
     if anim == "walk_attack":      # the attack, flash and all, with the walk's legs laid under it (THE WALKING SHOT)
         return walk_under(channels("attack", f, view_deg), f)
+    if anim == "walk_attack2":
+        return walk_under(channels("attack2", f, view_deg), f)
     C = base_pose()
     f = int(f) % FRAMES
+    g0, a0 = CARRY_G.get(view_deg, G0), CARRY_A.get(view_deg, A0)
+    C.update(G=g0.copy(), A=a0.copy(), pole=CARRY_P.get(view_deg, POLE_R))
+    if view_deg == 135 and arg("--ne-off", "1") and anim in ("idle", "walk", "death"):
+        C.update(far=NE_FAR, s2=NE_S2, off=float(arg("--ne-off", "1")), off_at=np.array([float(v) for v in arg("--ne-offat", "-0.160,-0.220,0.380").split(",")]))
     ph = 2 * math.pi * f / FRAMES
     s, c = math.sin(ph), math.cos(ph)
     if anim == "idle":
@@ -734,32 +778,41 @@ def channels(anim, f, view_deg):
         late = [0, 0, 0, 1, 1, 1, 1, 0][f]
         fid = [0, 0, 0, 0, 0.5, 1.0, 0.5, 0][f]
         C.update(t_up=up, h_up=late - up, pitch=-1.2 * (1 - c) / 2, h_pitch=1.5 * s * (1 - c) / 2,
-                 G=G0 + (0.0, 0.0, px_up(late)), A=unitv(A0 + (0.0, 0.0, 0.075 * fid)), s2=S2 - 0.030 * fid,
+                 G=g0 + (0.0, 0.0, px_up(late)), A=unitv(a0 + (0.0, 0.0, 0.075 * fid)), s2=C["s2"] - 0.030 * fid,
                  glint=[0, 1, 2, 1, 0, 0, 0, 0][f])
     elif anim == "walk":
         bob, lag = W_BOB[f], W_BOB[(f - 1) % FRAMES]
         fr = foot_path(f / FRAMES + 0.5, FEET0[0][0], FEET0[0][3])        # the gun-side (right) foot lands on 4
         fl = foot_path(f / FRAMES, FEET0[1][0], FEET0[1][3])              # the left foot lands on 0
         # the gun bounces a frame behind his step and rocks a little with his shoulders
-        Aw = rot("z", -3.0 * s) @ rot("x", 2.0 * (bob - lag)) @ A0
+        Aw = rot("z", -3.0 * s) @ rot("x", 2.0 * (bob - lag)) @ a0
         C.update(b=(-0.030 * s, 0.0, px_up(bob)), p_roll=3.0 * s, p_yaw=5.0 * s,
                  yaw=BASE_YAW - 5.0 * s, pitch=1.5 * (1 - math.cos(2 * ph)) / 2, roll=-4.0 * s,
                  h_up=lag - bob, h_roll=1.5 * s, h_pitch=1.0 * math.sin(2 * ph),
-                 G=G0 + (-0.030 * s, 0.0, px_up(lag)), A=Aw, feet=(fr, fl))
-    elif anim == "attack":
+                 G=g0 + (-0.030 * s, 0.0, px_up(lag)), A=Aw, feet=(fr, fl))
+    elif anim in ("attack", "attack2"):
         if f in (0, FRAMES - 1):       # it starts and ends in the carry itself
             return channels("idle", 0, view_deg)
-        k = ATT[f]
+        k = (ATT if anim == "attack" else ATT2)[f]
+        if anim == "attack2" and view_deg == 135 and arg("--ne-hip", "1"):
+            k = {**k, **ATT2_NE[f]}
+            k["G"] = tuple(np.array(k["G"]) + (0.0, 0.0, HIP_UP * (1.0 if f in (3, 4, 5) else 0.5)))
         C.update(b=(0.0, 0.0, px_up(k["bz"])), pitch=k["pitch"], yaw=k["yaw"], roll=k.get("roll", 0.0),
                  h_pitch=k.get("h_pitch", 0.0), h_yaw=k.get("h_yaw", 0.0), h_roll=k.get("h_roll", 0.0),
                  G=np.array(k["G"], dtype=float), A=unitv(k["A"]), s2=k.get("s2", S2),
-                 pole=POLE_AIM if f in (2, 3, 4, 5) else POLE_R, flash=k.get("flash", 0))
+                 pole=POLE_HIP if anim == "attack2" else POLE_AIM if f in (2, 3, 4, 5) else POLE_R, flash=k.get("flash", 0))
+        if anim == "attack2" and view_deg == 135 and arg("--ne-hip", "1"):
+            C.update(far=NE_FAR, s2=NE_S2, pole=CARRY_P[135], off=float(arg("--ne-hip", "1")), off_at=C["off_at"] if arg("--ne-hip", "1") != "0" else np.array([-0.160, -0.220, 0.380]))
     elif anim == "death":
         # struck (1), the knees go (2), he topples forward (3, 4), hits the ground (5), lies still (6, 7)
         if f == 0:
             return channels("idle", 0, view_deg)
         i = f
         fd = FALL[view_deg]
+        if f >= 2 and view_deg in CARRY_P:       # (arm) from here on he falls as he always did
+            C.update(far=None, off=1.0, off_at=OFF0.copy(), s2=S2, G=G0.copy(), A=A0.copy(), pole=POLE_R)
+            if f == 2:                           # the gun slips from where he held it
+                C.update(off=0.0, G=g0.copy(), A=a0.copy())
         fall = [0, 0, 0.12, 0.38, 0.68, 1.03, 1.0, 1.0][i]
         lie = ease(fall)
         fr_, fl_ = np.array([-0.290, -0.100, 0.700]), np.array([0.250, -0.120, 0.800])     # both arms thrown forward, either side of his head
@@ -840,7 +893,7 @@ def pose(anim, f, view_deg):
     LMAX = UA + FA + FIST - 0.004
     for _ in range(6):       # the gun comes to the hands: pull it in until both arms reach
         fix = np.zeros(3)
-        for n_, pt, w_ in ((mn, G, 1.0), (of, G + A * C["s2"], 1.0 if C["off"] > 0.9 else 0.0)):
+        for n_, pt, w_ in ((mn, G, 1.0), (of, G + A * C["s2"], 1.0 if C["off"] > 0.9 and not C.get("far") else 0.0)):
             d = pt - sho[n_]
             L = float(np.linalg.norm(d))
             if L > LMAX:
@@ -875,6 +928,9 @@ def pose(anim, f, view_deg):
         pl = C["pole"] if n_ == mn else C["pole_l"]
         pole = B[:3, :3] @ (np.array(pl, dtype=float) * (sgn, 1, 1))
         El, Hd = ik2(sho[n_], hand[n_], UA, FA + FIST, pole)
+        if C.get("far") and n_ == of:            # (arm) the fist closes on the barrel; what joins it to the shoulder is behind his belly
+            Hd = hand[n_]
+            El = Hd + unitv(B[:3, :3] @ np.array(C["far"], dtype=float)) * (FA + FIST)
         M[f"ua_{n_}"] = limb_m(sho[n_], El)
         M[f"fa_{n_}"] = limb_m(El, Hd, ref=E if C["free"] < 0.5 else (0, -1, 0.3))
         t_ = min(max(float((Hd - O) @ A), GUN_BUTT), GUN_TOP)     # the fist's centre against the gun
@@ -926,7 +982,11 @@ def pose(anim, f, view_deg):
     else:
         HB, BB, PB = ROOT @ H, ROOT @ B, ROOT @ Pm
     GM = ROOT @ M["gun"]
-    return dict(view=view_deg, W=W, C=C, HB=HB, BB=BB, PB=PB, GM=GM, M={k: ROOT @ v for k, v in M.items()}, on_gun=on_gun,
+    shot_at = None
+    if C["flash"] >= 4:      # the second attack's smoke hangs where the gun went off
+        P3 = pose("attack2", 3, view_deg)
+        shot_at = (np.array(P3["muzzle"], dtype=float), unitv(P3["gun_dir"]), ROOT[:3, :3] @ np.array([1.0, 0.0, 0.0]))
+    return dict(shot_at=shot_at, view=view_deg, W=W, C=C, HB=HB, BB=BB, PB=PB, GM=GM, M={k: ROOT @ v for k, v in M.items()}, on_gun=on_gun,
                 eyes=[xform(HB, EYE_L), xform(HB, EYE_R)], head_fwd=HB[:3, :3] @ np.array([0, -1.0, 0]),
                 lamp=xform(HB, LAMP_PT), body_fwd=BB[:3, :3] @ np.array([0, -1.0, 0]),
                 muzzle=xform(GM, MUZZLE), gun_dir=GM[:3, :3] @ np.array([0.0, 0.0, 1.0]), gun_up=GM[:3, :3] @ np.array([0.0, -1.0, 0.0]))
@@ -1117,9 +1177,64 @@ _gap("pack", "helmet", 0.030)
 _gap("pack", "beard", 0.030)
 _gap("pauldron", "helmet", 0.030)
 _gap("pauldron", "beard", 0.030)
+GAP_FALL = GAP.copy()                                # (arm) a fallen body keeps the lines it had
+ARM_GAP = float(arg("--arm-gap", 0.004))              # (arm) how far the sleeve must stand off the coat to get its dark line
+for _s in ("r", "l"):
+    _gap("torso", f"arm_{_s}u", ARM_GAP)
+    if arg("--fore-gap", "0.006"):
+        for _o in ("pelvis", "torso", f"thigh_{_s}"):
+            _gap(_o, f"arm_{_s}f", float(arg("--fore-gap", "0.006")))
+            _gap(_o, f"hand_{_s}", float(arg("--fore-gap", "0.006")))
 A_CUT, A_HYST, T_HYST = 0.50, 0.08, 0.07
 CAST_ON = "--no-cast" not in ARGV
 G_GUN = GROUPS.index("gun")
+
+
+def fx2_layer(P, B, solid):
+    """The shot from the hip: a wide flash at the muzzle (3), then its smoke, which hangs where it went off (4-6)."""
+    C = P["C"]
+    out = np.zeros((CELL, CELL), dtype=np.int8)
+    k = C["flash"]
+    px = 1.0 / S_PX
+    Z = np.array([0.0, 0.0, px / math.cos(ELEV)])
+
+    def put(p, t, ox=0, oy=0, air=False):
+        x_, y_ = project(p)
+        x, y = int(math.floor(x_)) + ox, int(math.floor(y_)) + oy
+        if not (3 <= x < CELL - 3 and 3 <= y <= BOT_ROW):
+            return
+        if solid is not None and solid[y, x] and (6.0 - p @ VIEW) > B["dep"][y, x] + 0.010:
+            return                      # behind him
+        if air and solid is not None and solid[y, x]:
+            return                      # the last wisps show against the air only, never as specks on him
+        out[y, x] = t
+    if k == 3:
+        m, a, u = np.array(P["muzzle"], dtype=float), unitv(P["gun_dir"]), unitv(P["gun_up"])
+        w = np.cross(a, u)
+        rad = lambda an: u * math.cos(math.radians(an)) + w * math.sin(math.radians(an))
+        for i, an in enumerate(range(0, 360, 45)):             # eight rays thrown wide, a long one and a short one in turn
+            d = unitv(0.55 * a + rad(an + 10))
+            for r_ in np.arange(2.0, 8.8 if i % 2 == 0 else 6.2, 0.4):
+                put(m + d * r_ * px, 1)
+        for t_, r0, r1, l1 in ((1, 2.4, 3.6, 8.6), (2, 1.2, 2.3, 6.2)):      # the ball of fire: amber, and its white heart
+            for s_ in np.arange(0.0, l1, 0.4):
+                q_ = s_ / l1
+                rr = lerp(r0, r1, min(q_ / 0.45, 1.0)) * math.sqrt(max(1.0 - max(q_ - 0.45, 0.0) / 0.55, 0.0))
+                for r_ in np.arange(0.0, float(rr) + 0.01, 0.4):
+                    for an in range(0, 360, 20):
+                        put(m + (a * s_ + rad(an) * r_) * px, t_)
+        return out
+    m, a, w = P["shot_at"]                                      # where the gun went off
+    for s_, h_, d_, r_ in SMOKE2[k]:
+        c = m + a * s_ * px + w * d_ * px + Z * h_
+        for oy in range(-4, 5):
+            for ox in range(-4, 5):
+                if ox * ox + oy * oy <= r_ * r_ + 0.3:
+                    put(c, 4 if (ox + oy < -0.4 * r_ and k < 6) else 3, ox, oy, air=k == 6)
+    if k == 4:                          # a few embers in it
+        for s_, h_, d_ in ((8.0, -1.0, 2.0), (9.5, 2.0, -3.0), (6.0, -2.0, -2.5)):
+            put(m + a * s_ * px + w * d_ * px + Z * h_, 1)
+    return out
 
 
 def fx_layer(P, B=None, solid=None):
@@ -1131,6 +1246,8 @@ def fx_layer(P, B=None, solid=None):
     k = C["flash"]
     if not k:
         return out
+    if k >= 3:
+        return fx2_layer(P, B, solid)
     m, a, u = np.array(P["muzzle"], dtype=float), unitv(P["gun_dir"]), unitv(P["gun_up"])
     w = np.cross(a, u)
 
@@ -1225,10 +1342,17 @@ def shade(B, P, state=None):
     hold = 1.0 if prev is None else np.where(prev["line"], 0.6, 1.0)
     for dy, dx in N4:
         ng, nd, ns = shifted(g, dy, dx, 0), shifted(B["dep"], dy, dx, 99.0), shifted(solid, dy, dx, False)
-        line |= solid & ns & (ng != g) & (B["dep"] - nd > GAP[g, ng] * hold)
+        line |= solid & ns & (ng != g) & (B["dep"] - nd > (GAP if C["fall"] == 0 and P["view"] in CARRY_P else GAP_FALL)[g, ng] * hold)
     line &= ~FLAT[r]
     line &= (reg != RI["goggle"])
     img[line] = C_OUT
+    if arg("--lit", "2") and C["fall"] == 0 and P["view"] in CARRY_P:     # (arm) navy on navy: the sleeve also shows a lit edge along that line
+        ln = np.zeros(solid.shape, dtype=bool)
+        slv = solid & ~line & np.isin(g, [GROUPS.index("arm_ru"), GROUPS.index("arm_lu")]) & (reg == RI["tunic"])
+        for dy, dx in N4:
+            near = shifted(line, dy, dx, False) & np.isin(shifted(g, dy, dx, 0), [GROUPS.index("torso")])
+            ln |= slv & near
+        img[ln & (tone < int(arg("--lit", "2")))] = REG_COL[RI["tunic"], int(arg("--lit", "2"))]
 
     def seen(pt, tol=0.035):
         """Projected pixel of a world point, or None if something stands in front of it."""
@@ -1258,6 +1382,16 @@ def shade(B, P, state=None):
     fl = fx_layer(P, B, solid)
     ringm = ~solid & grow(solid)
     img[ringm] = C_OUT
+    if C["flash"] == 3 and int((fl > 0).sum()) < 12:      # the muzzle is hidden behind him (n): the blaze shows round the edge of his helmet
+        mx_, my_ = project(P["muzzle"])
+        yy_, xx_ = np.mgrid[0:CELL, 0:CELL]
+        top_ = ringm & (np.abs(xx_ + 0.5 - mx_) <= 9.0) & (yy_ < my_) & ((g == GROUPS.index("helmet")) | grow(solid & (g == GROUPS.index("helmet"))))
+        img[top_] = C_FX["amber"]
+        for an_ in (-52, -26, 0, 26, 52):                 # ... and its longest rays above it
+            for r_ in range(1, 4 if an_ % 52 == 0 else 3):
+                x_, y_ = int(mx_ + (11.5 + r_) * math.sin(math.radians(an_))), int(my_ + 1.0 - (11.5 + r_) * math.cos(math.radians(an_)))
+                if y_ >= 3 and not solid[y_, x_]:
+                    img[y_, x_] = C_FX["amber"]
     gl = np.zeros(solid.shape, dtype=np.int8)
     if P["head_fwd"] @ VIEW > 0.10 and abs(C["fall"]) < 0.3:
         lp = seen(P["lamp"], tol=0.06)
@@ -1270,7 +1404,7 @@ def shade(B, P, state=None):
             gl[ly, lx] = 2
     img[gl == 1] = C_FX["amber"]
     img[gl == 2] = C_FX["core"]
-    for k, name in ((1, "amber"), (2, "core"), (3, "smoke")):
+    for k, name in ((1, "amber"), (2, "core"), (3, "smoke"), (4, "smokelt")):
         img[fl == k] = C_FX[name]
     img[:1, :] = -1
     img[-1:, :] = -1
@@ -1283,6 +1417,8 @@ def shade(B, P, state=None):
 
 # ---------------------------------------------------------------- image i/o ---
 def load_rgba(path):
+    if not os.path.exists(path):      # (moves) the hand-drawn sprites have left public/: the reworked ones stand in (review pictures only)
+        path = os.path.join(os.path.dirname(path), "blender", os.path.basename(path))
     img = bpy.data.images.load(path, check_existing=False)
     w, h = img.size
     buf = np.empty(w * h * 4, dtype=np.float32)
@@ -1321,6 +1457,7 @@ cells, refs, bodyrows, bodycols, hands, feetcols, pelvis_x, raw_diff, gun_px = {
 seed0 = {}                 # dir -> the shading state the still (the idle's first frame) was shaded from: the walking shot starts from it too
 pose_diff = {}
 AY_FIT, AY_VIEW = AY, {}
+RELEASE = {}               # dir -> the muzzle on frame 3 of the second attack, in cell pixels
 _FEET_G = np.array([g in ("foot_r", "foot_l") for g in GROUPS])
 for dname, deg in DIRS:
     # every direction stands on the same ground row: the feet sit at different depths
@@ -1338,6 +1475,8 @@ for dname, deg in DIRS:
             if anim == "walk" and f == 0:
                 pose_diff[dname] = float(np.abs(P["W"] - pose("idle", 0, deg)["W"]).max()) * S_PX
             hands[(dname, anim, f)] = P["on_gun"]
+            if anim == "attack2" and f == 3:
+                RELEASE[dname] = [int(math.floor(v_)) for v_ in project(P["muzzle"])]
             gun_px[(dname, anim, f)] = (project(xform(P["GM"], (0.0, GUN_AX, GUN_BUTT))), project(P["muzzle"]))
             pelvis_x[(dname, anim, f)] = float(project(xform(P["PB"], (0.0, 0.0, Z_HIP)))[0])
         state = None
@@ -1345,7 +1484,7 @@ for dname, deg in DIRS:
             for f in fs:
                 if anim == "idle" and f == 0:
                     seed0[dname] = state
-                if anim == "walk_attack":
+                if anim in ("walk_attack", "walk_attack2"):
                     # 1-6 are shaded one after another exactly as the attack's are (which starts from a frame 0 shaded
                     # from nothing). Frames 0 and 7 are the still from the hips up: their picture is shaded from the
                     # very state the still was shaded from, so the upper body comes out as the still's own pixels.
@@ -1383,7 +1522,7 @@ RENDER_S = time.time() - T0
 if not QUICK:
     for dname, _ in DIRS:
         if (dname, "idle", 0) in cells:
-            for anim, f in (("walk", 0), ("attack", 0), ("attack", FRAMES - 1), ("death", 0)):
+            for anim, f in (("walk", 0), ("attack", 0), ("attack", FRAMES - 1), ("death", 0), ("attack2", 0), ("attack2", FRAMES - 1)):
                 if (dname, anim, f) in cells:
                     if f == 0:
                         raw_diff[(dname, anim)] = int((cells[(dname, anim, f)] != cells[(dname, "idle", 0)]).sum())
@@ -1456,7 +1595,7 @@ for dname, _ in DIRS:
         continue
     st = cells[(dname, "idle", 0)]
     bits = []
-    for anim, f in (("walk", 0), ("attack", 0), ("attack", FRAMES - 1), ("death", 0)):
+    for anim, f in (("walk", 0), ("attack", 0), ("attack", FRAMES - 1), ("death", 0), ("attack2", 0), ("attack2", FRAMES - 1)):
         if (dname, anim, f) in cells:
             bits.append(f"{anim} {f}: {int((cells[(dname, anim, f)] != st).sum())}")
     if (dname, "death", FRAMES - 1) in cells:
@@ -1476,6 +1615,16 @@ for (dname, anim, f), im in cells.items():
         print(f"{TAG} WARNING {dname} {anim} {f}: margins L {xs.min()} T {ys.min()} R {CELL - 1 - xs.max()}, bottom row {ys.max()}")
 if worst[1]:
     print(f"{TAG} smallest cell margin (left, right, top) in the attack: {worst[0]} px ({worst[1]})")
+if len(RELEASE) == 8:
+    import json
+    with open(os.path.join(OUT, f"{UNIT}_release.json"), "w") as fh:
+        fh.write(json.dumps({"attack2": RELEASE}) + "\n")
+    print(f"{TAG} release {RELEASE}")
+for dname, _ in DIRS:
+    if (dname, "walk_attack2", 0) in cells and (dname, "attack2", 0) in cells:
+        mid = (bodyrows[(dname, "idle", 0)][0] + BOT_ROW) // 2
+        print(f"{TAG} {dname} walk_attack2 vs attack2 above row {mid} (+bob), px differing: " + " ".join(
+            str(int((shifted(cells[(dname, "attack2", f)], WA_TOP - WA_BOB[f], 0, -1) != cells[(dname, "walk_attack2", f)])[:mid + WA_TOP - WA_BOB[f]].sum())) for f in range(FRAMES)))
 for dname, _ in DIRS:      # the walking shot against the attack: above the legs it must be the attack's, a bob lower
     if (dname, "walk_attack", 0) in cells and (dname, "attack", 0) in cells:
         mid = (bodyrows[(dname, "idle", 0)][0] + BOT_ROW) // 2
