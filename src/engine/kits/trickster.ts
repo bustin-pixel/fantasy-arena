@@ -13,6 +13,7 @@ import { clamp, dir, dist } from "@/utils/math";
 import { along } from "@/engine/Reach";
 import { applyEffect, isStealthed, isWarded, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
+import { knows } from "@/data/promotions";
 import { grownHit, rankedTicks } from "../Growth";
 
 // Shadow Step is a reactive interrupt: a large reaction radius so it polices casts
@@ -58,6 +59,7 @@ function shadowStep(unit: Unit, ctx: KitCtx): boolean {
   unit.facing = victim.pos.x >= unit.pos.x ? 1 : -1;
 
   // Kick: light damage + a short stun (the stun fizzles the in-flight cast).
+  ctx.did?.("kicks");
   ctx.dealDamage(victim, grownHit(unit, TRICKSTER_KICK_DAMAGE), unit);
   applyEffect(victim, makeEffect("stun", { source: unit.uid, durationSec: TRICKSTER_STUN_SEC }));
 
@@ -87,7 +89,7 @@ export const tricksterKit: UnitKit = {
   // Re-cloak: a beat after it last struck, it melts back into stealth. Pre-gate
   // (runs even while stunned), matching the pre-refactor placement.
   onTick(unit) {
-    if (unit.recloakTimer > 0) {
+    if (unit.recloakTimer > 0 && knows(unit, "cloak")) {
       unit.recloakTimer--;
       if (unit.recloakTimer === 0 && !isStealthed(unit)) {
         applyEffect(

@@ -3,6 +3,7 @@
 // For as long as it burns nobody else can reach him, and nobody walks in or out: whoever stands
 // where it comes down is blown out of it. Healing gets in, and so do his bats.
 // ============================================================================
+import { demonOf } from "@/data/units";
 import type { BossMove, Unit, Vec2 } from "@/types";
 import { FIELD_HEIGHT, FIELD_WIDTH } from "@/utils/constants";
 import { MARK_DEPTH } from "./BossMoves";
@@ -45,7 +46,7 @@ export function keepRing(units: readonly Unit[]): void {
   if (!by) return;
   const c = by.bossMove!.caught!;
   for (const u of units) {
-    if (u === by || u.state === "dead" || FLYING.has(u.defId) || u.heldBy) continue;
+    if (u === by || u.state === "dead" || FLYING.has(demonOf(u.defId)) || u.heldBy) continue;
     const within = u.duels === by.uid;
     if (u.thrown) {
       // (A leap in there comes down in there.)

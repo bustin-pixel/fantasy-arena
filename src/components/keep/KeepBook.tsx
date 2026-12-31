@@ -6,7 +6,7 @@
 // over it as real buttons, under the names the guides know.
 // ============================================================================
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { playSfx } from "@/audio/sfx";
 import type { BookDef } from "@/components/compendium/books";
@@ -18,7 +18,8 @@ import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import type { PlayerSave } from "@/state/persistence";
 import { prefersReducedMotion } from "@/utils/motion";
 import { usePicture } from "./art";
-import { layBook, spotsOf, type Spot } from "./bookPages";
+import type { Spot } from "./bookInk";
+import { layBook, spotsOf } from "./bookPages";
 import { airborne, bindBook, bookFit, drawClosing, drawOpening, drawReading, MARGIN, pageAt, printBook, shaken, type Flight, type Halfway } from "./bookShow";
 import { CLOSING, during, OPENING, swing, TURN_MS } from "./bookStage";
 import { KeepItem } from "./KeepItem";
@@ -33,6 +34,8 @@ export interface BookProps {
   keysSuspended?: boolean;
   onOpenUnit: (defId: string) => void;
   onClose: () => void;
+  /** What moves on a page of its own accord, over the printed one (Spot.own). */
+  own?: (spot: Spot) => ReactNode;
 }
 
 /** Coming up off the shelf, its cover opening, open to be read, going back. */
@@ -43,7 +46,7 @@ const TURN_GAP = 130;
 /** How far a finger must travel, mostly sideways, to turn a page. */
 const SWIPE_PX = 44;
 
-export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClose }: BookProps) {
+export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClose, own }: BookProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const k = useContext(KeepScale);
@@ -51,15 +54,16 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
   const { cols, tall } = size;
   const pieces = usePieces();
   const scenes = usePicture("scenes");
+  const nine = usePicture("nine");
   const epoch = useSpriteEpoch();
 
   const fit = useMemo(() => bookFit(size), [size]);
   const leaves = useMemo(() => layBook(book, save, fit.room, MARGIN.spine), [book, save, fit]);
   // Bound once a size: `book` itself is rebuilt whenever the save changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const still = useMemo(() => bindBook(book, fit), [book.id, fit]);
+  const still = useMemo(() => bindBook(book, fit, nine), [book.id, book.locks?.join(), fit, nine]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const art = useMemo(() => printBook(book, still, fit, leaves, { pieces, scenes }), [still, leaves, pieces, scenes, epoch]);
+  const art = useMemo(() => printBook(book, still, fit, leaves, { pieces, scenes, nine }), [still, leaves, pieces, scenes, nine, epoch]);
   const artRef = useRef(art);
   artRef.current = art;
   const motes = useMemo(() => shaken(fit), [fit]);
@@ -145,15 +149,27 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
   const turnRef = useRef(turn);
   turnRef.current = turn;
 
+  /** On from the first pages to where something new stands, a leaf after another. */
+  const leaf = useRef(() => {});
+  leaf.current = () => {
+    const to = book.openAt ? leaves.findIndex((l) => l.heading === book.openAt) >> 1 : 0;
+    if (at.current >= to) return setStage("open");
+    turn(1);
+    after(TURN_GAP + 10, () => leaf.current());
+  };
+
   // --- opening and closing ---
 
-  /** Straight to the first pages. */
+  const news = useRef(1);
+  news.current = Math.max(1, book.openAt ? leaves.findIndex((l) => l.heading === book.openAt) >> 1 : 1);
+  /** Straight to the first pages, or to what is new. */
   const settle = useCallback(() => {
     timers.current.forEach(clearTimeout);
     act.current = { is: "reading", t0: 1 };
     flights.current = [];
-    at.current = 1;
-    setIdx(1);
+    const to = news.current;
+    at.current = to;
+    setIdx(to);
     setStage("open");
     wake();
   }, [wake]);
@@ -174,7 +190,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
         act.current = { is: "reading", t0: 1 };
         turnRef.current(1);
       });
-      after(OPENING.first[1], () => setStage("open"));
+      after(OPENING.first[1], () => leaf.current());
     }
     return () => {
       timers.current.forEach(clearTimeout);
@@ -312,7 +328,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
                     return (
                       <Box key={side} className={`book-page ${side}`} x={p.x - tome.x} y={p.y - top} w={room.w} h={room.h}>
                         {leaf?.words && <p className="px-sr">{leaf.words}</p>}
-                        {leaf && spotsOf(leaf).map((s, n) => <SpotBox key={`${idx} ${n}`} spot={s} onTap={tapped} />)}
+                        {leaf && spotsOf(leaf).map((s, n) => (s.own && own ? stage === "open" && !turning && <Fragment key={s.own}>{own(s)}</Fragment> : <SpotBox key={`${idx} ${n}`} spot={s} onTap={tapped} />))}
                       </Box>
                     );
                   })}

@@ -11,8 +11,9 @@
 //     and it must fight him. The Orc's rush (chargeTicks) carries him.
 //   Legendary, Oathkeeper: once a fight one of his who would die does not. He takes the
 //     blow. It asks nothing of him but to be alive: it is an oath, not an act.
+// The Mage's ghost of him has the Roar, and a third of its shield.
 import type { Unit } from "@/types";
-import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { SUMMONED_UNIT_IDS, VISAGE_IDS } from "@/data/units";
 import { getKit, type KitCtx, type UnitKit } from "./UnitKit";
 import { applyEffect, isSnared, isStealthed, makeEffect } from "../StatusEffectSystem";
 import { targetable } from "../TargetingSystem";
@@ -20,9 +21,14 @@ import { bodyDist } from "../Reach";
 import { dist } from "@/utils/math";
 import { secToTicks } from "@/utils/constants";
 import { grownHeal, grownHit } from "../Growth";
+import { learned } from "@/data/promotions";
 
 const TAUNT_RADIUS = 200;
 const TAUNT_SEC = 2.5;
+const SHIELD = 45;
+const SHIELD_PER_FOE = 10;
+/** Steadfast: what is left of a blow while the Roar holds. */
+const STEADFAST = 0.75;
 
 // (Measured, 2026-12-28: at 40% and only once the enemy was there he ran in one fight out of two.)
 /** Under this share of its health anybody is worth running for. */
@@ -68,8 +74,16 @@ function trouble(unit: Unit, ctx: KitCtx, safe: (at: { x: number; y: number }) =
 export const knightKit: UnitKit = {
   roleClass: "melee",
 
+  onTick(unit) {
+    if (unit.raised?.holds) unit.raised.holds--;
+  },
+
+  modifyIncomingDamage: (unit, amount) => (unit.raised?.holds ? amount * STEADFAST : amount),
+
   fireAbility(ctx) {
     const { unit, enemies } = ctx;
+    const steadfast = learned(unit, "steadfast");
+    if (steadfast) unit.raised!.holds = secToTicks(TAUNT_SEC);
     let taunted = 0;
     for (const e of enemies) {
       if (e.state === "dead") continue;
@@ -79,11 +93,13 @@ export const knightKit: UnitKit = {
         taunted++;
       }
     }
+    ctx.did?.("taunts", taunted);
 
     // Grant the Knight an absorb shield (overhealth) — scales a bit with how many
     // it pulled, so a big group taunt is rewarded with more protection. (Kept in
     // sync with the absorb numbers in the taunt_roar description in abilities.ts.)
-    const bubble = grownHeal(unit, 45 + taunted * 10);
+    const whole = SHIELD + taunted * SHIELD_PER_FOE;
+    const bubble = grownHeal(unit, VISAGE_IDS.has(unit.defId) ? whole / 3 : whole);
     unit.shieldHp = Math.max(unit.shieldHp, bubble);
     unit.shieldHpMax = Math.max(unit.shieldHpMax, unit.shieldHp);
 
@@ -92,7 +108,7 @@ export const knightKit: UnitKit = {
       pos: { x: unit.pos.x, y: unit.pos.y - 4 },
       life: secToTicks(0.6),
       maxLife: secToTicks(0.6),
-      color: "#cbd5e1",
+      color: steadfast ? "#f0c96a" : "#cbd5e1",
     });
     return true;
   },

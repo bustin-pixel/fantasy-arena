@@ -60,6 +60,7 @@ import { slimeCloneKit } from "./slime";
 import { demonKingKit } from "./demonKing";
 import { hellhoundKit, riftImpKit } from "./demons";
 import { bloodBatKit, bloodPriestessKit, courtJesterKit, shieldBearerKit } from "./princeCourt";
+import { kingsHandKit } from "./rares/kingsHand";
 import { demonPrinceKit } from "./rares/prince";
 import { demonGiantKit } from "./demonGiant";
 import { ashCrawlerKit, lavaSpitterKit, lostSoulKit, pitBruteKit } from "./giantDemons";
@@ -78,6 +79,7 @@ import { slimeKnightKit, slimeBlobKit } from "./slimeKnight";
 import { treasureGoblinKit } from "./treasureGoblin";
 import { tricksterKit } from "./trickster";
 import { warlockKit } from "./warlock";
+import { calledKits } from "./calledDemons";
 import { warriorKit } from "./warrior";
 import { zombieShamblerKit } from "./zombieShambler";
 
@@ -168,11 +170,19 @@ export interface UnitKit {
    *  without this one holds on, whatever the player does. */
   tornFree?(unit: Unit, prey: Unit, ctx: KitCtx): void;
 
+  /** A turn all its own, before a stun, a fear or anything else that holds it is asked about (the
+   *  Warrior's Bladestorm, a demon that is still climbing out). True if it took it. `clear` sends it out of a marked patch of floor and says
+   *  whether it stood in one; `safe`: would it be out of every marked patch there? */
+  ownTurn?(unit: Unit, ctx: KitCtx, clear: () => boolean, safe: (at: Vec2) => boolean): boolean;
+
   // --- promotions (data/promotions): only ever asked of a unit that has the move ---
   /** The move its promotion to Epic gave it, ready and free to be made (no stun, no
    *  silence, not in the quiet first seconds). Comes before its own ability's turn. True if it
    *  was made: the engine starts the wait. `safe`: would it be out of every marked patch there? */
   epicMove?(unit: Unit, ctx: KitCtx, safe: (at: Vec2) => boolean): boolean;
+  /** …and it takes no time: it can be made in the middle of a cast or on the run, and
+   *  whatever the unit was doing goes on. */
+  epicAtOnce?: true;
   /** One of its own side is about to die of `blow`, and nothing of its own has saved it.
    *  Whoever steps in says how much of the blow it takes on itself (and shows it); the ally is left with
    *  1 health. Whatever state they are in, but alive. */
@@ -183,6 +193,9 @@ export interface UnitKit {
   // --- basic-attack timing split (open contract 2) ---
   /** Before the swing resolves (Assassin Ambush: opening stun + reveal). */
   onBeforeAttack?(unit: Unit, target: Unit, ctx: KitCtx): void;
+  /** What the default swing, now struck at `target`, is worth against that one: 1 as usual (the
+   *  Archer's Steady Aim). Asked once a swing. */
+  blowPower?(unit: Unit, target: Unit): number;
   /** REPLACE the default swing entirely; return true if it did (Mystic / Ranger /
    *  Warrior do their own thing instead of a plain hit). */
   onBasicAttack?(unit: Unit, target: Unit, ctx: KitCtx): boolean;
@@ -199,6 +212,9 @@ export interface UnitKit {
    *  deferred ADR-candidate 3. (Distinct from AbilitySystem's free
    *  `onProjectileHit`, which resolves cast-ability projectiles like Fireball.) */
   onProjectileHit?(unit: Unit, target: Unit, proj: Projectile, ctx: KitCtx): void;
+
+  /** A plain shot of its own has just struck, and done what it does (the Ranger's Ricochet). */
+  afterShot?(unit: Unit, target: Unit, proj: Projectile, ctx: KitCtx): void;
 
   /** Resolve the on-contact effect when THIS unit's charge reaches its target —
    *  the Orc slams (bonus damage + stagger), the Boar taunts it off the Hunter. The
@@ -247,6 +263,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   fire_mage: fireMageKit,
   forge_golem: forgeGolemKit, // Deep Forge boss: Furnace Breath, lava, Meltdown
   healer: clericKit,
+  kings_hand: kingsHandKit, // the boss of the yard, who has the ninth seal: too quick, his shadow, chains, the rift, his cloak
   demon_prince: demonPrinceKit, // the rare of the rift: Kneel!, Father's Shadow, Duel, Burning Step, Torrent, his court
   blood_priestess: bloodPriestessKit, // the Fallen Prince's
   shield_bearer: shieldBearerKit,
@@ -269,6 +286,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   orc: orcKit,
   outlaw: outlawKit,
   pit_brute: pitBruteKit, // the Chained Giant's
+  ...calledKits, // …and those a Warlock calls
   penitent: rarePenitentKit, // Fallen Cathedral catalyst: Flash Heal + Renew — heals its wave (reused)
   priest: priestKit,
   ranger: rangerKit,
@@ -287,7 +305,10 @@ export const UNIT_KITS: UnitKitRegistry = {
   summoner: druidKit,
   treasure_goblin: treasureGoblinKit, // …and who sits in the best one
   trickster: tricksterKit,
-  warlock: warlockKit, // rare pact summoner: two void imps per cast
+  visage_cleric: clericKit, // …of the Cleric: a third of a Mend
+  visage_knight: knightKit, // …of the Knight: the Roar and a third of its shield
+  visage_ranger: rangerKit, // the Mage's ghost of him: a volley every second time, and no more than that
+  warlock: warlockKit, // pact summoner: two void imps per cast
   warrior: warriorKit,
   wildheart: rareWildheartKit, // The Overgrowth catalyst: Verdant Pulse + Thorned Hide + Final Bloom (bespoke)
   winged_fiend: wingedFiendKit, // the Fallen King's: Carry Off

@@ -3,12 +3,12 @@
 // existing shield up to a per-unit cap, on an 8s cooldown.
 import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 describe("Holy Knight — Blessing", () => {
   it("shields and heals nearby allies (and itself)", () => {
     const s = battleState(1);
-    const holy = place(s, "holy_knight", "player", 240, 600);
+    const holy = raise(place(s, "holy_knight", "player", 240, 600), "rare");
     const ally = place(s, "archer", "player", 290, 600); // within Blessing radius
     ally.hp = ally.maxHp - 30; // wounded, so the heal is visible
     makeDummy(place(s, "ogre", "enemy", 240, 480)); // a target so it engages (deals 0)
@@ -22,7 +22,7 @@ describe("Holy Knight — Blessing", () => {
 
   it("stacks onto an existing shield, capped at 150 per unit", () => {
     const s = battleState(2);
-    place(s, "holy_knight", "player", 240, 600);
+    raise(place(s, "holy_knight", "player", 240, 600), "rare");
     const ally = makeDummy(place(s, "archer", "player", 260, 605));
     ally.shieldHp = 60; // pretend a Knight's Taunt already bubbled it
     ally.shieldHpMax = 60;
@@ -40,7 +40,7 @@ describe("Holy Knight — Blessing", () => {
 
   it("respects the 8s cooldown", () => {
     const s = battleState(3);
-    place(s, "holy_knight", "player", 240, 600);
+    raise(place(s, "holy_knight", "player", 240, 600), "rare");
     const ally = makeDummy(place(s, "archer", "player", 260, 605)); // shieldHp starts 0
     makeDummy(place(s, "ogre", "enemy", 240, 520));
 

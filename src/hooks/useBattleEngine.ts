@@ -23,19 +23,23 @@ import type {
   Vec2,
   WaveBanner,
 } from "@/types";
+import { battleDeeds, type BattleEnd, type DeedLog } from "@/engine/Deeds";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
 import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
+import { shownAs } from "@/engine/StatusEffectSystem";
 import { shownAt } from "@/engine/BossFx";
 import { tapFight, tappable } from "@/engine/Taps";
 import { clock, standStill } from "@/engine/Clock";
 import { dealOpen, type DealAnswer } from "@/engine/Deal";
 import { climbing } from "@/engine/RiftFx";
+import { sealIn, type Seal, type SealShow } from "@/engine/SealFx";
 import type { DealShown } from "@/components/battle/WarDeal";
 import type { ChestTier } from "@/meta/economy";
 import { isHoard, type EncounterKind } from "@/data/encounters";
-import { movesOf, type Qualities } from "@/data/promotions";
+import { preloadClimb } from "@/engine/GateFx";
+import { broughtBy, lookOf, movesOf, type Qualities } from "@/data/promotions";
 import { wornBody } from "@/assets/wardrobe";
 import type { RoomSecret } from "@/data/roomSecrets";
 import { hoardTiers } from "@/meta/rewards";
@@ -61,7 +65,7 @@ import { ABILITIES } from "@/data/abilities";
 import { FIELD_WIDTH, DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
 import { generateSeed } from "@/utils/rng";
 import { LOOSE, PartyWatch, type Party } from "@/components/battle/party";
-import { getSettings, lowGraphics } from "@/state/settings";
+import { getSettings, lowGraphics, speedOpen } from "@/state/settings";
 import type {
   CommanderMods,
   SpellId as CommanderSpellId,
@@ -187,7 +191,7 @@ export interface InspectedUnit {
   abilityName: string;
   /** Passive trait names (the unit's "second" mechanics). */
   traits: string[];
-  effects: StatusEffectType[];
+  effects: (StatusEffectType | "bleed")[];
   /** Live field position (so the tooltip can sit by the unit). */
   pos: Vec2;
 }
@@ -204,8 +208,10 @@ export interface UseBattleEngine {
   /** A tap on whoever is held or stands in the wrong place (engine/Taps), `finger` being
    *  half a finger's breadth on the field. False: there was nobody to tap there. */
   tapAt: (pos: Vec2, finger: number) => boolean;
-  /** A fight with taps in it: a unit's card opens at a long press, not at a tap. */
+  /** A fight with taps in it, or the count before it: a unit's card opens at a long press, not at a tap. */
   tapsNow: () => boolean;
+  /** Tap the count before a battle along, one number at a time. False: nothing counts. */
+  hurryStart: () => boolean;
   /** uid of the living unit nearest a field point (within tap radius), or null. */
   pickUnitAt: (pos: Vec2) => string | null;
   /** Live stats for a unit by uid, or null if it's gone/dead. */
@@ -215,6 +221,8 @@ export interface UseBattleEngine {
   /** The enemy roster this match actually fielded, for the Compendium: every
    *  enemy defId that appeared (`seen`) and the subset that died (`slain`). */
   enemyLedger: () => { seen: string[]; slain: string[] };
+  /** What each of the band has done in it (engine/Deeds), now that it is over. */
+  deedLedger: (end: BattleEnd) => DeedLog;
   /** Endless: apply the boon at `offerIndex` from the current intermission. */
   pickBoon: (offerIndex: number) => void;
   /** Endless: spend a banked reroll on a fresh set of offers. */
@@ -225,6 +233,10 @@ export interface UseBattleEngine {
   retireEndless: () => void;
   /** Endless: bank the run as a COMPLETION (legal only past the capstone wave). */
   finishEndless: () => void;
+  /** The quest has something under this room's boss (engine/SealFx); call it at the start. */
+  layOut: (seal: Seal | null) => void;
+  /** The fight is won: it shows as soon as he is gone. In how many ms; null if nothing lies here. */
+  breakSeal: () => number | null;
   /** Endless: waves fully cleared this run (0 outside endless). */
   wavesSurvived: () => number;
   /** Post-victory outro: materialize the reward chest up-field and gather the
@@ -328,11 +340,13 @@ export function useBattleEngine(
   bossNear: BossNear = 0,
   /** The key it is fought at, on top of Elite (data/keys); 0 = none. A match input. */
   key = 0,
-  /** Whether 2x and 3x may be used here (persistence speedsOpen). Frozen at mount. */
+  /** Whether 2.5x may be used here (persistence speedsOpen); 1.5x always may. Frozen at mount. */
   fast = true,
   /** Whom of the band has been promoted (data/promotions). A STABLE object frozen at
    *  mount, like unitLevels — a match input. Missing = nobody. */
-  unitQuality?: Qualities
+  unitQuality?: Qualities,
+  /** Levels the boss is above his own (data/rift kingRise). Frozen at mount: a match input. */
+  bossRise = 0
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
@@ -341,7 +355,8 @@ export function useBattleEngine(
   const lastRef = useRef<number>(0);
   // Matches start at the player's preferred speed (PVP is server-paced, and a dungeon
   // not beaten on this difficulty yet is fought at 1×).
-  const initialSpeed = mode === "pvp" || !fast ? 1 : getSettings().defaultSpeed;
+  const wanted = getSettings().defaultSpeed;
+  const initialSpeed = mode === "pvp" || !speedOpen(wanted, fast) ? 1 : wanted;
   const speedRef = useRef<number>(initialSpeed);
   const lastTapRef = useRef<{ at: number; pos: Vec2 } | null>(null);
   // Backdrop for this match. Arena rotates through the fantasy themes (picked
@@ -356,6 +371,7 @@ export function useBattleEngine(
   // Post-victory walk cinematic. Steps in the rAF loop; the sim tick is a
   // no-op once the match resolves, so the two never fight.
   const outroRef = useRef<OutroCinematic | null>(null);
+  const sealRef = useRef<SealShow | null>(null);
   /** Whoever came out of a chest: how long it has been dealt with, and whom to tell. */
   const guestRef = useRef<{ overFor: number; onOver: (fate: GuestFate, at: Vec2) => void } | null>(null);
   // Floor-ENTRY march-in cinematic (the descent auto-line-up). Kept separate
@@ -420,7 +436,7 @@ export function useBattleEngine(
   const setSpeed = useCallback(
     (s: number) => {
       // In PVP the sim is server-paced; ignore client speed changes and stay 1×.
-      if (mode === "pvp" || !fast) return;
+      if (mode === "pvp" || !speedOpen(s, fast)) return;
       speedRef.current = s;
       setSpeedState(s);
     },
@@ -445,6 +461,7 @@ export function useBattleEngine(
         suppressQuestRare,
         tier,
         key,
+        bossRise,
         // Depths floors 2+: field on the previous floor's marks (the march-in).
         formation: formation ?? undefined,
         slayerBonuses,
@@ -484,7 +501,8 @@ export function useBattleEngine(
     if (stageRef.current && mode === "depths" && !isBoss && encounter !== "hideout") stageRef.current.boss = bossNear;
     entrancesRef.current = stageRef.current ? new EntranceFx(stageRef.current) : null;
     if (mode === "depths" || mode === "endless") preloadEntrances();
-    const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : controllerRef.current.enemyDeck;
+    const { enemyDeck: rivals, enemyQuality } = controllerRef.current;
+    const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : rivals.map((id) => lookOf(id, enemyQuality[id]));
     // (In the pictures they wear here: hooks/useWardrobe.)
     const band = playerDeck.slice(0, 4).map(wornBody);
     // The walks and blows of whoever fights here come before anybody else's, but
@@ -494,7 +512,9 @@ export function useBattleEngine(
     // (And whoever might be sitting in one of the chests.)
     const guests = secret ? guestBodies(hoardTiers(encounter, tier)) : [];
     if (secret) preloadMimic();
-    const moves = () => fetchFirst([...band, ...guests, ...foes, ...bodies, "sheep"]);
+    const along = [...playerDeck.slice(0, 4).flatMap((id) => broughtBy(id, unitQuality?.[id])), ...rivals.flatMap((id) => broughtBy(id, enemyQuality[id]))];
+    if (along.includes("pit_brute")) preloadClimb();
+    const moves = () => fetchFirst([...band, ...along, ...guests, ...foes, ...bodies, "sheep"]);
     // A match against somebody else runs on the server's clock.
     if (mode === "pvp") moves();
     sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
@@ -649,6 +669,7 @@ export function useBattleEngine(
             leaving: leaving ? GATE_OF[leaving] : null,
             fading,
             hero: playerDeck[0],
+            seal: sealRef.current,
             placing: c.canDeploy("player") && !!c.nextCard("player"),
             campfire: outroRef.current?.campfire() ?? null,
             chests: outroRef.current?.chests() ?? null,
@@ -735,10 +756,10 @@ export function useBattleEngine(
     const now = performance.now();
     let best: string | null = null;
     let bestD = Infinity;
-    for (const { unit, use } of c.phase === "battle" ? tappable(c.state.units) : []) {
-      const at = shownAt(unit, 0, clock());
+    for (const { unit, use, at: spot } of c.phase === "battle" ? tappable(c.state.units) : []) {
+      const at = spot ?? shownAt(unit, 0, clock());
       const d = Math.hypot(at.x - pos.x, at.y - pos.y);
-      if (d <= Math.max(use === "free" ? HELD_REACH : TAP_REACH, finger) && d < bestD) {
+      if (d <= Math.max(use === "free" || use === "shut" ? HELD_REACH : TAP_REACH, finger) && d < bestD) {
         bestD = d;
         best = unit.uid;
       }
@@ -752,11 +773,25 @@ export function useBattleEngine(
     return !!was && now - was.at < SPARE_TAP_MS && Math.hypot(was.pos.x - pos.x, was.pos.y - pos.y) < SPARE_TAP_REACH;
   }, []);
 
+  /** A tap while the battle counts down brings on the next number. True if the tap was for
+   *  that, one too many after it included. (Online the server counts.) */
+  const hurriedRef = useRef(-Infinity);
+  const hurryStart = useCallback((): boolean => {
+    const c = controllerRef.current;
+    if (!c || mode === "pvp") return false;
+    const now = performance.now();
+    if (!c.hurryStart()) return c.phase === "battle" && now - hurriedRef.current < SPARE_TAP_MS;
+    hurriedRef.current = now;
+    setUi((prev) => ({ ...prev, startCountdownSec: c.startCountdownSec() }));
+    return true;
+  }, [mode]);
+
   // (In his own room all the time, not only once he has come in.)
   const tapRoom = mode === "depths" && !!isBoss;
   const tapsNow = useCallback((): boolean => {
     const c = controllerRef.current;
-    return tapRoom || (!!c && c.phase === "battle" && tapFight(c.state.units));
+    if (tapRoom || !c) return tapRoom;
+    return c.phase === "deployment" ? c.startCountdownSec() !== null : c.phase === "battle" && tapFight(c.state.units);
   }, [tapRoom]);
 
   const pickUnitAt = useCallback((pos: Vec2): string | null => {
@@ -787,7 +822,7 @@ export function useBattleEngine(
     // (One of the Archmage's pictures of himself does not give itself away.)
     const u = c.state.units.find((x) => x.uid === tapped.pictureOf) ?? tapped;
     const def = getUnitDef(u.defId);
-    const own = def.traits?.map((t) => (t.only ? `${t.name} (${t.only})` : t.name)) ?? [];
+    const own = [...(def.traits?.map((t) => (t.only ? `${t.name} (${t.only})` : t.name)) ?? []), ...(def.nature ? [def.nature.name] : [])];
     return {
       uid: tapped.uid,
       name: def.name,
@@ -802,9 +837,21 @@ export function useBattleEngine(
       range: u.range,
       abilityName: u.limb || u.growth ? "" : ABILITIES[u.ability]?.name ?? "",
       traits: isVaultMage(u) ? [...own, ...VAULT_MAGE_MOVES] : [...movesOf(u.defId, u.raised?.to).map((id) => ABILITIES[id].name), ...own],
-      effects: u.effects.map((e) => e.type),
+      effects: u.effects.map(shownAs),
       pos: { x: tapped.pos.x, y: tapped.pos.y },
     };
+  }, []);
+
+  const layOut = useCallback((seal: Seal | null) => {
+    sealRef.current = seal && { ...seal, from: null };
+  }, []);
+  const breakSeal = useCallback((): number | null => {
+    const c = controllerRef.current;
+    const seal = sealRef.current;
+    const wait = c && seal ? sealIn(c.state.units, seal, clock()) : null;
+    if (!seal || wait === null) return null;
+    sealRef.current = { ...seal, from: clock() + wait };
+    return wait * 1000;
   }, []);
 
   const enemyLedger = useCallback((): { seen: string[]; slain: string[] } => {
@@ -816,6 +863,11 @@ export function useBattleEngine(
     // `slain` is a MULTISET (one entry per kill) so slay bounties count each
     // Spore Pod, not one per run — see battleEnemyLedger.
     return c ? battleEnemyLedger(c.state.units) : { seen: [], slain: [] };
+  }, []);
+
+  const deedLedger = useCallback((end: BattleEnd): DeedLog => {
+    const c = controllerRef.current;
+    return c ? battleDeeds(c.state.deeds, c.state.units, end) : {};
   }, []);
 
   /** Push the controller's post-action endless state into the UI immediately,
@@ -1010,10 +1062,14 @@ export function useBattleEngine(
     setSpeed,
     tapAt,
     tapsNow,
+    hurryStart,
     pickUnitAt,
     inspectUnit,
     partyNow,
     enemyLedger,
+    deedLedger,
+    layOut,
+    breakSeal,
     pickBoon,
     rerollBoons,
     skipBoon,

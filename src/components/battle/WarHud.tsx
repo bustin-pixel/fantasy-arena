@@ -7,6 +7,7 @@
 
 import { useRef } from "react";
 import type { BattleMode, BattleUiState } from "@/hooks/useBattleEngine";
+import { wornRarity } from "@/assets/wardrobe";
 import { getUnitDef } from "@/data/units";
 import { useCountdownSound } from "@/hooks/useCountdownSound";
 import { button, icon, rect, RARITY_INK, text, textWidth, wrapText } from "@/components/pixel/kit";
@@ -25,7 +26,7 @@ interface Props {
   /** On a computer, where the panels at the arena's sides hang (WarSides). */
   sides: Sides | null;
   speed: number;
-  /** Whether 2x and 3x may be used here; if not, a tap on one is `onSpeedShut`. */
+  /** Whether 2.5x may be used here; if not, a tap on it is `onSpeedShut`. */
   fast: boolean;
   onSpeed: (s: number) => void;
   onSpeedShut: () => void;
@@ -58,7 +59,7 @@ export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onR
           }}
         />
       )}
-      {next && !sides && <Orders name={next.name} rarity={next.rarity} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
+      {next && !sides && <Orders name={next.name} rarity={wornRarity(next.id)} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
 
       {/* PVP runs at the server's own pace. */}
       {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} fast={fast} onSpeed={onSpeed} onShut={onSpeedShut} />}
@@ -189,6 +190,32 @@ function Orders({ name, rarity, left, x, y }: { name: string; rarity: keyof type
       />
       <span className="px-sr">{`${say} ${name}`}</span>
     </Box>
+  );
+}
+
+/** What a boss has to say: when he comes, under the band that names him and there a while
+ *  longer; as he falls (`who`), lower down, clear of the fall itself. */
+export function WarWords({ who, says }: { who?: string; says: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { view, rows } = useSize(ref);
+  const w = Math.min(view, 300);
+  const lines = wrapText(`"${says}"`, w - 40);
+  const top = who ? 15 : 7;
+  const h = lines.length * 9 + top + 6;
+  return (
+    <div className="war-hud war-words" ref={ref} role="status">
+      <Box className="px-label" x={(view - w) >> 1} y={who ? Math.round(rows * 0.64) : Math.round(rows * 0.3) + 45} w={w} h={h}>
+        <PixelCanvas
+          w={w} h={h} deps={[says]}
+          draw={(g) => {
+            band(g, w, h, "Q", "o");
+            if (who) text(g, who, w >> 1, 5, "E", { align: "center", face: "narrow", shadow: "K" });
+            lines.forEach((l, i) => text(g, l, w >> 1, top + i * 9, "F", { align: "center", shadow: "K" }));
+          }}
+        />
+      </Box>
+      <span className="px-sr">{who ? `${who}: ${says}` : says}</span>
+    </div>
   );
 }
 

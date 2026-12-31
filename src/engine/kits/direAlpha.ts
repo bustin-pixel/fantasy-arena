@@ -21,7 +21,7 @@ import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { along, inMark, leapTo, midOf, onAir, throwClear } from "../BossMoves";
 import { whole } from "../BossStrength";
-import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { DARK_BACK, DARK_GOES, DARK_GONE, DARK_WOLVES, FAST_GOES, FAST_HALTS, FAST_LIT, FAST_PASSES, FAST_RUN, FAST_SKIDS, JAWS_SPRINGS, LANE_LIT, LANE_RUN, LANES, passAt, SHAKE_EVERY } from "./direAlphaBeats";
 import { grownHit } from "../Growth";
 
@@ -67,7 +67,7 @@ const nearer = (p: Vec2): -1 | 1 => (p.x < FIELD_WIDTH / 2 ? -1 : 1);
 
 /** Can he get his teeth into this one? */
 export const catchable = (e: Unit | undefined): e is Unit =>
-  !!e && e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
+  !!e && e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !unmoved(e) && !e.effects.some((f) => f.type === "stealth");
 
 /** Whom he goes for: whoever taunts him; else the one with the least life left, but
  *  not the same twice running, and a summoned one only for want of another. */
@@ -227,7 +227,7 @@ function stepDark(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     if (k < 0 || k >= LANE_RUN) return;
     const lane = mv.marks![i];
     rake(unit, lane, k, LANE_RUN, bite, ctx, (e) => {
-      if (!getUnitDef(e.defId).immovable) throwClear(e, midOf(lane, e.pos), HURLED_TO);
+      if (!unmoved(e)) throwClear(e, midOf(lane, e.pos), HURLED_TO);
     });
   });
   if (mv.t < mv.air![0]) return;
@@ -373,6 +373,7 @@ export const direAlphaKit: UnitKit = {
         durationSec: 3,
         damagePerTick: grownHit(unit, 3),
         tickIntervalSec: 0.5,
+        bleeds: true,
       })
     );
     ctx.spawnVfx({

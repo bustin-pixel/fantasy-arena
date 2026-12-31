@@ -2,8 +2,9 @@
 // The Compendium in the pixel look: the Archivist at his desk with the four
 // reference books set in its front, and under him the vault where the nine
 // dungeon tomes stand, chained until their dungeon opens. He stays put while
-// the vault scrolls, unless the window is too short for both. CompendiumScreen
-// owns what a tap does.
+// the vault scrolls, unless the window is too short for both. On the desk beside him
+// lies the oldest book of all, black and locked nine times (compendium/blackBook).
+// CompendiumScreen owns what a tap does.
 // ============================================================================
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -17,10 +18,14 @@ import { libraryLayout, W } from "./fit";
 import { bookMark } from "./marks";
 import { Lane, usePage } from "./parts";
 import { ARCHIVIST, PINNED, TOMES, type Tome } from "./sheets";
-import { caption, plaque } from "./ui";
+import { NINE_DESK } from "./ninePages";
+import { caption, plaque, stud } from "./ui";
 
 interface Props {
   books: BookDef[];
+  /** The black one on the desk, and whether there is something new in it. */
+  black: BookDef;
+  calls: boolean;
   onOpen: (book: BookDef) => void;
   /** A chained one was tapped. */
   onRattle: (book: BookDef, el: HTMLElement) => void;
@@ -40,7 +45,7 @@ const SHORT: Record<Pinned, string[]> = {
 const SHORT_AT = 191;
 const DESK_ROWS = 209;
 
-export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
+export function KeepLibrary({ books, black, calls, onOpen, onRattle, notice }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const page = usePage(rootRef);
   const { cols, view, tall, mid } = page;
@@ -59,7 +64,7 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
       <div className="keep-wall"><Box className="athenaeum px-label" x={0} y={0} w={cols} h={tall} /></div>
 
       <section className={`keep-stage${at.pinned ? " pinned" : ""}`} style={{ height: `calc(${at.desk} * var(--u))` }} aria-label="Reference books">
-        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} talking={talking} />
+        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} talking={talking} nine={calls ? "calls" : black.locked ? "shut" : "open"} locks={black.locks} />
         <Box className="px-label" x={0} y={at.desk} w={cols} h={5}>
           <PixelCanvas w={cols} h={5} deps={[]} draw={(g) => { dither(g, 0, 0, cols, 5, "K", 2); rect(g, 0, 0, cols, 2, "K"); }} />
         </Box>
@@ -70,6 +75,10 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
             return <Book key={id} book={book} box={PINNED[id]} x={mid} y={-at.crop} pad={8} names={SHORT[id]} namesAt={SHORT_AT} painted onTap={() => onOpen(book)} />;
           })}
         </div>
+        <Book
+          book={black} box={NINE_DESK.cover} x={mid} y={-at.crop} pad={3} names={[]} namesAt={NINE_DESK.cover[3]} painted
+          onTap={(el) => (black.locked ? onRattle(black, el) : onOpen(black))}
+        />
       </section>
 
       {/* The dungeons come second on the page but first in the row of books,
@@ -102,7 +111,7 @@ const SPAN = { vault3: [4, 188], vault5: [-60, 316], vault9: [-190, 576] } as co
 
 /** Everything on the desk is painted into this one picture, the words too: laid
  *  over it as canvases of their own, iPhones left them out (seen 2026-12-26). */
-function Desk({ cols, mid, crop, rows, books, talking }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; talking: boolean }) {
+function Desk({ cols, mid, crop, rows, books, talking, nine, locks = [] }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; talking: boolean; nine: "shut" | "calls" | "open"; locks?: readonly boolean[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const told = books.map((b) => `${b.id} ${countOf(b)}`).join();
   const words = useMemo(() => {
@@ -116,20 +125,28 @@ function Desk({ cols, mid, crop, rows, books, talking }: { cols: number; mid: nu
   }, [told]);
   const art = useRoom("desk", cols);
   const him = usePicture("archivist");
+  const black = usePicture("nine");
   const { life, weather } = useMotion();
   useClock(
     ref, life ? FPS : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
-      if (!g || !art || !him) return;
+      if (!g || !art || !him || !black) return;
       paintRoom(g, "desk", art, { cols, rows, mid, top: crop }, weather ? t : 0);
       const { x, y, w, h, frames } = ARCHIVIST;
       const f = Math.floor(t * FPS + 0.01) % frames;
       g.drawImage(him, (f % 8) * w, (f >> 3) * h, w, h, mid + x, y - crop, w, h);
       g.drawImage(words, mid, -crop);
+      const { x: nx, y: ny, w: nw, h: nh, cover, sheet, rows: states } = NINE_DESK;
+      const { row, frames: n } = states[nine];
+      g.drawImage(black, (Math.floor(t * 5 + 0.01) % n) * nw, sheet + row * nh, nw, nh, mid + nx, ny - crop, nw, nh);
+      // Those that have sprung hang open.
+      const [lw, lh] = NINE_DESK.lock;
+      NINE_DESK.locks.forEach(([lx, ly], i) => locks[i] && g.drawImage(black, lx, sheet + states.broken.row * nh + ly, lw, lh, mid + nx + lx, ny - crop + ly, lw, lh));
+      if (nine === "calls") stud(g, mid + cover[2] - 5, cover[1] - 5 - crop, "!");
       if (talking) bubble(g, mid + BUBBLE_X, bubbleY(crop) - crop);
     },
-    [art, him, cols, rows, mid, crop, weather, words, talking]
+    [art, him, black, nine, locks.join(), cols, rows, mid, crop, weather, words, talking]
   );
   return <Box x={0} y={0} w={cols} h={rows}><canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden /></Box>;
 }

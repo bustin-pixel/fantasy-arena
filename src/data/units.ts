@@ -19,11 +19,17 @@ const MELEE = 48;
 // Burn, poison and curse hurt him as they hurt anybody.
 const BOSS_WARDS: StatusEffectType[] = ["stun", "slow", "snare", "silence", "fear", "polymorph"];
 
+// The rogue family (the user, 2026-12-30): not a move of theirs, it is how they are, from the first day on.
+const SHADOWS = {
+  name: "Slippery",
+  text: "Starts every battle hidden, and dodges half of all blows.",
+};
+
 export const UNITS: Record<string, UnitDef> = {
   ogre: {
     id: "ogre",
     name: "Ogre",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Tank Bruiser",
     hp: 250,
     damage: 15,
@@ -34,18 +40,11 @@ export const UNITS: Record<string, UnitDef> = {
     tendency: "big_game",
     color: "#6b8e3a",
     accent: "#c2410c",
-    traits: [
-      {
-        name: "Second Wind",
-        description:
-          "Once per match, the first hit that would drop it to 25% HP or below fully heals it instead.",
-      },
-    ],
   },
   orc: {
     id: "orc",
     name: "Orc",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Sustained Fighter",
     hp: 230,
     damage: 17,
@@ -56,17 +55,11 @@ export const UNITS: Record<string, UnitDef> = {
     lifesteal: 0.4,
     color: "#557d4a",
     accent: "#22c55e",
-    traits: [
-      {
-        name: "Lifesteal",
-        description: "Heals for 40% of the damage its basic attacks deal.",
-      },
-    ],
   },
   archer: {
     id: "archer",
     name: "Archer",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Ranged DPS",
     hp: 120,
     damage: 12,
@@ -76,11 +69,16 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "kiting_leap",
     color: "#a9763d",
     accent: "#facc15",
+    basicShotRider: {
+      move: "pinning_arrow",
+      everyNthAttack: 4,
+      rider: { effectType: "slow", durationSec: 2, magnitude: 0.4, color: "#e0704a" },
+    },
   },
   ranger: {
     id: "ranger",
     name: "Ranger",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Volley Ranger",
     hp: 110,
     damage: 11,
@@ -94,7 +92,7 @@ export const UNITS: Record<string, UnitDef> = {
   knight: {
     id: "knight",
     name: "Knight",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Tank",
     hp: 200,
     damage: 18,
@@ -109,7 +107,7 @@ export const UNITS: Record<string, UnitDef> = {
   warrior: {
     id: "warrior",
     name: "Warrior",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Whirlwind Bruiser",
     hp: 250,
     damage: 10,
@@ -123,7 +121,7 @@ export const UNITS: Record<string, UnitDef> = {
   fire_mage: {
     id: "fire_mage",
     name: "Fire Mage",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Damage Over Time",
     hp: 115,
     damage: 20,
@@ -135,6 +133,7 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#b91c1c",
     accent: "#fb923c",
     basicShotRider: {
+      move: "kindling",
       everyNthAttack: 3,
       rider: {
         effectType: "burn",
@@ -145,18 +144,11 @@ export const UNITS: Record<string, UnitDef> = {
         color: "#fb923c",
       },
     },
-    traits: [
-      {
-        name: "Kindling",
-        description:
-          "Every third basic attack sets the target ablaze — Burn (3 ticks of {d7}).",
-      },
-    ],
   },
   ice_mage: {
     id: "ice_mage",
     name: "Ice Mage",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Control",
     hp: 90,
     damage: 20,
@@ -168,6 +160,7 @@ export const UNITS: Record<string, UnitDef> = {
     color: "#2563eb",
     accent: "#7dd3fc",
     basicShotRider: {
+      move: "frostbite",
       everyNthAttack: 2,
       rider: {
         effectType: "stun",
@@ -176,17 +169,11 @@ export const UNITS: Record<string, UnitDef> = {
         color: "#bae6fd",
       },
     },
-    traits: [
-      {
-        name: "Frostbite",
-        description: "Every second basic attack freezes the target for 2s.",
-      },
-    ],
   },
   electric_mage: {
     id: "electric_mage",
     name: "Electric Mage",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Chain Burst",
     hp: 100,
     damage: 16,
@@ -197,18 +184,11 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     color: "#4338ca", // indigo robe
     accent: "#fde047", // electric yellow
-    traits: [
-      {
-        name: "Paralyze",
-        description:
-          "Every enemy struck by its Chain Lightning is briefly stunned (0.8s) — heavy AoE damage and control.",
-      },
-    ],
   },
   arcane_mage: {
     id: "arcane_mage",
     name: "Arcane Mage",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Arcane Artillery",
     hp: 100,
     damage: 9, // light basic shot; the burst comes from the Arcane Barrage active
@@ -219,18 +199,11 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     color: "#6d28d9",
     accent: "#c084fc",
-    traits: [
-      {
-        name: "Blink",
-        description:
-          "Roughly every {w5}s, when a melee attacker closes in, the mage blinks a safe distance away.",
-      },
-    ],
   },
   mage: {
     id: "mage",
     name: "Mage",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Crowd Control",
     hp: 90,
     damage: 10,
@@ -245,7 +218,7 @@ export const UNITS: Record<string, UnitDef> = {
   assassin: {
     id: "assassin",
     name: "Assassin",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Burst / Backline",
     hp: 85,
     damage: 22,
@@ -254,25 +227,14 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "ambush",
     tendency: "backline_stalker",
+    nature: SHADOWS,
     color: "#4b2e6b",
     accent: "#c084fc",
-    traits: [
-      {
-        name: "Vanish",
-        description:
-          "The first lethal blow leaves it at 1 HP — stealthed and unable to die for 2.5s.",
-      },
-      {
-        name: "Slippery",
-        description:
-          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
-      },
-    ],
   },
   rogue: {
     id: "rogue",
     name: "Rogue",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Stealth Skirmisher",
     hp: 95,
     damage: 13,
@@ -281,25 +243,14 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "venom",
     tendency: "backline_stalker",
+    nature: SHADOWS,
     color: "#1e3a2f", // dark poison-green cloak
     accent: "#84cc16", // venom lime
-    traits: [
-      {
-        name: "Ambusher",
-        description:
-          "Deploys hidden — stealthed and untargetable — and stays unseen until its first strike reveals it.",
-      },
-      {
-        name: "Slippery",
-        description:
-          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
-      },
-    ],
   },
   trickster: {
     id: "trickster",
     name: "Trickster",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Anti-Caster Disruptor",
     hp: 100,
     damage: 16,
@@ -308,20 +259,9 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "shadow_step",
     tendency: "spellwrath",
+    nature: SHADOWS,
     color: "#241b33", // shadowed violet
     accent: "#5eead4", // trickster teal shimmer
-    traits: [
-      {
-        name: "Cloak",
-        description:
-          "Deploys hidden and melts back into stealth ~1.5s after it stops acting — untargetable while it lurks, revealed only when it strikes.",
-      },
-      {
-        name: "Slippery",
-        description:
-          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
-      },
-    ],
   },
   outlaw: {
     id: "outlaw",
@@ -335,25 +275,14 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "killing_spree",
     tendency: "lone_wolf", // answers to no one — starts its own fight
+    nature: SHADOWS,
     color: "#2f2a33", // dusk-grey duster
     accent: "#e8b04b", // brass / gold trim
-    traits: [
-      {
-        name: "Slippery",
-        description:
-          "A 50% chance to completely dodge any incoming hit — the blow simply misses and deals no damage.",
-      },
-      {
-        name: "Ghost",
-        description:
-          "Deploys hidden in stealth — untargetable until its first strike gives it away.",
-      },
-    ],
   },
   healer: {
     id: "healer",
     name: "Cleric",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Support / Healer",
     hp: 140,
     damage: 8,
@@ -444,7 +373,7 @@ export const UNITS: Record<string, UnitDef> = {
   berserker: {
     id: "berserker",
     name: "Berserker",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Scaling Bruiser",
     hp: 160,
     damage: 14,
@@ -455,18 +384,6 @@ export const UNITS: Record<string, UnitDef> = {
     tendency: "executioner",
     color: "#7f1d1d",
     accent: "#ef4444",
-    traits: [
-      {
-        name: "Cleave",
-        description:
-          "Each swing also strikes every other enemy in melee range, not just its target.",
-      },
-      {
-        name: "Last Stand",
-        description:
-          "Once per life, a blow that would kill it instead leaves it at 1 HP and unkillable for 5s — long enough to rage back from the brink.",
-      },
-    ],
   },
   necromancer: {
     id: "necromancer",
@@ -496,7 +413,7 @@ export const UNITS: Record<string, UnitDef> = {
   warlock: {
     id: "warlock",
     name: "Warlock",
-    rarity: "rare",
+    rarity: "uncommon",
     role: "Pact Summoner",
     hp: 100,
     damage: 9,
@@ -525,6 +442,56 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     color: "#601414", // emberheart — dark maroon body, where the Sealed Vault's
     accent: "#f97316", // imp is blue; orange coal-flame in its hand
+  },
+  // The Mage's helper from Rare on (kits/mage): a ghost of our own Ranger, drawn from
+  // his strips in the Mage's violet. Half his health and half his blow.
+  visage_ranger: {
+    id: "visage_ranger",
+    name: "Visage of a Ranger",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 55,
+    damage: 6,
+    attackSpeed: 1.0,
+    moveSpeed: 76,
+    range: FIELD_THIRD,
+    ability: "multishot",
+    school: "magic",
+    color: "#7c3aed",
+    accent: "#c4b5fd",
+  },
+  // …from Epic on a ghost of our Knight as well, and at Legendary one of our Cleric: a third
+  // of the health and the blow of each, of the shield and of the Mend (their own kits). At half,
+  // like the Ranger's, he won 94 rooms in 100 with the Knight's (2026-12-30).
+  visage_knight: {
+    id: "visage_knight",
+    name: "Visage of a Knight",
+    rarity: "epic",
+    role: "Summoned",
+    hp: 66,
+    damage: 6,
+    attackSpeed: 2.0,
+    moveSpeed: 60,
+    range: MELEE,
+    ability: "taunt_roar",
+    school: "magic",
+    color: "#7c3aed",
+    accent: "#c4b5fd",
+  },
+  visage_cleric: {
+    id: "visage_cleric",
+    name: "Visage of a Cleric",
+    rarity: "legendary",
+    role: "Summoned",
+    hp: 46,
+    damage: 3,
+    attackSpeed: 1.6,
+    moveSpeed: 58,
+    range: FIELD_WIDTH * 0.3,
+    ability: "mend",
+    school: "magic",
+    color: "#7c3aed",
+    accent: "#c4b5fd",
   },
   skeleton: {
     id: "skeleton",
@@ -658,7 +625,7 @@ export const UNITS: Record<string, UnitDef> = {
   holy_knight: {
     id: "holy_knight",
     name: "Holy Knight",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Support Bulwark",
     hp: 200,
     damage: 14,
@@ -669,18 +636,11 @@ export const UNITS: Record<string, UnitDef> = {
     tendency: "bodyguard",
     color: "#c9a227",
     accent: "#fff4c2",
-    traits: [
-      {
-        name: "Bulwark of Faith",
-        description:
-          "Blessing's absorb shields stack on top of other shields (the Knight's Taunt, the Aegis Knight's bank), up to {h150} overhealth per ally.",
-      },
-    ],
   },
   priest: {
     id: "priest",
     name: "Priest",
-    rarity: "epic",
+    rarity: "uncommon",
     role: "Support / Healer",
     hp: 125,
     damage: 8,
@@ -688,7 +648,6 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 58,
     range: FIELD_WIDTH * 0.3, // medium, stays back
     ability: "flash_heal",
-    abilities: ["renew"], // a second, instant heal-over-time
     school: "magic", // holy — its smite counts as magic damage
     color: "#e6dfc4",
     accent: "#ffe08a",
@@ -2094,6 +2053,50 @@ export const UNITS: Record<string, UnitDef> = {
       },
     ],
   },
+  // The stranger beside the gate, who has the ninth seal: the boss of the yard (data/yard, kits/rares/kingsHand).
+  kings_hand: {
+    id: "kings_hand",
+    name: "The King's Hand",
+    battleScale: 1.5,
+    immovable: true,
+    rarity: "legendary",
+    role: "Thief of the Ninth Seal",
+    hp: 700,
+    damage: 20,
+    attackSpeed: 1.7,
+    moveSpeed: 118,
+    range: MELEE,
+    ability: "through_shadow", // and all the rest (kits/rares/kingsHand)
+    wardedAgainst: BOSS_WARDS,
+    color: "#2b2730", // dark armour under a hood
+    accent: "#f5821f", // the King's crown, burnt into his chest
+    traits: [
+      {
+        name: "Quicker Than Sight",
+        description: "Five lines light up one after the other, and then he is through all of them. Tap a unit out of a line. And nobody is ever far away from him: one step, and he is there.",
+      },
+      {
+        name: "Through Shadow",
+        description: "He sinks into his own burning shadow and comes up behind one of your units with his dagger. Tap the unit in time: it turns round and blocks, he reels, and everything hurts him more.",
+      },
+      {
+        name: "Two of Them",
+        description: "He puts one of your units in chains and stuns another. Sixteen taps break the chains, eight shake off the stun.",
+      },
+      {
+        name: "The Cracked Seal",
+        description: "He holds up the ninth seal, and imps climb out of the crack in it. Tap the rift shut, or hurt him enough and the seal flies out of his hand.",
+      },
+      {
+        name: "Cloak of Fire",
+        description: "He spins, and his cloak drags your units in and burns them. Tap each of them and it leaps clear.",
+      },
+      {
+        name: "Unstoppable",
+        description: "Nothing stuns, slows, roots, silences, scares or polymorphs him, or pushes him back.",
+      },
+    ],
+  },
   blood_priestess: {
     id: "blood_priestess",
     name: "Blood Priestess",
@@ -2605,6 +2608,32 @@ export const UNITS: Record<string, UnitDef> = {
   },
 };
 
+/** Whom a Legendary Warlock may call out of the rift (kits/calledDemons), and which demon of it that is. */
+export const CALLED_DEMONS: Readonly<Record<string, string>> = {
+  pact_hound: "hellhound",
+  pact_imp: "rift_imp",
+  pact_fiend: "winged_fiend",
+  pact_crawler: "ash_crawler",
+  pact_soul: "lost_soul",
+  pact_brute: "pit_brute",
+  pact_spitter: "lava_spitter",
+  pact_priestess: "blood_priestess",
+  pact_bearer: "shield_bearer",
+  pact_bat: "blood_bat",
+  pact_jester: "court_jester",
+};
+/** The demon it is; anybody else is who he is. */
+export const demonOf = (defId: string): string => CALLED_DEMONS[defId] ?? defId;
+/** What is left of their health and of their blows on our side: a little less than they have in the
+ *  rift (the user, 2026-12-30). */
+export const CALLED_STRENGTH = 0.8;
+for (const [id, of] of Object.entries(CALLED_DEMONS)) {
+  const { hp, damage, traits: _, ...rest } = UNITS[of];
+  UNITS[id] = { ...rest, id, rarity: "legendary", role: "Summoned", hp: Math.round(hp * CALLED_STRENGTH), damage: Math.round(damage * CALLED_STRENGTH) };
+}
+// (There is no Prince to bleed for.)
+UNITS.pact_priestess.ability = "blood_gift";
+
 export const UNIT_IDS = Object.keys(UNITS);
 
 /** What the Archmage of the Sealed Vault can do that the one in a warband cannot
@@ -2636,7 +2665,20 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   // The Warlock's pact imps. Deliberately its OWN def, not the Sealed Vault's
   // "imp": that monster must stay polymorph-fair (this set grants immunity).
   "void_imp",
+  "visage_ranger",
+  "visage_knight",
+  "visage_cleric",
+  ...Object.keys(CALLED_DEMONS),
 ]);
+
+/** Ghosts of our own units that a Mage has beside him, and whose. */
+export const VISAGE_OF: Readonly<Record<string, string>> = { visage_ranger: "ranger", visage_knight: "knight", visage_cleric: "healer" };
+export const VISAGE_IDS: ReadonlySet<string> = new Set(Object.keys(VISAGE_OF));
+/** Whoever is drawn as somebody else is. */
+export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS };
+/** Called by a promoted unit, one call at a time: they leave the other summoners of the warband all
+ *  their room (engine/CombatSystem flushSpawns). */
+export const EXTRA_IDS: ReadonlySet<string> = new Set(Object.keys(DRAWN_AS));
 
 /** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
  *  page in the Compendium and are not counted there. */
@@ -2645,7 +2687,7 @@ export const ROOM_GUEST_IDS = new Set<string>(["mimic", "treasure_goblin"]);
 /** The last fight's (data/rift). Nobody can get there yet, so nothing in the finished game
  *  speaks of them: no page in the Compendium, no count. */
 export const RIFT_IDS = new Set<string>(["demon_king", "hellhound", "rift_imp", "winged_fiend", "demon_giant", "ash_crawler", "lost_soul", "pit_brute", "lava_spitter",
-  "demon_prince", "blood_priestess", "shield_bearer", "blood_bat", "court_jester"]);
+  "demon_prince", "blood_priestess", "shield_bearer", "blood_bat", "court_jester", "kings_hand"]);
 
 /** Unit ids that are NOT selectable cards (summoned at runtime only, or
  *  Depths monsters spawned by the WaveController). Deck/hub filtering ONLY —

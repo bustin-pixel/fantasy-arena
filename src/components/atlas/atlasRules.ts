@@ -15,6 +15,7 @@ import {
 } from "@/data/dungeons";
 import type { TrailNode } from "@/data/atlasLayout";
 import { questUnlockIds } from "@/data/depths";
+import { kingRise, RIFT } from "@/data/rift";
 import { keyAfterLoss, keyAfterWin, keyCrowd, TWISTS, twistsOf } from "@/data/keys";
 import { isTierUnlocked, prevTier, TIER_IDS, TIER_LABEL, type TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
@@ -23,6 +24,12 @@ import { averageDeckLevel, LEVEL_CAP, levelFromXp, xpPay } from "@/meta/leveling
 import { effectiveBossChestTier } from "@/meta/rewards";
 import { isDungeonCleared, isTierCleared, keyOf, type PlayerSave } from "@/state/persistence";
 import { markAllSeen, pendingUnlocks, readAtlasSeen } from "./atlasSeen";
+
+/** How far whoever sits in there has risen above his first level: only the King does. */
+const riseIn = (save: PlayerSave, dungeon: Dungeon): number => (dungeon.id === RIFT.id ? kingRise(save.hearts.won) : 0);
+/** What the map advises for it: the dungeon's own level, and the King's rise on top. */
+export const advisedLevel = (save: PlayerSave, dungeon: Dungeon, tier: TierId, key = 0): number =>
+  Math.min(LEVEL_CAP, recommendedLevel(dungeon, tier, key) + riseIn(save, dungeon));
 
 export const warbandLevel = (save: PlayerSave): number =>
   averageDeckLevel(save.deck, Object.fromEntries(save.deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)])));
@@ -123,7 +130,10 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
   // One band of monsters serves all of a dungeon's floors; read it off the first. (Only the
   // rift has others in every room.)
   const band = { ...tierForFloorIn(dungeon, 1), ...(dungeon.only && { monsters: Object.assign({}, ...dungeon.tiers.map((t) => t.monsters)) as Record<string, number> }) };
-  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier, key), kind });
+  // (The Fallen King comes back stronger, and leaves a heart behind every time.)
+  const inRift = dungeon.id === RIFT.id;
+  const rise = riseIn(save, dungeon);
+  const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier, key) + (kind === "boss" ? rise : 0), kind });
   const chest = CHEST_LABEL[effectiveBossChestTier(dungeon.id, tier)];
   const gifts = Object.values(milestoneUnlocksFor(dungeon.id)).filter((id) => !save.unlockedUnits.includes(id));
   const pay = TIER_REWARDS[tier];
@@ -147,7 +157,7 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
       const [open, below] = [isTierUnlocked(id, done), prevTier(id)];
       return { id, label: TIER_LABEL[id], open, done: done(id), why: open || !below ? undefined : `Clear ${TIER_LABEL[below]} first` };
     }),
-    recommended: recommendedLevel(dungeon, tier, key),
+    recommended: advisedLevel(save, dungeon, tier, key),
     underleveled: warbandLv < Math.min(LEVEL_CAP, level),
     foes: [
       // Cheapest first: the wave's bread before its butter.
@@ -156,7 +166,7 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
       foe(band.boss, "boss"),
     ],
     cleared,
-    reward: words ? words.reward : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for a ${chest}${tier === "normal" ? " + recruits" : ""}`,
+    reward: words ? words.reward : inRift ? (rise ? "A Demon Heart each time you beat him. He comes back stronger." : `Beat the Fallen King for a Demon Heart + a ${chest}`) : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for a ${chest}${tier === "normal" ? " + recruits" : ""}`,
     bonus: words ? words.bonus : tier === "normal" ? null : `${dungeon.only ? "" : `\u00d7${xp} XP \u00b7 `}\u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
     gift: tier === "normal" && gifts.length ? `${gifts.length === 1 ? "Recruit" : "Recruits"} on clear: ${gifts.map((id) => getUnitDef(id).name).join(", ")}` : null,
     // (The other difficulties tell of it: the key's own words need the room.)

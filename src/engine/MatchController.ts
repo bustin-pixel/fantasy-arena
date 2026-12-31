@@ -51,7 +51,7 @@ import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
 import { getDungeon } from "@/data/dungeons";
-import { arenaQualities, movesOf, type Qualities } from "@/data/promotions";
+import { arenaQualities, mirrorQualities, movesOf, type Qualities } from "@/data/promotions";
 import { keyCrowd, keyRoom, twistsOf } from "@/data/keys";
 import {
   arenaMirrorMultipliers,
@@ -125,6 +125,9 @@ export interface MatchOptions {
   tier?: TierId;
   /** The key it is fought at, on top of Elite (data/keys); 0 or absent = none. */
   key?: number;
+  /** How many levels the boss is above what he is here (the Fallen King, each time he is beaten:
+   *  data/rift). A match input like `key`. */
+  bossRise?: number;
   /** The previous floor's deploy-time marks (depths descent only). When present,
    *  the warband is fielded on these spots at construction behind an intro hold —
    *  the hook plays a walk-in, then releases the hold to start the countdown.
@@ -241,6 +244,8 @@ export class MatchController {
   /** Player unit levels by defId (missing = 1). */
   private unitLevels: Record<string, number>;
   private unitQuality: Qualities;
+  /** The arena's other side: its first unit comes at the quality of yours (the enemyLevel twin). */
+  enemyQuality: Qualities = {};
   /** Arena mirror: AI units fight at the player's average deck level, so the
    *  fair-fight mode stays fair as the player levels. 1 in PvE modes (their
    *  enemies scale by floor/wave instead). */
@@ -288,7 +293,10 @@ export class MatchController {
     this.enemyDeck = enemyDeck;
     this.unitLevels = opts.unitLevels ?? {};
     this.unitQuality = opts.unitQuality ?? {};
-    if (this.mode === "arena") this.unitQuality = arenaQualities(playerDeck, this.unitQuality);
+    if (this.mode === "arena") {
+      this.enemyQuality = mirrorQualities(playerDeck, enemyDeck, this.unitQuality);
+      this.unitQuality = arenaQualities(playerDeck, this.unitQuality);
+    }
     this.enemyLevel =
       this.mode === "arena"
         ? averageDeckLevel(playerDeck, this.unitLevels)
@@ -383,7 +391,8 @@ export class MatchController {
           opts.isBoss,
           opts.suppressQuestRare,
           opts.tier,
-          this.room.key
+          this.room.key,
+          opts.bossRise
         );
         // Descent march-in: field the warband on the previous floor's marks and
         // hold the deployment tick until the hook's walk-in cinematic releases it.
@@ -553,7 +562,7 @@ export class MatchController {
       level,
       items
     );
-    const to = team === "player" ? this.unitQuality[defId] : undefined;
+    const to = (team === "player" ? this.unitQuality : this.enemyQuality)[defId];
     if (to && movesOf(defId, to).length > 0) unit.raised = { to, waits: {}, spent: {} };
     this.state.units.push(unit);
 
@@ -618,6 +627,15 @@ export class MatchController {
   startCountdownSec(): number | null {
     if (this.startCountdown < 0) return null;
     return Math.ceil(this.startCountdown / TICK_RATE);
+  }
+
+  /** The player taps the count before a battle along: on to the next number at once.
+   *  The ticks in between are not left out, they only run now, so the fight that follows is
+   *  the same one (and there is nothing to log for a replay). False when nothing counts. */
+  hurryStart(): boolean {
+    if (this.state.phase !== "deployment" || this.startCountdown <= 0) return false;
+    for (let n = ((this.startCountdown - 1) % TICK_RATE) + 1; n > 0; n--) this.tick();
+    return true;
   }
 
   /** Seconds left on the deployment placement timer, or null once it no longer

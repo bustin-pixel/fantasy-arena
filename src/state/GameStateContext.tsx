@@ -10,9 +10,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { wear } from "@/assets/wardrobe";
+import type { Qualities } from "@/data/promotions";
+import { addDeeds, promotable, promoteFold, roadOf } from "@/meta/promotion";
+import { trialQualities } from "./trial";
 import { withFound } from "@/meta/inventory";
 import { canTeach, SMITH_RESPEC_GOLD, smithPoints, smithPointsSpent, tidyCracks } from "@/meta/smith";
 import {
@@ -89,6 +94,7 @@ import {
   type BattleGrantCtx,
   turnKey,
 } from "@/meta/battleGrant";
+import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
 import { applyStone, buyStone as buyStoneFold } from "@/meta/stones";
 import type { StoneId } from "@/meta/economy";
 import { keyAfterLoss } from "@/data/keys";
@@ -120,6 +126,12 @@ export interface DevCheats {
   revealBestiary: () => void;
   /** Fill the Bag with a stack of every item (each line at every quality+star). */
   grantAllItems: () => void;
+  /** A share of the way to its next quality (1: all of its milestones are there). */
+  addDeeds: (unitId: string, share: number) => void;
+  addHeart: () => void;
+  /** So many of the nine seals broken, by the hero who carries the lamp or else the Knight:
+   *  at 8 the stranger waits at the gate, at 9 the mountain is open. */
+  breakSeals: (n: number) => void;
   /** Wipe back to a brand-new account (to retest the first-run flow). */
   resetSave: () => void;
   /** Forget every guide and re-arm the three gifts, keeping the rest of the
@@ -129,6 +141,18 @@ export interface DevCheats {
 
 interface GameStateValue {
   save: PlayerSave;
+  /** Whom the player has promoted (and whom the dev panel tries out so). */
+  qualities: Qualities;
+  /** Whoever could go up a quality right now: a mark says so. */
+  rising: string[];
+  /** Up a quality, for its gold. No-op unless everything is done: meta/promotion. */
+  promoteUnit: (unitId: string) => void;
+  /** The Nine Seals (meta/seals): who carries the lamp, for good; the ninth seal bought from
+   *  the stranger, for gold (null) or for a piece of gear; the black book read to its end. */
+  chooseHero: (unitId: string) => void;
+  payStranger: (piece: ItemKey | null) => void;
+  refuseStranger: () => void;
+  readBook: () => void;
   /** Replace the ACTIVE warband (sanitized; `save.deck` mirrors it). */
   setDeck: (deck: string[]) => void;
   /** Switch to saved warband `index` (0..WARBAND_COUNT-1); no-op otherwise. */
@@ -273,6 +297,16 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     writeSave(save);
   }, [save]);
+
+  // Before anything under here draws one of them.
+  const qualities = useMemo<Qualities>(() => ({ ...save.unitQuality, ...trialQualities }), [save.unitQuality]);
+  wear(qualities);
+  const rising = useMemo(() => promotable({ ...save, unitQuality: qualities }), [save, qualities]);
+  const promoteUnit = (unitId: string) => setSave((s) => promoteFold(s, unitId));
+  const chooseHero = (unitId: string) => setSave((s) => chooseHeroFold(s, unitId));
+  const payStranger = (piece: ItemKey | null) => setSave((s) => payStrangerFold(s, piece));
+  const refuseStranger = () => setSave(refuseStrangerFold);
+  const readBook = () => setSave(readBookFold);
 
   // Belt-and-braces: the deck ⊆ unlocked invariant is enforced at the state
   // boundary, not just in the UI.
@@ -568,6 +602,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
             }
             return { ...s, items };
           }),
+        addDeeds: (id, share) => setSave((s) => ({
+          ...s, deeds: addDeeds(s.deeds, { [id]: Object.fromEntries((roadOf(s, id)?.deeds ?? []).map((d) => [d.deed, Math.ceil(d.need * share)])) }),
+        })),
+        addHeart: () => setSave((s) => ({ ...s, hearts: { held: s.hearts.held + 1, won: s.hearts.won + 1 } })),
+        breakSeals: (n) => setSave((s) => risen({
+          ...s,
+          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false },
+        })),
         resetSave: () => setSave(() => structuredClone(DEFAULT_SAVE)),
         resetGuides: () =>
           setSave((s) => ({ ...s, guides: freshGuides() })),
@@ -578,6 +620,13 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     <GameStateContext.Provider
       value={{
         save,
+        qualities,
+        rising,
+        promoteUnit,
+        chooseHero,
+        payStranger,
+        refuseStranger,
+        readBook,
         setDeck,
         setActiveWarband,
         setUsername,

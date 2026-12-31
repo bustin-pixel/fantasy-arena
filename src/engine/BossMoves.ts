@@ -19,7 +19,7 @@
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
-import { getUnitDef, standsFirm } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, standsFirm } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { shown } from "./BossStrength";
@@ -32,6 +32,7 @@ import { LAVA_R } from "./kits/forgeGolemBeats";
 import { BRAND_BURNS, BRAND_NOTICED, BRAND_R } from "./kits/demonKingBeats";
 import { SWEEP_DRAGS } from "./kits/demonGiantBeats";
 import { backFrom, riftMark } from "./Rift";
+import { unstoppable } from "./StatusEffectSystem";
 
 /** The floor is seen at a slant: a mark is this much less deep than wide. */
 export const MARK_DEPTH = 0.8;
@@ -54,7 +55,8 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
     const mv = u.bossMove;
     if (u.demon?.opens) out.push(riftMark(u, units));
     if (u.state === "dead") continue;
-    const slow = NOTICE[u.bossTier ?? u.rare?.tier ?? "normal"];
+    // (Nobody taps a monster out of the way: it sees a called demon coming as late as ours do on Elite.)
+    const slow = NOTICE[CALLED_DEMONS[u.defId] ? "elite" : u.bossTier ?? u.rare?.tier ?? "normal"];
     if (u.brambles) {
       const { step, lit, since } = brambleStep(u.brambles);
       const taken = (n: number, t: number, at: number, notice: number): void => {
@@ -134,8 +136,9 @@ const inOrBy = (m: FloorMark, p: Vec2): boolean => inMark(m, p, comfort(m));
 export const itself = (m: FloorMark): string => (m.follows || m.sweeps ? m.key.slice(0, m.key.lastIndexOf(":")) : m.key);
 const noticed = (m: FloorMark, unit: Unit): boolean => m.t >= m.notice || !!unit.knows?.includes(itself(m));
 /** Whom it is meant for. (Brambles hurt none of his own, but they keep out of them all
- *  the same: nobody could get at them in there.) */
-const minds = (m: FloorMark, team: Unit["team"]): boolean => m.team !== team || m.kind === "brambles";
+ *  the same: nobody could get at them in there. And what a Warlock's demons do on our side moves no
+ *  boss and no rare an inch.) */
+const minds = (m: FloorMark, unit: Unit): boolean => (m.team !== unit.team ? !standsFirm(unit) || !!CALLED_DEMONS[unit.defId] : m.kind === "brambles");
 
 /** The mark `unit` has to get out of, if any: the one that goes off first. (`told`: seen or
  *  not, but only what it really stands in and what is still to come.) */
@@ -143,7 +146,7 @@ export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false):
   if (unit.moveSpeed <= 0 || unit.homeAnchor || unit.brambles) return null;
   let worst: FloorMark | null = null;
   for (const m of marks) {
-    if (!minds(m, unit.team) || m.follows === unit.uid || (told && m.kind === "rift")) continue;
+    if (!minds(m, unit) || m.follows === unit.uid || (told && m.kind === "rift")) continue;
     if (told ? m.done?.includes(unit.uid) || !inMark(m, unit.pos) : !noticed(m, unit) || !inOrBy(m, unit.pos)) continue;
     if (!worst || m.at - m.t < worst.at - worst.t) worst = m;
   }
@@ -152,12 +155,12 @@ export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false):
 
 /** Would going from `from` to `to` be walking into a mark? */
 export const stepsInto = (unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2): boolean =>
-  marks.some((m) => minds(m, unit.team) && noticed(m, unit) && !inOrBy(m, from) && inOrBy(m, to));
+  marks.some((m) => minds(m, unit) && noticed(m, unit) && !inOrBy(m, from) && inOrBy(m, to));
 
 /** One step round whatever stays in the way between `from` and `to` (a step towards
  *  `goal`): along its edge, by the shorter side. Nothing if it has to wait instead. */
 export function wayRound(unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2, goal: Vec2): Vec2 | null {
-  const m = marks.find((q) => q.stays && minds(q, unit.team) && inOrBy(q, to));
+  const m = marks.find((q) => q.stays && minds(q, unit) && inOrBy(q, to));
   if (!m) return null;
   // Along the edge of the rift, if that gets it anywhere.
   if (m.but) {
@@ -235,7 +238,7 @@ export function leapClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark
   const out = mark.sweeps ? overBeam(unit, mark) : wayOut(unit, mark, marks, units, LEAP_PAST, LEAP_TOP);
   const far = mark.but ? Math.max(1, dist(unit.pos, out) / LEAP_MOST) : 1;
   leapTo(unit, { x: unit.pos.x + (out.x - unit.pos.x) / far, y: unit.pos.y + (out.y - unit.pos.y) / far });
-  unit.knows = marks.filter((m) => minds(m, unit.team)).map(itself);
+  unit.knows = marks.filter((m) => minds(m, unit)).map(itself);
 }
 
 /** Straight up, and down again when the Chained Giant's arm has gone by under it. */
@@ -328,7 +331,7 @@ function landing(unit: Unit, from: Vec2, far: number, top = LEAP_TOP): Vec2 | nu
 
 /** Blow `unit` off its feet, to land `far` from `from`. It can do nothing on the way. */
 export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
-  const to = landing(unit, from, far, top);
+  const to = unstoppable(unit) ? null : landing(unit, from, far, top);
   if (!to) return;
   unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
   unit.heldBy = undefined;

@@ -140,7 +140,8 @@ export function rareKit(base: UnitKit, moves: readonly RareMove[], more: UnitKit
       if (!rare) return;
       if (mv.t === mv.stopBefore && moves.some((m) => m.id === mv.id)) shown(unit, mv.id);
       steps[mv.id]?.(unit, mv, ctx, rare);
-      rare.rest = by(unit, BREATH);
+      // (He needs no breath for one quick step.)
+      if (mv.id !== "blur") rare.rest = by(unit, BREATH);
       // Nor does it cast right on top of one.
       unit.abilityCooldown = Math.max(unit.abilityCooldown, 12);
     },

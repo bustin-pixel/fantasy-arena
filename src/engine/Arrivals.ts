@@ -151,12 +151,16 @@ const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; shown?: num
   demon_king: { kind: "throne", sec: 5.6, at: () => ({ x: FIELD_WIDTH / 2, y: KING_Y }) },
   // A portal cracks open in the floor, fire erupts, and he rises up out of it, slowly.
   demon_prince: { kind: "hell_portal", sec: 5.6, at: (roll) => ({ x: Math.max(170, Math.min(310, roll)), y: 172 }) },
+  // He has stood there since they came out of the gate, in his cloak; then he throws it open.
+  kings_hand: { kind: "cloaked", sec: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: HAND_Y }) },
   // Three arrows of light; he kneels where the third one strikes.
   eclipse_warden: { kind: "arrows", sec: 5.3, shown: 5.1, at: () => ({ x: FIELD_WIDTH / 2, y: 148 }) },
 };
 
 /** Where the Fallen King stands when he has got up from his throne. */
 export const KING_Y = 232;
+/** …and where the King's Hand waits in front of the keep. */
+export const HAND_Y = 176;
 
 /** True for the ones whose entrance IS the announcement (see above). */
 export function entersOnTelegraph(defId: string): boolean {
@@ -274,7 +278,7 @@ export function sendIn(state: SimState, unit: Unit, roll: number): void {
 export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister" | "guard_west" | "guard_east"
   | "hound_1" | "hound_2" | "hound_3" | "imp_1" | "imp_2" | "imp_3" | "imp_4" | "fiend"
   | "giant" | "crawler_1" | "crawler_2" | "crawler_3" | "soul_1" | "soul_2" | "soul_3" | "soul_4" | "soul_5" | "brute" | "spitter_1" | "spitter_2"
-  | "priestess" | "bearer_1" | "bearer_2" | "bat_1" | "bat_2" | "bat_3" | "bat_4" | "jester";
+  | "priestess" | "bearer_1" | "bearer_2" | "bat_1" | "bat_2" | "bat_3" | "bat_4" | "jester" | "out_of_rift";
 const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number; from?: Arrival["from"] }> = {
   guard: { kind: "kick", at: { x: FIELD_WIDTH / 2 - 34, y: 104 } },
   second_guard: { kind: "north", at: { x: FIELD_WIDTH / 2 + 34, y: 104 }, shown: secToTicks(1.2) },
@@ -315,6 +319,8 @@ const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number
   bat_3: { kind: "blood_drop", at: { x: 270, y: 250 } },
   bat_4: { kind: "blood_drop", at: { x: 330, y: 240 } },
   jester: { kind: "tall_flame", at: { x: FIELD_WIDTH - 110, y: 200 }, shown: JESTER_IN },
+  // An imp climbs out of the ninth seal (it is told where the rift is).
+  out_of_rift: { kind: "out_of_rift", at: { x: FIELD_WIDTH / 2, y: 260 } },
   // A key's bodyguards (engine/Twists): one by each side way, whoever they are.
   guard_west: { kind: "west", at: { x: SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "w" },
   guard_east: { kind: "east", at: { x: FIELD_WIDTH - SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "e" },
@@ -324,7 +330,7 @@ export function callIn(state: SimState, unit: Unit, who: CalledIn, ticks: number
   unit.pos = { ...(at ?? c.at) };
   unit.entered = true;
   const by = unit.master ? state.units.find((u) => u.uid === unit.master) : undefined;
-  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: Math.min(ticks, c.shown ?? ticks), from: c.from ?? "n", ...(by && { off: { x: by.pos.x, y: by.pos.y } }) });
+  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: Math.min(ticks, c.shown ?? ticks), from: c.from ?? "n", ...(by && { off: { ...(c.kind === "out_of_rift" ? by.bossMove?.spots?.[0] ?? by.pos : by.pos) } }) });
 }
 
 /** One tick for everybody still on the way in; those who have arrived join the

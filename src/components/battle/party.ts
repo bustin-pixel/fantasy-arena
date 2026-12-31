@@ -7,7 +7,8 @@
 
 import { movesOf } from "@/data/promotions";
 import { ABILITIES } from "@/data/abilities";
-import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, SUMMONED_UNIT_IDS, VISAGE_IDS } from "@/data/units";
+import { shownAs } from "@/engine/StatusEffectSystem";
 import type { AbilityId, Quality, StatusEffectType, Unit } from "@/types";
 import { secToTicks } from "@/utils/constants";
 
@@ -37,7 +38,7 @@ export interface PartyMember {
   shield: number;
   dead: boolean;
   cast: { name: string; part: number } | null;
-  ails: StatusEffectType[];
+  ails: (StatusEffectType | "bleed")[];
   timers: PartyTimer[];
   pets: PartyPet[];
 }
@@ -67,16 +68,40 @@ const by = (id: AbilityId, left: Timer["left"]): Timer => ({ name: ABILITIES[id]
 const own = (u: Pick<Unit, "defId">): Timer => by(getUnitDef(u.defId).ability, (x) => x.abilityCooldown);
 
 const RAISE = secToTicks(5); // kits/necromancer: on the fight's own clock, for all of them
-const blink: Timer = { name: "Blink", left: (u) => u.blinkCooldown };
+const blink = by("blink", (u) => u.blinkCooldown);
+const once = (id: AbilityId, spent: Timer["spent"]): Timer => ({ name: ABILITIES[id].name, spent });
+
+/** A Mage's, or a Warlock's demons: only once they have fallen does the time run. */
+const ghost = (id: AbilityId, q: Quality, is = (defId: string): boolean => defId === id): Timer =>
+  by(id, (u, s) => (s.mine.some((x) => is(x.defId) && x.spawnedBy === u.uid && x.state !== "dead") ? 0 : u.raised?.waits[q] ?? 0));
+
+/** The moves a unit is promoted to that take time to come back, or come once a fight. The
+ *  others are always there: nothing to wait for. */
+const MOVES: Partial<Record<AbilityId, Timer>> = {
+  second_wind: once("second_wind", (u) => u.secondWindUsed),
+  last_stand: once("last_stand", (u) => u.lastStandUsed),
+  vanish: once("vanish", (u) => u.vanishUsed),
+  oathkeeper: once("oathkeeper", (u) => !!u.raised?.spent.legendary),
+  blink,
+  renew: by("renew", (u) => u.renewCooldown),
+  intercept: by("intercept", (u) => u.raised?.waits.epic ?? 0),
+  mercy: by("mercy", (u) => u.raised?.waits.epic ?? 0),
+  miracle: once("miracle", (u) => !!u.raised?.spent.legendary),
+  falcon: by("falcon", (u) => u.raised?.waits.legendary ?? 0),
+  bladestorm: { ...by("bladestorm", (u) => u.raised?.waits.epic ?? 0), on: (u) => !!u.raised?.storm },
+  execute: by("execute", (u) => u.raised?.waits.epic ?? 0),
+  war_cry: { ...by("war_cry", (u) => u.raised?.waits.legendary ?? 0), on: (u) => u.effects.some((e) => e.type === "war_cry") },
+  visage_ranger: ghost("visage_ranger", "rare"),
+  visage_knight: ghost("visage_knight", "epic"),
+  visage_cleric: ghost("visage_cleric", "legendary"),
+  dark_pact: by("dark_pact", (u) => u.raised?.waits.epic ?? 0),
+  rift_call: ghost("rift_call", "legendary", (id) => !!CALLED_DEMONS[id]),
+};
 
 /** Whoever has more, or something else, than the ability in its row of data/units. */
 const TIMERS: Record<string, readonly Timer[]> = {
-  ogre: [own({ defId: "ogre" }), { name: "Second Wind", spent: (u) => u.secondWindUsed }],
-  berserker: [{ name: "Last Stand", spent: (u) => u.lastStandUsed }],
-  assassin: [{ name: "Vanish", spent: (u) => u.vanishUsed }],
   trickster: [by("shadow_step", (u) => u.shadowCooldown)],
   outlaw: [{ name: "Killing Spree", left: (u) => u.ultChargeMax - u.ultCharge, on: (u) => u.spreeTicks > 0 }],
-  arcane_mage: [own({ defId: "arcane_mage" }), blink],
   archmage: [own({ defId: "archmage" }), blink],
   summoner: [own({ defId: "summoner" }), by("rejuvenation", (u) => u.rejuvCooldown)],
   hunter: [
@@ -85,7 +110,6 @@ const TIMERS: Record<string, readonly Timer[]> = {
     // (His clock stands still while there is a boar about.)
     { name: "Call Boar", left: (u, s) => (s.mine.some((x) => x.defId === "boar" && x.state !== "dead") ? 0 : u.boarCooldown) },
   ],
-  priest: [own({ defId: "priest" }), by("renew", (u) => u.renewCooldown)],
   necromancer: [
     by("curse", (u) => u.curseCooldown),
     by("fear_aura", (u) => u.abilityCooldown),
@@ -99,22 +123,27 @@ const TIMERS: Record<string, readonly Timer[]> = {
 };
 const born = (defId: string): readonly Timer[] => TIMERS[defId] ?? (ABILITIES[getUnitDef(defId).ability].cooldown > 0 ? [own({ defId })] : []);
 /** What `defId` has on a timer: nothing, for those who only have a knack. `to`: with what it
- *  has been promoted to (the move of a Legendary comes once a fight). */
-export const timersOf = (defId: string, to?: Quality | null): readonly Timer[] => [
-  ...born(defId),
-  ...movesOf(defId, to).map((id, i): Timer =>
-    i ? { name: ABILITIES[id].name, spent: (u) => !!u.raised?.spent.legendary } : by(id, (u) => u.raised?.waits.epic ?? 0)
-  ),
-];
+ *  has been promoted to. */
+export function timersOf(defId: string, to?: Quality | null): readonly Timer[] {
+  const moves = movesOf(defId, to);
+  // (A Legendary Warrior's storm goes by the name he calls it.)
+  const great = moves.includes("maelstrom");
+  return [...born(defId), ...moves.flatMap((id) => (id === "bladestorm" && great ? { ...MOVES[id]!, name: ABILITIES.maelstrom.name } : MOVES[id] ?? []))];
+}
 /** Whether it ever winds up a spell: then its box has a bar for it. */
 export const casts = (defId: string): boolean => (ABILITIES[getUnitDef(defId).ability].castTimeSec ?? 0) > 0;
 
 /** Who calls up something that fights at his side, and whether it is ever more than one. */
 const PETS: Record<string, "one" | "some"> = { hunter: "one", summoner: "some", warlock: "some", engineer: "some", necromancer: "some", archmage: "some", [LOOSE]: "some" };
-export const petsOf = (defId: string): "one" | "some" | null => PETS[defId] ?? null;
+export function petsOf(defId: string, to?: Quality | null): "one" | "some" | null {
+  if (PETS[defId]) return PETS[defId];
+  const ghosts = movesOf(defId, to).filter((id) => VISAGE_IDS.has(id)).length;
+  return ghosts > 1 ? "some" : ghosts ? "one" : null;
+}
 
 /** Two of them wind up more than one: which one it is shows by whom it is meant for. */
 function spell(u: Unit): string {
+  if (u.raised?.casts) return ABILITIES[u.raised.casts].name;
   if (u.defId === "necromancer") return ABILITIES[u.castTargetUid ? "curse" : "fear_aura"].name;
   if (u.defId === "seraph") return ABILITIES[u.castTargetUid ? "resurrection" : "divine_light"].name;
   return ABILITIES[getUnitDef(u.defId).ability].name;
@@ -170,7 +199,7 @@ export class PartyWatch {
       shield: down ? 0 : u.shieldHp,
       dead,
       cast: !down && u.castTicks > 0 && u.castTicksMax > 0 ? { name: spell(u), part: 1 - u.castTicks / u.castTicksMax } : null,
-      ails: down ? [] : [...new Set(u.effects.map((e) => e.type))].filter((t) => t !== "shield"),
+      ails: down ? [] : [...new Set(u.effects.map(shownAs))].filter((t) => t !== "shield"),
       timers: timersOf(u.defId, u.raised?.to).map((t) => this.time(u, t, scene)),
       pets: [],
     };

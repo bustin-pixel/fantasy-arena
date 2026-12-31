@@ -10,9 +10,9 @@ import type { Rarity } from "@/types";
 import type { TierId } from "@/data/tiers";
 
 /** Units a brand-new save starts with, in the order they stand in the first warband:
- *  a tank, a healer, an archer and a mage, all Rare (picked by the user 2026-12-28; the
+ *  a tank, a healer, an archer and a mage, all Uncommon like everybody at first (picked by the user 2026-12-28; the
  *  Warrior was the fourth before, and is The Depths' gift now, where the Cleric was). The
- *  old epics (ogre, fire_mage) are per-dungeon gifts (`milestoneUnlocks`). Grandfathered
+ *  others (ogre, fire_mage) are per-dungeon gifts (`milestoneUnlocks`). Grandfathered
  *  saves (version < 3) unlock everything that existed at migration time; every existing
  *  save also gets these four retro-granted. */
 export const STARTER_UNIT_IDS = [
@@ -22,16 +22,19 @@ export const STARTER_UNIT_IDS = [
   "mage",
 ] as const;
 
-/** Gold price to unlock a locked unit from the Collection. */
+/** Gold price to unlock a locked unit from the Collection. (Everybody but the Legendaries
+ *  starts Uncommon since 2026-12-30: before, twelve of them were Epic, and cost 1,200.) */
 export const UNLOCK_PRICES: Record<Rarity, number> = {
+  uncommon: 400,
   rare: 400,
   epic: 1200,
   legendary: 4000,
 };
 
-/** Gold refunded when a chest rolls a unit the player already owns (20% of
- *  the unlock price). */
+/** Gold refunded when a chest rolls a unit the player already owns. (An Uncommon one: what
+ *  the old Rares and Epics paid between them, so that a chest is worth what it was.) */
 export const DUPLICATE_GOLD: Record<Rarity, number> = {
+  uncommon: 150,
   rare: 80,
   epic: 240,
   legendary: 800,
@@ -267,16 +270,19 @@ export const SIGNATURE_DROP_CHANCE = 0.35;
 
 /** Merge fee, keyed by the FUEL pair's quality and star (index star−1). Two
  *  3★ pay the quality-up fee. Gold funds the rare/epic climb; everything that
- *  produces or improves a LEGENDARY costs Soul Shards. Legendary 3★ is the
- *  cap (its slot is unreachable — mergeCost returns null there). */
+ *  produces or improves a LEGENDARY costs Soul Shards and gold on top. Both
+ *  are the user's (2026-12-30): 100 shards a step (1,000 to 1,500 before), and
+ *  the gold dearer to make up for commissions at a quarter of the price
+ *  (docs/gear-ladder.md). Legendary 3★ is the cap (its slot is unreachable —
+ *  mergeCost returns null there). */
 export const MERGE_COSTS: Record<
   ItemQuality,
   { gold: [number, number, number]; shards: [number, number, number] }
 > = {
-  uncommon: { gold: [20, 40, 80], shards: [0, 0, 0] },
-  rare: { gold: [100, 200, 600], shards: [0, 0, 0] },
-  epic: { gold: [1500, 4000, 0], shards: [0, 0, 1000] },
-  legendary: { gold: [0, 0, 0], shards: [1000, 1500, 0] },
+  uncommon: { gold: [20, 40, 100], shards: [0, 0, 0] },
+  rare: { gold: [250, 500, 1000], shards: [0, 0, 0] },
+  epic: { gold: [2000, 5000, 5000], shards: [0, 0, 100] },
+  legendary: { gold: [7500, 10000, 0], shards: [100, 100, 0] },
 };
 
 /** Soul Shard grants — every source is a ONE-TIME monotonic signal (first
@@ -373,7 +379,7 @@ export const SHOP_PREMIUM_PACKS: readonly {
  *  strictly below every acquisition price (shop, commission — no buy→salvage
  *  loop); and melt value at most DOUBLES per merge rung so merge fees always
  *  evaporate (no merge→salvage pump; the legendary rungs sit at gold-equality
- *  only because their 30/50-shard fees burn). Gold ONLY — a shard yield would
+ *  and burn both their fees). Gold ONLY — a shard yield would
  *  turn salvage into a gold→shards pump on the premium currency. */
 export const SALVAGE_GOLD: Record<ItemQuality, [number, number, number]> = {
   uncommon: [5, 10, 20],
@@ -398,10 +404,10 @@ export const STARMETAL_BOSS_CHANCE = 1 / 300;
 
 /** Commission: forge a copy of a base-pool line the player has found, at uncommon
  *  1★, no RNG. (Until 2026-12-28: any line, at rare, for 500.) The price is the
- *  user's. Exact + unlimited vs Grubbins's cheap + random + daily-limited: a gold
- *  sink for later. At 25 to 100 the climb was as fast as with the rares for 500;
- *  at 1,000 the first Legendary comes seven hours later (docs/gear-ladder.md). */
-export const COMMISSION_PRICE = 1000;
+ *  user's: 1,000 at first, 250 since 2026-12-30, with dearer work in `MERGE_COSTS`
+ *  to make up for it (docs/gear-ladder.md). Exact + unlimited vs Grubbins's cheap +
+ *  random + daily-limited. */
+export const COMMISSION_PRICE = 250;
 
 // ---------------------------------------------------------------------------
 // Quest board (the bulletin board) — daily-notice acquisition numbers. The

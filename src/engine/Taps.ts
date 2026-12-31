@@ -13,6 +13,9 @@
 //                a tap. It would walk out by itself too, but on Hard and Elite it is
 //                slower to notice (NOTICE in engine/BossMoves). Whoever wears his burning mark
 //                carries it off, away from the others.
+//   Block        Whoever the King's Hand is about to stab from behind turns round at a tap.
+//   Shut         The rift out of the ninth seal: ten taps on the rift itself, and it is shut.
+//                (The one unit on the other side that can be tapped: whoever holds it open.)
 //
 // A tap is an input like the commander's spell: MatchController.tapUnit logs it with
 // its tick and stepSimulation takes it at the top of the next one (takeTaps). Same
@@ -24,23 +27,27 @@
 // seconds at least, or there is no time for eight of them.
 // ============================================================================
 
-import type { FloorMark, Unit } from "@/types";
+import type { FloorMark, Unit, Vec2 } from "@/types";
+import { CALLED_DEMONS } from "@/data/units";
 import { carryClear, hasMoves, leapClear, leapTo, marksOf, stillHeld, stillTied, threatTo } from "./BossMoves";
 import { getKit, type KitCtx } from "./kits/UnitKit";
+import { RIFT_TAPS } from "./kits/rares/handBeats";
+import { openRift, stabs, tapsRiftShut } from "./kits/rares/kingsHand";
 import { isIncapacitated, isSnared } from "./StatusEffectSystem";
 
 /** (Twelve under Iron Grip: engine/Twists.) */
 export const TAPS_TO_FREE = 8;
 
-export type TapUse = "free" | "leap";
+export type TapUse = "free" | "leap" | "block" | "shut";
 export interface TapInput {
   tick: number;
   uid: string;
 }
 
 export type Grip = { kind: "held" | "tied"; by: Unit } | { kind: "stuck" | "turned" };
-/** How many taps it takes to get this one loose: `need`, but for the Fallen Prince's "Kneel!". */
-export const tapsFor = (unit: Unit, need: number): number => (unit.effects.some((e) => e.once) ? 1 : need);
+/** How many taps it takes to get this one loose: `need`, but for the Fallen Prince's "Kneel!" and
+ *  the chains of the King's Hand. */
+export const tapsFor = (unit: Unit, need: number): number => (unit.effects.some((e) => e.once) ? 1 : Math.max(need, ...unit.effects.map((e) => e.need ?? 0)));
 /** What eight taps would pull it out of. */
 export function gripOn(unit: Unit, byUid: Map<string, Unit>): Grip | null {
   const by = stillHeld(unit, byUid) ? byUid.get(unit.heldBy!) : undefined;
@@ -50,30 +57,45 @@ export function gripOn(unit: Unit, byUid: Map<string, Unit>): Grip | null {
   return !unit.thrown && unit.effects.some((e) => e.taps) ? { kind: "stuck" } : null;
 }
 
+/** (A rival Warlock's demons are no boss: against them there are no taps, as there are none against ours.) */
+const called = (by: Unit | undefined): boolean => !!by && !!CALLED_DEMONS[by.defId];
+
 /** What a tap on this one would do just now. */
 export function tapUse(unit: Unit, marks: readonly FloorMark[], byUid: Map<string, Unit>): TapUse | null {
-  if (unit.team !== "player" || unit.state === "dead") return null;
-  if (gripOn(unit, byUid)) return "free";
-  if (unit.heldBy || unit.thrown || unit.spreeTicks > 0 || unit.chargeTicks > 0 || isIncapacitated(unit) || isSnared(unit)) return null;
+  if (unit.state === "dead") return null;
+  if (unit.team !== "player") return openRift(unit) ? "shut" : null;
+  const grip = gripOn(unit, byUid);
+  if (grip) return "by" in grip && called(grip.by) ? null : "free";
+  if (unit.heldBy || unit.thrown || unit.spreeTicks > 0 || isIncapacitated(unit)) return null;
+  for (const by of byUid.values()) if (stabs(by) === unit.uid) return "block";
+  if (unit.chargeTicks > 0 || isSnared(unit)) return null;
   if (unit.branded) return unit.branded.ran ? null : "leap";
-  return threatTo(unit, marks, true) ? "leap" : null;
+  return threatTo(unit, marks.filter((m) => !called(byUid.get(m.ownerUid))), true) ? "leap" : null;
 }
 
+/** `at`: where to tap, if not on the unit itself; `need`: how often, if more than once. */
+export interface Tappable {
+  unit: Unit;
+  use: TapUse;
+  at?: Vec2;
+  need?: number;
+}
 /** Everybody a tap would do something for. */
-export function tappable(units: readonly Unit[]): { unit: Unit; use: TapUse }[] {
+export function tappable(units: readonly Unit[]): Tappable[] {
   // (Asked every frame: most of the time nobody has hold of anybody, and nothing is marked.)
   const marks = marksOf(units);
-  if (marks.length === 0 && !units.some((u) => u.heldBy || u.tiedTo || u.turned || u.effects.some((e) => e.taps))) return [];
+  if (marks.length === 0 && !units.some((u) => u.heldBy || u.tiedTo || u.turned || u.effects.some((e) => e.taps) || stabs(u) || openRift(u))) return [];
   const byUid = new Map(units.map((u) => [u.uid, u]));
-  return units.flatMap((unit) => {
+  return units.flatMap((unit): Tappable[] => {
     const use = tapUse(unit, marks, byUid);
-    return use ? [{ unit, use }] : [];
+    if (use === "shut") return [{ unit, use, at: openRift(unit)!, need: RIFT_TAPS }];
+    return use ? [{ unit, use, ...(use === "free" && { need: tapsFor(unit, TAPS_TO_FREE) }) }] : [];
   });
 }
 
 /** Is this a fight with taps in it? As long as he stands who can be tapped away from, a
  *  quick tap is for that and nothing else: the screen opens a unit's card at a long press. */
-export const tapFight = (units: readonly Unit[]): boolean => units.some((u) => u.team === "enemy" && u.state !== "dead" && hasMoves(u));
+export const tapFight = (units: readonly Unit[]): boolean => units.some((u) => u.team === "enemy" && u.state !== "dead" && hasMoves(u) && !called(u));
 
 /** The taps since the last tick, in the order they came. */
 export function takeTaps(uids: readonly string[], units: readonly Unit[], byUid: Map<string, Unit>, ctxOf: (u: Unit) => KitCtx, need = TAPS_TO_FREE): void {
@@ -84,6 +106,14 @@ export function takeTaps(uids: readonly string[], units: readonly Unit[], byUid:
     const use = tapUse(unit, marks, byUid);
     if (use === "leap" && unit.branded) carryClear(unit, units, marks);
     else if (use === "leap") leapClear(unit, threatTo(unit, marks, true)!, marks, units);
+    if (use === "block") {
+      const by = units.find((u) => stabs(u) === unit.uid)!;
+      by.bossMove!.parried = true;
+    }
+    if (use === "shut") {
+      unit.struggle ??= { taps: 0, need: RIFT_TAPS };
+      if (++unit.struggle.taps >= unit.struggle.need) tapsRiftShut(unit);
+    }
     if (use !== "free") continue;
     unit.struggle ??= { taps: 0, need: tapsFor(unit, need) };
     if (++unit.struggle.taps < unit.struggle.need) continue;

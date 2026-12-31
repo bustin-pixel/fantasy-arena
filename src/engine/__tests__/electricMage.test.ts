@@ -4,7 +4,7 @@
 import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
 import { isStunned } from "@/engine/StatusEffectSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 import type { Unit } from "@/types";
 
 function stun(u: Unit): void {
@@ -14,7 +14,7 @@ function stun(u: Unit): void {
 describe("Electric Mage — Chain Lightning", () => {
   it("after the cast, the bolt chains through a cluster, damaging + stunning each", () => {
     const s = battleState(1);
-    place(s, "electric_mage", "player", 240, 600);
+    raise(place(s, "electric_mage", "player", 240, 600), "rare");
     // A tight cluster of harmless foes within chain range of each other.
     const a = makeDummy(place(s, "skeleton", "enemy", 240, 450)); // the cast target
     const b = makeDummy(place(s, "skeleton", "enemy", 300, 470)); // ~63px from a
@@ -30,7 +30,7 @@ describe("Electric Mage — Chain Lightning", () => {
 
   it("a stun mid-cast interrupts the blast (fizzle)", () => {
     const s = battleState(2);
-    const mage = place(s, "electric_mage", "player", 240, 600);
+    const mage = raise(place(s, "electric_mage", "player", 240, 600), "rare");
     const foe = makeDummy(place(s, "skeleton", "enemy", 240, 450));
 
     for (let i = 0; i < 10; i++) stepSimulation(s); // mage is mid-cast
@@ -45,7 +45,7 @@ describe("Electric Mage — Chain Lightning", () => {
 
   it("respects the 8s cooldown (one blast per cycle)", () => {
     const s = battleState(3);
-    place(s, "electric_mage", "player", 240, 600);
+    raise(place(s, "electric_mage", "player", 240, 600), "rare");
     makeDummy(place(s, "skeleton", "enemy", 240, 450));
 
     const seen = new Set<string>();

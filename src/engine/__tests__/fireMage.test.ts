@@ -3,7 +3,7 @@
 // lobs a burst projectile.
 import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 import type { Unit } from "@/types";
 
 // The on-hit effectType of each basic shot the mage fires, in order (null = plain).
@@ -30,7 +30,7 @@ function riderTypes(s: SimState, mage: Unit, want: number): (string | null)[] {
 describe("Fire Mage — Kindling rider + Fireball", () => {
   it("carries a Burn rider on every third basic shot only", () => {
     const s = battleState(1);
-    const mage = place(s, "fire_mage", "player", 240, 400);
+    const mage = raise(place(s, "fire_mage", "player", 240, 400), "rare");
     mage.moveSpeed = 0;
     mage.attackSpeed = 0.2; // rapid basics
     mage.abilityCooldown = 99999; // suppress Fireball to isolate the basic shots
@@ -41,7 +41,7 @@ describe("Fire Mage — Kindling rider + Fireball", () => {
 
   it("casts Fireball — a burst projectile — on cooldown", () => {
     const s = battleState(2);
-    const mage = place(s, "fire_mage", "player", 240, 400);
+    const mage = raise(place(s, "fire_mage", "player", 240, 400), "rare");
     mage.moveSpeed = 0;
     makeDummy(place(s, "skeleton", "enemy", 240, 280));
 

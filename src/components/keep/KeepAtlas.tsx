@@ -10,10 +10,10 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import type { Vec2 } from "@/types";
 import { playSfx } from "@/audio/sfx";
 import { dungeonFirst } from "@/boot/dungeonArt";
-import { LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
+import { advisedLevel, LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
 import { markAllSeen } from "@/components/atlas/atlasSeen";
 import { floorNodes, hash01, markerNodeId, trailSamples, worldNodes, type TrailNode } from "@/data/atlasLayout";
-import { getDungeon, recommendedLevel, type Dungeon } from "@/data/dungeons";
+import { getDungeon, type Dungeon } from "@/data/dungeons";
 import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { useGameState } from "@/state/GameStateContext";
@@ -100,7 +100,7 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
 
   /** The mountains are out of the clouds. */
   const clear = nodes.some((n) => n.id === RIFT.id) || (tear !== null && tear >= 0);
-  const dungeon = landId === null ? null : getDungeon(landId);
+  const dungeon = landId === null ? null : getDungeon(landId), advised = dungeon ? advisedLevel(save, dungeon, "normal") : 0;
   const warbandLv = warbandLevel(save);
   const hero = save.deck[0];
 
@@ -294,8 +294,8 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
         {/* While it walks, a tap anywhere is a wish to be there already. */}
         {walk && !card && laying === null && <button type="button" className="px-tap keep-hurry" aria-label="Skip the walk" onClick={walk.done} />}
         <Box className="keep-map-head" x={0} y={0} w={cols} h={head + 1}>
-          <PixelCanvas w={cols} h={head + 1} deps={[landId, warbandLv, lines.join()]} draw={(g) => (land ? landHead(g, cols, view, head, dungeon, lines, warbandLv) : worldHead(g, cols, warbandLv))} />
-          <h2 className="px-sr">{land ? `${dungeon.name}. ${recommended(dungeon)}. ${dungeon.entryHint}` : `Dungeon Atlas. Your warband: Lv ${warbandLv}`}</h2>
+          <PixelCanvas w={cols} h={head + 1} deps={[landId, warbandLv, advised, lines.join()]} draw={(g) => (land ? landHead(g, cols, view, head, dungeon, advised, lines, warbandLv) : worldHead(g, cols, warbandLv))} />
+          <h2 className="px-sr">{land ? `${dungeon.name}. Recommended: Lv ${advised}+. ${dungeon.entryHint}` : `Dungeon Atlas. Your warband: Lv ${warbandLv}`}</h2>
           {land && (
             <Tap className="atlas-back keep-act" x={5} y={4} w={46} h={17} label="Back to the atlas" onTap={toWorld}>
               <PixelCanvas w={46} h={18} deps={[]} draw={(g) => plainButton(g, 46, 17, "Atlas", SHEET_MARK.back)} />
@@ -322,13 +322,13 @@ function worldHead(g: G, cols: number, warbandLv: number): void {
   text(g, "Dungeon Atlas", 7, 5, "D", { shadow: "k" });
   text(g, `Your warband: Lv ${warbandLv}`, 7, 15, "H", { shadow: "k" });
 }
-const recommended = (d: Dungeon) => `Recommended: Lv ${recommendedLevel(d, "normal")}+`;
-function landHead(g: G, cols: number, view: number, h: number, d: Dungeon, lines: readonly string[], warbandLv: number): void {
+
+function landHead(g: G, cols: number, view: number, h: number, d: Dungeon, advised: number, lines: readonly string[], warbandLv: number): void {
   wornPlate(g, -2, -2, cols + 4, h + 2, true);
   rect(g, 0, h, cols, 1, "K");
   text(g, d.name, 57, 5, "D", { shadow: "k" });
   const under = warbandLv < d.levels.normal;
-  const at = 57 + text(g, recommended(d), 57, 15, under ? "E" : "H", { shadow: "k" });
+  const at = 57 + text(g, `Recommended: Lv ${advised}+`, 57, 15, under ? "E" : "H", { shadow: "k" });
   const more = "\u00b7 underleveled";
   if (under && at + 4 + textWidth(more) < view - 24) text(g, more, at + 4, 15, "E", { shadow: "k" });
   lines.forEach((l, i) => text(g, l, 7, 24 + i * 8, "C", { face: "narrow", shadow: "k" }));
@@ -389,7 +389,10 @@ function World({ nodes, before, clear, tear, page, stands, walk, hero, shaking, 
   useLayoutEffect(() => {
     scroll.current?.scrollTo({ top: first.current * k });
   }, [k, tall]);
-  // But for the mountain: that has to be seen.
+  // But for the mountain: that has to be seen. (Without motion it simply lies open, and he is there.)
+  useLayoutEffect(() => {
+    if (stands === RIFT.id && prefersReducedMotion()) scroll.current?.scrollTo({ top: first.current * k });
+  }, [stands, k]);
   const looksUp = tear !== null;
   useEffect(() => {
     if (looksUp) scroll.current?.scrollTo({ top: opensAt({ rows }, up, RIFT.id) * k, behavior: "smooth" });

@@ -19,10 +19,11 @@ import { maskOf, paintMist } from "./mist";
 import { Lane, Purses, usePage } from "./parts";
 import { MIST } from "./sheets";
 import { drawFace } from "./sprites";
+import { AT_THE_GATE, drawStranger, GROUND, leaning, PACE, STANDS } from "./stranger";
 import { ART, caption, fitted, knob, stud, studWidth, tag, tagWidth, wornPlate } from "./ui";
 
 /** What can be tapped on the Home screen. */
-export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless";
+export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless" | "stranger";
 
 export interface Place {
   key: HotKey;
@@ -61,6 +62,8 @@ const SPOTS: Record<HotKey, { box: [x: number, y: number, w: number, h: number];
   shop: { box: [0, 268, 67, 86], tag: [33, 341], stud: [46, 334] },
   forge: { box: [120, 262, 75, 92], tag: [165, 341], stud: [181, 334] },
   endless: { box: [55, 330, 86, 60], tag: [97, 367] },
+  // (Only while he is there: meta/seals strangerWaits.)
+  stranger: { box: [AT_THE_GATE.x - 13, AT_THE_GATE.y - 57, 30, 60], stud: [AT_THE_GATE.x + 11, AT_THE_GATE.y - 62] },
 };
 const LABELS: Partial<Record<HotKey, string>> = { quests: "QUESTS", arena: "ARENA", shop: "SHOP", forge: "FORGE", endless: "ENDLESS" };
 
@@ -147,6 +150,7 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
   const under = !isEndless ? "" : !endless.open ? "Clear floor 5" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
   // The label may hang a little outside what is tapped.
   const draw = (g: Ctx) => {
+    if (!label && s.alert && pin) stud(g, pin[0] - bx + 8, pin[1] - by + 8, s.alert);
     if (!label || !at) return;
     const tw = tagWidth(label);
     const cx = at[0] - bx + 8;
@@ -162,12 +166,34 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
       type="button" className={`px-tap gatehouse-hit ${s.key}`} style={boxStyle({ x: x + bx, y: y + by, w, h })}
       aria-label={s.label} aria-disabled={shut || undefined} onClick={s.go}
     >
-      {label && (
+      {s.key === "stranger" && <Stranger x={AT_THE_GATE.x - GROUND.x - bx} y={AT_THE_GATE.y - GROUND.y - by} />}
+      {(label || s.alert) && (
         <Box className="keep-tag" x={-8} y={-8} w={w + 16} h={h + 16}>
           <PixelCanvas w={w + 16} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
         </Box>
       )}
     </button>
+  );
+}
+
+function Stranger({ x, y }: { x: number; y: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const art = usePicture("stranger");
+  const { life } = useMotion();
+  useClock(
+    ref, life ? PACE : 0,
+    (t) => {
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, STANDS.w, STANDS.h);
+      drawStranger(g, art, life ? leaning(t) : ["idle", 0], GROUND.x, GROUND.y);
+    },
+    [art, life]
+  );
+  return (
+    <Box className="keep-stranger px-label" x={x} y={y} w={STANDS.w} h={STANDS.h}>
+      <canvas ref={ref} width={STANDS.w} height={STANDS.h} className="px-canvas" aria-hidden />
+    </Box>
   );
 }
 

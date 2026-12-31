@@ -389,15 +389,15 @@ describe("the odds", () => {
     expect(odds("uncommon:1")).toBe("Fails 25% of the time, and the fee is lost. Both copies are safe.");
     expect(odds("rare:1")).toBe("Fails 30% of the time, and the fee is lost. One failure in four cracks a copy, and it drops a step.");
     expect(odds("rare:3")).toMatch(/^Fails 40%.*drops a step\.$/);
-    expect(odds("epic:3")).toBe("Fails 50% of the time, and 500 of the 1,000 shards are lost. Hardened: it can't crack.");
-    expect(odds("legendary:2")).toMatch(/^Fails 50%.*750 of the 1,500 shards are lost\. Legendary pieces never crack\.$/);
+    expect(odds("epic:3")).toBe("Fails 50% of the time, and 50 of the 100 shards and all 5,000 gold are lost. Hardened: it can't crack.");
+    expect(odds("legendary:2")).toMatch(/^Fails 50%.*50 of the 100 shards and all 10,000 gold are lost\. Legendary pieces never crack\.$/);
     expect(odds("legendary:3")).toBeUndefined();
     expect(odds("epic:3", true)).toBe("With Starmetal it can't fail.");
     expect(odds("rare:1", true)).toMatch(/^Fails 30%/);
     const taught = { ...save, smith: { ...save.smith, talents: { steady_hand: 5, old_habits: 1, save_the_scraps: 5, soft_hammer: 2 } } };
     expect(forgeOdds(taught, "soldiers_blade:uncommon:1", false)?.text).toBe("He never fails at Uncommon work.");
-    expect(forgeOdds(taught, "soldiers_blade:rare:1", false)?.text).toBe("Fails 20% of the time, and 50 of the 100 gold is lost. One failure in eight cracks a copy, and it drops a step.");
-    expect(forgeOdds(taught, "soldiers_blade:epic:3", false)?.text).toMatch(/^Fails 40% of the time, and 250 of the 1,000 shards/);
+    expect(forgeOdds(taught, "soldiers_blade:rare:1", false)?.text).toBe("Fails 20% of the time, and 125 of the 250 gold is lost. One failure in eight cracks a copy, and it drops a step.");
+    expect(forgeOdds(taught, "soldiers_blade:epic:3", false)?.text).toMatch(/^Fails 40% of the time, and 25 of the 100 shards and 2,500 of the 5,000 gold are lost\./);
     const gift = { ...save, guides: { ...save.guides, forgeGift: "soldiers_blade:rare:1" } };
     expect(forgeOdds(gift, "soldiers_blade:rare:1", false)).toEqual({ chance: 0, text: "This first one can't fail." });
   });
@@ -423,8 +423,12 @@ describe("the Forge button", () => {
     expect(forgeOffer(save({ items: { [blade]: 1 }, gold: 5000 }), blade)).toMatchObject({ ok: false, label: "NEED 2 COPIES" });
     expect(forgeOffer(save({ items: { [blade]: 2 }, gold: 0 }), blade)).toMatchObject({ ok: false, label: "NOT ENOUGH GOLD" });
     const epic = "soldiers_blade:epic:3";
-    expect(forgeOffer(save({ items: { [epic]: 2 }, soulShards: 0 }), epic)).toMatchObject({ ok: false, label: "NOT ENOUGH SHARDS", coin: "gem" });
-    expect(forgeOffer(save({ items: { [epic]: 2 }, soulShards: 1000 }), epic)).toMatchObject({ ok: true, coin: "gem" });
+    // A Legendary takes shards and gold, and says both whatever is missing.
+    const both = { price: "100", coin: "gem", gold: "5,000" };
+    expect(forgeOffer(save({ items: { [epic]: 2 }, gold: 5000, soulShards: 0 }), epic)).toMatchObject({ ok: false, label: "NOT ENOUGH SHARDS", ...both });
+    expect(forgeOffer(save({ items: { [epic]: 2 }, gold: 4999, soulShards: 100 }), epic)).toMatchObject({ ok: false, label: "NOT ENOUGH GOLD", ...both });
+    expect(forgeOffer(save({ items: { [epic]: 2 }, gold: 5000, soulShards: 100 }), epic)).toMatchObject({ ok: true, ...both });
+    expect(forgeOffer(save({ items: { [blade]: 2 }, gold: 5000 }), blade).gold).toBe("");
     const top = "soldiers_blade:legendary:3";
     expect(forgeOffer(save({ items: { [top]: 2 } }), top)).toMatchObject({ ok: false, label: "FULLY UPGRADED" });
     for (const l of ["NOT ENOUGH SHARDS", "FULLY UPGRADED", "FORGE 2 \u2192 1"]) expect(textWidth(l, "bold")).toBeLessThan(150);

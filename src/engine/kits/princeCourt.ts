@@ -105,13 +105,13 @@ export const bloodBatKit: UnitKit = {
 /** Behind the last of them, on one side of him or the other. */
 function behindThem(unit: Unit, ctx: KitCtx): Vec2 {
   const foes = ctx.enemies.filter((e) => up(e) && !e.growth);
-  const by = masterOf(unit, ctx) ?? unit;
+  const by = masterOf(unit, ctx) ?? (unit.spawnedBy ? ctx.unitsByUid.get(unit.spawnedBy) : undefined) ?? unit;
   let best = at(unit.pos);
   let most = -Infinity;
   for (const y of [150, 260, 380, 500, 610]) {
     for (const x of [58, 150, 240, 330, 422]) {
       const near = Math.min(...foes.map((e) => dist(e.pos, { x, y })), 200);
-      // With them between him and the Prince, and not where he was.
+      // With them between him and the Prince (or the Warlock who called him), and not where he was.
       const good = Math.min(near, 110) * 2 + dist(by.pos, { x, y }) * 0.5 + Math.min(140, dist(unit.pos, { x, y })) * 0.6 - (near < 64 ? 400 : 0);
       if (good > most + 0.01) [most, best] = [good, { x, y }];
     }

@@ -4,7 +4,7 @@
 // window. What the switches do is in components/settings/useSettings.
 // ============================================================================
 
-import type { GameSettings } from "@/state/settings";
+import { SPEEDS, type GameSettings } from "@/state/settings";
 import { BACKUP_NOTE, GUIDES_NOTE, RESET_SURE, RESTORE_SURE, VERSION } from "@/components/settings/useSettings";
 import { textWidth, wrapText, type ButtonKind, type Ink } from "@/components/pixel/kit";
 import type { PageFit } from "./fit";
@@ -132,7 +132,7 @@ export function settingsPlan(now: SettingsNow, fit: Pick<SettingsFit, "two" | "c
   slider("Effects", "sfxVol");
   gap();
   head("Battle");
-  set("Default speed", "in dungeons once beaten", { kind: "seg", id: "defaultSpeed", options: ["1\u00d7", "2\u00d7", "3\u00d7"], on: s.defaultSpeed - 1 });
+  set("Default speed", "2.5 in dungeons once beaten", { kind: "seg", id: "defaultSpeed", options: SPEEDS.map((v) => `${v}\u00d7`), on: SPEEDS.indexOf(s.defaultSpeed) });
   toggle("Damage numbers", "", "damageNumbers");
   toggle("Screen shake", "on kills and crits", "screenShake");
   toggle("Keep screen awake", "during battles", "keepAwake");

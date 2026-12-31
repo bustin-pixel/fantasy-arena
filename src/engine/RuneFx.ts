@@ -118,6 +118,31 @@ export function kept(how: string, f: PixelFrame, size: number, make: (c: Ctx) =>
   burning.set(key, cv);
   return cv as unknown as HTMLImageElement;
 }
+/** From the darkest of a ghost to its lightest. */
+const GHOST: readonly Rgb[] = [[26, 10, 60], [66, 32, 146], [126, 84, 232], [196, 170, 255], [250, 246, 255]];
+/** Most of a unit is dark: its middle tones are brought up, and drawn apart. Steel and white
+ *  cloth are light enough as they are, and would come out white altogether. */
+const DARK = { most: 0.45, bend: 0.62 };
+const PALE = { most: 1, bend: 1.05 };
+const PALE_ONES: ReadonlySet<string> = new Set(["visage_knight", "visage_cleric"]);
+/** The same picture as a ghost has it: light and dark as they were, all of it violet. */
+export function inViolet(f: PixelFrame, who: string): PixelFrame {
+  const { most, bend } = PALE_ONES.has(who) ? PALE : DARK;
+  const img = kept("ghost", f, f.cell, (c) => {
+    c.drawImage(f.img, f.sx, 0, f.cell, f.cell, 0, 0, f.cell, f.cell);
+    const px = c.getImageData(0, 0, f.cell, f.cell);
+    const d = px.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      const lum = (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]) / 255;
+      const light = Math.max(0, Math.min(1, (lum - 0.02) / most)) ** bend * (GHOST.length - 1);
+      const n = Math.min(GHOST.length - 2, Math.floor(light));
+      for (let j = 0; j < 3; j++) d[i + j] = Math.round(GHOST[n][j] + (GHOST[n + 1][j] - GHOST[n][j]) * (light - n));
+    }
+    c.putImageData(px, 0, 0);
+  });
+  return { ...f, img, sx: 0 };
+}
 export const burnsOrange = (u: Unit): boolean => u.ward?.against === "weapons" && u.ward.t >= 0 && u.state !== "dead";
 
 // --- runes -------------------------------------------------------------------------------

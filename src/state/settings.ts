@@ -6,6 +6,13 @@
 // live without a context.
 // ============================================================================
 
+/** How fast a battle can be watched. */
+export const SPEEDS = [1, 1.5, 2.5] as const;
+export type Speed = (typeof SPEEDS)[number];
+/** 1.5x is there from the start (the user, 2026-12-31); 2.5x in a dungeon only once it
+ *  has been beaten on that difficulty (persistence `speedsOpen`). */
+export const speedOpen = (speed: number, beaten: boolean): boolean => beaten || speed <= 1.5;
+
 export interface GameSettings {
   /** Music volume 0..1 (scales the track master gain). */
   musicVol: number;
@@ -14,7 +21,7 @@ export interface GameSettings {
   /** Mutes ALL audio (music + SFX). */
   muted: boolean;
   /** Battle speed each match starts at (PVP always runs 1×). */
-  defaultSpeed: 1 | 2 | 3;
+  defaultSpeed: Speed;
   /** How much the game draws. "low" is for phones that struggle: no ambient
    *  battlefield animation (embers, fireflies, glyphs — this replaced the old
    *  `ambientFx` toggle), a 1x battle canvas painted 30 times a second, and a
@@ -72,7 +79,8 @@ function load(): GameSettings {
     musicVol: clamp01(loaded.musicVol, DEFAULTS.musicVol),
     sfxVol: clamp01(loaded.sfxVol, DEFAULTS.sfxVol),
     muted: typeof loaded.muted === "boolean" ? loaded.muted : DEFAULTS.muted,
-    defaultSpeed: loaded.defaultSpeed === 2 || loaded.defaultSpeed === 3 ? loaded.defaultSpeed : 1,
+    // (There were 2x and 3x until 2.5x took their place.)
+    defaultSpeed: [2, 3].includes(loaded.defaultSpeed as number) ? 2.5 : SPEEDS.find((s) => s === loaded.defaultSpeed) ?? 1,
     graphics: loaded.graphics === "low" ? "low" : "high",
     reduceMotion: bool(loaded.reduceMotion, DEFAULTS.reduceMotion),
     screenShake: bool(loaded.screenShake, DEFAULTS.screenShake),

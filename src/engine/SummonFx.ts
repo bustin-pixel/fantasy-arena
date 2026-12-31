@@ -13,6 +13,7 @@
 //   forged — an Engineer's: the Deep Forge's own crate, and a sentry in it
 //   goo    — a slime split arcs out of its parent and lands with a splat
 //   split  — a Mirror Image slides out of the Archmage with a shimmer
+//   visage — violet light flies out of the Mage's staff, and winds up into a ghost
 //   lope   — the Dire Alpha howls and its wolves run in from either side
 //   bloom  — the Wildheart's dryads rise out of flowers
 //
@@ -55,6 +56,7 @@ export type Entrance =
   | "split"
   | "lope"
   | "bloom"
+  | "visage"
   /** There all at once: whoever calls it draws how (engine/rareFx/archmage). */
   | "called";
 
@@ -69,6 +71,9 @@ const ENTRANCE_BY_ID: Record<string, Entrance> = {
   slime_squire: "goo",
   sewn_limb: "flung",
   mirror_image: "split",
+  visage_ranger: "visage",
+  visage_knight: "visage",
+  visage_cleric: "visage",
   dire_wolf: "lope",
   dryad: "bloom",
   arcane_wisp: "called",
@@ -103,6 +108,8 @@ const FLUNG_FLY = 0.5;
 const FLUNG_FROM = 40;
 const FLUNG_ARC = 46;
 const SPLIT_SLIDE = 0.3;
+/** The Mage's light is there; the ghost it makes stands. */
+const VISAGE = { there: 0.26, done: 0.62 };
 const BLOOM = 0.24;
 const BLOOM_RISE = 0.34;
 const BLOOM_DEPTH = 48;
@@ -121,6 +128,7 @@ const SETTLE: Record<Entrance, number> = {
   lope: 0.34,
   bloom: 0.58,
   called: 0.32,
+  visage: 0.55,
 };
 /** Until the light out of which one of his pictures steps has flown there. */
 const DOUBLE_THERE = 0.24;
@@ -422,6 +430,20 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       }
       break;
     }
+    case "visage": {
+      if (s < VISAGE.there) {
+        out.hidden = true;
+        break;
+      }
+      // White at first, and floating down onto its feet.
+      const q = 1 - easeOut((s - VISAGE.there) / (VISAGE.done - VISAGE.there));
+      out.alpha = clamp01((s - VISAGE.there) / 0.2);
+      if (q > 0) {
+        out.lift = 7 * q;
+        out.tints.push({ color: "#f3e8ff", a: 0.95 * q });
+      }
+      break;
+    }
     case "charge":
     case "lope": {
       const { dist, dur } = a.kind === "charge" ? CHARGE : LOPE;
@@ -599,6 +621,12 @@ function groundPass(ctx: Ctx, now: number): void {
         groundGlow(ctx, gx, gy, 22, 7.5, LIME, 0.45 * clamp01(s / 0.2) * (1 - clamp01((s - 0.4) / 0.6)));
         ring(ctx, gx, gy, (s - 0.22) / 0.55, 6, 34, LIME_LT, 1.5);
         break;
+      case "visage": {
+        const q = clamp01(s / VISAGE.there) * (1 - clamp01((s - 0.6) / 0.7));
+        groundGlow(ctx, gx, gy, 20, 7, VIOLET, 0.5 * q);
+        ring(ctx, gx, gy, (s - VISAGE.there) / 0.5, 5, 28, LILAC, 1.5);
+        break;
+      }
       case "charge":
         runGround(ctx, a, s, CHARGE.dist, CHARGE.dur);
         break;
@@ -685,6 +713,9 @@ function overlayPass(ctx: Ctx, now: number): void {
         break;
       case "spirit":
         spiritOverlay(ctx, a, s);
+        break;
+      case "visage":
+        visageOverlay(ctx, a, s);
         break;
       case "charge":
         runSpray(ctx, a, s, CHARGE.dur);
@@ -928,6 +959,31 @@ const riftOpen = (s: number): number => (s < 0 ? 0 : s < 0.14 ? s / 0.14 : s < 0
 const onFeet = (ctx: Ctx, a: Arrival, draw: (c: Ctx) => void) => inPixels(ctx, { x: a.x, y: a.y + FEET }, 1, draw);
 
 // spirit -------------------------------------------------------------------------
+
+/** Nine lights out of the staff, one after the other; then they wind up round the ghost. */
+function visageOverlay(ctx: Ctx, a: Arrival, s: number): void {
+  const [gx, gy] = [a.x, a.y + FEET];
+  for (let i = 0; i < 9; i++) {
+    const t = s - i * 0.02;
+    if (t < 0) continue;
+    if (t < VISAGE.there) {
+      if (!a.src) continue;
+      const q = easeOut(t / VISAGE.there);
+      const x = lerp(a.src.x, gx, q);
+      const y = lerp(a.src.y - 30, gy - 4, q) - Math.sin(Math.PI * q) * (10 + 16 * rnd(a.seed + i));
+      glow(ctx, x, y, 5, VIOLET, 0.55);
+      star(ctx, x, y, 2.6, LILAC, 0.95);
+      continue;
+    }
+    const up = (t - VISAGE.there) / 0.75;
+    if (up > 1) continue;
+    const th = (i / 9) * TAU + up * 7;
+    const r = 17 * (1 - 0.45 * up);
+    const [x, y] = [gx + Math.cos(th) * r, gy - 2 - up * 56 + Math.sin(th) * r * 0.35];
+    glow(ctx, x, y, 4, VIOLET, 0.45 * (1 - up));
+    star(ctx, x, y, 2.4 * (1 - up) + 0.6, LILAC, 0.9 * (1 - up));
+  }
+}
 
 function spiritOverlay(ctx: Ctx, a: Arrival, s: number): void {
   const cx = a.x;

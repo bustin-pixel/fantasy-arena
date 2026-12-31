@@ -1,12 +1,12 @@
-// AIDeck — budgeted enemy generation: every deck lands in the 5–7 power band
-// (rare 1 / epic 2 / legendary 4), obeys the deck rules, and never fields the
+// AIDeck — budgeted enemy generation: every deck costs 4 (four that anybody
+// starts with) or 7 (a legendary 4, and three of them), obeys the deck rules, and never fields the
 // Druid (priced out as the intentional balance outlier).
 import { describe, it, expect } from "vitest";
 import { generateEnemyDeck, unitCost } from "@/engine/AIDeck";
 import { getUnitDef } from "@/data/units";
 
 describe("AIDeck — budgeted enemy decks", () => {
-  it("stays in the 5–7 budget band with valid composition (500 seeds)", () => {
+  it("costs 4 or 7 with valid composition (500 seeds)", () => {
     for (let seed = 1; seed <= 500; seed++) {
       const deck = generateEnemyDeck(seed);
       expect(deck).toHaveLength(4);
@@ -16,19 +16,16 @@ describe("AIDeck — budgeted enemy decks", () => {
       );
       expect(legendaries.length).toBeLessThanOrEqual(1);
       const total = deck.reduce((s, id) => s + unitCost(id), 0);
-      expect(total).toBeGreaterThanOrEqual(5);
-      expect(total).toBeLessThanOrEqual(7);
+      expect(total).toBe(legendaries.length ? 7 : 4);
       expect(deck).not.toContain("summoner"); // Druid priced out
     }
   });
 
-  it("a legendary only ever arrives escorted by three rares", () => {
-    for (let seed = 1; seed <= 500; seed++) {
-      const deck = generateEnemyDeck(seed);
-      if (!deck.some((id) => getUnitDef(id).rarity === "legendary")) continue;
-      const rares = deck.filter((id) => getUnitDef(id).rarity === "rare");
-      expect(rares).toHaveLength(3); // 4 + 1 + 1 + 1 = budget 7
-    }
+  it("brings a legendary about one time in eleven", () => {
+    let n = 0;
+    for (let seed = 1; seed <= 2200; seed++) if (generateEnemyDeck(seed).some((id) => getUnitDef(id).rarity === "legendary")) n++;
+    expect(n).toBeGreaterThan(150);
+    expect(n).toBeLessThan(250);
   });
 
   it("is deterministic in the seed, and varies across seeds", () => {

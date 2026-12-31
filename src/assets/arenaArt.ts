@@ -85,6 +85,7 @@ const DUNGEON_ROOMS: Partial<Record<ArenaThemeId, string>> = {
   fallenCathedral: "fallen_cathedral",
   shadowPit: "shadow_pit",
   rift: "rift",
+  yard: "yard",
 };
 const OTHER_ROOMS: Partial<Record<ArenaThemeId, string>> = {
   grassField: "greenfield",
@@ -117,6 +118,8 @@ export function dungeonRoom(
 ): string | null {
   const room = DUNGEON_ROOMS[theme];
   if (!room) return null;
+  // (One room, and he is in it.)
+  if (theme === "yard") return room;
   if (isBoss) return `${room}4`;
   if (theme === "rift") return RIFT_WAY[Math.min(floor, RIFT_WAY.length) - 1];
   if (floor <= 1) return room;
@@ -132,6 +135,7 @@ const RIFT_WAY = ["rift", "rift2", "rift5", "rift3"];
 export function dungeonRooms(theme: ArenaThemeId): string[] {
   const room = DUNGEON_ROOMS[theme];
   if (theme === "rift") return [...RIFT_WAY, "rift4"];
+  if (theme === "yard") return ["yard"];
   return room ? [room, `${room}2`, `${room}3`, `${room}4`] : [];
 }
 

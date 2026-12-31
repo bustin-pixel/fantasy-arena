@@ -23,7 +23,7 @@ import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePanelsAhead, useRoom } from "./art";
 import { useClock, useMotion } from "./clock";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, sidestep, STAGE, type PageFit } from "./fit";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, inView, sidestep, STAGE, type PageFit } from "./fit";
 import { KeepScale, Lane, Purses, usePage, useReveal } from "./parts";
 import { drawHeld, drawUnit, GRIP, heightOf, reachOf, SWING } from "./sprites";
 import { ART, chip, chipWidth, fitted, gearMarks, glow, goldPrice, knob, stud, studWidth, pedestalName } from "./ui";
@@ -68,6 +68,8 @@ interface Props {
   flash: string | null;
   loadouts: ItemLoadouts;
   unworn: number;
+  /** Whoever can go up a quality: marked, and its page says how. */
+  rising: readonly string[];
   gold: number;
   shards: number;
   /** Words for the lane: what to do next, or what just happened. */
@@ -170,7 +172,7 @@ export function KeepArmoury(p: Props) {
       <div className="keep-under" ref={carry.list} style={{ height: `calc(${at.under} * var(--u))` }}>
         {p.cards.map((c, i) => (
           <Card
-            key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} onTap={p.onTapCard}
+            key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} up={p.rising.includes(c.id)} onTap={p.onTapCard}
             grab={c.owned ? carry.grab : undefined} away={held?.id === c.id} landed={landed?.id === c.id ? landed : null}
             bar={p.selected === c.id && p.bar && !held ? <Bar {...p.bar} cx={CARD.w >> 1} y={CARD.h + 9} lo={2 - at.at(i).x} hi={view - 2 - at.at(i).x} /> : undefined}
           />
@@ -215,6 +217,7 @@ function LowerWall({ page: { cols, tall, mid }, from }: { page: PageFit; from: n
 
 function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<HTMLElement>; grab: Grab; held: Lifted | null; to: number; landed: Landed | null }) {
   const { deck, stageRef, held, to, landed, selected, page: { cols, view, mid } } = p;
+  useSpriteEpoch(); // (how far they reach is known once their pictures are here)
   const dragging = !!held;
   // A card in the hand is one waiting for a pedestal, too.
   const placing = held ? (held.from < 0 ? held.id : null) : p.placing;
@@ -224,7 +227,7 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
   return (
     <section ref={stageRef} style={{ height: `calc(${STAGE} * var(--u))` }} className={`keep-stage${p.pinned ? " pinned" : ""}${dragging ? " dragging" : ""}`} aria-label="Warband">
       <Hall
-        cols={cols} mid={mid} deck={deck}
+        cols={cols} view={view} mid={mid} deck={deck}
         lit={deck.map((id, i) => (held ? to === i && (!placing || legal(id)) : id === selected || legal(id) || p.flash === id))}
         grey={deck.map((id) => !!placing && !legal(id))}
         lifted={held ? (placing && !legal(deck[to]) ? -1 : to) : selected ? deck.indexOf(selected) : -1}
@@ -236,7 +239,7 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
       <Names cols={cols} mid={mid} deck={deck} loadouts={p.loadouts} />
       {Array.from({ length: MAX_DECK }, (_, i) => {
         const id = deck[i];
-        const x = mid + PED(i);
+        const x = placeOf(mid, i, view, id);
         if (!id) return <Tap key={i} className="armoury-empty" x={x - 23} y={48} w={46} h={78} label="Empty warband slot" onTap={p.onTapEmpty}>{null}</Tap>;
         return (
           <div key={i} className="keep-slot">
@@ -246,6 +249,7 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
               {...p.grab({ id, from: i })}
               onClick={() => p.onTapUnit(id)}
             />
+            {p.rising.includes(id) && <Up x={x + 12} y={42} />}
             <Box className="armoury-plaque" x={x - 23} y={113} w={46} h={28}>
               {ITEM_SLOTS.map((slot, n) => {
                 const worn = p.loadouts[id]?.[slot];
@@ -265,9 +269,11 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
   );
 }
 
+/** The middle of whoever stands on that pedestal, or of the pedestal while it is free. */
+const placeOf = (mid: number, i: number, view: number, id?: string): number => inView(mid + PED(i), view, (id && reachOf(id)) || [0, 0]);
 /** The hall and the four who stand in it, breathing. */
-function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }: {
-  cols: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number;
+function Hall({ cols, view, mid, deck, lit, grey, lifted, away, calls, here, landed }: {
+  cols: number; view: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number;
   /** Whose unit is in the hand; the free place that waits for the one that is, and it is over it. */
   away: number; calls: number; here: boolean;
   landed: Landed | null;
@@ -285,8 +291,8 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }:
       if (!g || !art) return;
       paintRoom(g, "hall", art, { cols, rows: STAGE, mid, top: HALL_TOP }, weather ? t : 0);
       for (let i = 0; i < MAX_DECK; i++) {
-        const x = mid + PED(i);
         const id = deck[i];
+        const x = placeOf(mid, i, view, id);
         if (!id) {
           if (i === calls) {
             if (here) ellipse(g, x, FEET - 1, 15, 4, "E", 2);
@@ -305,7 +311,7 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }:
         if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i], grey: grey[i] });
       }
     },
-    [art, cols, mid, who, lit.join(), grey.join(), lifted, away, calls, here, landed, life, epoch, weather]
+    [art, cols, view, mid, who, lit.join(), grey.join(), lifted, away, calls, here, landed, life, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
 }
@@ -418,7 +424,8 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
 function Plate(p: Props & { page: PageFit }) {
   const { cols, mid } = p.page;
   const bagW = studWidth(String(p.unworn));
-  let x = 3;
+  // (Six of them side by side, on the narrowest phone too.)
+  let x = 1;
   const filters: { key: string; label: string; on: boolean; ink?: Ink; go: () => void }[] = [
     { key: "owned", label: "Owned", on: p.scope === "owned", go: () => p.onScope("owned") },
     { key: "all", label: "All", on: p.scope === "all", go: () => p.onScope("all") },
@@ -461,15 +468,15 @@ function Plate(p: Props & { page: PageFit }) {
       </Tap>
       <div role="group" aria-label="Filter units">
         {filters.map((f) => {
-          const w = chipWidth(f.label);
+          const w = chipWidth(f.label, true);
           const left = x;
-          x += w + 3;
+          x += w + 1;
           return (
             <button
               key={f.key} type="button" className="px-tap keep-chip" aria-pressed={f.on} aria-label={f.label}
               style={boxStyle({ x: mid + left, y: PLATE + 20, w, h: 13 })} onClick={f.go}
             >
-              <PixelCanvas w={w} h={13} deps={[f.on, f.label]} draw={(g) => chip(g, f.label, f.on, f.ink)} />
+              <PixelCanvas w={w} h={13} deps={[f.on, f.label]} draw={(g) => chip(g, f.label, f.on, f.ink, true)} />
             </button>
           );
         })}
@@ -477,7 +484,7 @@ function Plate(p: Props & { page: PageFit }) {
     </>
   );
 }
-const QUALITY: Record<Rarity, Ink> = { rare: "u", epic: "v", legendary: "H" };
+const QUALITY: Record<Rarity, Ink> = { uncommon: "l", rare: "u", epic: "v", legendary: "H" };
 
 // --- Info / Use, Equip / Remove ---------------------------------------------
 
@@ -522,6 +529,11 @@ function Bar({ prompt, buttons, cx, y, lo, hi }: BarSpec & { cx: number; y: numb
   );
 }
 
+/** An ember stud: something on its page waits for you. */
+const Up = ({ x, y }: { x: number; y: number }) => (
+  <Box className="keep-pip" x={x} y={y} w={11} h={11}><PixelCanvas w={11} h={11} deps={[]} draw={(g) => stud(g, 0, 0, "!")} /></Box>
+);
+
 // --- a card -----------------------------------------------------------------
 
 /** Room round a card on its canvas, for the ember line and to grow when chosen. */
@@ -535,6 +547,7 @@ interface CardProps extends CardView {
   placing: boolean;
   flash: boolean;
   onTap: (id: string) => void;
+  up: boolean;
   /** One you own can be picked up; `away`: it is in the hand, and its box is empty. */
   grab?: Grab;
   away: boolean;
@@ -542,7 +555,7 @@ interface CardProps extends CardView {
   landed: Landed | null;
   bar?: ReactNode;
 }
-function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, onTap, grab, away, landed, bar }: CardProps) {
+function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, up, onTap, grab, away, landed, bar }: CardProps) {
   const def = getUnitDef(id);
   const ref = useRef<HTMLCanvasElement>(null);
   const epoch = useSpriteEpoch();
@@ -587,7 +600,7 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
       }),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, owned, level, worn, price, affordable, selected, placing]);
+  }, [id, owned, level, worn, price, affordable, selected, placing, wornRarity(id)]);
 
   // Painted once: only the warband on its pedestals breathes. (Except while somebody
   // is pulled out of it, or drops back in.)
@@ -624,6 +637,7 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
       <button type="button" className="px-tap" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} {...grab?.({ id, from: -1 }, true)} onClick={() => onTap(id)}>
         <Box className="px-label" x={-PAD.x} y={-PAD.top} w={cw} h={ch}><canvas ref={ref} width={cw} height={ch} className="px-canvas" aria-hidden /></Box>
       </button>
+      {up && !away && <Up x={CARD.w - (selected ? 5 : 8)} y={selected ? -7 : -4} />}
       {!owned && price === null && <span className="lock-only" hidden />}
       {bar}
     </div>

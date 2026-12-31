@@ -11,6 +11,7 @@ import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { getUnitDef } from "@/data/units";
 import { rollDodge } from "./slippery";
 import { rankPower } from "../Growth";
+import { knows } from "@/data/promotions";
 
 export const assassinKit: UnitKit = {
   roleClass: "assassin",
@@ -25,6 +26,7 @@ export const assassinKit: UnitKit = {
   onBeforeAttack(unit, target, ctx) {
     if (!unit.ambushReady) return;
     unit.ambushReady = false;
+    ctx.did?.("ambushes");
     unit.effects = unit.effects.filter((e) => e.type !== "stealth");
     applyEffect(target, makeEffect("stun", { source: unit.uid, durationSec: 3 * rankPower(unit) }));
     ctx.spawnVfx({
@@ -42,8 +44,9 @@ export const assassinKit: UnitKit = {
   },
 
   onWouldDie(unit, _source, ctx) {
-    if (unit.vanishUsed) return false;
+    if (unit.vanishUsed || !knows(unit, "vanish")) return false;
     unit.vanishUsed = true;
+    ctx.did?.("vanishes");
     unit.hp = 1;
     applyEffect(
       unit,

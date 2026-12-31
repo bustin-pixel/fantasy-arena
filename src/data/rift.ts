@@ -6,6 +6,7 @@
 // `getDungeon` finds it; when its mountain opens is state/persistence riftOpen.
 // ============================================================================
 import { RNG } from "@/utils/rng";
+import { LEVEL_CAP } from "@/meta/leveling";
 import type { DepthsTier } from "./depths";
 import type { Dungeon } from "./dungeons";
 import type { OmenArrow } from "./encounters";
@@ -13,6 +14,8 @@ import type { OmenArrow } from "./encounters";
 /** The piece of his son's crown the band carries into the throne room: so much of the King's life is gone
  *  before he has got up. */
 export const CROWN_TAKES = 0.25;
+/** He never stays dead: each time he comes back two levels higher than the last, as high as anybody can get. */
+export const kingRise = (timesBeaten: number): number => Math.min(LEVEL_CAP - (RIFT.levels.elite + 1), 2 * timesBeaten);
 /** All he has to say about it. */
 export const KING_ON_HIS_SON = "My son's crown? He broke everything I gave him.";
 
@@ -53,6 +56,7 @@ export const RIFT: Dungeon = {
   // (He is met on the way down, alone, and never in the King's own room; and he unlocks nobody.)
   quest: { floor: PRINCES_HALL, spawnId: "demon_prince", chance: 0, requires: [], unlocks: [], price: 0, hint: "" },
   quarryAlone: true,
+  won: { title: "His Reign Ends", say: "The Fallen King is dead, and nobody is left on his throne." },
   entryHint: "The seals are broken. Somebody is sitting down there, and has been waiting for you.",
   bossGrips: true,
   // Two of him, one after the other, and twenty seconds between them.

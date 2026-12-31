@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bodyOf } from "@/assets/bodies";
 import { LOOKS, paintShot, SHOT_OF, WAYS, type LookId } from "@/assets/shots";
 import { tipOf } from "@/assets/shotTips";
-import { UNIT_IDS, UNITS } from "@/data/units";
+import { demonOf, UNIT_IDS, UNITS } from "@/data/units";
 import { stepSimulation } from "@/engine/CombatSystem";
 import { boltStart, lookOf, resetShots, shotsInAir, type Bodies } from "@/engine/ShotFx";
 import { createUnit } from "@/entities/createUnit";
@@ -18,7 +18,7 @@ import { battleState, makeDummy, place } from "./helpers";
 const { readFileSync } = await import("node:fs" as string);
 const SPEED = 400; // 20 to a tick
 // (The Court Jester lobs bombs: a move, drawn by rareFx/prince, not a shot.)
-const shooters = UNIT_IDS.filter((id) => UNITS[id].range > 80 && id !== "court_jester");
+const shooters = UNIT_IDS.filter((id) => UNITS[id].range > 80 && demonOf(id) !== "court_jester");
 const bodies: Bodies = {
   tip: (u) => ({ x: u.pos.x + 10, y: u.pos.y - 30 }),
   heart: (u) => ({ x: u.pos.x, y: u.pos.y - 26 }),

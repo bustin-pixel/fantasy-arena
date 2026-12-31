@@ -48,9 +48,12 @@ const TIPS: Readonly<Record<string, Views>> = {
 /** The same of a second attack (`attack_alts`), on the picture that lets go of it: the nose of the arrow as it leaves the
  *  bow, the palm of whoever throws or pushes, the head of a staff that is thrust. Measured for everybody
  *  who shoots and has one. */
+const RANGER_SECOND: Views = [[-1, -23], [19.5, -27], [28, -37], [20, -46.5], [0, -50], [-20.5, -46], [-28, -36.5], [-20, -27]];
 const SECOND: Readonly<Record<string, Views>> = {
   mystic_archer: [[0, -21], [20.5, -27], [27.5, -36], [20, -47], [-1, -49.5], [-20.5, -46], [-28, -35], [-20, -25.5]],
-  ranger: [[-1, -23], [19.5, -27], [28, -37], [20, -46.5], [0, -50], [-20.5, -46], [-28, -36.5], [-20, -27]],
+  ranger: RANGER_SECOND,
+  ranger_epic: RANGER_SECOND,
+  ranger_legendary: RANGER_SECOND,
   archer: [[1, -14], [19.5, -18], [25, -28], [16, -36], [-1, -38.5], [-21.5, -33], [-26.5, -24], [-18, -15.5]],
   hunter: [[0, -13], [18.5, -16], [27, -26], [18.5, -34.5], [0.5, -36.5], [-19, -34.5], [-27.5, -25], [-19, -17]],
   healer: [[4, -18], [20, -24], [24, -33], [14, -41], [-5, -42], [-21, -38], [-25, -29], [-15, -20]],
@@ -85,13 +88,26 @@ const LIKE: Readonly<Record<string, string>> = {
   imp: "void_imp",
   rift_imp: "void_imp",
   mirror_image: "archmage",
+  visage_ranger: "archer",
+  visage_cleric: "healer",
   dusk_warden: "eclipse_warden",
   archmage_double: "archmage_rare",
+  // (Promoted: the same staff or bow in the same hand.)
+  healer_epic: "healer",
+  healer_legendary: "healer",
+  archer_epic: "archer",
+  archer_legendary: "archer",
+  ranger_epic: "archer",
+  ranger_legendary: "archer",
+  mage_epic: "mage",
+  mage_legendary: "mage",
+  warlock_epic: "warlock",
+  warlock_legendary: "warlock",
 };
 
 /** `body`: whose strips it is drawn from (assets/bodies). `attack`: which of its attacks, 0 the
  *  main one. Null for whoever does not shoot. */
 export function tipOf(body: string, dir8: number, attack = 0, walking = false): Tip | null {
-  const second = attack ? (walking && SECOND_WALKING[body]) || SECOND[body] : null;
+  const second = attack ? (walking && SECOND_WALKING[body]) || (SECOND[body] ?? SECOND[LIKE[body]]) : null;
   return (second ?? TIPS[body] ?? TIPS[LIKE[body]])?.[dir8] ?? null;
 }

@@ -25,7 +25,7 @@ const [W, H, CX, CY] = [64, 82, 32, 54];
 const TEAR: readonly (readonly [number, number])[] = [[0.08, 0.42], [0.22, 0.86], [0.55, 1.05], [0.88, 1], [1.12, 1.03], [1, 1]];
 
 /** Soft noise on a grid that repeats every `py` rows, so that it can climb for ever. */
-function noise(x: number, y: number, py: number): number {
+export function noise(x: number, y: number, py: number): number {
   const [x0, y0] = [Math.floor(x), Math.floor(y)];
   const [fx, fy] = [ease(x - x0), ease(y - y0)];
   const at = (i: number, j: number) => hash(i * 17.3 + (((j % py) + py) % py) * 5.9 + py);

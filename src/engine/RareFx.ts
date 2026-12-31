@@ -23,7 +23,8 @@ import { heraldLook } from "@/engine/rareFx/herald";
 import { drawJar, lichDead, lichLook, shackle } from "@/engine/rareFx/lich";
 import { mimicLook } from "@/engine/rareFx/mimic";
 import { aloft, penitentLook } from "@/engine/rareFx/penitent";
-import { princeLook } from "@/engine/rareFx/prince";
+import { handLook, sunk } from "@/engine/rareFx/hand";
+import { calledLook, princeLook } from "@/engine/rareFx/prince";
 import { inSmoke, silencerLook } from "@/engine/rareFx/silencer";
 import { IN_BELLY, slimeLook } from "@/engine/rareFx/slime";
 import { wildheartLook } from "@/engine/rareFx/wildheart";
@@ -43,11 +44,15 @@ const LOOKS: Readonly<Record<string, RareLook>> = {
   silencer: silencerLook,
   // (The rift's.)
   demon_prince: princeLook,
+  // (The boss of the yard, who fights like one.)
+  kings_hand: handLook,
   // (Out of the chests of a treasure room: engine/RoomGuests.)
   mimic: mimicLook,
   treasure_goblin: goblinLook,
 };
 const lookOf = (u: Unit): RareLook | undefined => (u.rare ? LOOKS[u.defId] : undefined);
+/** …and whoever else has something to be drawn that is not on its own pictures. */
+const effectsOf = (u: Unit): Partial<RareLook> | undefined => lookOf(u) ?? (u.defId === "pact_jester" || u.defId === "pact_priestess" ? calledLook : undefined);
 const alive = (u: Unit): boolean => u.state !== "dead";
 const moveOf = (u: Unit): BossMove | undefined => (alive(u) ? u.bossMove : undefined);
 
@@ -64,8 +69,8 @@ export const rareFaces = (u: Unit): number | null => (u.bossMove && lookOf(u)?.f
 export const rareRim = (u: Unit, mv: BossMove): readonly number[] | undefined => lookOf(u)!.rim?.(mv);
 /** How it lies there, if it fell in the middle of a move and that has a picture of it. */
 export const rareDead = (u: Unit, mv: BossMove): [clip: string, frame: number] | null => (u.defId === "lich" ? lichDead(mv) : null);
-/** Not to be seen: up over the room, in the smoke, or only ever a picture. */
-export const rareHides = (u: Unit): boolean => (alive(u) ? !!u.rare && !!u.bossMove && (aloft(u.bossMove) || inSmoke(u.bossMove)) : u.defId === "archmage_double");
+/** Not to be seen: up over the room, in the smoke, down in his shadow, or only ever a picture. */
+export const rareHides = (u: Unit): boolean => (alive(u) ? !!u.rare && !!u.bossMove && (aloft(u.bossMove) || inSmoke(u.bossMove) || sunk(u.bossMove)) : u.defId === "archmage_double");
 
 // --- the others ----------------------------------------------------------------------
 
@@ -145,7 +150,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     };
   };
   for (const u of units) {
-    lookOf(u)?.watch?.(u, moveOf(u), on(u));
+    effectsOf(u)?.watch?.(u, moveOf(u), on(u));
     if (u.defId === "archmage_double") {
       const w = on(u);
       w.once("breaks", !alive(u), () => w.leave(u.pos, 0.8, { over: (c, s) => broken(c, s, w.seed) }));
@@ -189,7 +194,7 @@ export function drawRareOver(ctx: Ctx, k: number, units: readonly Unit[], frac: 
   const s = scene(ctx, k, units, frac, room);
   for (const u of units) {
     const mv = moveOf(u);
-    lookOf(u)?.over?.(s, u, mv, mv ? mv.t + frac : 0);
+    effectsOf(u)?.over?.(s, u, mv, mv ? mv.t + frac : 0);
     if (cold.has(u.uid)) atFeet(s, u.pos, (c) => frozen(c, seedOf(u.uid)));
   }
   leftovers(s, now, "over");

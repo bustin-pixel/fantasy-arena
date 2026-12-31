@@ -10,8 +10,9 @@ import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
-import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, hasEffect, makeEffect } from "../StatusEffectSystem";
 import { grownHit } from "../Growth";
+import { knows } from "@/data/promotions";
 
 const MAX_TARGETS = 5;
 const JUMP_RADIUS = 130;
@@ -39,16 +40,15 @@ export function castChainLightning(ctx: KitCtx): boolean {
   if (!origin) return false; // no enemies left — the cast fizzles harmlessly
 
   let dmg = grownHit(unit, 30);
+  const numbs = knows(unit, "paralyze"); // (the Archmage's always does)
   const hit = new Set<string>();
   let current: Unit | null = origin;
   let from = { x: unit.pos.x, y: unit.pos.y - unit.radius * 0.4 };
 
   for (let i = 0; i < MAX_TARGETS && current; i++) {
     ctx.dealDamage(current, Math.round(dmg), unit);
-    applyEffect(
-      current,
-      makeEffect("stun", { source: unit.uid, durationSec: STUN_SEC })
-    );
+    if (numbs) applyEffect(current, makeEffect("stun", { source: unit.uid, durationSec: STUN_SEC }));
+    if (numbs && hasEffect(current, "stun")) ctx.did?.("shocks");
     ctx.spawnVfx({
       kind: "lightning",
       pos: { x: from.x, y: from.y },
@@ -75,6 +75,7 @@ export function castChainLightning(ctx: KitCtx): boolean {
     }
     current = next;
   }
+  if (hit.size === MAX_TARGETS) ctx.did?.("chains");
   return true;
 }
 

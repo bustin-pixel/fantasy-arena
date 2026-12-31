@@ -14,6 +14,10 @@
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
 import type { TierId } from "@/data/tiers";
+import type { Qualities } from "@/data/promotions";
+import type { Deeds } from "@/types";
+import { addDeeds, type HeartSave } from "@/meta/promotion";
+import { foldSeals, sealNews, type SealSave } from "@/meta/seals";
 import { payUnits } from "@/meta/stones";
 import { addCommanderXp } from "@/meta/commander";
 import {
@@ -62,6 +66,10 @@ export interface BattleGrantSlice extends ChestGrantSlice {
   quests: QuestSaveState;
   itemPity: number;
   starmetal: number;
+  deeds: Record<string, Deeds>;
+  hearts: HeartSave;
+  unitQuality: Qualities;
+  seals: SealSave;
 }
 
 /** What the fold needs to know about the match that just ended. */
@@ -73,6 +81,8 @@ export interface BattleGrantCtx {
   deck?: readonly string[];
   outcome?: "victory" | "defeat" | "draw";
   slain?: readonly string[];
+  /** What each of the band has done in it, won or lost (engine/Deeds battleDeeds). */
+  deeds?: Record<string, Deeds>;
   /** Enemy defIds FIELDED against the player this battle (the ledger's `seen`).
    *  Folded into the Compendium here — reveals ride the same atomic write as
    *  the rewards they pay out, so a crash can't record a discovery unpaid. */
@@ -81,6 +91,8 @@ export interface BattleGrantCtx {
    *  the first-clear fold: Normal marks highestClearedFloor + gifts; Hard/
    *  Elite flip their clearedTiers flag. */
   tier?: TierId;
+  /** This floor was the boss's: a win of it is a win of the dungeon. */
+  boss?: boolean;
   /** A treasure room, paid as it is entered: a win on the quest board, but no fight was
    *  won for it, so it neither pays double XP nor counts as one of the ten. */
   hoard?: boolean;
@@ -267,6 +279,14 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
   }
   // A run at a key is over: the key turns.
   if (rewards.key) dungeons = turnKey(dungeons, ctx.dungeonId, rewards.key.to);
+  // The Nine Seals: one broken, and with the ninth the hero turns Legendary. (The battle
+  // screen has asked the same question of the same save, to show it.)
+  const sealed = foldSeals(
+    { seals: save.seals, unitQuality: save.unitQuality },
+    ctx.mode === "depths"
+      ? sealNews(save, { dungeonId: ctx.dungeonId, tier, boss: ctx.boss, won: ctx.outcome === "victory", deck: ctx.deck ?? [] })
+      : null
+  );
   // Rare-spawn quest completion → the reward unit(s) become purchasable
   // (the Sealed Vault quest pays out two from the one kill).
   const questUnlocks = new Set(save.questUnlocks);
@@ -290,6 +310,10 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     weeklyQuests,
     monthlySaga,
     pendingPicks: folded.pendingPicks,
+    seals: sealed.seals,
+    unitQuality: sealed.unitQuality,
+    deeds: ctx.deeds ? addDeeds(save.deeds, ctx.deeds) : save.deeds,
+    hearts: rewards.demonHeart ? { held: save.hearts.held + rewards.demonHeart, won: save.hearts.won + rewards.demonHeart } : save.hearts,
     itemPity: nextItemPity(save.itemPity, rewards.chest?.contents ?? null),
   };
 }

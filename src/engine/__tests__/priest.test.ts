@@ -4,12 +4,12 @@
 // (via its cooldown field) so the measured heal is clean.
 import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 describe("Priest — Flash Heal (burst)", () => {
   it("restores 22 HP to a wounded ally in range on cast completion", () => {
     const s = battleState(1);
-    const priest = place(s, "priest", "player", 240, 600);
+    const priest = raise(place(s, "priest", "player", 240, 600), "rare");
     priest.renewCooldown = 9999; // isolate Flash Heal from the HoT
     const ally = makeDummy(place(s, "skeleton", "player", 240, 560)); // wounded, in range
     ally.maxHp = 100;
@@ -24,7 +24,7 @@ describe("Priest — Flash Heal (burst)", () => {
 
   it("never over-heals past maxHp", () => {
     const s = battleState(2);
-    const priest = place(s, "priest", "player", 240, 600);
+    const priest = raise(place(s, "priest", "player", 240, 600), "rare");
     priest.renewCooldown = 9999;
     const ally = makeDummy(place(s, "skeleton", "player", 240, 560));
     ally.maxHp = 100;
@@ -40,7 +40,7 @@ describe("Priest — Flash Heal (burst)", () => {
 describe("Priest — Renew (HoT)", () => {
   it("lays a regen on a wounded ally that heals over time", () => {
     const s = battleState(3);
-    const priest = place(s, "priest", "player", 240, 600);
+    const priest = raise(place(s, "priest", "player", 240, 600), "rare");
     priest.abilityCooldown = 9999; // isolate Renew from Flash Heal
     const ally = makeDummy(place(s, "skeleton", "player", 240, 560)); // wounded, in range
     ally.maxHp = 100;

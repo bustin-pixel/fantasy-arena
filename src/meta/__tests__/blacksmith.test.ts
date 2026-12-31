@@ -275,11 +275,11 @@ describe("what a forge risks", () => {
 
   it("a failure takes the gold, or half the shards, and gives both copies back", () => {
     for (const key of [R1, R3, E3, L1]) {
-      const before = rich({ [key]: 2 });
+      const before = rich({ [key]: 2 }, { gold: 20000 });
       const after = forgeFold(before, key, "failed");
       const fee = mergeCost(key)!;
       expect(after.items).toEqual({ [key]: 2 });
-      expect(after.gold).toBe(5000 - fee.gold);
+      expect(after.gold).toBe(20000 - fee.gold);
       expect(after.soulShards).toBe(2000 - fee.shards / 2);
     }
   });
@@ -375,14 +375,14 @@ describe("forge all, when things go wrong", () => {
 
 describe("forge all", () => {
   it("chains gold-only merges to fixpoint (4× rare 1★ → one rare 3★)", () => {
-    const s0 = slice({ items: { [R1]: 4 }, gold: 1000 });
+    const s0 = slice({ items: { [R1]: 4 }, gold: 1200 });
     const plan = planForgeAll(s0);
     const s1 = forgeAllFold(s0);
     expect(s1.items).toEqual({ [R3]: 1 });
-    // two 1★ merges (100g each) + one 2★ merge (200g)
-    expect(s1.gold).toBe(600);
+    // two 1★ merges (250g each) + one 2★ merge (500g)
+    expect(s1.gold).toBe(200);
     expect(plan.steps.length).toBe(3);
-    expect(plan.totalGold).toBe(400);
+    expect(plan.totalGold).toBe(1000);
     expect(plan.totalGold).toBe(s0.gold - s1.gold);
   });
 
@@ -400,7 +400,7 @@ describe("forge all", () => {
   });
 
   it("stops deterministically when gold runs dry mid-walk", () => {
-    const s0 = slice({ items: { [R1]: 4 }, gold: 100 });
+    const s0 = slice({ items: { [R1]: 4 }, gold: 250 });
     const s1 = forgeAllFold(s0);
     expect(s1.items).toEqual({ [R1]: 2, [R2]: 1 });
     expect(s1.gold).toBe(0);
@@ -411,21 +411,22 @@ describe("forge all", () => {
     const k1 = makeItemKey(W1, "rare", 1);
     const k2 = makeItemKey(W2, "rare", 1);
     // Gold for exactly one merge — canonical order must pick the same winner.
-    const a = slice({ items: { [k1]: 2, [k2]: 2 }, gold: 100 });
-    const b = slice({ items: { [k2]: 2, [k1]: 2 }, gold: 100 });
+    const a = slice({ items: { [k1]: 2, [k2]: 2 }, gold: 250 });
+    const b = slice({ items: { [k2]: 2, [k1]: 2 }, gold: 250 });
+    expect(planForgeAll(a).steps.length).toBe(1);
     expect(forgeAllFold(a)).toEqual(forgeAllFold(b));
     expect(planForgeAll(a)).toEqual(planForgeAll(b));
     expect(forgeAllFold(a)).toEqual(forgeAllFold(a)); // and deterministic
   });
 
   it("flags equipped fuel and keeps the upgrade equipped (repair pass)", () => {
-    const bare = slice({ items: { [R1]: 2 }, gold: 100 });
+    const bare = slice({ items: { [R1]: 2 }, gold: 250 });
     expect(planForgeAll(bare).touchesEquipped).toBe(false);
 
     const worn = slice({
       items: { [R1]: 2 },
       loadouts: { knight: { weapon: R1 } },
-      gold: 100,
+      gold: 250,
     });
     expect(planForgeAll(worn).touchesEquipped).toBe(true);
     const s1 = forgeAllFold(worn);
@@ -445,10 +446,10 @@ describe("forgeableStackCount (the FAB pip)", () => {
   it("counts distinct stacks with an OK merge right now", () => {
     const a1 = makeItemKey(A1, "rare", 1);
     expect(
-      forgeableStackCount(slice({ items: { [R1]: 2, [a1]: 2 }, gold: 100 }))
+      forgeableStackCount(slice({ items: { [R1]: 2, [a1]: 2 }, gold: 250 }))
     ).toBe(2);
     expect(
-      forgeableStackCount(slice({ items: { [R1]: 2, [a1]: 2 }, gold: 99 }))
+      forgeableStackCount(slice({ items: { [R1]: 2, [a1]: 2 }, gold: 249 }))
     ).toBe(0);
     expect(forgeableStackCount(slice({ items: { [R1]: 1 }, gold: 999 }))).toBe(0);
   });

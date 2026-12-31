@@ -6,9 +6,10 @@
 import { describe, expect, it } from "vitest";
 import { buildBooks } from "@/components/compendium/books";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
+import { lookOf } from "@/data/promotions";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { DEFAULT_SAVE } from "@/state/persistence";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, libraryLayout, OFF, PED, placeUnder, PLATE, sidestep, STAGE, TABS, W } from "../fit";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, inView, libraryLayout, OFF, PED, placeUnder, PLATE, sidestep, STAGE, TABS, W } from "../fit";
 import { hasMark } from "../marks";
 import { ARCHIVIST, MIST, PINNED, ROOMS, SIDE, TOMES, WING } from "../sheets";
 import { fitted, pedestalName } from "../ui";
@@ -75,7 +76,10 @@ describe("the Collection", () => {
   });
 
   it("stands every unit wholly inside its card", () => {
-    for (const id of DECKABLE_UNIT_IDS) {
+    // …and in whatever a promotion dresses it in.
+    const looks = DECKABLE_UNIT_IDS.flatMap((id) => [...new Set([id, lookOf(id, "epic"), lookOf(id, "legendary")])]);
+    expect(looks).toContain("archer_legendary");
+    for (const id of looks) {
       const { up, left, right } = reach(id);
       // The frame is two pixels thick; chosen, the card grows and they fit still.
       for (const [w, h] of [[CARD.w, CARD.h], [CARD.w + 6, CARD.h + 7]]) {
@@ -83,6 +87,19 @@ describe("the Collection", () => {
         expect(x - left, `${id}, left`).toBeGreaterThanOrEqual(2);
         expect(x + right, `${id}, right`).toBeLessThanOrEqual(w - 3);
         expect(h - CARD_FOOT - up, `${id}, top`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it("shows whoever stands on a pedestal whole, long blade and all, a step aside at most", () => {
+    const looks = DECKABLE_UNIT_IDS.flatMap((id) => [...new Set([id, lookOf(id, "epic"), lookOf(id, "legendary")])]);
+    for (const id of looks) {
+      const { left, right } = reach(id);
+      for (const i of [0, 1, 2, 3]) {
+        const x = inView(PED(i), W, [left, right]);
+        expect(x - left, id).toBeGreaterThanOrEqual(2); // (the line of light round it, and one more)
+        expect(x + right, id).toBeLessThanOrEqual(W - 3);
+        expect(Math.abs(x - PED(i)), id).toBeLessThanOrEqual(i % 3 ? 0 : 6);
       }
     }
   });

@@ -161,7 +161,7 @@ export function titleLines(title: string, w: number): { L: string[]; face: Face 
 
 /** The front cover, its spine on the left: a gilt frame, a lozenge, its name
  *  and its mark on a sunken boss, brass at the corners and two clasps. */
-export function frontCover(book: BookDef, skin: Skin, w: number, h: number): Picture {
+export function frontCover(book: BookDef, skin: Skin, w: number, h: number, nine: HTMLImageElement | null = null): Picture {
   const { leather, gilt } = skin;
   const [cx, cy] = [HINGE + ((w - HINGE) >> 1), h >> 1];
   const seed = book.id.length * 7 + book.id.charCodeAt(0);
@@ -192,6 +192,7 @@ export function frontCover(book: BookDef, skin: Skin, w: number, h: number): Pic
     if (f === 9) return [gilt, 1.9 + light];
     if (f === 7 && (x + y) % 4 === 0) return [gilt, 2.4 + light];
     if (f === 6 || f === 10) v -= 0.8;
+    if (book.locks) return [leather, v];
     // The boss.
     const d = Math.hypot(x - cx, y - cy);
     if (d < BOSS - 3) return [leather, 1.2 + (y - cy) / 26 + (d > BOSS - 5 && y < cy ? -0.7 : 0)];
@@ -212,6 +213,10 @@ export function frontCover(book: BookDef, skin: Skin, w: number, h: number): Pic
     }
     return [leather, v];
   });
+  if (book.locks) {
+    if (nine) lockedCover(art.g, nine, book.locks, cx, cy);
+    return art.c;
+  }
   L.forEach((l, i) => gilded(art.g, l, cx, Math.max(14, Math.round((cy - tall) / 2) - L.length * 5 + i * 10 + 3), face, skin));
   // The mark, twice its size on the shelf.
   const mark = sheet(15, 15);
@@ -219,6 +224,23 @@ export function frontCover(book: BookDef, skin: Skin, w: number, h: number): Pic
   art.g.imageSmoothingEnabled = false;
   art.g.drawImage(mark.c, cx - 14, cy - 14, 30, 30);
   return art.c;
+}
+
+/** On nine.png (ninePages): a small lock, whole and broken, and the plate. */
+const SMALL = { y: 75, w: 11, h: 13 };
+const PLATE = { x: 24, y: 75, w: 56, h: 18 };
+/** The black book's: a name plate nobody can read any more, and three rows of three locks. */
+function lockedCover(g: CanvasRenderingContext2D, nine: HTMLImageElement, locks: readonly boolean[], cx: number, cy: number): void {
+  const { w, h, y } = SMALL;
+  // Twice their size where there is room for it, like the marks of the other books.
+  const n = cx > 80 ? 2 : 1;
+  const [dx, dy] = [w * n + 9 * n, h * n + 11 * n];
+  const top = cy - ((PLATE.h * n + 16 * n + dy * 3 - 11 * n) >> 1);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(nine, PLATE.x, PLATE.y, PLATE.w, PLATE.h, cx - ((PLATE.w * n) >> 1), top, PLATE.w * n, PLATE.h * n);
+  locks.forEach((broken, i) => {
+    g.drawImage(nine, broken ? w : 0, y, w, h, cx - ((w * n) >> 1) + ((i % 3) - 1) * dx, top + (PLATE.h + 16) * n + Math.floor(i / 3) * dy, w * n, h * n);
+  });
 }
 
 /** The inside of the front cover, its spine on the right: the leather turned

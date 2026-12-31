@@ -1207,7 +1207,9 @@ export const DUNGEON_TRACKS: Record<
  *  Math.random is fine here — this never touches the simulation). Unknown
  *  dungeon ids fall back to the Depths set. */
 export function pickDungeonTrack(dungeonId: string, floor: number): MusicTrackId {
-  // (The rift has no music of its own yet: it borrows that of the cathedral under it.)
+  // (The rift has no music of its own yet: it borrows that of the cathedral under it. And the man
+  // before the gate bought his seal in the Den: he brings its boss's along.)
+  if (dungeonId === "yard") return DUNGEON_TRACKS.rogues_den.boss;
   const dungeon = DUNGEONS[dungeonId === "rift" ? "fallen_cathedral" : dungeonId] ?? DUNGEONS.depths;
   const set = DUNGEON_TRACKS[dungeon.id] ?? DUNGEON_TRACKS.depths;
   if (isBossFloorIn(dungeon, floor)) return set.boss;

@@ -6,17 +6,23 @@ import { describe, expect, it, vi } from "vitest";
 import { TAB_LABEL } from "../KeepBag";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { cardName } from "@/components/shop/goods";
-import { questForUnlock } from "@/data/dungeons";
+import { DUNGEON_IDS, questForUnlock } from "@/data/dungeons";
+import { DEED_IDS, MILESTONES } from "@/data/milestones";
+
 import { describeItemKey, ITEM_LINES, ITEM_QUALITIES, ITEM_SLOTS, makeItemKey, parseItemKey } from "@/data/items";
 import { TENDENCIES } from "@/data/tendencies";
 import { DECKABLE_UNIT_IDS, getUnitDef, UNITS } from "@/data/units";
+import { newMovesOf, PROMOTIONS, stepOpen } from "@/data/promotions";
+import { roadOf, type Road } from "@/meta/promotion";
 import { unitFacts } from "@/meta/unitFacts";
+import { DEFAULT_SAVE } from "@/state/persistence";
 import type { ItemLoadout, ItemSlot } from "@/types";
 import { fitPage } from "../fit";
 import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
 import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
 import { aboutBlocks, footing, footPlan, pickOrder, skillBlocks } from "../KeepUnit";
 import { effectRow, holderLines, PICK_BUTTON, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
+import { lookPlan, newMoves, risingPlan, roadBlocks, counted } from "../KeepRise";
 import { stoneBlocks } from "../KeepStones";
 import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
@@ -75,6 +81,68 @@ describe("XP Stones on a unit's page", () => {
         for (const l of wrapText(say, BODY.w)) expect(textWidth(l), l).toBeLessThanOrEqual(BODY.w);
       }
     expect(4 * 42 - 2).toBeLessThanOrEqual(BODY.w); // all four stones in one row
+  });
+});
+
+describe("the way up a quality, on a unit's page", () => {
+  const save = { ...DEFAULT_SAVE, gold: 1e6, unlockedUnits: DECKABLE_UNIT_IDS };
+  const roads = DECKABLE_UNIT_IDS.flatMap((id) => [undefined, "rare", "epic"].flatMap((q) => {
+    const at = { ...save, unitQuality: q && PROMOTIONS[id] ? { [id]: q as "rare" | "epic" } : {} };
+    const none = roadOf(at, id);
+    const most = roadOf({ ...at, hearts: { held: 1, won: 1 }, deeds: { [id]: Object.fromEntries(DEED_IDS.map((d) => [d, 9999999])) } }, id);
+    return none && most ? [[id, none], [id, most]] as [string, Road][] : [];
+  }));
+
+  it("can write every word, inside the column", () => {
+    expect(roads.length).toBeGreaterThan(30);
+    for (const [id, road] of roads) {
+      const blocks = roadBlocks(id, { road, gold: 0 }, nobody);
+      for (const { say, h } of blocks) {
+        expect(h, id).toBeGreaterThan(0);
+        if (!say) continue;
+        expect(canWrite(say), say).toBe(true);
+        for (const l of wrapText(say, BODY.w)) expect(textWidth(l), l).toBeLessThanOrEqual(BODY.w);
+      }
+      // One button, and only where there is something to be seen.
+      expect(blocks.some((b) => b.own), id).toBe(stepOpen(id, road.to));
+    }
+  });
+
+  it("has room for every milestone beside its count, filled and ticked", () => {
+    for (const [id, list] of Object.entries(MILESTONES))
+      for (const { says, rare, epic, legendary } of list)
+        for (const n of [rare, epic, legendary]) if (n) for (const have of [Math.min(n, 999_999), n]) expect(textWidth(says) + 6 + textWidth(counted(have, n)) + (have < n ? 0 : 11), `${id}: ${says}`).toBeLessThanOrEqual(BODY.w);
+  });
+
+  it("shows whoever carries the lamp whose seals are whole", () => {
+    const eight = DUNGEON_IDS.filter((id) => id !== "rogues_den");
+    const said = (seals: Partial<typeof save.seals>): string => {
+      const road = roadOf({ ...save, unitQuality: { knight: "epic" }, seals: { ...save.seals, hero: "knight", ...seals } }, "knight")!;
+      const blocks = roadBlocks("knight", { road, gold: 0 }, nobody);
+      for (const { say } of blocks) if (say) for (const l of wrapText(say, BODY.w)) expect(textWidth(l), l).toBeLessThanOrEqual(BODY.w);
+      expect(blocks.some((b) => b.own)).toBe(true);
+      return blocks.map((b) => b.say).join(" / ");
+    };
+    expect(said({ broken: ["depths"] })).toContain("1 of 9 / ");
+    expect(said({ broken: ["depths"] })).toContain("Next: The Bonefields, Elite");
+    expect(said({ broken: eight })).toContain("Next: The Rogue's Den, Elite");
+    expect(said({ broken: eight, sold: true })).toContain("Next: the stranger at the gate");
+    expect(said({ broken: eight, sold: true })).not.toContain("gold");
+  });
+
+  it("shows what it would be, and becomes it, in any window", () => {
+    for (const id of Object.keys(PROMOTIONS)) {
+      const road = roadOf(save, id)!;
+      const moves = newMoves(id, road.to, unitFacts(id, MAXED, undefined, road.to).skills);
+      expect(moves.length, id).toBe(newMovesOf(id, road.to).length);
+      expect(moves.length > 0 && moves.every(Boolean), id).toBe(true);
+      for (const { name, over } of windows) {
+        // (On the smallest phone there is, the first of them scrolls a little.)
+        expect(risingPlan(moves).h, `${id} in ${name}`).toBeLessThanOrEqual(over.rows - 8);
+        expect(lookPlan(id, road, moves).h, `${id} in ${name}`).toBeLessThanOrEqual(over.rows - 8);
+        expect(COL + 6, name).toBeLessThanOrEqual(over.view - 2);
+      }
+    }
   });
 });
 

@@ -1,14 +1,14 @@
 import { useInsertionEffect, useState } from "react";
-import { wear } from "@/assets/wardrobe";
+import { wearHere } from "@/assets/wardrobe";
 import type { Qualities } from "@/data/promotions";
 
-/** While this screen is up its units wear these, and afterwards `everyday` again (in the
- *  arena only the first of the band keeps what it was promoted to). In time for the
- *  first pictures of whatever stands in it. Both must be stable objects. */
-export function useWardrobe(here: Qualities, everyday: Qualities): void {
-  useState(() => wear(here));
+/** While this screen is up its units wear these (in the arena only the first of the band
+ *  keeps what it was promoted to), whatever the save says meanwhile. In time for the first
+ *  pictures of whatever stands in it. Must be a stable object. */
+export function useWardrobe(here: Qualities): void {
+  useState(() => wearHere(here));
   useInsertionEffect(() => {
-    wear(here);
-    return () => wear(everyday);
-  }, [here, everyday]);
+    wearHere(here);
+    return () => wearHere(null);
+  }, [here]);
 }

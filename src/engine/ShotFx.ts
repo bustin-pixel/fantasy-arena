@@ -8,9 +8,10 @@
 // from it is how much of its way is left.
 // ============================================================================
 
+import { demonOf } from "@/data/units";
 import type { BattleSnapshot, Projectile, Unit, Vec2 } from "@/types";
-import { isVaultMage } from "@/assets/bodies";
-import { LOADED, LOOKS, paintShot, SHOT_OF, SPELL_SHOT, WAYS, type Look, type LookId } from "@/assets/shots";
+import { bodyOf, isVaultMage } from "@/assets/bodies";
+import { LOADED, LOOKS, paintShot, RAISED_SHOT, SHARP, SHOT_OF, SPELL_SHOT, WAYS, type Look, type LookId } from "@/assets/shots";
 import { clamp01, hash } from "@/engine/EntrancePixels";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { inCrate } from "@/engine/SummonFx";
@@ -90,9 +91,10 @@ const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 export function lookOf(p: Projectile, by: Unit | undefined): LookId {
   const spell = SPELL_SHOT[p.ability];
   if (spell) return spell;
+  if (p.glanced) return "arrow_glance";
   if (!by) return "spark";
   if (isVaultMage(by)) return "mage_wheel_big";
-  const own = (p.rider && LOADED[by.defId]) || SHOT_OF[by.forged ? "sentry" : by.defId];
+  const own = (p.rider && LOADED[by.defId]) || ((p.sharp ?? 0) > 0.45 && SHARP[by.defId]) || RAISED_SHOT[bodyOf(by)] || SHOT_OF[by.forged ? "sentry" : demonOf(by.defId)];
   if (typeof own !== "object") return own ?? "spark";
   // (A shot of light or dark keeps the colour of the moment it was fired in.)
   const light = p.ability === "mystic_shift" ? p.color === "#fcd34d" : by.mysticForm !== "dark";
@@ -118,7 +120,8 @@ function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: U
   const id = lookOf(p, by);
   const look: Look = LOOKS[id];
   const heart = by ? bodies.heart(by) : { x: p.pos.x, y: p.pos.y };
-  let from = (by && bodies.tip(by, p.ability in SPELL_SHOT)) ?? heart;
+  // (What has glanced off somebody leaves him, and no bow.)
+  let from = (by && !p.glanced && bodies.tip(by, p.ability in SPELL_SHOT)) || heart;
   const aim = at ? bodies.heart(at) : { ...p.target };
   const [dx, dy] = [aim.x - heart.x, aim.y - heart.y];
   const gap = Math.hypot(dx, dy) || 1;
@@ -180,7 +183,7 @@ function follow(snap: BattleSnapshot, bodies: Bodies, frac: number, now: number)
         kept.add(p.id);
         continue;
       }
-      s = launch(p, snap, units.get(p.sourceUid), at, left, bodies, kept.delete(p.id));
+      s = launch(p, snap, units.get(p.glanced ?? p.sourceUid), at, left, bodies, kept.delete(p.id));
       shots.set(p.id, s);
     } else if (at && s.lands) {
       const to = bodies.heart(at);

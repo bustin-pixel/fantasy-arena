@@ -7,9 +7,13 @@ import { useHomeStatus } from "@/screens/useHomeStatus";
 import { KeepCommander } from "@/components/keep/KeepCommander";
 import { KeepHome, type HotKey } from "@/components/keep/KeepHome";
 import { KeepProfile } from "@/components/keep/KeepProfile";
+import { KeepStranger } from "@/components/keep/KeepStranger";
+import { strangerDeals, strangerWaits } from "@/meta/seals";
 
 interface Props {
   onBattle: (mode: BattleMode, floor?: number, dungeonId?: string) => void;
+  /** Fight the stranger beside the gate for the ninth seal (data/yard). */
+  onFightStranger: () => void;
   /** Open the Blacksmith's forge — the items home (a full-screen App view). */
   onOpenBlacksmith: () => void;
   /** Open Grubbins' shop (a full-screen App view). */
@@ -42,6 +46,7 @@ interface Spot {
  */
 export function HomeScreen({
   onBattle,
+  onFightStranger,
   onOpenBlacksmith,
   onOpenShop,
   onOpenQuests,
@@ -52,6 +57,7 @@ export function HomeScreen({
   const st = useHomeStatus();
   const [editingProfile, setEditingProfile] = useState(false);
   const [showCommander, setShowCommander] = useState(false);
+  const [talking, setTalking] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -129,6 +135,17 @@ export function HomeScreen({
       },
     },
   ];
+  // (He leans there until the last word is said: paid, he is out of the save at once.)
+  if (strangerWaits(save.seals) || talking) {
+    spots.push({
+      key: "stranger",
+      label: "Talk to the stranger beside the gate",
+      go: () => {
+        playSfx("uiOpen");
+        setTalking(true);
+      },
+    });
+  }
 
   const tap = (spot: Spot) => {
     if (spot.blocked) {
@@ -151,6 +168,16 @@ export function HomeScreen({
     <>
       {editingProfile && <KeepProfile onClose={() => setEditingProfile(false)} />}
       {showCommander && <KeepCommander onClose={() => setShowCommander(false)} />}
+      {talking && (
+        <KeepStranger
+          onFight={onFightStranger}
+          onRift={() => {
+            setTalking(false);
+            onOpenAtlas();
+          }}
+          onClose={() => setTalking(false)}
+        />
+      )}
     </>
   );
 
@@ -158,6 +185,7 @@ export function HomeScreen({
     quests: st.questAlert ? "!" : undefined,
     shop: st.newStock ? "!" : undefined,
     forge: st.forgeable > 0 ? String(st.forgeable) : undefined,
+    stranger: strangerDeals(save.seals) ? "!" : undefined,
   };
   const title = titleLabel(save.title);
   return (

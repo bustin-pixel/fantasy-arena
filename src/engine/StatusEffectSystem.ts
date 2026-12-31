@@ -22,8 +22,12 @@ export interface StatusFactoryArgs {
   tickIntervalSec?: number;
   charges?: number;
   cold?: true;
+  pin?: true;
+  bleeds?: true;
   taps?: true;
   once?: true;
+  need?: number;
+  chains?: true;
 }
 
 /** Build (but do not yet attach) a status effect. */
@@ -44,17 +48,28 @@ export function makeEffect(
     tickCountdown: tickInterval,
     charges: args.charges,
     ...(args.cold ? { cold: true } : {}),
+    ...(args.pin ? { pin: true } : {}),
+    ...(args.bleeds ? { bleeds: true } : {}),
     ...(args.taps ? { taps: true } : {}),
     ...(args.once ? { once: true } : {}),
+    ...(args.need ? { need: args.need } : {}),
+    ...(args.chains ? { chains: true } : {}),
     source: args.source,
   };
 }
+
+/** What keeps a unit from doing what it wants. */
+const HOLDS: ReadonlySet<ActiveStatusEffect["type"]> = new Set(["stun", "slow", "fear", "polymorph", "silence", "snare"]);
+/** In the middle of a Bladestorm (kits/warrior) nothing holds, pushes or carries it off. */
+export const unstoppable = (unit: Unit): boolean => !!unit.raised?.storm && unit.state !== "dead";
+/** It cannot be pulled, thrown or carried off: whoever is made so, and for as long as it lasts a Bladestorm. */
+export const unmoved = (unit: Unit): boolean => unstoppable(unit) || getUnitDef(unit.defId).immovable === true;
 
 /** Immune to this affliction (data-driven: bosses and rares vs everything that holds a unit,
  *  the Aegis Knight vs burn/slow/poison). */
 export function isWarded(unit: Unit, type: ActiveStatusEffect["type"]): boolean {
   const def = getUnitDef(unit.defId);
-  return def.wardedAgainst?.includes(type) === true || (!!unit.rare && def.rareWards?.includes(type) === true);
+  return (unstoppable(unit) && HOLDS.has(type)) || def.wardedAgainst?.includes(type) === true || (!!unit.rare && def.rareWards?.includes(type) === true);
 }
 
 /** Attach an effect, merging with an existing one of the same type (refresh). */
@@ -72,7 +87,10 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
     // Refresh duration to the longer of the two; keep stronger magnitude.
     existing.ticksLeft = Math.max(existing.ticksLeft, effect.ticksLeft);
     if (effect.cold) existing.cold = true;
+    if (effect.pin) existing.pin = true;
     if (effect.taps) existing.taps = true;
+    if (effect.need) existing.need = effect.need;
+    if (effect.chains) existing.chains = true;
     if (effect.magnitude != null) {
       existing.magnitude = Math.max(existing.magnitude ?? 0, effect.magnitude);
     }
@@ -81,6 +99,9 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
     }
     if (effect.damagePerTick != null) {
       existing.damagePerTick = effect.damagePerTick;
+      // (Poisoned and cut open at once, it shows what hurts it now.)
+      if (effect.bleeds) existing.bleeds = true;
+      else delete existing.bleeds;
       existing.tickInterval = effect.tickInterval;
       existing.tickCountdown = effect.tickInterval;
     }
@@ -93,6 +114,9 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
     unit.effects.push(effect);
   }
 }
+
+/** What it shows as over a unit, in its box and on its card. */
+export const shownAs = (e: ActiveStatusEffect): StatusEffectType | "bleed" => (e.bleeds ? "bleed" : e.type);
 
 export function hasEffect(unit: Unit, type: StatusEffectType): boolean {
   return unit.effects.some((e) => e.type === type);
@@ -142,6 +166,9 @@ export function isSnared(unit: Unit): boolean {
   return hasEffect(unit, "snare");
 }
 
+/** An Orc's War Cry: so much faster in everything (kits/orc). */
+const stirred = (unit: Unit): number => 1 + (getEffect(unit, "war_cry")?.magnitude ?? 0);
+
 /** Movement multiplier from slow (and future haste). */
 export function moveSpeedMultiplier(unit: Unit): number {
   if (isSnared(unit)) return 0;
@@ -150,6 +177,7 @@ export function moveSpeedMultiplier(unit: Unit): number {
   if (slow?.magnitude) mult *= 1 - slow.magnitude;
   const haste = getEffect(unit, "haste");
   if (haste?.magnitude) mult *= 1 + haste.magnitude;
+  mult *= stirred(unit);
   if (unit.raging) mult *= RAGE;
   return mult;
 }
@@ -157,7 +185,7 @@ export function moveSpeedMultiplier(unit: Unit): number {
 /** Attack-speed multiplier (slow lengthens cooldowns -> returns >1 delay). */
 export function attackDelayMultiplier(unit: Unit): number {
   const slow = getEffect(unit, "slow");
-  const rage = unit.raging ? RAGE : 1;
+  const rage = (unit.raging ? RAGE : 1) * stirred(unit);
   if (slow?.magnitude) return 1 / (1 - slow.magnitude) / rage;
   return 1 / rage;
 }

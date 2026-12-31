@@ -18,7 +18,7 @@ import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { inMark, leapFree, throwClear } from "../BossMoves";
 import { hardMove, owes, shown, whole } from "../BossStrength";
-import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { grownHit } from "../Growth";
 
 const SPEW_RADIUS = 120; // Putrid Spew's cloud around the target
@@ -116,7 +116,7 @@ function spew(ctx: KitCtx): boolean {
 
 /** Can the hook take hold of this one? */
 const hookable = (e: Unit): boolean =>
-  e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
+  e.state !== "dead" && e.spreeTicks <= 0 && !e.thrown && !unmoved(e) && !e.effects.some((f) => f.type === "stealth");
 
 /** The hook goes for whoever stands farthest off (ties by uid). */
 function throwHook(ctx: KitCtx): boolean {
@@ -225,7 +225,7 @@ function fallApart(unit: Unit, slayerUid: string): void {
 function stepApart(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === APART_FLY) {
     for (const e of [...ctx.enemies, ...ctx.allies]) {
-      if (e === unit || e.state === "dead" || e.spreeTicks > 0 || getUnitDef(e.defId).immovable) continue;
+      if (e === unit || e.state === "dead" || e.spreeTicks > 0 || unmoved(e)) continue;
       if (dist(e.pos, unit.pos) <= BLAST) throwClear(e, unit.pos, THROWN_TO);
     }
     for (const [limb, dx, dy] of LIMBS) {

@@ -15,6 +15,7 @@ import { dist } from "@/utils/math";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { KING_Y } from "../Arrivals";
 import { strikeDist } from "../Reach";
+import { unstoppable } from "../StatusEffectSystem";
 import { inMark, isAirborne } from "../BossMoves";
 import { atMark, strengthen, whole } from "../BossStrength";
 import { GIANT_IN } from "./demonGiantBeats";
@@ -42,7 +43,7 @@ const BRAND = { own: 1, near: 3.6 };
 const at = (p: Vec2): Vec2 => ({ x: p.x, y: p.y });
 const up = (e: Unit | undefined): e is Unit => !!e && e.state !== "dead";
 /** Somebody he can say a word to, or burn. */
-const within = (e: Unit): boolean => up(e) && !e.turned && !e.branded && !e.heldBy && !isAirborne(e) && e.spreeTicks <= 0 && !e.growth && !e.effects.some((f) => f.type === "stealth");
+const within = (e: Unit): boolean => up(e) && !unstoppable(e) && !e.turned && !e.branded && !e.heldBy && !isAirborne(e) && e.spreeTicks <= 0 && !e.growth && !e.effects.some((f) => f.type === "stealth");
 const band = (ctx: KitCtx): Unit[] => ctx.enemies.filter((e) => up(e) && !SUMMONED_UNIT_IDS.has(e.defId) && !e.growth);
 
 /** One of the first two of a list. */

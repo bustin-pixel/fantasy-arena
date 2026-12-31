@@ -20,6 +20,7 @@ import type { BattleRewards, ChestContent } from "@/meta/rewards";
 import { TOTAL_XP_CAP, totalXpForLevel } from "@/meta/leveling";
 import { COMMANDER_XP_CAP } from "@/meta/commander";
 import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
+import { freshSeals } from "@/meta/seals";
 
 const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   gold: 100,
@@ -40,6 +41,10 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   monthlySaga: { month: -1, stage: 0, progress: 0 },
   pendingPicks: [],
   starmetal: 0,
+  deeds: {},
+  hearts: { held: 0, won: 0 },
+  unitQuality: {},
+  seals: freshSeals(),
   ...over,
 });
 

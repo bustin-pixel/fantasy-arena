@@ -71,3 +71,27 @@ describe("the settings added with Graphics: Low", () => {
     expect(junk.getSettings()).toMatchObject({ graphics: "high", screenShake: true, keepAwake: true });
   });
 });
+
+describe("how fast a battle is watched", () => {
+  it("is 1x until the player says otherwise, and 1.5x can be the default like the others", async () => {
+    installStorage();
+    expect((await freshSettings()).getSettings().defaultSpeed).toBe(1);
+    for (const speed of [1, 1.5, 2.5]) {
+      installStorage({ [KEY]: JSON.stringify({ defaultSpeed: speed }) });
+      expect((await freshSettings()).getSettings().defaultSpeed).toBe(speed);
+    }
+    // 2x and 3x are no more: whoever had one of them gets the fast one there is.
+    for (const speed of [2, 3]) {
+      installStorage({ [KEY]: JSON.stringify({ defaultSpeed: speed }) });
+      expect((await freshSettings()).getSettings().defaultSpeed).toBe(2.5);
+    }
+    installStorage({ [KEY]: JSON.stringify({ defaultSpeed: 1.1 }) });
+    expect((await freshSettings()).getSettings().defaultSpeed).toBe(1);
+  });
+
+  it("locks 2.5x until the dungeon is beaten, never 1x or 1.5x", async () => {
+    const { SPEEDS, speedOpen } = await freshSettings();
+    expect(SPEEDS.filter((s) => speedOpen(s, false))).toEqual([1, 1.5]);
+    expect(SPEEDS.filter((s) => speedOpen(s, true))).toEqual([1, 1.5, 2.5]);
+  });
+});

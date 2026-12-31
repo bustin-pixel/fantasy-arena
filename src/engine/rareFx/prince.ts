@@ -16,10 +16,9 @@ import {
   BOMB_LANDS, BOMB_LEAVES, CALLS_AT, CROWN_LANDS, CROWN_LEAVES, DUEL_ENDS, DUEL_R, DUEL_SHUTS, FLICKS, HEAL_BEGINS, HEAL_TICKS, KNEEL_SAYS, LUNGES, LUNGE_LIT, OATH_SWORN,
   SACRIFICE_STABS, SACRIFICE_STANDS, SHADOW_GROWS, SHADOW_LIFTS, SHADOW_STRIKES, SHADOW_TICKS, STEPS_GO, STEP_TICKS, TORRENT_AIMS, TORRENT_POURS, TORRENT_RUNS, TORRENT_STOPS,
 } from "@/engine/kits/rares/princeBeats";
+import { FIRE } from "./fire";
 import { atFeet, clamp01, css, disc, ease, FEET, FLOOR_DUST, grit, hash, laneMark, MARK_DEPTH, offset, ring, seedOf, TAU, turn, type Ctx, type Pose, type RareLook, type Rgb, type Scene, type Standing, type Watch } from "./core";
 
-/** From the soot to the white of it. */
-const FIRE: readonly Rgb[] = [[104, 24, 12], [196, 66, 16], [245, 130, 31], [255, 196, 92], [255, 244, 214]];
 const BLOOD: readonly Rgb[] = [[74, 9, 15], [122, 15, 24], [192, 31, 42], [240, 84, 90]];
 const HOT = "255,138,60";
 /** How far down over a head twice its size the crown sits: past the horns of a helmet, between those of a veil. */
@@ -165,6 +164,32 @@ const held = (t: number, ticks: number, on: number, each = 4): number =>
   t < on * 0.3 ? 0 : t < on * 0.65 ? 1 : t < on ? 2 : t > ticks - 3 ? 7 : t > ticks - 7 ? 6 : 3 + (Math.floor((t - on) / each) % 3);
 const STRIDE = 3;
 
+function goesOff(o: Unit, on: Watch): void {
+  const m = o.state === "dead" ? undefined : o.bossMove;
+  on.once(`bang${o.uid}`, m?.id === "bomb_throw" && m.t >= BOMB_LANDS, () => {
+    on.leave(m!.mark!.pos, 1.6, {
+      ground: (c, _s, f) => {
+        c.globalAlpha = f * 0.8;
+        disc(c, 0, 0, 24, 12, "rgba(20,10,10,0.55)");
+        ring(c, 26, FIRE[0], 0.5, on.seed, 2);
+        c.globalAlpha = 1;
+      },
+      over: (c, s) => { const f = Math.floor(s / 0.07); if (f < 8) put(c, "jester_blast", 96, 96, 48, 66, f, 0, 0); },
+    });
+    on.shake(3);
+  });
+}
+
+/** Those of his court that a Warlock has called (kits/calledDemons), who have no Prince. */
+export const calledLook: Pick<RareLook, "watch" | "over"> = {
+  watch: (u, _mv, on) => goesOff(u, on),
+  over(s, u, mv, t) {
+    if (mv?.id === "bomb_throw") bomb(s, u, mv, t);
+    const to = mv?.id === "blood_heal" ? s.units.find((o) => o.uid === mv.wants) : undefined;
+    if (to) bloodRuns(s, u, to, mv!, t);
+  },
+};
+
 export const princeLook: RareLook = {
   clip(mv): Pose {
     const { id, t, ticks, over } = mv;
@@ -304,23 +329,7 @@ export const princeLook: RareLook = {
     });
 
     // The court: a bomb goes off; somebody full of blood is home.
-    for (const o of on.units) {
-      if (o.master !== u.uid) continue;
-      const m = o.state === "dead" ? undefined : o.bossMove;
-      if (o.defId === "court_jester")
-        on.once(`bang${o.uid}`, m?.id === "bomb_throw" && m.t >= BOMB_LANDS, () => {
-          on.leave(m!.mark!.pos, 1.6, {
-            ground: (c, _s, f) => {
-              c.globalAlpha = f * 0.8;
-              disc(c, 0, 0, 24, 12, "rgba(20,10,10,0.55)");
-              ring(c, 26, FIRE[0], 0.5, seed, 2);
-              c.globalAlpha = 1;
-            },
-            over: (c, s) => { const f = Math.floor(s / 0.07); if (f < 8) put(c, "jester_blast", 96, 96, 48, 66, f, 0, 0); },
-          });
-          on.shake(3);
-        });
-    }
+    for (const o of on.units) if (o.master === u.uid && o.defId === "court_jester") goesOff(o, on);
   },
 
   ground(s, u, mv, t, marks) {

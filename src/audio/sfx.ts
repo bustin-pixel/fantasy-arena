@@ -21,14 +21,17 @@ import { SKULL_AT } from "@/engine/RiftFx";
 import { SLIPS } from "@/engine/KingDrops";
 import { CATCHES, CLAWS, LANDS as HE_LANDS, LEFT_HAND, LETS_GO as HE_LETS_GO, RIGHT_HAND, STONE_BREAKS } from "@/engine/KingClings";
 import { EYES_LIT, FIRE_LIT, GRIPS, KING_UP, KING_RISES } from "@/engine/EntranceRift";
+import { TURN_TICKS } from "@/engine/kits/warrior";
+import { climbTicks } from "@/engine/kits/calledBeats";
 import { BRANDS, CALLS, DIVES, DIVE_TICKS, WHISPERS } from "@/engine/kits/demonKingBeats";
 import { BOMB_LANDS, BOMB_LEAVES, HEAL_BEGINS, HOP_STANDS, HOP_THERE } from "@/engine/kits/rares/princeBeats";
 import { DEAL_ASKS, FIST_HANGS, FIST_SHUTS, FIST_UP, GIANT_CALLS, SQUEEZE_EVERY as FIST_SQUEEZES, SCREAMS, SWEEP_GOES, SWEEP_LIES } from "@/engine/kits/demonGiantBeats";
+import { CLOAK_BEATS, OUT_BEATS } from "@/engine/EntranceHand";
 import { CLOUD_BEATS, DROP_BEATS, FLAME_BEATS, PORTAL_BEATS, WALL_BEATS } from "@/engine/EntrancePrince";
 import { BRUTE_BEATS, CLIMB_BEATS, CRAWLS_BEATS, POOL_BEATS, SPARKS_BEATS } from "@/engine/EntranceGiant";
 import type { BattleSnapshot, BossMove, BossMoveId, Brambles, EntranceKind, RareMoveId, Unit, VfxLook } from "@/types";
 import { rareBeats, rareHeard, type MoveBeats } from "@/audio/rareBeats";
-import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { demonOf, SUMMONED_UNIT_IDS } from "@/data/units";
 import { CHAIN_LANDS, CORE_IN, CRATE_LANDS, MELT_OUT, MELT_ROARS, MELT_TEARS, PARTS, SCRAP_LANDS, SCRAP_STIRS } from "@/engine/EntranceForge";
 import { ARROW_HITS, BEAM_FULL, BLOOMS, SUN_LIT, TOUCH, WARDEN_UP, WRAITH_UP } from "@/engine/EntranceSpire";
 import { BEATS_WINGS, DOORS, GLIDE_LANDS, HALO_CRACKS, HALO_LIT, PLUNGED, TOUCHES, WAILS } from "@/engine/EntranceCathedral";
@@ -192,6 +195,9 @@ export type SfxKey =
   | "compendiumReveal"
   // library compendium (book ceremony, mockup-auditioned 2026-07-11)
   | "bookOpen" | "pageFlip" | "bookClose" | "chainRattle"
+  // the Nine Seals: a lock of the black book gives; a seal shows itself in the floor,
+  // cracks, breaks in two, and its light goes into the hero; the stranger's stone
+  | "lockSpring" | "sealRise" | "sealCrack" | "sealBreak" | "sealLight" | "stoneToss"
   // battle-flow
   | "countTick" | "countGo" | "waveHorn" | "bossAlarm" | "boonChime"
   | "boonPick" | "retireBank"
@@ -208,6 +214,13 @@ export type SfxKey =
   | "chainWhirl" | "hookBite" | "threads" | "ripOff" | "fallApart"
   // the Dire Alpha on his way in
   | "rushBy" | "clawRip"
+  | "falconCries" | "falconStrikes"
+  // the Warrior's Bladestorm: the wind gets up, and every turn of the blade
+  | "stormRises" | "stormTurns"
+  // the Orc's Execute: the light grows out of his axe, and comes down
+  | "axeRises" | "axeFalls"
+  // the Warlock's: an imp burnt for him
+  | "impBurns"
   // …and in the fight: teeth bared, something shaken in them
   | "snarl" | "worry"
   // the player's taps: one more pull, loose, up and away (engine/Taps)
@@ -231,7 +244,7 @@ export type SfxKey =
   // his demons: dry hands on a floor, a scream, a gob of fire
   | "crawls" | "ankleHeld" | "soulScreams" | "lavaSpits"
   // The Fallen Prince and his court.
-  | "fuseLit" | "jesterLaughs" | "bloodFlung" | "princeFalls"
+  | "mercy" | "miracle" | "fuseLit" | "jesterLaughs" | "bloodFlung" | "princeFalls"
   // Dungeon Atlas map-room ambience (noise-based — no square leads, no drones)
   | "mapRustle" | "torchCrackle" | "mapWhisper";
 
@@ -241,7 +254,7 @@ const DRY_KEYS: Set<SfxKey> = new Set([
   "uiTap", "uiOpen", "uiClose", "uiSelect", "uiConfirm", "uiDeny",
   "uiEquip", "uiUnequip", "deckAdd", "deckRemove", "deckShuffle",
   "compendiumReveal", "bookOpen", "pageFlip", "bookClose", "chainRattle",
-  "countTick", "countGo", "boonChime", "boonPick",
+  "lockSpring", "stoneToss", "countTick", "countGo", "boonChime", "boonPick",
   "retireBank", "coinTick", "unlockFanfare", "questSting", "chestShine",
   "coinShower", "grubbinsGreet", "grubbinsHappy", "grubbinsSad",
   "grubbinsNeutral", "smithGreet", "smithHappy", "smithGruff",
@@ -370,6 +383,13 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   curse(r) { blip(r, 0, 140, 60, 0.55, "sawtooth", 0.1, 0.06); blip(r, 0.01, 144, 62, 0.55, "sawtooth", 0.07, 0.06); burst(r, 0, 0.5, 0.08, "lowpass", 700, 160); },
   // rising shimmer (B)
   heal(r) { [1047, 1319, 1568, 1976, 2093].forEach((f, i) => blip(r, i * 0.04, f, f, 0.18, "sine", 0.04, 0.01)); },
+  // the Cleric's Mercy: two bells, one after the other
+  mercy(r) { ring(r, 0, [784, 1568, 2349], 0.7, 0.07); ring(r, 0.1, [1175, 2349, 3520], 0.9, 0.06); },
+  // ... and his Miracle: a chord that swells, and bells over it
+  miracle(r) {
+    [262, 392, 523, 659].forEach((f, i) => blip(r, i * 0.05, f, f, 1.5, "sine", 0.075, 0.3));
+    [0.18, 0.34, 0.5, 0.7].forEach((at, i) => ring(r, at, [[1047, 2093], [1319, 2637], [1568, 3136], [2093, 4186]][i], 1.0, 0.05));
+  },
   // summon poof (round-1 keeper)
   summon(r) { burst(r, 0, 0.28, 0.12, "bandpass", 300, 2600); blip(r, 0.26, 500, 950, 0.07, "sine", 0.14); blip(r, 0.3, 700, 1200, 0.06, "sine", 0.09); },
   // big beast bellow (A)
@@ -412,6 +432,20 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   rushBy(r) { burst(r, 0, 0.13, 0.2, "bandpass", 420, 2300); burst(r, 0.09, 0.2, 0.15, "bandpass", 2100, 380); },
   // four claws through a stone floor, one a hair after the other
   clawRip(r) { [0, 0.016, 0.034, 0.055].forEach((at, i) => burst(r, at, 0.15 - i * 0.015, 0.1, "bandpass", 3300 - i * 430, 1250 - i * 130)); burst(r, 0.02, 0.18, 0.18, "lowpass", 620, 180); },
+  // an imp goes up in flames, and what it had runs over to him
+  impBurns(r) { burst(r, 0, 0.3, 0.26, "bandpass", 420, 1700); blip(r, 0, 900, 300, 0.22, "triangle", 0.09); burst(r, 0.26, 0.4, 0.12, "bandpass", 1800, 600); blip(r, 0.34, 330, 520, 0.36, "sine", 0.09, 0.08); },
+  // the Warrior's storm: air that is drawn in faster and faster, and the blade rings as it goes
+  stormRises(r) { burst(r, 0, 0.55, 0.2, "bandpass", 260, 1500); burst(r, 0.3, 0.35, 0.16, "bandpass", 900, 2600); ring(r, 0.05, [1450, 2210, 3320], 0.4, 0.06); },
+  // …one turn of it
+  stormTurns(r) { burst(r, 0, 0.2, 0.13, "bandpass", 700, 2300); burst(r, 0.03, 0.05, 0.06, "highpass", 4200, 6800); },
+  // the Orc's axe of light: it takes fire and swells…
+  axeRises(r) { burst(r, 0, 0.55, 0.2, "bandpass", 300, 1900); ring(r, 0.12, [523, 784, 1175], 0.45, 0.07); },
+  // …and comes down: air torn open, a stroke of iron, and the floor under it gives
+  axeFalls(r) { burst(r, 0, 0.09, 0.26, "bandpass", 2600, 700); blip(r, 0.05, 96, 30, 0.42, "sine", 0.6); burst(r, 0.05, 0.32, 0.34, "lowpass", 900, 120); ring(r, 0.05, [392, 587, 932], 0.35, 0.09); burst(r, 0.2, 0.4, 0.07, "highpass", 3200, 5200); },
+  // the Archer's falcon has seen somebody: one hoarse cry high up, falling, and the air it falls through
+  falconCries(r) { burst(r, 0, 0.42, 0.075, "bandpass", 3500, 2050); blip(r, 0, 2350, 1500, 0.4, "triangle", 0.05, 0.03); burst(r, 0.28, 0.3, 0.13, "bandpass", 500, 2300); },
+  // …and there it is: talons, and one hard beat of its wings
+  falconStrikes(r) { [0, 0.02, 0.042].forEach((at, i) => burst(r, at, 0.1, 0.13, "bandpass", 3000 - i * 500, 1200)); burst(r, 0, 0.09, 0.24, "lowpass", 800, 200); burst(r, 0.12, 0.2, 0.15, "bandpass", 420, 950); burst(r, 0.34, 0.18, 0.08, "bandpass", 460, 900); },
   // teeth bared: breath rattling in the throat, tighter and tighter
   snarl(r) { for (let i = 0; i < 15; i++) burst(r, i * 0.052, 0.045, 0.05 + i * 0.006, "bandpass", 360 + i * 26, 250 + i * 12); blip(r, 0.05, 190, 250, 0.7, "triangle", 0.05, 0.2); },
   // the head goes round with something in it
@@ -583,6 +617,13 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   // chain links jangle over a low deny (tapping a gated dungeon's book)
   chainRattle(r) { [0, 0.06, 0.13, 0.22].forEach((at, i) => { blip(r, at, 2400 + i * 420, 2100 + i * 380, 0.05, "triangle", 0.028); burst(r, at, 0.04, 0.02, "highpass", 3000, 4200); }); blip(r, 0.05, 160, 120, 0.16, "sine", 0.05); },
 
+  lockSpring(r) { burst(r, 0, 0.03, 0.14, "highpass", 2600, 4200); blip(r, 0, 420, 190, 0.07, "triangle", 0.14); ring(r, 0.03, [1244, 1865, 2489], 0.4, 0.06); burst(r, 0.12, 0.05, 0.05, "highpass", 3200, 2200); },
+  sealRise(r) { ring(r, 0, [196, 294], 0.9, 0.07); ring(r, 0.22, [392, 587], 0.8, 0.05); burst(r, 0, 0.7, 0.05, "bandpass", 500, 1500); },
+  sealCrack(r) { [0, 0.07, 0.11].forEach((at, i) => { burst(r, at, 0.05, 0.16 - i * 0.03, "bandpass", 1500 + i * 500, 700); blip(r, at, 260 - i * 30, 120, 0.05, "triangle", 0.1); }); },
+  sealBreak(r) { blip(r, 0, 150, 78, 0.34, "triangle", 0.24); burst(r, 0, 0.32, 0.22, "lowpass", 1400, 260); burst(r, 0.02, 0.1, 0.14, "bandpass", 1900, 700); ring(r, 0.06, [659, 988, 1319], 0.7, 0.07); },
+  sealLight(r) { [659, 784, 988, 1319].forEach((f, i) => blip(r, i * 0.06, f, f * 1.01, 0.16, "sine", 0.05, 0.01)); ring(r, 0.26, [1319, 1976], 0.6, 0.06); },
+  stoneToss(r) { burst(r, 0, 0.03, 0.04, "bandpass", 1800, 1200); blip(r, 0.01, 620, 540, 0.04, "triangle", 0.05); },
+
   // ----- battle-flow --------------------------------------------------------
   // woodblock tick (3-2-1; caller raises rate per step so the count climbs)
   countTick(r) { blip(r, 0, 880, 860, 0.05, "triangle", 0.12); ring(r, 0.01, [1760], 0.05, 0.03); },
@@ -658,10 +699,10 @@ const RATE: Record<string, number> = {
   assassin: 1.15, rogue: 1.05, trickster: 1.2, wolf: 1.1, giant_rat: 1.4,
   skeleton: 1.25, slime: 1.0, slime_clone: 1.3, boar: 1.0, bloatling: 1.05,
   slime_knight: 0.95, slime_squire: 1.3,
-  archer: 1.0, ranger: 1.05, hunter: 0.95, mystic_archer: 1.1, turret: 1.35,
+  archer: 1.0, ranger: 1.05, visage_ranger: 1.3, visage_knight: 1.25, visage_cleric: 1.35, hunter: 0.95, mystic_archer: 1.1, turret: 1.35,
   mage: 1.0, fire_mage: 0.95, ice_mage: 1.1, electric_mage: 1.15,
   arcane_mage: 1.0, necromancer: 0.8, healer: 1.1, summoner: 0.9, engineer: 1.0,
-  demon_prince: 1.05, blood_priestess: 1.1, shield_bearer: 0.9, blood_bat: 1.5, court_jester: 1.2,
+  demon_prince: 1.05, kings_hand: 1.12, blood_priestess: 1.1, shield_bearer: 0.9, blood_bat: 1.5, court_jester: 1.2,
   priest: 1.15, rift_imp: 1.35, demon_king: 0.82, hellhound: 0.95, winged_fiend: 0.95,
   demon_giant: 1, ash_crawler: 1, lost_soul: 1, pit_brute: 0.9, lava_spitter: 0.95,
 };
@@ -669,19 +710,19 @@ const RATE: Record<string, number> = {
 /** Melee swing sound per defId (ranged/caster attacks sound on projectile
  *  launch instead). Anything unlisted falls back to "sword". */
 const MELEE_SOUND: Record<string, SfxKey> = {
-  knight: "sword", warrior: "sword", holy_knight: "sword", aegis_knight: "sword",
+  knight: "sword", visage_knight: "sword", warrior: "sword", holy_knight: "sword", aegis_knight: "sword",
   berserker: "sword", orc: "sword", skeleton: "sword", slime_knight: "sword",
   ogre: "slam", bloater: "slam", zombie_shambler: "slam", boar: "slam", summoner: "slam",
   assassin: "dagger", rogue: "dagger", trickster: "dagger", wolf: "dagger", giant_rat: "dagger",
   slime: "slimeSquish", slime_clone: "slimeSquish", bloatling: "slimeSquish",
-  demon_prince: "sword", shield_bearer: "anvil", blood_bat: "chomp",
+  demon_prince: "sword", kings_hand: "dagger", shield_bearer: "anvil", blood_bat: "chomp",
   hellhound: "chomp", winged_fiend: "clawRip",
   demon_giant: "handSlams", pit_brute: "slam", ash_crawler: "clawRip", lost_soul: "chomp",
 };
 
 /** Projectile-launch sound by the shooter's defId. */
 const SHOT_SOUND: Record<string, SfxKey> = {
-  archer: "bow", ranger: "bow", hunter: "bow", turret: "bow",
+  archer: "bow", ranger: "bow", visage_ranger: "bow", hunter: "bow", turret: "bow",
   mystic_archer: "mysticShot",
   fire_mage: "fireWhoosh",
   rift_imp: "fireWhoosh", lava_spitter: "lavaSpits", blood_priestess: "bloodFlung",
@@ -694,7 +735,7 @@ const CAST_SOUND: Record<string, SfxKey> = {
 
 /** Death sound overrides (default is the fading sweep). */
 const DEATH_SOUND: Record<string, SfxKey> = {
-  demon_prince: "princeFalls", blood_priestess: "splatter", shield_bearer: "fallApart", blood_bat: "splatter", court_jester: "steamOut",
+  demon_prince: "princeFalls", kings_hand: "princeFalls", blood_priestess: "splatter", shield_bearer: "fallApart", blood_bat: "splatter", court_jester: "steamOut",
   rift_imp: "heatHiss", hellhound: "steamOut", winged_fiend: "fiendCries",
   demon_giant: "giantFades", ash_crawler: "steamOut", lost_soul: "boneRattle", pit_brute: "slam", lava_spitter: "heatHiss",
   skeleton: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
@@ -710,11 +751,25 @@ const SUMMONED = SUMMONED_UNIT_IDS;
 /** Big monsters announce themselves (Depths bosses emerging). */
 const ROARS_ON_SPAWN = new Set(["bloater"]);
 
-const rateFor = (defId: string): number => RATE[defId] ?? 1;
+const rateFor = (defId: string): number => RATE[demonOf(defId)] ?? 1;
 
 /** What an entrance sounds like, and when (ms into it). Whoever falls is heard
  *  when it lands, not when it sets off. */
 type Beats = readonly (readonly [ms: number, sound: SfxKey])[];
+/** What comes up out of a Warlock's rift, in ticks. The brute: its fists are out, they grip the floor, it roars, it stands. */
+const OUT_OF_THE_RIFT: Readonly<Record<string, readonly (readonly [ticks: number, sound: SfxKey])[]>> = {
+  pact_brute: [[0, "slam"], [5, "handSlams"], [13, "roar"], [29, "slam"]],
+  pact_hound: [[0, "fireWhoosh"], [15, "chomp"]],
+  pact_imp: [[0, "fireWhoosh"]],
+  pact_fiend: [[1, "takesWing"], [11, "fiendCries"]],
+  pact_crawler: [[0, "ankleHeld"], [11, "crawls"]],
+  pact_soul: [[2, "heatHiss"]],
+  pact_spitter: [[1, "heatHiss"], [20, "slimeSquish"]],
+  pact_priestess: [[1, "bloodFlung"], [10, "takesWing"]],
+  pact_bearer: [[1, "fireWhoosh"], [20, "anvil"]],
+  pact_bat: [[1, "takesWing"]],
+  pact_jester: [[0, "fireWhoosh"], [7, "jesterLaughs"]],
+};
 const STEPS_IN: Beats = [[0, "deploy"]];
 const RISES: Beats = [[0, "summon"]];
 const CALLED: ReadonlySet<EntranceKind> = new Set<EntranceKind>([
@@ -733,6 +788,8 @@ const BEATS: Partial<Record<EntranceKind, Beats>> = {
   fire_wall: WALL_BEATS,
   blood_drop: DROP_BEATS,
   tall_flame: FLAME_BEATS,
+  cloaked: CLOAK_BEATS,
+  out_of_rift: OUT_BEATS,
   prints: [[0, "heatHiss"], [900, "fireWhoosh"], [1250, "snarl"]],
   streak: [...PASSES.map((at) => [at, "rushBy"] as const), ...RIPS.map((at) => [at, "clawRip"] as const), [ROARS, "roar"] as const].sort((a, b) => a[0] - b[0]),
   chain: [[60, "chainRattle"], [CHAIN_LANDS, "deploy"]],
@@ -962,6 +1019,10 @@ export class SfxObserver {
   private traps = new Set<string>();
   private tugged = new Map<string, number>();
   private leaping = new Set<string>();
+  private readonly stoops = new Map<string, { left: number }>();
+  private readonly storms = new Map<string, number>();
+  private readonly axes = new Map<string, boolean>();
+  private readonly climbs = new Map<string, number>();
   private banner: string | null = null;
   private lastHitMs = -Infinity;
 
@@ -1006,12 +1067,12 @@ export class SfxObserver {
           // (Nobody cut it down: it goes back where it came from.)
           // The pieces of a plate go home without a sound of their own.
           // (And the choir has been heard going down already.)
-          if (!u.eaten || (u.growth?.kind !== "plate" && u.growth?.kind !== "singer")) play(u.eaten && u.growth?.kind === "cage" ? "rootsCreep" : DEATH_SOUND[u.defId] ?? "death", r);
+          if (!u.eaten || (u.growth?.kind !== "plate" && u.growth?.kind !== "singer")) play(u.eaten && u.growth?.kind === "cage" ? "rootsCreep" : DEATH_SOUND[demonOf(u.defId)] ?? "death", r);
         }
         // Melee swing: the first blow of a short-range unit that has come walking
         // (ranged/caster attacks are voiced by their projectile instead).
         if (u.attackCooldown > memo.cooldown && memo.owed && u.range <= 60 && u.state !== "dead") {
-          play(MELEE_SOUND[u.defId] ?? "sword", r);
+          play(MELEE_SOUND[demonOf(u.defId)] ?? "sword", r);
         }
         const casting = u.castTicks > 0 && !u.bossMove;
         if (casting && !memo.casting) {
@@ -1030,6 +1091,54 @@ export class SfxObserver {
         cooldown: u.attackCooldown,
         owed: u.animState !== "attacking" || (!!memo?.owed && u.attackCooldown <= memo.cooldown),
       });
+    }
+
+    // --- an Archer's falcon ------
+    for (const u of snap.units) {
+      const down = u.state === "dead" ? undefined : u.raised?.dive;
+      const was = this.stoops.get(u.uid);
+      if (down && !was) play("falconCries");
+      // (Whoever fell before it was there: nothing to hear.)
+      else if (was && !down && was.left <= 4) play("falconStrikes");
+      if (down) this.stoops.set(u.uid, { left: down.left });
+      else this.stoops.delete(u.uid);
+    }
+
+    // --- the rift a Warlock opens, and what climbs out of it ------
+    for (const u of snap.units) {
+      const was = this.climbs.get(u.uid);
+      const opens = u.state !== "dead" && !!u.raised?.gate && u.castTicks > 0;
+      const beats = OUT_OF_THE_RIFT[u.defId] ?? [];
+      const beat = opens ? 0 : u.climbs && u.state !== "dead" ? beats.filter(([at]) => climbTicks(u.defId) - u.climbs! >= at).length : -1;
+      if (beat < 0) this.climbs.delete(u.uid);
+      else {
+        if (opens && was === undefined) play("fireWhoosh");
+        else if (!opens && beat > (was ?? 0)) play(beats[beat - 1][1], 1);
+        this.climbs.set(u.uid, beat);
+      }
+    }
+
+    // --- a Warrior's Bladestorm ------
+    for (const u of snap.units) {
+      const left = u.state === "dead" || snap.phase !== "battle" ? undefined : u.raised?.storm?.left;
+      const was = this.storms.get(u.uid);
+      if (left === undefined) this.storms.delete(u.uid);
+      else {
+        if (was === undefined) play("stormRises");
+        else if (Math.floor(left / TURN_TICKS) < Math.floor(was / TURN_TICKS)) play("stormTurns");
+        this.storms.set(u.uid, left);
+      }
+    }
+
+    // --- the Orc's axe of light: lifted, and down ------
+    for (const u of snap.units) {
+      const axe = u.state === "dead" || snap.phase !== "battle" ? undefined : u.raised?.axe;
+      if (!axe) this.axes.delete(u.uid);
+      else {
+        const down = axe.left > 0;
+        if (this.axes.get(u.uid) !== down) play(down ? "axeFalls" : "axeRises");
+        this.axes.set(u.uid, down);
+      }
     }
 
     // --- the player's taps (engine/Taps) ------
@@ -1164,7 +1273,7 @@ export class SfxObserver {
       this.projectiles.add(p.id);
       if (first) continue;
       const src = byUid.get(p.sourceUid);
-      const defId = src?.defId ?? "";
+      const defId = demonOf(src?.defId ?? "");
       play(SHOT_SOUND[defId] ?? "bolt", rateFor(defId));
     }
 
@@ -1180,10 +1289,13 @@ export class SfxObserver {
           if (wet) play(wet);
           break;
         }
+        case "pact": play("impBurns"); break;
         case "frost": play("frostShatter"); break;
         case "burn_burst": play("fireBoom"); break;
         case "lightning": play("zap"); break;
         case "shield_pop": case "oath": play("shieldGong"); break;
+        // (A miracle is heard once, not once for each of them.)
+        case "grace": if (v.look === "mercy") play("mercy"); else if (v.uid === v.fromUid) play("miracle"); break;
         // "death" vfx is skipped — the unit state transition already voices it.
       }
     }

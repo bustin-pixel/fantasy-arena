@@ -97,25 +97,42 @@ export function pixelBar(ctx: Ctx, k: number, ratio: number, u: Unit, cx: number
 
 // --- what ails them ---------------------------------------------------------
 
-const AILS: Partial<Record<StatusEffectType, readonly string[]>> = {
+export type Ail = StatusEffectType | "bleed" | "skin1" | "skin2" | "skin3" | "skin4" | "pin" | "aim1" | "aim2" | "aim3";
+const AILS: Partial<Record<Ail, readonly string[]>> = {
   burn: ["....E....", "...EE....", "..EEE.E..", "..EFE.EE.", ".EEFFEEE.", ".EFFFFEE.", ".fFFDFFf.", "..fFDFf..", "...fff..."],
   slow: ["....t....", ".t..t..t.", "..t.t.t..", "...tDt...", "tttDDDttt", "...tDt...", "..t.t.t..", ".t..t..t.", "....t...."],
+  // (Slowed by an arrow in the leg, not by the cold.)
+  pin: ["DQ.....QD", "QDQ...QDQ", ".QDQ.QDQ.", "....H....", "....H....", "....H....", ".6..6..6.", "..66666..", "...666..."],
   stun: ["....F....", "....F....", "...FHF...", "..FHDHF..", "FFHDDDHFF", "..FHDHF..", "...FHF...", "....F....", "....F...."],
   shield: ["666666666", "6DDDuddd6", "6DDDuddd6", "6uuuuuuu6", "6DDDuddd6", ".6DDudd6.", ".6DDudd6.", "..6Dud6..", "...666..."],
   haste: ["....F....", "...FHF...", "..FH.HF..", ".FH...HF.", "....F....", "...FHF...", "..FH.HF..", ".FH...HF.", "........."],
   poison: ["....l....", "....l....", "...lll...", "..lDlll..", "..Dllll..", ".lDllllJ.", ".lllllJJ.", "..lllJJ..", "...JJJ..."],
+  bleed: ["....Q....", "....Q....", "...QQQ...", "..QDQQQ..", "..DQQQQ..", ".QDQQQQq.", ".QQQQQqq.", "..QQQqq..", "...qqq..."],
   curse: [".vvvvvvv.", "vvvvvvvvv", "vkkkvkkkv", "vkEkvkEkv", "vvvvkvvvv", ".vvvvvvv.", "..vkvkv..", "..vkvkv..", "..V.V.V.."],
   regen: ["...lll...", "...lDl...", "...lDl...", "lllllllll", "lDDDDDDlJ", "llllllllJ", "...lDJ...", "...llJ...", "...JJJ..."],
+  // (A double axe: an Orc has roared.)
+  war_cry: ["DE..H..ED", "DEE.H.EED", "DEEEHEEED", "DEEEHEEED", "DEE.H.EED", "DE..H..ED", "....G....", "....G....", "....G...."],
   silence: ["..DDDDD..", ".DDDDDDD.", "QDDDDDDDQ", "DQDDDDDQD", "DDQDDDQDD", "DDDQDQDDD", ".DDDQDDD.", "..DQDQD..", ".DQ...Q.."],
   stealth: [".........", "..66666..", ".6.....6.", "6..ddd..6", "6..dkd..6", ".6.....6.", "..66666..", ".6..6..6.", "........."],
   death_immune: ["...HHH...", "..HF.HH..", "..H...H..", "..HH.HH..", ".HHHHHHH.", ".hhHHHhh.", "...HH....", "...HH....", "...hh...."],
   taunt: ["..fffff..", "..fEEEf..", "..fEEEf..", "..fEEEf..", "...fEf...", "...fff...", ".........", "...fEf...", "...fff..."],
+  // (An Archer has his eye on it: the target lights up from the outside in.)
+  aim1: ["..DDDDD..", ".D66666D.", "D6.....6D", "D6.666.6D", "D6.6.6.6D", "D6.666.6D", "D6.....6D", ".D66666D.", "..DDDDD.."],
+  aim2: ["..DDDDD..", ".DEEEEED.", "DE.....ED", "DE.DDD.ED", "DE.D6D.ED", "DE.DDD.ED", "DE.....ED", ".DEEEEED.", "..DDDDD.."],
+  aim3: ["..HHHHH..", ".HEEEEEH.", "HEDDDDDEH", "HEDEEEDEH", "HEDEHEDEH", "HEDEEEDEH", "HEDDDDDEH", ".HEEEEEH.", "..HHHHH.."],
   fear: ["..66666..", ".6DDDDD6.", "6DkkDkkD6", "6DkkDkkD6", "6DDDDDDD6", "6DDkkkDD6", "6DDkkkDD6", ".6DkkkD6.", "..66666.."],
 };
 /** Side of a mark with its black line, and how far apart they stand. */
 const AIL = 11;
-const ails = new Map<StatusEffectType, HTMLCanvasElement>();
-export function ailMark(type: StatusEffectType): HTMLCanvasElement | null {
+// His skin, four plates of it: as many are up as there are foes about him.
+for (const n of [1, 2, 3, 4] as const)
+  AILS[`skin${n}`] = Array.from({ length: 9 }, (_, y) => Array.from({ length: 9 }, (_, x) => {
+    if (x === 4 || y === 4 || (y > 6 && (x < y - 6 || 8 - x < y - 6))) return ".";
+    const up = n > (y > 4 ? 0 : 2) + (x > 4 ? 1 : 0);
+    return up ? (y % 5 === 0 ? "H" : "G") : "x";
+  }).join(""));
+const ails = new Map<Ail, HTMLCanvasElement>();
+export function ailMark(type: Ail): HTMLCanvasElement | null {
   const art = AILS[type];
   if (!art) return null;
   let c = ails.get(type);
@@ -132,7 +149,7 @@ export function ailMark(type: StatusEffectType): HTMLCanvasElement | null {
   return c;
 }
 /** A row of them, its foot on `foot`, centred on the unit. */
-export function pixelAils(ctx: Ctx, k: number, types: readonly StatusEffectType[], cx: number, foot: number): void {
+export function pixelAils(ctx: Ctx, k: number, types: readonly Ail[], cx: number, foot: number): void {
   const marks = types.map(ailMark).filter((m) => m !== null);
   if (marks.length === 0) return;
   inSpritePixels(ctx, k, cx, foot, (g) => {
@@ -193,6 +210,26 @@ export function pixelTrap(ctx: Ctx, k: number, x: number, y: number): void {
   inSpritePixels(ctx, k, x, y, (g) => {
     ellipse(g, 0, 3, 9, 3, "K", 2);
     icon(g, TRAP, -8, -5);
+  });
+}
+
+/** An arrow in somebody's leg (the Archer's Pinning Arrow), its feathers up and to the
+ *  right; `turned`: to the left; `low`: down. Its point is at (x, y). */
+const PIN = [
+  "......kkkk",
+  ".....kQQHk",
+  "....kQQHQk",
+  "....kQHQQk",
+  "...kHGkkk.",
+  "..kHGk....",
+  ".kHGk.....",
+  "kHGk......",
+  ".kk.......",
+];
+export function pixelPin(ctx: Ctx, k: number, x: number, y: number, turned: boolean, low: boolean): void {
+  inSpritePixels(ctx, k, x, y, (g) => {
+    g.scale(turned ? -1 : 1, low ? -1 : 1);
+    icon(g, PIN, 0, -8);
   });
 }
 

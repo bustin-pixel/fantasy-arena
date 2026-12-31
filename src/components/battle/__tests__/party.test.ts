@@ -1,9 +1,11 @@
 // The party boxes at a computer's left side: what they read off a fight, and that they fit.
 import { describe, expect, it } from "vitest";
-import { battleState, digest, place } from "@/engine/__tests__/helpers";
+import { battleState, digest, place, raise } from "@/engine/__tests__/helpers";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { ABILITIES } from "@/data/abilities";
-import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
+import { CALLED_DEMONS, DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
+import { PROMOTIONS, STEPS } from "@/data/promotions";
+import type { Quality } from "@/types";
 import { getKit } from "@/engine/kits/UnitKit";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { textWidth } from "@/components/pixel/font";
@@ -15,9 +17,10 @@ import { CHAIN, ENGINE_STEP, SCORE_H } from "../WarSides";
 
 const seeing = (s: SimState, w: PartyWatch) => w.see(s.units, s.tick).members;
 /** A fight of `id` and a hurt friend against two who live long; what its box showed. */
-function fight(id: string, ticks = 700): { seen: PartyMember[]; state: SimState } {
+function fight(id: string, ticks = 700, to?: Quality): { seen: PartyMember[]; state: SimState } {
   const s = battleState(3);
   const u = place(s, id, "player", 240, 420);
+  if (to) raise(u, to);
   const friend = place(s, "knight", "player", 200, 380);
   if (id === "hunter") place(s, "boar", "player", 270, 400);
   getKit(id)?.onSpawn?.(u);
@@ -33,10 +36,16 @@ function fight(id: string, ticks = 700): { seen: PartyMember[]; state: SimState 
   for (let i = 0; i < ticks; i++) {
     stepSimulation(s);
     for (const b of s.units) if (b.defId === "boar") b.hp = Math.min(b.hp, b.maxHp / 2);
+    if (id === "healer" && i === 100) friend.hp = 5e4; // (for his Mercy, and the Miracle)
+    if (id === "warlock" && i === 200) u.hp = 2e5; // (for his Dark Pact)
+    if (i === 120) for (const b of s.units) if (CALLED_DEMONS[b.defId]) [b.state, b.hp] = ["dead", 0]; // (and more demons)
     seen.push(...seeing(s, w));
   }
   return { seen, state: s };
 }
+
+/** As far up as there is something to it. */
+const top = (id: string): Quality | undefined => STEPS.filter((q) => PROMOTIONS[id]?.[q]).pop();
 
 describe("the party boxes", () => {
   it("whoever has an ability with a cooldown has it in his box", () => {
@@ -46,11 +55,12 @@ describe("the party boxes", () => {
     }
   });
 
-  it.each(DECKABLE_UNIT_IDS.filter((id) => timersOf(id).some((t) => t.left)))("%s: each ability is used up, counts down and comes back full", (id) => {
-    const { seen } = fight(id, id === "outlaw" ? 260 : 700);
-    // (Nobody leaps, blinks, steps or loses a boar unless something makes him.)
-    const forced = ["Kiting Leap", "Blink", "Shadow Step", "Call Boar"];
-    timersOf(id).forEach((t, i) => {
+  it.each(DECKABLE_UNIT_IDS.filter((id) => timersOf(id, top(id)).some((t) => t.left)))("%s: each ability is used up, counts down and comes back full", (id) => {
+    const { seen } = fight(id, id === "outlaw" ? 260 : 700, top(id));
+    // (Nobody leaps, blinks, steps or loses a boar unless something makes him; and here nobody is ever
+    // near enough to death for the Orc's axe: engine/__tests__/rangerOrcMoves.)
+    const forced = ["Execute", "Kiting Leap", "Intercept", "Blink", "Shadow Step", "Call Boar"];
+    timersOf(id, top(id)).forEach((t, i) => {
       if (t.spent || forced.includes(t.name)) return;
       const was = seen.map((m) => m.timers[i]);
       const cool = was.filter((x) => x.state === "cooling");
@@ -69,6 +79,7 @@ describe("the party boxes", () => {
       for (const c of spells) expect(c.part >= 0 && c.part < 1).toBe(true);
       expect(timersOf(id).map((t) => t.name)).toEqual(expect.arrayContaining([...new Set(spells.map((c) => c.name))]));
     }
+    expect(new Set(fight("healer", 300, "legendary").seen.flatMap((m) => (m.cast ? [m.cast.name] : [])))).toEqual(new Set(["Mend", "Miracle"]));
     expect(new Set(fight("necromancer").seen.flatMap((m) => (m.cast ? [m.cast.name] : [])))).toContain("Curse");
   });
 
@@ -111,9 +122,11 @@ describe("the party boxes", () => {
   it("whoever calls something up has it in his box, and nobody else has", () => {
     for (const id of DECKABLE_UNIT_IDS) {
       if (id === "outlaw") continue;
-      const most = Math.max(...fight(id).seen.map((m) => m.pets.length));
-      expect([id, most > 0]).toEqual([id, petsOf(id) != null]);
-      if (petsOf(id) === "one") expect(most).toBe(1);
+      for (const to of id === "mage" || id === "berserker" ? [undefined, top(id)] : [undefined]) {
+        const most = Math.max(...fight(id, 700, to).seen.map((m) => m.pets.length));
+        expect([id, to, most > 0]).toEqual([id, to, petsOf(id, to) != null]);
+        if (petsOf(id, to) === "one") expect(most).toBe(1);
+      }
     }
   });
 
@@ -162,13 +175,15 @@ describe("the party boxes", () => {
     const s = battleState(1);
     const w = new PartyWatch(["berserker"]);
     const b = place(s, "berserker", "player", 200, 400);
+    expect(seeing(s, w)[0].timers).toEqual([]);
+    raise(b, "epic");
     expect(seeing(s, w)[0].timers).toMatchObject([{ name: "Last Stand", state: "ready" }]);
     b.lastStandUsed = true;
     expect(seeing(s, w)[0].timers).toMatchObject([{ state: "spent" }]);
   });
 
   it("an ability's name and its seconds fit side by side", () => {
-    for (const id of DECKABLE_UNIT_IDS) for (const t of timersOf(id)) expect([t.name, textWidth(t.name, "narrow") + textWidth("60s", "narrow") + 6 <= SIDE_W - 11]).toEqual([t.name, true]);
+    for (const id of DECKABLE_UNIT_IDS) for (const t of timersOf(id, top(id))) expect([t.name, textWidth(t.name, "narrow") + textWidth("60s", "narrow") + 6 <= SIDE_W - 11]).toEqual([t.name, true]);
   });
 
   it("at the fire every name has room beside the bag", () => {

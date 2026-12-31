@@ -4,7 +4,7 @@ import { suitOf } from "@/data/roomSecrets";
 import type { ChestTier } from "@/meta/economy";
 import type { Unit } from "@/types";
 import { lookOf } from "@/data/promotions";
-import { getUnitDef } from "@/data/units";
+import { DRAWN_AS, getUnitDef } from "@/data/units";
 
 /** Everything else a unit may turn into in a fight, for whoever loads pictures. */
 export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
@@ -20,6 +20,8 @@ export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
   demon_king: ["demon_giant", "ash_crawler", "lost_soul", "pit_brute", "lava_spitter"],
   // (His court.)
   demon_prince: ["blood_priestess", "shield_bearer", "blood_bat", "court_jester"],
+  // (What climbs out of the seal he has.)
+  kings_hand: ["rift_imp"],
   // (The vault's own, and never the one in a warband.)
   archmage: ["archmage_rare"],
   // (The suits of the chests it is taken for.)
@@ -51,7 +53,7 @@ export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : u.bulk ?? ge
  *  is most of one). The rares: the Slime swells with what it has taken in, the Apex Beast
  *  has red eyes while it rages (its moves are drawn once, as it is), and the vault has an
  *  Archmage of its own. The mimic is of the metal of the chest that was none. An Engineer's
- *  turrets are sentries of the Deep Forge, and a mirror image has nothing of its own. Whoever
+ *  turrets are sentries of the Deep Forge, and a mirror image or a Mage's ghost has nothing of its own. Whoever
  *  has been promoted wears the look of the quality it fights at. */
 export function bodyOf(unit: Unit): string {
   if (unit.warden?.half) return `eclipse_warden_${unit.warden.half}`;
@@ -63,6 +65,7 @@ export function bodyOf(unit: Unit): string {
   if (unit.forged) return "sentry";
   if (unit.raised) return lookOf(unit.defId, unit.raised.to);
   if (unit.defId === "mirror_image") return "archmage";
+  if (DRAWN_AS[unit.defId]) return DRAWN_AS[unit.defId];
   if (unit.defId === "rune_golem" && unit.plates !== undefined && unit.plates < 2.5) return `rune_golem_plates${Math.round(unit.plates)}`;
   return unit.defId === "abomination" && unit.bossStacks > 0 ? `abomination_sewn${Math.min(2, unit.bossStacks)}` : unit.defId;
 }

@@ -237,13 +237,14 @@ export function button(g: Ctx, x: number, y: number, w: number, h: number, label
   }
 }
 
+const PRICE_GAP = 8;
 export interface Price {
   n: string;
   kind: "gold" | "gem" | "star";
 }
 const PRICE_INK = { gold: "H", gem: "t", star: "F" } as const;
 /** A forged button with two lines: what it does, and what that costs. */
-export function tallButton(g: Ctx, x: number, y: number, w: number, h: number, label: string, kind: ButtonKind, price: Price | string, art?: readonly string[]): void {
+export function tallButton(g: Ctx, x: number, y: number, w: number, h: number, label: string, kind: ButtonKind, price: Price | readonly Price[] | string, art?: readonly string[]): void {
   button(g, x, y, w, h, "", kind);
   const k = BUTTONS[kind];
   const lw = textWidth(label, "bold") + (art ? 12 : 0);
@@ -258,10 +259,16 @@ export function tallButton(g: Ctx, x: number, y: number, w: number, h: number, l
     text(g, price, x + (w >> 1), ty + 10, k.ink, { align: "center", shadow: k.shadow });
     return;
   }
-  const pic = ICONS[price.kind];
-  const px = x + ((w - (pic[0].length + 2 + textWidth(price.n))) >> 1);
-  icon(g, pic, px, ty + 9);
-  text(g, price.n, px + pic[0].length + 2, ty + 10, kind === "off" ? k.ink : PRICE_INK[price.kind], { shadow: kind === "off" ? undefined : "k" });
+  // (What is paid in two coins has both side by side.)
+  const all = "kind" in price ? [price] : price;
+  const wide = (p: Price) => ICONS[p.kind][0].length + 2 + textWidth(p.n);
+  let px = x + ((w - all.reduce((n, p) => n + wide(p), PRICE_GAP * (all.length - 1))) >> 1);
+  for (const p of all) {
+    const pic = ICONS[p.kind];
+    icon(g, pic, px, ty + 9);
+    text(g, p.n, px + pic[0].length + 2, ty + 10, kind === "off" ? k.ink : PRICE_INK[p.kind], { shadow: kind === "off" ? undefined : "k" });
+    px += wide(p) + PRICE_GAP;
+  }
 }
 
 /** Width of a purse showing `s` (coins are wider than shards). */

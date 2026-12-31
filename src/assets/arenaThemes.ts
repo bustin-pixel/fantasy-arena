@@ -25,7 +25,8 @@ export type ArenaThemeId =
   | "shadowPit"
   | "hollow"
   | "fallenCathedral"
-  | "rift";
+  | "rift"
+  | "yard";
 
 /** The themes Arena mode rotates through (Depths pins `dungeon`; PVP keeps
  *  `grassField`). */

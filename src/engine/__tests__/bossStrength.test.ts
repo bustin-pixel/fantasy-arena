@@ -51,8 +51,8 @@ function fight(dungeonId: string, tier: Mode, who: "boss" | "rare", seed: number
 }
 
 describe("the table", () => {
-  it("has a row for every dungeon's boss and rare, the three in the rift, and for nobody else", () => {
-    const all = ["demon_king", "demon_giant", "demon_prince", ...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].quest!.spawnId)];
+  it("has a row for every dungeon's boss and rare, the three in the rift, the one in the yard, and for nobody else", () => {
+    const all = ["demon_king", "demon_giant", "demon_prince", "kings_hand", ...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].quest!.spawnId)];
     expect(Object.keys(STRENGTH).sort()).toEqual([...new Set(all)].sort());
   });
 

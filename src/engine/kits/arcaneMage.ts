@@ -19,6 +19,7 @@ import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
 import { isStealthed } from "../StatusEffectSystem";
 import { rankedTicks } from "../Growth";
+import { knows } from "@/data/promotions";
 
 const BLINK_RANGE = 170;
 const BLINK_COOLDOWN_SEC = 5;
@@ -50,6 +51,7 @@ export function blink(unit: Unit, ctx: KitCtx): boolean {
   }
   unit.pos.x = clamp(unit.pos.x + away.x * BLINK_RANGE, unit.radius, FIELD_WIDTH - unit.radius);
   unit.pos.y = clamp(unit.pos.y + away.y * BLINK_RANGE, unit.radius, FIELD_HEIGHT - unit.radius);
+  ctx.did?.("blinks");
   ctx.spawnVfx({
     kind: "frost",
     pos: { x: unit.pos.x, y: unit.pos.y },
@@ -63,7 +65,7 @@ export function blink(unit: Unit, ctx: KitCtx): boolean {
 // Blink as a reactive-slot hook body: fire the escape when its own cooldown is
 // ready. Shared verbatim by the Arcane Mage and the Archmage (kits/archMage.ts).
 export function reactiveBlink(unit: Unit, ctx: KitCtx): void {
-  if (unit.blinkCooldown > 0) return;
+  if (unit.blinkCooldown > 0 || !knows(unit, "blink")) return;
   if (blink(unit, ctx)) {
     unit.blinkCooldown = rankedTicks(unit, BLINK_COOLDOWN_SEC);
   }

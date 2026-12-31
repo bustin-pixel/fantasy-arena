@@ -7,6 +7,7 @@ import { planArt, type ArtList } from "./boot/plan";
 import { preloadEverybody, preloadStances } from "./assets/imageSprites";
 import { wear, wornBody } from "./assets/wardrobe";
 import { DECKABLE_UNIT_IDS } from "./data/units";
+import { loadSave } from "./state/persistence";
 import { trialQualities } from "./state/trial";
 import "./styles.css";
 
@@ -19,7 +20,7 @@ export { preloadEverybody };
 
 /** Puts the game on the page (called by boot/boot.ts, behind the loading screen). */
 export function start(): void {
-  wear(trialQualities);
+  wear({ ...loadSave().unitQuality, ...trialQualities });
   // The Collection's units, before anybody opens it.
   preloadStances(DECKABLE_UNIT_IDS.map(wornBody));
   ReactDOM.createRoot(document.getElementById("root")!).render(

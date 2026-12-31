@@ -399,6 +399,10 @@ const NORMAL_TALL = 64;
 /** Not that tall, but on a big screen, where the art is drawn larger, the usual bar
  *  would cross their head, or what is over it: a halo, the tips of a crown. */
 const REACHES_UP = new Set(["eclipse_herald", "ancient_automaton", "shadow_wraith", "penitent", "den_bruiser", "silencer"]);
+/** Whose blade stands far over its head from some sides: how tall it is itself. The bar stays
+ *  over the helmet, and does not jump with the blade as it turns. (The Orc's stays where it
+ *  has always been: the point of the new axe is a hand higher than the old one's.) */
+const ITSELF: Record<string, number> = { warrior_epic: 50, warrior_legendary: 50, orc_epic: 64, orc_legendary: 64 };
 
 /** The first row of a picture with anything on it. */
 function firstRow(img: HTMLImageElement): number {
@@ -418,7 +422,7 @@ function measure(defId: string, out: LoadedUnit, views: [Dir8, HTMLImageElement]
   // One picture is too few to tell a tall one of ordinary make by.
   if (!special && views.length < 2) return;
   try {
-    const high = views.map(([d, img]) => [d, out.ay - firstRow(img)] as const);
+    const high = views.map(([d, img]) => [d, Math.min(out.ay - firstRow(img), ITSELF[defId] ?? Infinity)] as const);
     out.stands = Object.fromEntries(high);
     if (special || high.some(([, rows]) => rows > NORMAL_TALL)) out.tall = Object.fromEntries(high);
   } catch {
@@ -671,8 +675,8 @@ export function afterBlow(defId: string): number {
 export function getMoveFrame(defId: string, dir: number, clip: string, i: number): PixelFrame | null {
   const unit = ensureLoaded(defId) ?? soFar(defId);
   const m = manifest?.[defId]?.moves;
-  // (Its ordinary running, or its attack, picture by picture.)
-  if (unit && (clip === "walk" || clip === "attack")) {
+  // (Its ordinary standing, running, or its attack, picture by picture.)
+  if (unit && (clip === "idle" || clip === "walk" || clip === "attack")) {
     const own = facing(manifest?.[defId]?.[clip], unit[clip], dir);
     const strip = own ? unit[clip][own] : undefined;
     return strip ? { img: strip.img, sx: (i % strip.frames) * unit.cell, ...geomOf(unit) } : null;

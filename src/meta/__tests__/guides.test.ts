@@ -225,6 +225,16 @@ describe("introductions on Home", () => {
     expect(nextIntro(s)?.id).toBe("i-endless");
   });
 
+  it("the story goes first, whoever hears it: the knocking, and the man at the gate", () => {
+    const hard = { depths: { highestClearedFloor: 9, clearedTiers: { hard: true } } };
+    let s = withBattlePlayed(migrateSave({ version: 19, dungeons: hard } as never));
+    expect(nextIntro(s)).toMatchObject({ id: "i-knock", anchor: ".pager-tab:nth-child(3)" });
+    // Whoever has given the lamp already is past that.
+    s = { ...s, seals: { ...s.seals, hero: "knight" } };
+    expect(nextIntro(s)).toBeNull();
+    expect(nextIntro({ ...s, seals: { ...s.seals, sold: true } })?.id).toBe("i-stranger");
+  });
+
   it("an existing save is never introduced to anything", () => {
     const s = migrateSave({ version: 19, wins: 40, losses: 9, gold: 9999 });
     expect(nextIntro(s)).toBeNull();
@@ -645,8 +655,9 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(25);
-    expect([...s.guides.seen].sort()).toEqual([...ALL_GUIDE_IDS].sort());
+    expect(s.version).toBe(29);
+    // (All but the story, which has yet to happen to anybody.)
+    expect([...s.guides.seen, "i-knock", "i-stranger"].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);
     expect(s.guides).toEqual(veteranGuides(15));

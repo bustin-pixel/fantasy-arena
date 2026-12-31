@@ -25,7 +25,7 @@ import { distSq } from "@/utils/math";
 import { duelsWith, ringOn } from "./Duel";
 import { strikeDist } from "./Reach";
 import { getKit } from "./kits/UnitKit";
-import { getUnitDef, standsFirm } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, standsFirm } from "@/data/units";
 
 function alive(u: Unit | undefined): u is Unit {
   return !!u && u.state !== "dead";
@@ -53,7 +53,7 @@ const OATH_BELOW = 0.06;
 function cuts(e: Unit): { kind: Growth["kind"] | "guard" | "hunter" | "home" | "oath"; by: string } | null {
   // (The Fallen Prince's Priestess: he cannot die while she lives.)
   if (e.master && e.defId === "blood_priestess") return { kind: "oath", by: e.master };
-  return e.growth ?? (e.comesHome ? { kind: "home", by: e.comesHome } : e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
+  return e.growth ?? (e.comesHome && !CALLED_DEMONS[e.defId] ? { kind: "home", by: e.comesHome } : e.hunter ? { kind: "hunter", by: e.hunter } : e.post && e.guards ? { kind: "guard", by: e.guards } : null);
 }
 
 /** The nearest cage, else the nearest sapling, piece of the Rune Golem's armour, singer,

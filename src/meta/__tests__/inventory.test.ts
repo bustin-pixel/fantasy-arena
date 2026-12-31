@@ -19,7 +19,7 @@ import {
   type FoundGear,
   type InventorySlice,
 } from "@/meta/inventory";
-import { MERGE_COSTS } from "@/meta/economy";
+import { COMMISSION_PRICE, MERGE_COSTS } from "@/meta/economy";
 import { ITEM_QUALITIES, makeItemKey, nextItemKey, parseItemKey } from "@/data/items";
 
 const RARE1 = makeItemKey("soldiers_blade", "rare", 1);
@@ -70,11 +70,21 @@ describe("mergeCost", () => {
     });
   });
 
-  it("charges Soul Shards for everything legendary-tier", () => {
+  it("charges Soul Shards for everything legendary-tier, and gold on top", () => {
     // epic 3★ → legendary is the shard gate…
-    expect(mergeCost(EPIC3)).toEqual({ gold: 0, shards: MERGE_COSTS.epic.shards[2] });
+    expect(mergeCost(EPIC3)).toEqual({ gold: 5000, shards: 100 });
     // …and legendary star-ups stay premium.
-    expect(mergeCost(LEG1)).toEqual({ gold: 0, shards: MERGE_COSTS.legendary.shards[0] });
+    expect(mergeCost(LEG1)).toEqual({ gold: 7500, shards: 100 });
+    expect(mergeCost(makeItemKey("soldiers_blade", "legendary", 2))).toEqual({ gold: 10000, shards: 100 });
+    // Either of the two missing stops it.
+    expect(canCombine(slice({ items: { [EPIC3]: 2 }, gold: 4999 }), EPIC3)).toEqual({ ok: false, reason: "gold" });
+    expect(canCombine(slice({ items: { [EPIC3]: 2 }, soulShards: 99 }), EPIC3)).toEqual({ ok: false, reason: "shards" });
+  });
+
+  it("asks what the user picked on 2026-12-30, dearer with every step", () => {
+    const steps = (["uncommon", "rare", "epic", "legendary"] as const).flatMap((q) => [1, 2, 3].map((s) => mergeCost(makeItemKey("soldiers_blade", q, s))?.gold));
+    expect(steps).toEqual([20, 40, 100, 250, 500, 1000, 2000, 5000, 5000, 7500, 10000, undefined]);
+    expect(COMMISSION_PRICE).toBe(250);
   });
 
   it("returns null at the legendary 3★ cap and for invalid keys", () => {
@@ -124,6 +134,7 @@ describe("combineFold", () => {
     expect(after.items[EPIC3]).toBeUndefined(); // stack emptied and pruned
     expect(after.items[LEG1]).toBe(1);
     expect(after.soulShards).toBe(1000 - MERGE_COSTS.epic.shards[2]);
+    expect(after.gold).toBe(100000 - MERGE_COSTS.epic.gold[2]);
   });
 
   it("no-ops (returns the same slice) when blocked", () => {

@@ -28,7 +28,7 @@ import type { SimState } from "./CombatSystem";
 import { ROARS_LEFT } from "./kits/demonGiantBeats";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
 import { strengthen } from "./BossStrength";
-import { sendAsRare } from "./kits/rares";
+import { FIGHTS_LIKE_A_RARE, sendAsRare } from "./kits/rares";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
@@ -144,7 +144,9 @@ export class WaveController {
     suppressQuestRare: boolean = false,
     /** Difficulty tier — Normal keeps every existing caller byte-identical. */
     tier: TierId = "normal",
-    key = 0
+    key = 0,
+    /** Levels on top of the boss's own. */
+    private readonly bossRise = 0
   ) {
     this.floor = floor;
     this.dungeon = dungeon;
@@ -403,7 +405,7 @@ export class WaveController {
     // Monsters carry the dungeon's tier-banded unit level (elites +1) through
     // the same createUnit bake as player units — level consumes no RNG, so a
     // floor's composition and positions are identical at every tier.
-    const level = monsterLevelFor(this.dungeon, kind, this.tier, this.key);
+    const level = monsterLevelFor(this.dungeon, kind, this.tier, this.key) + (kind === "boss" ? this.bossRise : 0);
     const unit = createUnit(defId, "enemy", { x, y: SPAWN_Y }, level);
     // Depth pressure: monsters (bosses included) spawn pre-scaled by floor,
     // layered ON TOP of the level bake (nested rounding — see NOTES §8).
@@ -425,9 +427,10 @@ export class WaveController {
       unit.marks = unit.marks?.filter((m) => m.at < 1 - CROWN_TAKES);
     }
     // The mode decides which big moves the boss has (engine/BossMoves).
-    if (kind === "boss") unit.bossTier = this.tier;
+    const asRare = kind === "rare" || (kind === "boss" && FIGHTS_LIKE_A_RARE.has(defId));
+    if (kind === "boss" && !asRare) unit.bossTier = this.tier;
     // A rare is bigger, tougher, and has big moves of its own (engine/kits/rares).
-    if (kind === "rare") sendAsRare(unit, this.tier);
+    if (asRare) sendAsRare(unit, this.tier);
     sendIn(state, unit, x);
     if (kind === "boss" && state.twists.includes("bodyguards")) sendGuards(state, unit, this.dungeon, this.floor, this.key);
     if (this.isPhased) this.spawned++;

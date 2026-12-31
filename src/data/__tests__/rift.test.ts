@@ -15,16 +15,20 @@ import { DEFAULT_SAVE, isDungeonCleared, keyOf, migrateSave, riftOpen, speedsOpe
 
 const save = (elite: readonly string[], more: PlayerSave["dungeons"] = {}): PlayerSave => ({
   ...structuredClone(DEFAULT_SAVE),
+  // (A seal breaks where the hero has won on Elite.)
+  seals: { ...DEFAULT_SAVE.seals, hero: "knight", broken: [...elite], sold: elite.includes("rogues_den") },
   dungeons: { ...Object.fromEntries(DUNGEON_IDS.map((id) => [id, { highestClearedFloor: getDungeon(id).floors, clearedTiers: { hard: true, elite: elite.includes(id) } }])), ...more },
 });
 const grant = (s: PlayerSave) =>
   applyBattleGrant(s, { gold: 0, xp: 0, chest: null, shards: 0, firstClear: true }, { mode: "depths", floor: 5, dungeonId: "rift", tier: "elite", outcome: "victory", cycles: { week: 2900, month: 24318 } });
 
 describe("when the mountain opens", () => {
-  it("is after all nine have been won on Elite, and not one sooner", () => {
+  it("is after all nine seals have been broken, and not one sooner", () => {
     expect(riftOpen(DEFAULT_SAVE)).toBe(false);
     for (const id of DUNGEON_IDS) expect(riftOpen(save(DUNGEON_IDS.filter((o) => o !== id))), id).toBe(false);
     expect(riftOpen(save(DUNGEON_IDS))).toBe(true);
+    // Winning everywhere on Elite is not it.
+    expect(riftOpen({ ...save(DUNGEON_IDS), seals: DEFAULT_SAVE.seals })).toBe(false);
   });
 
   it("is shown on the map once", () => {

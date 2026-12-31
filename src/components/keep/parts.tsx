@@ -9,7 +9,9 @@ import { dither, purseWidth, rect, text, textWidth, type Ctx, type Ink } from "@
 import { amount, Box, boxStyle, Purse, useFit } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { fitPage, TABS, W, type PageFit } from "./fit";
-import { ART, nails, wornPlate, wrapText } from "./ui";
+import { bookCalls } from "@/meta/seals";
+import { useGameState } from "@/state/GameStateContext";
+import { ART, nails, stud, wornPlate, wrapText } from "./ui";
 
 /** Screen pixels to one art pixel, measured once for the tab bar and all three
  *  pages (AppShell provides it). */
@@ -124,6 +126,14 @@ function tab(g: Ctx, name: Tab, w: number, on: boolean): void {
   text(g, name.toUpperCase(), cx, 19, on ? "F" : "C", { align: "center", shadow: "K" });
 }
 
+/** Somebody there can go up a quality; or the black book has something new in it. (Its own, so that nothing else of the bar is drawn
+ *  again whenever the save changes.) */
+function Rising({ x, tab: name }: { x: number; tab: Tab }) {
+  const { rising, save } = useGameState();
+  if (name === "Collection" ? !rising.length : name !== "Compendium" || !bookCalls(save)) return null;
+  return <Box className="keep-pip" x={x} y={2} w={11} h={11}><PixelCanvas w={11} h={11} deps={[]} draw={(g) => stud(g, 0, 0, "!")} /></Box>;
+}
+
 interface TabBarProps {
   tabs: readonly Tab[];
   cols: number;
@@ -144,6 +154,7 @@ export const TabBar = forwardRef<HTMLElement, TabBarProps>(function TabBar({ tab
         >
           <span className="keep-tab-off"><PixelCanvas w={w} h={TABS} deps={[name]} draw={(g) => tab(g, name, w, false)} /></span>
           <span className="keep-tab-on"><PixelCanvas w={w} h={TABS} deps={[name]} draw={(g) => tab(g, name, w, true)} /></span>
+          <Rising tab={name} x={(w >> 1) + 7} />
         </button>
       ))}
       {/* Last, though it lies under them: the guides count the tabs from the first child. */}

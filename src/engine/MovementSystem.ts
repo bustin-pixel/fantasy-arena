@@ -20,7 +20,7 @@ import { along, bodyDist, sideways, strikeDist } from "./Reach";
 import { isAirborne, stepsInto, wayRound } from "./BossMoves";
 import { keepRing } from "./Duel";
 import { isGiant, keepOut } from "./Rift";
-import { isFeared, isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
+import { isFeared, isStealthed, moveSpeedMultiplier, unstoppable } from "./StatusEffectSystem";
 import type { TeamMods } from "./CombatSystem";
 
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
@@ -28,6 +28,8 @@ import type { TeamMods } from "./CombatSystem";
 const COLLISION_SLOP = 1.5;
 /** A rare is half again as tall: its head is not to be up in the wall. */
 const RARE_HEADROOM = 104;
+/** In a Bladestorm the Warrior goes so much faster. */
+const STORM_PACE = 1.45;
 
 /** Count how many enemies are already in melee contact with `target`. */
 function meleeAttackerCount(
@@ -46,8 +48,11 @@ function meleeAttackerCount(
 }
 
 /** Nobody bumps into who is in the air, nor into a piece of the Abomination: those
- *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it. */
-const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
+ *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it, and whoever climbs out of
+ *  a Warlock's rift still in that; and a Warlock's bat that is full of blood flies over everybody's head, right
+ *  up to him. (The Fallen Prince's never get nearer to him than anybody else, and so he never drinks: with that
+ *  put right he wins about 52 fights in 100 where it is 42. Left alone until the user has a say.) */
+const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || !!u.climbs || (!!u.comesHome && u.defId === "pact_bat") || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
 
 /** Resolve overlap between all living units by pushing them apart. A boss or
  *  a rare (`standsFirm`) stays put and the other one gives way all the way;
@@ -72,6 +77,8 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
       if (apart(b, caged)) continue;
       // (The parts of one Slime Knight run together: they do not keep each other from it.)
       if (a.homeAnchor && b.homeAnchor) continue;
+      // (A Bladestorm goes through everybody but whoever stands firm.)
+      if ((unstoppable(a) && !firm[j]) || (unstoppable(b) && !firm[i])) continue;
       // (The Chained Giant's own climb out between his arms.)
       if (a.team === b.team && (isGiant(a) || isGiant(b))) continue;
       const dx = b.pos.x - a.pos.x;
@@ -259,6 +266,7 @@ export function stepMovement(ctx: MovementContext): void {
       moveSpeedMultiplier(unit) *
       teamMoveMult(unit.team, teamMods) *
       itemMoveMult(unit) *
+      (unstoppable(unit) ? STORM_PACE : 1) *
       SEC_PER_TICK;
 
     // --- Out of a marked patch of floor, by the way it picked --------------

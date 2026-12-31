@@ -6,7 +6,7 @@
 // Vitest can exercise it headlessly — loadSave only does the storage I/O.
 // ============================================================================
 
-import type { ItemLoadouts } from "@/types";
+import type { Deeds, ItemLoadouts } from "@/types";
 import { DECKABLE_UNIT_IDS, SLAYER_MONSTER_IDS, UNITS } from "@/data/units";
 import { firstKey } from "@/data/keys";
 import { STARTER_UNIT_IDS } from "@/meta/economy";
@@ -23,6 +23,9 @@ import {
   type WeeklyQuestState,
 } from "@/meta/questCycles";
 import { freshSmith, sanitizeSmith, type SmithSave } from "@/meta/smith";
+import { keptQualities, sanitizeDeeds, sanitizeHearts, sanitizeQualities, type HeartSave } from "@/meta/promotion";
+import { allBroken, freshSeals, risen, sanitizeSeals, type SealSave } from "@/meta/seals";
+import type { Qualities } from "@/data/promotions";
 import type { PendingPick } from "@/meta/rewards";
 import {
   freshGuides,
@@ -47,10 +50,11 @@ import {
 import {
   DUNGEON_IDS,
   DUNGEONS,
+  getDungeon,
+  isPlace,
   milestoneUnlocksFor,
   QUEST_LOCKED_UNITS,
 } from "@/data/dungeons";
-import { RIFT } from "@/data/rift";
 import { trialRift } from "./trial";
 import { isTierUnlocked, TIER_IDS, type TierId } from "@/data/tiers";
 
@@ -96,8 +100,7 @@ export function highestClearedFloorOf(
  *  the same signal the gate chain and world-map "completed" state already read.
  *  (Legacy per-floor saves that reached the last floor read as cleared too.) */
 export function isDungeonCleared(save: PlayerSave, dungeonId: string): boolean {
-  const d = DUNGEONS[dungeonId] ?? (dungeonId === RIFT.id ? RIFT : undefined);
-  return d != null && highestClearedFloorOf(save, dungeonId) >= d.floors;
+  return isPlace(dungeonId) && highestClearedFloorOf(save, dungeonId) >= getDungeon(dungeonId).floors;
 }
 
 /** Whether `dungeonId` is cleared AT `tier`: Normal reads the existing
@@ -112,13 +115,11 @@ export function isTierCleared(
   return save.dungeons[dungeonId]?.clearedTiers?.[tier] === true;
 }
 
-/** Whether the mountain over the Fallen Cathedral has split open: all nine dungeons have been
- *  won on Elite. (Until the Nine Seals are a quest of their own, each of those is a seal:
- *  docs/road-to-legendary-plan.md.) */
-export const riftOpen = (save: Pick<PlayerSave, "dungeons">): boolean =>
-  trialRift || DUNGEON_IDS.every((id) => save.dungeons[id]?.clearedTiers?.elite === true);
+/** Whether the mountain over the Fallen Cathedral has split open: all nine seals are broken
+ *  (meta/seals). */
+export const riftOpen = (save: Pick<PlayerSave, "seals">): boolean => trialRift || allBroken(save.seals);
 
-/** Whether 2x and 3x may be used in a battle: a dungeon has to have been beaten on that
+/** Whether 2.5x may be used in a battle: a dungeon has to have been beaten on that
  *  difficulty first (the user, 2026-12-28). A key is Elite, and only held once that is
  *  beaten. Everywhere else they are always there. */
 export function speedsOpen(save: PlayerSave, mode: string, dungeonId: string, tier: TierId): boolean {
@@ -129,7 +130,7 @@ export function speedsOpen(save: PlayerSave, mode: string, dungeonId: string, ti
  *  key there is, until it is tried and has a number of its own. */
 export function keyOf(save: Pick<PlayerSave, "dungeons">, dungeonId: string): number {
   const d = save.dungeons[dungeonId];
-  // (The rift has none.)
+  // (The rift and the yard have none.)
   if (d?.clearedTiers?.elite !== true || !(dungeonId in DUNGEONS)) return 0;
   return d.key ?? firstKey(Object.values(save.dungeons).map((o) => o.key ?? 0));
 }
@@ -272,6 +273,17 @@ export interface PlayerSave {
   /** The smith's own road: his XP, the talents he was taught, how often in a row he
    *  has failed, and the pieces that cracked. Rules in meta/smith. (Save v24.) */
   smith: SmithSave;
+  /** What each unit has done in all its battles: its milestones are counted from it. Only
+   *  ever goes up. Rules in meta/promotion. (Save v28.) */
+  deeds: Record<string, Deeds>;
+  /** The Fallen King's Demon Hearts. (Save v28.) */
+  hearts: HeartSave;
+  /** How far above Uncommon each unit has come. (Save v26; in v29 whoever was born Rare or
+   *  Epic before got that written down.) */
+  unitQuality: Qualities;
+  /** The Nine Seals: who carries the lamp, and how far it has come. Rules in
+   *  meta/seals. (Save v27.) */
+  seals: SealSave;
 }
 
 // The key names the storage SLOT, not the schema — the version lives inside
@@ -282,7 +294,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 25,
+  version: 29,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -317,6 +329,10 @@ export const DEFAULT_SAVE: PlayerSave = {
   pendingPicks: [],
   guides: freshGuides(),
   smith: freshSmith(),
+  deeds: {},
+  hearts: { held: 0, won: 0 },
+  unitQuality: {},
+  seals: freshSeals(),
 };
 
 export function loadSave(): PlayerSave {
@@ -346,7 +362,7 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
     dungeons.depths.highestClearedFloor = Math.max(0, legacyDepths);
   }
   for (const [id, prog] of Object.entries(parsed.dungeons ?? {})) {
-    if (id in DUNGEONS || id === RIFT.id) {
+    if (isPlace(id)) {
       dungeons[id] = {
         highestClearedFloor: Math.max(0, prog?.highestClearedFloor ?? 0),
       };
@@ -484,6 +500,19 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   // v24: the smith learns. Older saves start with one who has yet to.
   merged.smith = sanitizeSmith(parsed.smith);
 
+  // v28: milestones. Older saves start counting now: nobody wrote down what a unit had done
+  // before. (The copies and the Hard wins of v26 are gone; they were never on the live site.)
+  merged.deeds = sanitizeDeeds(parsed.deeds);
+  merged.hearts = sanitizeHearts(parsed.hearts);
+  for (const old of ["unitCopies", "hardWins"]) delete (merged as unknown as Record<string, unknown>)[old];
+  merged.unitQuality = sanitizeQualities(parsed.unitQuality);
+
+  // v27: the Nine Seals. Nobody has been given the lamp yet; whoever has won a dungeon on
+  // Hard hears the knocking at once.
+  merged.seals = sanitizeSeals(parsed.seals);
+  // (Whoever had all nine before they made a Legendary of anybody.)
+  merged.unitQuality = risen(merged).unitQuality;
+
   // v20: new-player guides. A save from before they existed is never
   // interrupted: everything reads as seen and no gift is owed (the guides are
   // still replayable from Settings). Only a brand-new save (the null branch
@@ -528,6 +557,10 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
     }
     merged.unlockedUnits = [...owned];
   }
+
+  // v29: everybody but the ten Legendaries starts Uncommon. Whoever is owned already stays
+  // what it was: Rare or Epic (the user, 2026-12-30).
+  if ((parsed.version ?? 1) < 29) merged.unitQuality = keptQualities(merged.unlockedUnits, merged.unitQuality);
 
   merged.username = sanitizeUsername(
     typeof parsed.username === "string" ? parsed.username : "",
@@ -664,6 +697,10 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
       gifts: { ...save.guides.gifts },
     },
     smith: { xp: save.smith.xp, talents: { ...save.smith.talents }, streak: { ...save.smith.streak }, cracked: { ...save.smith.cracked } },
+    deeds: Object.fromEntries(Object.entries(save.deeds).map(([id, d]) => [id, { ...d }])),
+    hearts: { ...save.hearts },
+    unitQuality: { ...save.unitQuality },
+    seals: { ...save.seals, broken: [...save.seals.broken] },
   };
 }
 

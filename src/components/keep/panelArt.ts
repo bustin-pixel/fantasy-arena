@@ -24,6 +24,8 @@ export const MARK = {
   cast: ["GGGGG", ".5D5.", "..F..", ".5F5.", "GGGGG"],
   cooldown: ["..66.6", ".6..66", "6..666", "6....6", ".6..6.", "..66.."],
   close: ["66...66", "666.666", ".66666.", "..666..", ".66666.", "666.666", "66...66"],
+  /** A Demon Heart: black, and still burning in its cracks. */
+  demon: [".kkk.kkk.", "kqQqkqQqk", "kQqHqqGqk", "kqqGHqqqk", "kkqqGHqkk", ".kkqqGkk.", "..kkqkk..", "...kkk..."],
 } as const satisfies Record<string, readonly string[]>;
 
 /** What an empty slot is for. */

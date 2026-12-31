@@ -11,6 +11,7 @@ import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { grownHeal } from "../Growth";
+import { knows } from "@/data/promotions";
 
 const BLESSING_RADIUS = 180;
 const SHIELD_GRANT = 40;
@@ -26,8 +27,12 @@ export const holyKnightKit: UnitKit = {
       (u) => u.state !== "dead" && dist(unit.pos, u.pos) <= BLESSING_RADIUS
     );
 
+    const piles = knows(unit, "bulwark_of_faith");
+    ctx.did?.("blessings", blessed.length);
     for (const ally of blessed) {
-      ally.shieldHp = Math.min(grownHeal(unit, SHIELD_CAP), ally.shieldHp + grownHeal(unit, SHIELD_GRANT));
+      const grant = grownHeal(unit, SHIELD_GRANT);
+      // On top of whatever shield is there, once it has the Bulwark; until then the bigger counts.
+      ally.shieldHp = piles ? Math.min(grownHeal(unit, SHIELD_CAP), ally.shieldHp + grant) : Math.max(ally.shieldHp, grant);
       ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
       ctx.heal(ally, grownHeal(unit, HEAL));
       ctx.spawnVfx({

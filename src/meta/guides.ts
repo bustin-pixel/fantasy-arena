@@ -35,6 +35,7 @@ import {
   type ActiveQuest,
   type QuestSaveState,
 } from "./quests";
+import { knocking, strangerWaits, type SealSave, type SealSlice } from "./seals";
 import { smithPoints, smithPointsSpent, type SmithSave } from "./smith";
 
 // ---------------------------------------------------------------------------
@@ -73,10 +74,11 @@ export interface GuideSaveSlice {
   items: Record<string, number>;
   commanderXp: number;
   talents: TalentAllocation;
-  dungeons: Record<string, { highestClearedFloor: number } | undefined>;
+  dungeons: SealSlice["dungeons"];
   quests: QuestSaveState;
   /** Optional so plain slices and tests need not carry it; PlayerSave does. */
   smith?: SmithSave;
+  seals?: SealSave;
 }
 
 /** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
@@ -226,7 +228,7 @@ export interface GuideDef {
 const seen = (s: GuideSaveSlice, id: string) => s.guides.seen.includes(id);
 
 const DUNGEON_BOOK =
-  '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"])';
+  '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"]):not([aria-label="The Nine Seals"])';
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
 /** Equip on the bar under a selected pedestal unit (always its first button). */
 const EQUIP_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
@@ -411,7 +413,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Every hero in the game, from Rare to Legend. You meet them as rivals in the <b>Arena</b>.",
+        text: "Every hero in the game, from Uncommon to Legend. You meet them as rivals in the <b>Arena</b>.",
         anchor: ".book-page .book-cards",
       },
       {
@@ -853,6 +855,19 @@ export interface IntroDef {
 /** In priority order: when several are ready the earliest goes first and the
  *  rest wait for later battles. */
 export const INTROS: readonly IntroDef[] = [
+  // The Nine Seals (meta/seals): the story goes before everything else.
+  {
+    id: "i-knock",
+    anchor: ".pager-tab:nth-child(3)",
+    text: () => "Did you hear that? <b>Knocking</b>, under the dungeons. Come to my desk in the <b>Compendium</b>.",
+    ready: (s) => !!s.seals && !s.seals.hero && knocking(s),
+  },
+  {
+    id: "i-stranger",
+    anchor: ".gatehouse-hit.stranger",
+    text: () => "There is a man leaning beside our <b>gate</b>. He was not there this morning.",
+    ready: (s) => !!s.seals && strangerWaits(s.seals),
+  },
   {
     id: "i-warband",
     anchor: ".pager-tab:nth-child(1)",
@@ -1012,6 +1027,9 @@ const DELVE_IDS: readonly string[] = [
   ...OMEN_ORDER.map(DELVE.sign),
 ];
 
+/** What belongs to the story: nobody has had it before it happens to them. */
+const STORY_IDS: readonly string[] = ["i-knock", "i-stranger"];
+
 /** Every id the save may hold. */
 export const ALL_GUIDE_IDS: readonly string[] = [
   ...GUIDES.map((g) => g.id),
@@ -1164,7 +1182,7 @@ export function freshGuides(): GuideSaveState {
 export function veteranGuides(battles: number): GuideSaveState {
   const n = Number.isFinite(battles) ? Math.max(0, Math.floor(battles)) : 0;
   return {
-    seen: [...ALL_GUIDE_IDS],
+    seen: ALL_GUIDE_IDS.filter((id) => !STORY_IDS.includes(id)),
     battles: n,
     introAt: n,
     gifts: { quest: false, shop: false, forge: false },

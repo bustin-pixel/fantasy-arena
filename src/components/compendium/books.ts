@@ -66,6 +66,24 @@ export interface BookPage {
   boss?: { defId: string };
   /** The rare-spawn page tags its entry with the legendary it unlocks. */
   rareTag?: string;
+  /** A seal's page in the black book: its lock and its guard over the note. */
+  seal?: SealPage;
+  /** Somebody's last words, under the note. */
+  quote?: string;
+  /** The page on which the lamp is given, or stands with whoever has it. */
+  lamp?: boolean;
+  /** Always on the left, whatever comes before it. */
+  left?: boolean;
+}
+
+export interface SealPage {
+  /** The dungeon it lies under. */
+  id: string;
+  boss: string;
+  /** Whole; there no more, because it was sold; broken. */
+  state: "whole" | "sold" | "broken";
+  /** Broken since the book was last read: its lock springs open before the reader's eyes. */
+  fresh?: boolean;
 }
 
 export interface BookSpread {
@@ -87,6 +105,10 @@ export interface BookDef {
    *  (items book). Absent on locked books (the plaque is hidden anyway). */
   progress?: { done: number; total: number };
   kind: "bestiary" | "items";
+  /** The nine locks on its cover, in dungeon order: true for one that is broken. */
+  locks?: boolean[];
+  /** The heading it is leafed through to as it opens: what is new in it. */
+  openAt?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -211,7 +233,7 @@ function dungeonBook(dungeon: Dungeon, save: PlayerSave): BookDef {
 }
 
 function heroesBook(save: PlayerSave): BookDef {
-  // Rarity order (rare → legendary), stable within a rarity; grouped so page
+  // Rarity order (uncommon → legendary), stable within a rarity; grouped so page
   // headings stay honest.
   const byRarity = [...DECKABLE_UNIT_IDS].sort(
     (a, b) => rarityRank(getUnitDef(a).rarity) - rarityRank(getUnitDef(b).rarity)
@@ -233,7 +255,7 @@ function heroesBook(save: PlayerSave): BookDef {
     },
   ];
   for (const [rarity, ids] of groups) {
-    const label = rarity === "rare" ? "Rare Champions" : rarity === "epic" ? "Epic Champions" : "Legends";
+    const label = rarity === "legendary" ? "Legends" : "Champions";
     pages.push(...headed(label, chunk(ids.map((defId) => ({ kind: "monster", defId }) as PageEntry), PER_PAGE)));
   }
   return {
@@ -250,7 +272,7 @@ function heroesBook(save: PlayerSave): BookDef {
   };
 }
 
-/** All units bearing `id`, deckables first (rare → legendary), then monsters
+/** All units bearing `id`, deckables first (uncommon → legendary), then monsters
  *  (stable by defId). Summons ride with the deckables' sort tail — the wolf
  *  and boar ARE the pack pages' whole point. */
 function bearersOf(id: TendencyId): string[] {

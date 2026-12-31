@@ -47,6 +47,7 @@ import { SCRAP_LANDS, CORE_AT, CORE_IN, GateMelt, PARTS, STANDS_AT, STRIDES, THR
 import { HALF_FROM, HALF_GAP, MET, PRAYED, PRAY_FROM, arrows, beam, half, halves, pray, smoke } from "@/engine/EntranceSpire";
 import { COAL_FIRE, prints, swoop, wakes } from "@/engine/EntranceRift";
 import { PRINCE_FLICKS } from "@/assets/princePoints";
+import { cloaked, outOfRift } from "@/engine/EntranceHand";
 import { batCloud, bloodDrop, fireWall, hellPortal, tallFlame } from "@/engine/EntrancePrince";
 import { giantClimbs, lavaPool, overEdge, riftSparks, twoFists } from "@/engine/EntranceGiant";
 import { fireBefore, onTheLip, overEdgeNow, part } from "@/engine/RiftFx";
@@ -156,11 +157,14 @@ const HEADINGS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"];
 const RIFT = ["demon_king_s_throne", "demon_king_throne", "demon_king_s_cling", "demon_king_sword_fall", "rift_imp_s_portal", "hellhound_print", "hellhound_s_enter", "hellhound_se_enter", "hellhound_sw_enter", "ash_crawler_s_enter", "lost_soul_s_enter", "lost_soul_burst", "pit_brute_s_enter", "pit_brute_hole", "lava_spitter_s_enter", "lava_spitter_pool"];
 /** …and the Fallen Prince's and his court's. */
 const PRINCE = ["demon_prince_s_rise", "prince_portal", "prince_portal_front", "prince_portal_fire", "prince_portal_fire_front", "blood_priestess_s_enter", "shield_bearer_s_enter", "blood_bat_s_enter", "court_jester_s_enter", "father_shadow", "flame_a", "flame_b", "flame_c", "champion_crown", "crown_flies", "crown_piece", "jester_bomb", "jester_blast"];
+/** …and what the King's Hand does (engine/rareFx/hand). */
+const HAND = ["hand_shadow", "hand_mark", "hand_rift", "hand_chains_back", "hand_chains", "hand_ring_back", "hand_ring_front", "seal_ninth", "seal_fly", "seal_light", "seal_in"];
 /** Fetch the pictures a dungeon's entrances need before they are needed. */
 export const preloadEntrances = (): void => ENTRANCES.forEach(picture);
 /** Are those of these monsters here? (The Bandit King comes with his guards.) */
 export const entrancesHere = (ids: readonly string[]): boolean =>
   (!ids.includes("demon_king") || RIFT.map(picture).every((p) => p !== null)) &&
+  (!ids.includes("kings_hand") || HAND.map(picture).every((p) => p !== null)) &&
   (!ids.includes("demon_prince") || PRINCE.map(picture).every((p) => p !== null)) &&
   ENTRANCES.every((n) => !ids.some((id) => n.startsWith(id) || (id === "bandit_king" && n.startsWith("den_guard"))) || picture(n) !== null);
 
@@ -533,6 +537,8 @@ export class EntranceFx {
         case "fire_wall":
         case "blood_drop":
         case "tall_flame":
+        case "cloaked":
+        case "out_of_rift":
           this.beast(out, a, t, total, now, k, drawUnit);
           break;
         default:
@@ -867,6 +873,26 @@ export class EntranceFx {
       case "tall_flame":
         stand(tallFlame(t, seed));
         break;
+      // The King's Hand, and what climbs out of his seal (engine/EntranceHand).
+      case "cloaked":
+        stand(cloaked(t, tone, seed));
+        break;
+      case "out_of_rift": {
+        const rift = a.off ?? at;
+        const o = outOfRift(t, total, rift, at);
+        out.bodies.push({ y: o.pos.y, way: null, draw: (ctx) => {
+          ctx.save();
+          if (o.inside) {
+            // Not over the edge of the rift, as long as it is in there.
+            ctx.beginPath();
+            ctx.ellipse(rift.x, rift.y + FEET - 22 * px, 21 * px, 34 * px, 0, 0, Math.PI * 2);
+            ctx.clip();
+          }
+          drawUnit(ctx, { ...a.unit, pos: o.pos }, 0, { dir: "n", dark: o.dark, alpha: 1 });
+          ctx.restore();
+        } });
+        break;
+      }
       case "prints": {
         // From the foot of the throne, on the side it is going; or else out of the way ahead.
         const from = a.off ? { x: (240 + Math.sign(at.x - 240) * 46 - feet.x) / px, y: (190 - at.y) / px } : { x: (WAY_DOWN.x + Math.sign(at.x - 240) * 12 - feet.x) / px, y: (WAY_DOWN.y - at.y) / px };

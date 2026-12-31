@@ -11,7 +11,7 @@
 import type { Unit } from "@/types";
 import type { Turn } from "@/engine/MysticShots";
 
-const AT_RANDOM: ReadonlySet<string> = new Set(["healer"]);
+const AT_RANDOM: ReadonlySet<string> = new Set(["healer", "visage_cleric"]);
 
 /** An own number for every fighter, made the first time it is drawn. */
 const own = new WeakMap<Unit, number>();

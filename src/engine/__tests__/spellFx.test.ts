@@ -21,7 +21,7 @@ import {
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { createUnit } from "@/entities/createUnit";
 import type { BattleSnapshot, FloatingText, Unit, Vfx } from "@/types";
-import { battleState, makeDummy, place } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 function snap(
   tick: number,
@@ -324,7 +324,7 @@ describe("SpellFx", () => {
 
   it("the sim tags heals for it: a cast heal from its healer, and HoT ticks", () => {
     const s = battleState(7);
-    const priest = place(s, "priest", "player", 200, 560);
+    const priest = raise(place(s, "priest", "player", 200, 560), "rare");
     const ally = makeDummy(place(s, "skeleton", "player", 240, 560));
     ally.hp = 20000;
     makeDummy(place(s, "skeleton", "enemy", 200, 80));

@@ -13,6 +13,8 @@ it("every attack begins in the picture its owner stands in", async () => {
   const off: string[] = [];
   let looked = 0;
   for (const [id, row] of Object.entries(all)) {
+    // (The Archer's falcon never stands: it folds its wings out of a glide, engine/FalconFx.)
+    if (id === "falcon") continue;
     const cell = row.cell ?? 80;
     for (const [dir, attack] of Object.entries(row.attack ?? {})) {
       const idle = row.idle?.[dir];

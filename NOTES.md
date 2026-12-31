@@ -741,10 +741,16 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
   every mark after 0.5 / 0.9 / 1.3 s by mode (`NOTICE`, on the mark as `notice`); what burns or tears already (lava, brambles, the dark
   half) at once. A mark that goes over the floor bit by bit names whom it has passed (`done`): no TAP for them.
   An input like the commander's spell: `MatchController.tapUnit` logs tick and uid (`ReplayData.taps`), `takeTaps` runs at the
-  top of the next tick. **2x and 3x are locked in a dungeon until it has been beaten on that
+  top of the next tick. **There are three speeds: 1x, 1.5x and 2.5x, and 2.5x is locked in a dungeon until it has been beaten on that
   difficulty** (the user, 2026-12-28; `speedsOpen` in `state/persistence.ts`, frozen when the battle opens): until then
-  it runs at 1x whatever the default speed in Settings says. A key is Elite, so it is always open there; the arena
-  and Endless are too. `tappable(units)` is asked by the fight, the screen, the clock (2x and 3x drop to 1x) and
+  it runs at 1x if the default speed in Settings is a locked one. **1.5x is never locked** (the user, 2026-12-31, after trying
+  1.25x and 1.1x as the base speed: 1x stays real 1x, the faster one is a choice; 2.5x took the place of 2x and 3x the same day). `SPEEDS` and `speedOpen(speed, beaten)` in
+  `state/settings.ts` are the list and the rule for the buttons, the Settings page and the battle. Only the clock in `useBattleEngine`
+  knows the speed, the simulation never does: seconds in texts and tests are the fight's own. **The count before a battle can be
+  tapped along** (the user, 2026-12-31), one number a tap: `MatchController.hurryStart` runs the ticks up to the next number at
+  once instead of leaving them out, so the fight stays the same and nothing is logged. While it counts a unit's card opens at a
+  long press (`tapsNow`); not online. (`startCountdownSec` stays 0 all through the battle: ask for the phase too.) A key is Elite, so it is always open there; the arena
+  and Endless are too. `tappable(units)` is asked by the fight, the screen, the clock (anything faster drops to 1x) and
   `TapFx.ts`, so what shows a ring can be tapped. On the screen `tapAt` comes before the unit's card; taps in the 0.6 s
   after the last useful one are swallowed. **In such a fight a quick tap never opens a card** (the user, 2026-12-27: "a conflict
   with taping the unit and the info box"): one too early, too late, beside the unit or on the boss does nothing, the card takes a
@@ -1017,7 +1023,7 @@ and all twelve pieces were Legendary by hour 22 to 33 of the 60 to level 99. Num
   `bestFound` (the bag counts too). Two things go by it: the smith copies only lines in it, and Arms & Relics shows a line never found as
   a dark shape called ??? (`darkFrame`, `veiledPiece`) and keeps ??? in every quality above the best one held (`Step.known`). The forge's
   "Next" preview, Grubbins's shelf and a choice of three still say what a piece does: it is about to be paid for or picked.
-- **Gold is the brake on Epics** (1,500 and 4,000 a merge), **shards on Legendaries** (1,000 / 1,000 / 1,500 since 2026-12-28, the user; 500 / 500 / 750 before). At 6,000 gold nobody ever got to
+- **Gold is the brake on Epics** (1,000 / 2,000 / 5,000 for ★ / ★★ / ★★★ since 2026-12-30, the user; 600 / 1,500 / 4,000 before), **shards on Legendaries**, with 5,000 / 7,500 / 10,000 gold on top since the same day (100 shards a step since 2026-12-30, the user; 1,000 / 1,000 / 1,500 from 2026-12-28; 500 / 500 / 750 before). At 6,000 gold nobody ever got to
   Epic ★★★; at 3,500 everybody did by hour 33.
 
 ### 4n. The rares (2026-12-27) — half again as big, 33 big moves, in every mode
@@ -1067,8 +1073,7 @@ them at all modes"), on top of what each could do before.
 - **Where:** `data/rift.ts` (`RIFT`) is a `Dungeon` that is NOT in `DUNGEONS`: those are the chain that Endless, the quests, the keys and the
   Compendium's books go by. `getDungeon("rift")` finds it, `RIFT_IDS` in `data/units.ts` are its monsters (no slayer list, no book yet).
   `Dungeon.only` is its one difficulty (no pills on the card, no key), `quarryAlone` keeps others out of the Prince's hall.
-- **It opens** (`riftOpen` in `state/persistence`) when all nine have been won on Elite. That stands in for the Nine Seals quest, and the ordinary Elite chest for the
-  hero turning Legendary; both come with that quest. Dev panel: "The Burning Rift: Let it open" shows it on any save, and plays the opening again.
+- **It opens** (`riftOpen` in `state/persistence`) when all nine seals are broken (§4q). Dev panel: "The Burning Rift: Let it open" shows it on any save, and plays the opening again.
 - **On the map** the mountains go on for `WORLD.up` rows OVER the old top (row 0 is where it was, so no other place moved): `UP_FROM` and `BENDS` in `keep/atlasPlan.ts` are
   its road, `country.ts` lays the clouds with the red glow over it while it is shut, `KeepAtlas` has the opening (`RIFT_MS`: clouds draw off, the mountain tears, the demon castle
   comes up in the fire from picture `TORN.up` on, the road is laid). `rift.png` is the strip: whole, tearing, the castle rising, and from picture `TORN.steps` the castle in its
@@ -1174,6 +1179,34 @@ All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
 - **A trap:** the white hit flash goes through a small canvas (`drawTinted`), which was sized by the unit, not by
   its picture. A body on a large cell without `battleScale` lost its top with every hit. It now asks `roomOf` (`imageSprites.ts`).
 
+### 4q. The Nine Seals: the first Legendary's quest (2026-12-29)
+
+Picks and what nobody wants: `docs/road-to-legendary-plan.md`. Rules: `meta/seals.ts` (pure). Words: `data/sealStory.ts`. `save.seals` (since v27).
+
+- **The hero.** The first Hard win starts the knocking (`knocking`); the Archivist's black book asks who carries the lamp. One of `HEROES`, once and for good; only one
+  who has a Legendary form in `PROMOTIONS` can be chosen (so far the Knight and the Cleric), the others stand there "still to come". Giving the Archer or Mage a Legendary step opens them by itself.
+- **A seal** breaks on an Elite (or key) win of its dungeon with the hero FIRST in the deck (`sealNews`, folded into the save by `battleGrant` in one write with the rest).
+  Elite wins from before do not count.
+- **The ninth** makes the hero Legendary on the spot (`risen`): "Rise to Legendary" on the result card after the yard, or in the stranger's window when he was paid.
+- **On the floor** (`engine/SealFx.ts`, looks only): the ceremony waits for `sealIn` + `sealSec`. While a seal is at stake the hero's body stays lying
+  (`MotionFx.keepsLying`): the light has to find somebody. The boss speaks as he comes and as he falls (`WarWords`), only then.
+- **The ninth** is not under the Bandit King (`sold`). From that win on the stranger leans beside the gate (`strangerWaits`); he does business when the other eight are
+  broken (`strangerDeals`): 15,000 gold, one good piece (Epic with three stars or Legendary, worn by nobody), or a fight with the hero first (`strangerFights`).
+  A lost fight costs nothing (`fought` only changes his greeting). Panel `keep/KeepStranger.tsx`, his pictures and clips `keep/stranger.ts`.
+- **The yard** (`data/yard.ts`) is a `Dungeon` apart, like the rift (`isApart`): one room, monsters at level 85, he a level above. He is `kings_hand`
+  (`kits/rares/kingsHand.ts`, times `handBeats.ts`, looks `rareFx/hand.ts`, way in `EntranceHand.ts`), a boss built out of `RareMove`s.
+  His sheets: `install.cjs kings_hand … --below=12`; without it he stands four pixels too low.
+- **The book** (`compendium/blackBook.ts`, `keep/ninePages.ts`, `KeepNine.tsx`): chapters come as the story goes (`chaptersOf`), `read` remembers what has been seen, and it
+  leafs by itself to the first thing that is new; a lock springs open the first time its page lies open.
+  The lamp page shows the four whole only where a box is `WHOLE` wide; on a phone it shows their faces (`lampPlan().faces`), so no staff is ever cut off.
+- **The King's end** with the hero first sets `kingFell`: the last page of the book. Every win over him gives a Demon Heart (§8b).
+- **Measured with the Legendary Knight** (2026-12-30, three bands, good taps, 34 fights each): King as he first is, warband level 88: 6 % won; level 93 with Legendary
+  gear 37 %; level 99 with the best gear 81 %, after two wins over him 69 %, after four 48 %, at his full strength 28 %.
+- `Dungeon.won` is what the result card says instead of "the dungeon is yours".
+- **To try:** `public/mockups/try.html` with `?seals=knock&book`, `?seals=2&book&read`, `?boss=wilds&tier=elite&seals=2`, `?seals=5&sold`, `?seals=8` (also `&poor`, `&behind`, `&fought`),
+  `?boss=yard&tier=elite&seals=8`, `?boss=rift&tier=elite&seals=9`, `?seals=king`.
+- **Measured** (his fight, epic gear with three stars, two levels above him, 8 fights a band): 83 % with a starting unit in front and good taps, 45 % with any other mix, 0 to 3 % without taps.
+
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
 directly — no deck bookkeeping, no deployment records (waves rebuild
@@ -1256,7 +1289,7 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
     the move. An attack has to begin in the standing picture, or there is a jump (`swingArt.test` looks at everybody's).
   - **A caster's pictures go with the spell** (`castPhase` in `SpellFx`): the staff goes up, waits, and the spell leaves
     it as it bursts. What is still charging when the fight ends goes out: the clock stands still from then on.
-  - **A new unit that shoots** needs a row in `SHOT_OF` (or an old look), its eight tips, and its `hit` if it is a
+  - **A new unit that shoots** needs a row in `SHOT_OF` (or an old look; `RAISED_SHOT` for one that a promotion gives, by its new body), its eight tips, and its `hit` if it is a
     caster. `check/tips.cjs <out.png> 3 <id>` draws the eight views with a ruler to read the tips from, and a cross on
     what is written down. `shotFx.test` fails for whoever has none.
 - **The hand-drawn art is kept, not deleted:** `docs/_archive/old-look/` (its README says what is
@@ -1406,22 +1439,75 @@ Rules that keep the system sound:
   level of its monsters (`xpPay`: 1 at level 1, 5.15 at 84), rounded first, then the loss
   fraction rounds off that; Arena and Endless go by the warband's own level.
 
-### 8b. A promoted unit (2026-12-28, the Knight only, behind a test switch)
+### 8b. A promoted unit (2026-12-28; everybody up to Rare since 2026-12-30, Epic and Legendary the Knight and the Cleric)
+
+- **Everybody but the ten born Legendaries is born Uncommon** (`rarity` in `data/units`), with one move; one more at every step. What each step teaches
+  is `PROMOTIONS` (all 19 have `rare`; `stepOpen(id, to)` says whether a step is built). Quests, chests and the enemy's decks go by the born rarity.
+- **A kit asks for its moves**: `knows(unit, move)` for a move that existed before (true for whoever is not in `PROMOTIONS`, so monsters that share a kit,
+  the Dryad or the Penitent, keep all of theirs), `learned(unit, move)` for a new one (never true for a monster). A new kit with steps must do the same.
+- **Old saves keep what they own** (v29, `keptQualities`): a Rare or Epic from before stays one. `unitQuality` says it, not `data/units`.
+- **An Epic from before without a new Epic move** keeps the moves he had. `stepOpen` is false for his next step until it is built.
+- **In the arena** the rest of the band fights as Uncommon. The other side's first unit comes at the quality of yours, as far as it has steps (`mirrorQualities`).
+- **The Mage's ghost** (`visage_ranger`, `VISAGE_IDS`) is a unit of its own that borrows the Ranger's kit and pictures, painted over in `RuneFx` (`inViolet`).
+  It does not count towards the cap in `flushSpawns`. Its first shot waits until it has formed.
+- **To try it**: the try page's `?rise` (green Knight, ready), `?rise=half`, `?rise=rare`, `?rise=rarehalf`, `?rise=all`, `?rise=moves` (`&fight`, `&deck=a,b,c,d`, `&lv=`).
 
 - **Quality is a match INPUT** like levels and gear: `MatchController`'s `unitQuality`, stamped as `unit.raised = {to, waits, spent}` in
   `deploy()` for the player's side, kept in the replay. No `raised` = the unit it was born as, and every `raised` check is behind that,
   so a fight without promotions is the same to the last byte.
-- **The table is `data/promotions.ts`**: move and body for each quality. `arenaQualities(deck, all)` is the arena rule (only the
-  first of the deck keeps it); the controller applies it itself, so no caller can forget.
+- **The table is `data/promotions.ts`**: move and body for each quality (`also`: a second move of the same step, as the Orc has at Epic: Thick Skin and Execute). `arenaQualities(deck, all)` is the arena rule (only the
+  first of the deck keeps it, the rest fight as Uncommon); the controller applies it itself, so no caller can forget.
 - **Kit seams** (`kits/UnitKit.ts`): `epicMove(unit, ctx, safe)` after `onReactTick` (its wait is `raised.waits.epic`, counted down by
   `CombatSystem`); `onAllyWouldDie(unit, ally, killer, blow, ctx)`, asked in uid order in `dealDamage` once nothing of the ally's own
   saved it, returns how much of the blow the saviour takes; `comesBack(unit)` for one who gets up again by himself (the Slime Knight), who
-  is never saved. `onChargeContact` may return true: that WAS its blow, so its next swing waits a full turn.
+  is never saved. `epicAtOnce: true` = the Epic move takes no time (the Cleric's Mercy): asked before the unit steps out of a mark, in the middle
+  of a cast too, and whatever it was doing goes on. A second cast on the one cast bar says whose it is in `raised.casts` (Miracle, from
+  `onActTick`), which is the name the party box shows. `onChargeContact` may return true: that WAS its blow, so its next swing waits a full turn.
+- **`soon: true`** in `PROMOTIONS` = the move is built, the look is not (now the Berserker's Epic): whoever fights at that quality (try page) has it, `stepOpen` is false, so nobody
+  goes up to it, no rival comes with it, and he cannot be the hero of the seals (`heroIsReady`).
+- **Ghosts of our own units** (the Mage): `VISAGE_OF` in `data/units.ts` says whose kit, body and stance each has; `inViolet` paints it (steel and white cloth on a
+  darker scale). A ghost shares a kit but has none of its promoted moves: `learned()` is false for it.
+- **Something that comes with a unit but is no unit** (the Archer's falcon): `brings:` in `PROMOTIONS` fetches its pictures, `install.cjs --flies` puts them in (no death, no
+  corpse), `raised.dive` is all the simulation knows of it, and `engine/FalconFx.ts` flies it. `blowPower(unit, target)` is the kit seam for a blow that is worth more or less.
+- **A turn nothing can take away**: `ownTurn(unit, ctx, clear, safe)` in a kit runs before stuns, targets and blows; true = that was its turn. The Warrior's Bladestorm
+  (`raised.storm`) and a called demon that is still climbing out (`unit.climbs`) use it. Whoever has no target in such a turn is turned to a side of its own (`facingOf`), so the storm calls `updateTarget`, and a called demon gets its target when it is called. In the storm `unstoppable(unit)` is true: no stun, slow, fear, sheep, silence or snare, no
+  grip, pull or throw. A spin in the storm can be his last (thorns), and `onDeath` ends the storm: look again before going on with it. **Whoever writes a new grip or push asks `unmoved(unit)`** (engine/StatusEffectSystem), never `getUnitDef(id).immovable`.
+- **Called by a promoted unit, one at a time** (`EXTRA_IDS`: the Mage's ghosts, the Warlock's demons): outside the cap in `flushSpawns`. `DRAWN_AS` says whose pictures
+  it wears; only the ghosts are painted violet (`VISAGE_IDS`). 
+  The Warlock's eleven are `CALLED_DEMONS` in data/units (`pact_hound` and so on, made from the rift's rows at `CALLED_STRENGTH`); ask `demonOf(id)` wherever something goes by the rift's own id.
+  Packs and climbing times are in `kits/calledBeats.ts`, what is different on our side in `kits/calledDemons.ts`. A new demon of the rift needs a line in each, a `Way` in GateFx, a beat in sfx and its
+  face in `FACES`. Taps, rings and `tapFight` leave them out: they are no bosses.
+  **They never turn round** (the user's wish): `riftFor` and `comesOut` in calledBeats say where the rift opens, where each lands and which way it looks (`unit.cameUp`), all of it in the simulation;
+  `cameLooking` in GateFx keeps it so, and `outOfTheRift` takes whoever stands before it (`isAhead`) if its foe fell or went past.
+  Climbs of their own are `arenas/fx/climb_<id>.png`, eight rows for the eight ways, put together by `check/climbs.cjs`. A demon without one just rises in its standing picture.
+  While it climbs it is drawn at the depth of the rift (`climbsAt`), not of the place where it lands.
+  The rift, the climb and the pact are drawn by `engine/GateFx.ts`, the Warrior's wind by `engine/StormFx.ts`.
 - **Once a fight** is `raised.spent`. A dungeon room makes its units anew; Endless does not, so `EndlessController` clears it each wave.
 - **The look**: `bodyOf(unit)` on the field; in menus `assets/wardrobe.ts` (`wornBody`, `wornRarity`). A battle puts on what is worn in
   THAT fight (`useWardrobe`): in the arena a Legendary Knight further back shows his born look in his box too.
 - A new body needs all 64 pictures (stand, walk, run, both attacks), and its name in `gait.test.ts`.
-- The trial (`state/trial.ts`) is `{}` in a real build. Real promotions go into the save (v26) and replace it.
+- The trial (`state/trial.ts`, the dev panel's switch) is `{}` in a real build. It lies on top of what the save has earned.
+
+**The way up** (`meta/promotion.ts`, pure; save v29: `deeds`, `hearts`, `unitQuality`): milestones, since 2026-12-30. No copies, no Hard wins, no level.
+
+- **The table** is `data/milestones.ts`: three milestones a unit, each with a count for Rare, Epic and Legendary; the bars never start again.
+  Eight units have another bar for the Rare step, because the move it counts comes with Rare (`first` / `then`). Rare also takes 1,000 gold, Epic 5,000 gold, Legendary 40,000 gold and one Demon Heart.
+- **Where the numbers come from:** computer-played bands, about 40 runs a stage, through Normal, Hard, Elite and keys: how often each unit does each
+  thing in an hour. All three bars fill at about hour 4 for Rare, hour 15 for Epic and hour 60 (level 99) for Legendary. Whoever changes a kit (a cooldown, a
+  dodge chance) changes how fast its bars fill: look at its row again. Words on the page must fit beside the full count (`panels.test.ts`).
+- **Counting** is the simulation's: a kit says `ctx.did?.("taunts")`, `CombatSystem` notes blows, kills, saves and dodges in `SimState.deeds`, and
+  `engine/Deeds.ts` adds the wins, flawless wins and bosses at the end. Lost fights count too, in every mode. Helpers count for whoever called them.
+  `battleGrant` folds it in with the rest in one write. Old saves start at nothing: nobody wrote it down.
+- **A Demon Heart** comes with every win over the Fallen King, whoever stood in front. He is two levels stronger after each (`kingRise`, up to level 99;
+  `MatchOptions.bossRise`). `hearts.won` is how often, `hearts.held` what is left to spend.
+- **Whoever carries the lamp** needs none of it for Legendary: the ninth seal does it on the spot, for nothing, from whatever quality (`risen` in `meta/seals.ts`).
+- `Road.open` asks that `PROMOTIONS[id]` has the form: whoever has none yet counts already and cannot go up.
+- **Two layers of clothes** in `assets/wardrobe.ts`: `wear` (everyday, the provider sets it on every change of the save) and `wearHere` (the battle that is on,
+  `null` when it is over). With one layer a save during an arena fight would have dressed everybody again.
+- **The screen**: `components/keep/KeepRise.tsx`. The section on a unit's page is ordinary blocks (`roadBlocks`); it moves to the top once `road.ready`. The gold
+  is paid at `TURN`, the moment he changes, so the page behind changes with him; the sheet cannot be closed before `TOLD`.
+- To try it: the try page's `?rise=all` (Legendary with a Heart; `&poor`: without), `&near` on any boss (one short of a milestone),
+  or "+1/3 of its milestones" and "+1 Demon Heart" in the dev panel.
 
 ### 9. Items are a match INPUT; the inventory is stack counts
 
@@ -1661,7 +1747,7 @@ items home and added Salvage / Commission / Forge All. Every fold works on
   share one private walk so the preview always equals the commit. It tries each
   planned pair once: a failed pair is not retried, whatever needed its result is
   skipped with its fee kept, and it never spends more than the preview said.
-- **Commission has no luck in it** but Fine Commission's (`rollCommission`) (chosen line the player has FOUND, flat `COMMISSION_PRICE` = 1,000 (the user's), uncommon 1★;
+- **Commission has no luck in it** but Fine Commission's (`rollCommission`) (chosen line the player has FOUND, flat `COMMISSION_PRICE` = 250 (the user's; 1,000 until 2026-12-30), uncommon 1★;
   until 2026-12-28 any line, rare 1★, 500; base pool only — dungeon-signature lines refused like the shop's pool), so
   there's no roll-before-fold dance. Its page tells what you have already (`stock`, 2026-12-27): the number on a
   pattern counts the plain ones, as he forges them and as two of them merge; the words add the upgraded ones.

@@ -64,6 +64,8 @@ export const STRENGTH: Record<string, Strength> = {
   silencer: { life: [2.46, 2.47, 2.51], blow: [0.92, 1.15, 1.31], marks: 4 },
   // (The rift has one mode.)
   demon_prince: { life: [2.9, 2.9, 2.9], blow: [3, 3, 3], marks: 8 },
+  // (The boss of the yard, who fights like a rare: one mode as well.)
+  kings_hand: { life: [4, 4, 4], blow: [3, 3, 3], marks: 5 },
 };
 
 /** The last of a rare's marks stands here. */

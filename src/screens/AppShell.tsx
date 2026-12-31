@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { HubScreen } from "@/screens/HubScreen";
+import { YARD } from "@/data/yard";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { CompendiumScreen } from "@/screens/CompendiumScreen";
 import { KeepAtlas } from "@/components/keep/KeepAtlas";
@@ -282,6 +283,7 @@ export function AppShell({
         <section className="pager-page" aria-label="Home">
           <HomeScreen
             onBattle={onBattle}
+            onFightStranger={() => onEnterDungeon(YARD.id, "elite", 0)}
             onOpenBlacksmith={onOpenBlacksmith}
             onOpenShop={onOpenShop}
             onOpenQuests={() => { playSfx("uiOpen"); setQuestsOpen(true); }}

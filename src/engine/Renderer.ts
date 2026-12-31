@@ -29,10 +29,16 @@ import { slips } from "@/engine/rareFx/goblin";
 import { JAR_DOWN, JAR_TOP } from "@/engine/rareFx/lich";
 import { mixedTurn } from "@/engine/MixedSwings";
 import { drawOath } from "@/engine/OathFx";
+import { aimedAt, drawFalcons, drawFalconShadows, observeFalcons } from "@/engine/FalconFx";
+import { cameLooking, climbsAt, drawClimb, drawGates, drawPact, gatesIn, observeGates } from "@/engine/GateFx";
+import { axeFalls, chopOf, drawAxeGround, drawAxeOver, observeAxes } from "@/engine/AxeFx";
+import { drawCries, drawHeat, drawRoar, observeCries, roarOf } from "@/engine/CryFx";
+import { drawPull, drawWind, observeStorms, WHIRL, whirlOf } from "@/engine/StormFx";
+import { STEADY_MOST } from "@/engine/kits/archer";
 import { mysticTurn, observeMystic } from "@/engine/MysticShots";
 import { drawGrowth, growthTop } from "@/engine/TreantFx";
 import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
-import { isPolymorphed } from "@/engine/StatusEffectSystem";
+import { isPolymorphed, shownAs } from "@/engine/StatusEffectSystem";
 import {
   fallPhase,
   motionParticles,
@@ -69,18 +75,22 @@ import { drawHeatBar } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
 import { clipToHole, kingClings, kingFalls, turnedTint } from "@/engine/DemonFx";
 import { throne } from "@/engine/EntranceRift";
-import { KING_Y } from "@/engine/Arrivals";
+import { HAND_Y, KING_Y } from "@/engine/Arrivals";
+import { strangerWaits } from "@/engine/EntranceHand";
 import { clock } from "@/engine/Clock";
 import { isGiant } from "@/engine/Rift";
 import { blowClip, depthOf, fingersOver, numberAt } from "@/engine/GiantFx";
 import { fireBefore, giantEnds, overEdgeNow, skullRolls, throneGoes } from "@/engine/RiftFx";
+import { drawSealGround, drawSealLight, observeSeal, type SealShow } from "@/engine/SealFx";
 import { around, inSpritePixels, PixelLayer, pixelPass, spritePixel, type Area } from "@/engine/PixelPass";
 import {
+  type Ail,
   pixelAils,
   pixelBar,
   pixelFlame,
   pixelLogs,
   pixelNumber,
+  pixelPin,
   pixelTrap,
   pixelVent,
 } from "@/engine/PixelMarks";
@@ -205,10 +215,18 @@ const bodiesAt = (now: number): Bodies => ({
   },
 });
 
+/** Whom an Archer keeps shooting at, and how sharp his next arrow is (Steady Aim). */
+let aimed: ReadonlyMap<string, number> = new Map();
+
 /** What ails a unit, in a row over its bar. */
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
-  if (u.effects.length === 0) return;
-  pixelAils(ctx, inPixels, u.effects.map((e) => e.type), u.pos.x, barTop(u) - (3 + (u.bossMove?.heat === undefined ? 0 : HEAT_ROW)) / pixelRatio);
+  const sharp = aimed.get(u.uid);
+  const skin = u.state === "dead" ? 0 : u.raised?.skin ?? 0;
+  if (u.effects.length === 0 && !sharp && !skin) return;
+  const marks: Ail[] = u.effects.map((e) => (e.pin && !e.cold ? "pin" : shownAs(e)));
+  if (skin) marks.push(`skin${skin}` as Ail);
+  if (sharp) marks.push(sharp >= 1 ? "aim3" : sharp > 0.5 ? "aim2" : "aim1");
+  pixelAils(ctx, inPixels, marks, u.pos.x, barTop(u) - (3 + (u.bossMove?.heat === undefined ? 0 : HEAT_ROW)) / pixelRatio);
 }
 
 /** Seconds for one full walk cycle at BASE_MOVE_SPEED. Tuned by eye against the
@@ -258,15 +276,24 @@ export function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
     return leap ? dir8Index(to.x - from.x, to.y - from.y) : dir8Index(from.x - to.x, from.y - to.y);
   }
   if (u.heldBy) return heldFacing(u);
+  // (A Warlock's bat, on its way to him with what it drank.)
+  const home = u.comesHome && u.defId === "pact_bat" ? posByUid.get(u.comesHome) : undefined;
+  if (home) return dir8Index(home.x - u.pos.x, home.y - u.pos.y);
   if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
   if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
   // In fear it turns its back on what scares it and gets away.
   const scare = u.animState === "moving" ? u.effects.find((e) => e.type === "fear") : undefined;
   const from = scare && posByUid.get(scare.source);
   if (from) return dir8Index(u.pos.x - from.x, u.pos.y - from.y);
+  // (An Orc's axe of light need not be meant for the one it is fighting.)
+  const falls = axeFalls(u);
+  if (falls) return falls.x === u.pos.x && falls.y === u.pos.y ? looking.get(u.uid) ?? DIR_S : dir8Index(falls.x - u.pos.x, falls.y - u.pos.y);
   // A charge need not go for whoever it was fighting (a boar rushes to its Hunter's side).
   const rush = u.chargeTicks > 0 && u.chargeTargetUid ? posByUid.get(u.chargeTargetUid) : undefined;
   const t = rush ?? (u.targetUid ? posByUid.get(u.targetUid) : undefined);
+  // (What a Warlock called looks at its foe from the first moment, and does not turn round.)
+  const up = cameLooking(u, t, looking.get(u.uid));
+  if (up !== null) return up;
   if (!t) return u.team === "player" ? DIR_N : DIR_S;
   return dir8Index(t.x - u.pos.x, t.y - u.pos.y);
 }
@@ -803,6 +830,11 @@ const SPELL = { landed: 0, next: 0 };
 /** What goes over whoever a boss holds, till that one is drawn. */
 const arms = new Map<string, () => void>();
 
+/** Facing these ways (assets/imageSprites DIRS) an arrow in the leg stands out to the left. */
+const PIN_LEFT: ReadonlySet<number> = new Set([4, 5, 6, 7]);
+/** …and in which they point up: it came from ahead of him, and he is seen from behind. */
+const PIN_HIGH: ReadonlySet<number> = new Set([3, 4, 5]);
+
 /** `pass`: this one is inside a way of the arena (engine/ArenaStage) — how dark
  *  it is there, how faded; no health bar or status icons in there. */
 function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing | null): void {
@@ -811,6 +843,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   if (clings) return inSpritePixels(ctx, inPixels, u.pos.x, u.pos.y + SPRITE_FEET, clings);
   // Called every frame even mid-freeze: it keeps learning the swing period.
   const phase = animPhaseOf(u, now);
+  if (u.climbs && u.state !== "dead" && drawClimb(ctx, inPixels, u, tickFrac, phase)) return;
   const mo = unitMotion(u, dir8, phase, now);
   // The floor gives way under the Fallen King: he does not fade.
   const falls = kingFalls(u, now);
@@ -878,13 +911,19 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   }
   ctx.restore();
 
+  const whirl = whirlOf(u, mo.dir8, now);
+  const chops = chopOf(u, artOf(u), mo.dir8);
+  const roars = chops ? null : roarOf(u, artOf(u), mo.dir8);
+  drawWind(ctx, inPixels, u, false);
+  drawHeat(ctx, inPixels, u, false, now);
+
   const resting = mo.animPhase >= REST;
   const strikes = u.animState === "attacking" && !resting && !u.bossMove && ends === null ? blowClip(u, mo.animPhase) : null;
   const fires = u.animState === "attacking" || u.animState === "casting";
   // (The pictures go with its spell just now, and not with a blow: see animPhaseOf.)
   const conjures = !u.bossMove && u.state !== "dead" && castPhase(u, now) === phase;
   const opts = {
-    dir8: mo.dir8,
+    dir8: whirl ?? mo.dir8,
     turn: conjures ? SPELL : mysticTurn(u, fires && !resting && mo.animPhase >= afterBlow(artOf(u))) ?? mixedTurn(u),
     animPhase: resting ? mo.animPhase - REST : mo.animPhase,
     resting,
@@ -893,7 +932,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     struck: justStruck(u) || (castPhase(u, now) !== null && !u.bossMove),
     sheep: isSheep(u.uid),
     lift,
-    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : null,
+    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : whirl !== null ? { clip: "attack", frame: WHIRL } : chops ? chops : roars ? roars : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : null,
     turned: pose?.turned,
   };
   // Its own moves take more room than it does standing.
@@ -970,6 +1009,11 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     });
   }
   ctx.restore();
+  drawWind(ctx, inPixels, u, true);
+  drawHeat(ctx, inPixels, u, true, now);
+  if (roars) drawRoar(ctx, inPixels, u, 34, now);
+  // An arrow through the leg, till it can walk again.
+  if (!opts.sheep && u.state !== "dead" && u.effects.some((e) => e.pin)) pixelPin(ctx, inPixels, u.pos.x + (PIN_LEFT.has(mo.dir8) ? -3 : 3), feet - lift - 11, PIN_LEFT.has(mo.dir8), !PIN_HIGH.has(mo.dir8));
   if (falls && sword) {
     ctx.translate(0, -falls.sink / pixelRatio);
     sword();
@@ -1092,6 +1136,24 @@ function drawVfx(ctx: Ctx, v: BattleSnapshot["vfx"][number]): void {
       }
       break;
     }
+    // A chain of violet lights from the Warlock to his imp: that one takes it.
+    case "link": {
+      if (!v.to) break;
+      const far = Math.hypot(v.to.x - v.pos.x, v.to.y - v.pos.y);
+      // A chain hanging from one to the other: the blow runs down it, and it is gone.
+      const n = Math.max(4, Math.round(far / 6));
+      ctx.globalAlpha = Math.min(1, (1 - t) * 2.5);
+      for (const [grow, ink] of [[1, "#140a28"], [0, v.color]] as const) {
+        for (let i = 1; i < n; i++) {
+          const q = i / n;
+          const lit = Math.abs(q - t * 1.6) < 0.14;
+          const [w, h] = lit ? [6, 5] : i % 2 ? [5, 3] : [3, 3];
+          ctx.fillStyle = lit && !grow ? "#f3eaff" : ink;
+          ctx.fillRect(v.pos.x + (v.to.x - v.pos.x) * q - w / 2 - grow, v.pos.y + (v.to.y - v.pos.y) * q + Math.sin(Math.PI * q) * 9 - h / 2 - grow, w + 2 * grow, h + 2 * grow);
+        }
+      }
+      break;
+    }
     case "lightning": {
       if (v.to) {
         // Wide faint glow, then a bright white core — both jagged and flickering.
@@ -1118,10 +1180,12 @@ const joined = (a: Area | null, b: Area | null): Area | null =>
 /** Settings → Screen shake off. */
 const NO_SHAKE = { x: 0, y: 0 };
 
-function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number], on: Unit | undefined): void {
+/** `under`: how many came of the same moment before it, on the same unit. They stand in a pile. */
+function drawFloatingText(ctx: Ctx, ft: BattleSnapshot["floatingTexts"][number], on: Unit | undefined, under: number): void {
   const up = numberAt(ft.id, on, on && holderOf(on), pixelRatio);
-  pixelNumber(ctx, inPixels, ft.value, ft.kind, ft.pos.x + (up?.x ?? 0), ft.pos.y + (up?.y ?? 0), 1 - ft.life / ft.maxLife);
+  pixelNumber(ctx, inPixels, ft.value, ft.kind, ft.pos.x + (up?.x ?? 0), ft.pos.y + (up?.y ?? 0) - Math.min(under, 3) * NUMBER_ROW, 1 - ft.life / ft.maxLife);
 }
+const NUMBER_ROW = 9;
 
 function drawTrap(ctx: Ctx, t: BattleSnapshot["traps"][number]): void {
   if (t.rider?.effectType === "burn") pixelVent(ctx, inPixels, t.x, t.y, clock());
@@ -1130,6 +1194,8 @@ function drawTrap(ctx: Ctx, t: BattleSnapshot["traps"][number]): void {
 
 /** Presentation-only overlays the outro layers onto the resolved match. */
 export interface RenderExtras {
+  /** What lies under this room's boss, and who carries the lamp (engine/SealFx). */
+  seal?: SealShow | null;
   /** World-space campfire, drawn y-sorted with the units. `doused` swaps the
    *  flame for charred logs + a rising smoke wisp. */
   campfire?: { x: number; y: number; doused?: boolean } | null;
@@ -1175,6 +1241,15 @@ function throneIn(ctx: Ctx, snap: BattleSnapshot): { y: number; draw: () => void
   return [{ y: KING_Y - 8, draw: () => inSpritePixels(ctx, inPixels, FIELD_WIDTH / 2, KING_Y + SPRITE_FEET, (g) => throne(g, who)) }];
 }
 
+/** The stranger in front of the keep: there from the first moment, until he throws his cloak open
+ *  (engine/EntranceHand). `came`: the fight in which he has. */
+let came: { tick: number; yes: boolean } = { tick: 0, yes: false };
+function strangerIn(ctx: Ctx, snap: BattleSnapshot): { y: number; draw: () => void }[] {
+  const his = (u: Unit) => u.defId === "kings_hand";
+  came = { tick: snap.tick, yes: (came.yes && snap.tick >= came.tick) || snap.units.some(his) || !!snap.arrivals?.some((a) => his(a.unit)) };
+  return came.yes ? [] : [{ y: HAND_Y, draw: () => inSpritePixels(ctx, inPixels, FIELD_WIDTH / 2, HAND_Y + SPRITE_FEET, (g) => strangerWaits(g)) }];
+}
+
 /** Paint a full frame. */
 export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtras): void {
   const bufW = ctx.canvas.width;
@@ -1196,9 +1271,16 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   observeMotion(snap, now, !!arena);
   observeSpells(snap, now);
   observeBossMoves(snap, now, pixelRatio, tickFrac);
+  observeSeal(snap, extras?.seal, now, pixelRatio);
   observeSheep(snap, now);
   observeMystic(snap);
   observeSummons(snap, now, !!arena);
+  aimed = aimedAt(snap.units, STEADY_MOST);
+  observeGates(snap, now);
+  observeStorms(snap, tickFrac, now, (uid) => looking.get(uid) ?? DIR_S);
+  observeCries(snap, now);
+  observeAxes(snap, now);
+  observeFalcons(snap, tickFrac, now, (u) => (0.86 * (thingTop(u) ?? (spriteHeight(artOf(u), looking.get(u.uid) ?? DIR_S) || MAN))) / pixelRatio - footOf(u.defId));
 
   // Whoever is still coming in: worked out first, because an entrance opens
   // ways and can shake the room.
@@ -1256,6 +1338,8 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // Where a boss is about to strike, and what his last one left (engine/BossFx).
   drawBossGround(ctx, inPixels, snap, tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH });
 
+  drawSealGround(ctx, inPixels, extras?.seal, now);
+
   // What a key puts on it (engine/Twists).
   drawFires(ctx, inPixels, snap, tickFrac, now, pixelRatio);
   drawShielding(ctx, inPixels, snap.units, now);
@@ -1301,6 +1385,11 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   let low = busy;
   for (const d of particles.dusts) low = around(low, d.x, d.y, 50, 10, 44);
   groundLayer.draw(ctx, inPixels, low, now, drawGround);
+  drawGates(ctx, inPixels, now);
+  drawPull(ctx, inPixels);
+  drawCries(ctx, inPixels, now);
+  drawAxeGround(ctx, inPixels, now);
+  drawFalconShadows(ctx, inPixels);
 
   const drawList: { y: number; draw: () => void }[] = [];
   // Whoever is inside the far way, or among trees — coming in, or the band on its
@@ -1348,7 +1437,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     };
     if (pass) arena!.brush({ x: u.pos.x, y: u.pos.y + 26 }, now, 1);
     if (pass && apart(pass.dir)) inWay.push({ y: u.pos.y, way: pass.dir, draw });
-    else drawList.push({ y: depthOf(u, posByUid.get(u.bossMove?.wants ?? "")), draw });
+    else drawList.push({ y: climbsAt(u, tickFrac) ?? depthOf(u, posByUid.get(u.bossMove?.wants ?? "")), draw });
     if (u.ward) for (const near of [false, true]) drawList.push({ y: u.pos.y + (near ? 0.01 : -0.01), draw: () => drawWard(ctx, inPixels, u, near, tickFrac, now) });
   }
   const skull = skullRolls(snap.units, extras?.hero, now, pixelRatio);
@@ -1393,7 +1482,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   drawList.push(...shotsInAir(ctx, inPixels, pixelRatio, snap, bodies, tickFrac, now));
   // Chains, thorns, smoke: what a rare's move puts between them (engine/RareFx).
   drawList.push(...rareStanding(ctx, inPixels, snap.units.map((u) => onItsWay(u, tickFrac)), tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH }));
+  drawList.push(...gatesIn(ctx, inPixels, now));
   if (arena?.room === "rift4") drawList.push(...throneIn(ctx, snap));
+  if (arena?.room === "yard") drawList.push(...strangerIn(ctx, snap));
   drawList.sort((a, b) => a.y - b.y);
   for (const item of drawList) item.draw();
   arms.clear();
@@ -1414,28 +1505,41 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
 
     // A vfx with a `look` is drawn by SpellFx instead (it keeps its kind only
     // for its sound).
-    for (const v of snap.vfx) if (!v.look && v.kind !== "oath") drawVfx(c, startOf(v));
+    for (const v of snap.vfx) if (!v.look && v.kind !== "oath" && v.kind !== "pact") drawVfx(c, startOf(v));
   };
   // Lightning comes out of the staff that called it.
   const startOf = (v: BattleSnapshot["vfx"][number]) => (v.kind === "lightning" && v.fromUid ? { ...v, pos: boltStart(v, snap.units.find((u) => u.uid === v.fromUid), bodies) } : v);
   let high = busy;
   for (const s of particles.sparks) high = around(high, s.x, s.y, 22, 22, 22);
   for (const v of snap.vfx) {
-    if (v.look || v.kind === "oath") continue;
+    if (v.look || v.kind === "oath" || v.kind === "pact") continue;
     high = around(high, v.pos.x, v.pos.y, 40, v.fromUid ? 90 : 40, 40);
     if (v.to) high = around(high, v.to.x, v.to.y, 20, 20, 20);
   }
+  drawAxeOver(ctx, inPixels, now);
   drawBossOver(ctx, inPixels, snap, tickFrac, now, (side, y) => arena?.edge(side, y) ?? { x: side < 0 ? 0 : FIELD_WIDTH, y }, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH }, barTop);
+  drawFalcons(ctx, inPixels, snap.tick, tickFrac);
   overLayer.draw(ctx, inPixels, high, now, drawOver);
+  drawSealLight(ctx, inPixels, extras?.seal, now, pixelRatio);
   for (const v of snap.vfx) {
-    if (v.kind !== "oath") continue;
+    if (v.kind !== "oath" && v.kind !== "pact") continue;
     const behind = snap.units.find((u) => u.uid === v.uid);
+    if (v.kind === "pact") {
+      drawPact(ctx, inPixels, v.pos, behind?.pos ?? v.to!, (v.maxLife - v.life + tickFrac) * SEC_PER_TICK, now);
+      continue;
+    }
     const { x, y } = behind ? onItsWay(behind, tickFrac).pos : v.pos;
     drawOath(ctx, inPixels, x, y, (v.maxLife - v.life + tickFrac) * SEC_PER_TICK, v.maxLife * SEC_PER_TICK);
   }
   drawTaps(ctx, inPixels, snap.units, tickFrac, now, pixelRatio, (u) => barTop(onItsWay(u, tickFrac)));
   if (getSettings().damageNumbers) {
-    for (const ft of snap.floatingTexts) drawFloatingText(ctx, ft, snap.units.find((u) => u.uid === ft.uid));
+    const piles = new Map<string, number>();
+    for (const ft of snap.floatingTexts) {
+      const pile = `${ft.uid} ${ft.life}`;
+      const under = piles.get(pile) ?? 0;
+      piles.set(pile, under + 1);
+      drawFloatingText(ctx, ft, snap.units.find((u) => u.uid === ft.uid), under);
+    }
   }
 
   ctx.restore(); // world layer

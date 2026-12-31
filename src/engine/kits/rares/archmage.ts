@@ -11,7 +11,7 @@ import { getUnitDef } from "@/data/units";
 import { dir, dist } from "@/utils/math";
 import { archMageKit } from "../archMage";
 import { inMark, thickest } from "../../BossMoves";
-import { applyEffect, makeEffect } from "../../StatusEffectSystem";
+import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import { CLOCK_R, CLOCK_STRIKES, CLOCK_TICKS, METEOR_APART, METEOR_FIRST, METEOR_LIT, METEOR_R, METEOR_TICKS, METEORS, SPLIT_TICKS, SPLITS, WELL_BURSTS, WELL_OPENS, WELL_R, WELL_REACH, WELL_TICKS, WISPS, WISPS_COME, WISPS_TICKS } from "./beats";
 import { at, band, blow, by, called, inReach, inRoom, middle, rareKit, reach, up, type Power } from "./moves";
 
@@ -34,7 +34,7 @@ function well(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   const m = mv.mark!;
   if (mv.t >= WELL_OPENS && mv.t < WELL_BURSTS) {
     for (const e of ctx.enemies) {
-      if (!inReach(e) || e.heldBy || getUnitDef(e.defId).immovable) continue;
+      if (!inReach(e) || e.heldBy || unmoved(e)) continue;
       const d = dist(e.pos, m.pos);
       if (d > WELL_REACH || d < 7) continue;
       const v = dir(e.pos, m.pos);

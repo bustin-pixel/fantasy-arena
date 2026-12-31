@@ -41,8 +41,8 @@ import {
   secToTicks,
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { getUnitDef } from "@/data/units";
-import { movesOf } from "@/data/promotions";
+import { CALLED_DEMONS, EXTRA_IDS, getUnitDef } from "@/data/units";
+import { knows, PROMOTIONS, raisedTo, STEPS } from "@/data/promotions";
 import { EXECUTE_THRESHOLD } from "@/data/boons";
 import { BOUNTY_TOTAL_CAP_FRAC } from "@/data/endless";
 import { createUnit, type ItemCarry } from "@/entities/createUnit";
@@ -52,8 +52,10 @@ import {
   applyLifesteal,
   onProjectileHit,
   type AbilityContext,
+  ownLifesteal,
 } from "./AbilitySystem";
 import { calledPct, grownHit, grownRider, levelHeal, levelHit, rankWait } from "./Growth";
+import { CALLED_FIRE } from "./kits/calledBeats";
 import { getKit, type KitCtx } from "./kits/UnitKit";
 import {
   applyItemRider as applyItemRiderTo,
@@ -66,7 +68,9 @@ import { holdsAt, stepMarks } from "./BossStrength";
 import { dealOpen } from "./Deal";
 import { atTheRing, walledOff } from "./Duel";
 import { gripOn, takeTaps } from "./Taps";
+import { openRift } from "./kits/rares/kingsHand";
 import { callIn } from "./Arrivals";
+import { note, noteHeal, noteKill, type DeedLog } from "./Deeds";
 import { itsOwn, stepTurned } from "./Turned";
 import { follows, stepMovement, type Post } from "./MovementSystem";
 import { along, bodyDist, strikeDist } from "./Reach";
@@ -233,6 +237,8 @@ export interface SimState {
   /** Units queued to spawn from inside dealDamage (slime splits/clones).
    *  Flushed each tick alongside ability-driven summons. `init` stamps
    *  deterministic starting state on the created unit (Slime Knight blobs/rebirth). */
+  /** What each of the player's units has done so far (engine/Deeds). */
+  deeds: DeedLog;
   damageSpawns: {
     defId: string;
     team: Team;
@@ -300,6 +306,7 @@ export function createSimState(seed: number, clockSec: number): SimState {
     commanderSurgeTicks: 0,
     twists: [],
     fires: [],
+    deeds: {},
     damageSpawns: [],
     arrivals: [],
     waveBanner: null,
@@ -403,7 +410,9 @@ export const MAX_HP_REND_CAP_MULT = 2;
 function makeDamageDealer(
   state: SimState,
   makeKitCtx: (subject: Unit, damageContext?: boolean) => KitCtx,
-  heal: (target: Unit, amount: number) => void
+  heal: (target: Unit, amount: number) => void,
+  /** This damage is a burn or a poison eating on. */
+  isEating: () => boolean
 ) {
   // Re-entrancy depth. dealDamage recurses by design: a hit can fire the target's
   // reflect (Thornmail / Squire's Plate thorns / Runeward feedback), and that
@@ -417,17 +426,17 @@ function makeDamageDealer(
   // Deterministic: a plain counter, no RNG, identical on every replay.
   let depth = 0;
 
-  function dealDamage(target: Unit, amount: number, source: Unit): void {
+  function dealDamage(target: Unit, amount: number, source: Unit, sure = false): void {
     if (depth >= MAX_DAMAGE_CHAIN) return;
     depth++;
     try {
-      resolveDamage(target, amount, source);
+      resolveDamage(target, amount, source, sure);
     } finally {
       depth--;
     }
   }
 
-  function resolveDamage(target: Unit, amount: number, source: Unit): void {
+  function resolveDamage(target: Unit, amount: number, source: Unit, sure: boolean): void {
     if (target.state === "dead") return;
     if (turnsAside(state, target, () => spawnFloatingText(state, target, "Shielded!", "crit"))) return;
 
@@ -440,14 +449,17 @@ function makeDamageDealer(
     // is false), so no other unit's digest moves.
     if (
       amount > 0 &&
+      !sure &&
       kit?.onWouldTakeDamage &&
       kit.onWouldTakeDamage(target, amount, source, makeKitCtx(target, true))
     ) {
       return;
     }
 
+    if (amount > 0 && source.team !== target.team && !isEating()) note(state.deeds, target, "blows");
+
     // Shield fully blocks a single hit.
-    if (tryConsumeShield(target)) {
+    if (!sure && tryConsumeShield(target)) {
       spawnFloatingText(state, target, "Block", "heal");
       target.hitFlash = HIT_FLASH_TICKS;
       return;
@@ -572,7 +584,9 @@ function makeDamageDealer(
     // where the mitigation is (EndlessController).
     const exact = Math.max(0, scaled + rend);
     let dmg: number;
-    if (target.carryDamage) {
+    if (sure) {
+      dmg = Math.ceil(target.hp + target.shieldHp);
+    } else if (target.carryDamage) {
       target.dmgCarry += exact;
       dmg = Math.floor(target.dmgCarry);
       target.dmgCarry -= dmg;
@@ -607,8 +621,8 @@ function makeDamageDealer(
     // A hit whose whole damage is still sitting in the carry has nothing to
     // report — "-0" floating off a monster is noise, and it reads as a bug.
     // Nor does a boss that finishes itself off (engine/BossMoves), or a demon that goes out
-    // with its king (kits/demons).
-    const goesOut = source === target && !!target.master;
+    // with its king (kits/demons), or burns itself out for a Warlock (kits/calledDemons).
+    const goesOut = source === target && !!(target.master || CALLED_DEMONS[target.defId]);
     if (shown > 0 && !goesOut && !target.bossMove?.untouchable) spawnFloatingText(state, target, `-${shown}`, "damage");
 
     // [seam] kit post-hit reaction on a surviving target — gets the ORIGINAL
@@ -667,6 +681,7 @@ function makeDamageDealer(
         transitionTo(target, "dead");
         target.targetUid = null;
         leaveFire(state, target);
+        noteKill(state.deeds, source, target, (uid) => state.units.find((u) => u.uid === uid));
 
         // [seam] kit on-kill reaction on the KILLER (Berserker Bloodthirst now
         // lives in kits/berserker.ts onKill, healing through the funnel).
@@ -1160,7 +1175,8 @@ function stepKillingSpree(
 // ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
 // summons (the Slime Knight's blobs) before the win/loss check runs. What an Endless
-// boon sends along does not count: it would leave the summoners no room of their own.
+// boon sends along does not count: it would leave the summoners no room of their own. Nor
+// do those a promoted unit has with it (data/units EXTRA_IDS), who always find a place themselves.
 const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"]);
 function flushSpawns(
   state: SimState,
@@ -1176,7 +1192,7 @@ function flushSpawns(
     const { most } = state.activeCaps;
     const crowded = most !== undefined && spawn.team === "enemy" && state.arrivals.length + state.units.filter((u) => u.team === "enemy" && u.state !== "dead").length >= most;
     const teamCount = state.units.filter(
-      (u) => u.team === spawn.team && u.state !== "dead" && !u.boonPet
+      (u) => u.team === spawn.team && u.state !== "dead" && !u.boonPet && !EXTRA_IDS.has(u.defId)
     ).length;
     // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
     if ((teamCount >= cap || crowded) && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
@@ -1252,6 +1268,12 @@ export function stepSimulation(state: SimState): void {
       init(u);
       callIn(state, u, who, ticks, at);
     };
+  /** Healing at somebody's hands: it is remembered whose (engine/Deeds). */
+  const healBy = (by: Unit) => (target: Unit, amount: number): void => {
+    const before = target.hp;
+    heal(target, amount);
+    noteHeal(state.deeds, by, target, before);
+  };
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
     return {
@@ -1264,7 +1286,8 @@ export function stepSimulation(state: SimState): void {
         (a) => a.team === subject.team && a.uid !== subject.uid
       ),
       dealDamage,
-      heal,
+      heal: healBy(subject),
+      did: (deed, n) => note(state.deeds, subject, deed, n),
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
       spawnUnit: (defId, team, pos, init, sure) =>
@@ -1280,7 +1303,7 @@ export function stepSimulation(state: SimState): void {
           sure,
         }),
       callIn: callFor(subject),
-      lightFire: (at) => lightFire(state, at, subject.uid),
+      lightFire: (at) => lightFire(state, at, subject.uid, subject.team),
       spawnTrap: (t) => state.traps.push(t),
       spawnFloatingText: (u, v, k) => spawnFloatingText(state, u, v, k),
       revive: (u, frac) => reviveUnit(state, u, frac),
@@ -1290,7 +1313,7 @@ export function stepSimulation(state: SimState): void {
   };
 
   heal = makeHealer(state, makeKitCtx);
-  dealDamage = makeDamageDealer(state, makeKitCtx, heal);
+  dealDamage = makeDamageDealer(state, makeKitCtx, heal, () => eating);
 
   // 0. The commander's castable (one charge per battle). Queued by
   // MatchController.castCommanderSpell, consumed HERE — the top of the tick —
@@ -1423,7 +1446,7 @@ export function stepSimulation(state: SimState): void {
     if (unit.rejuvCooldown > 0) unit.rejuvCooldown--;
     if (unit.renewCooldown > 0) unit.renewCooldown--;
     if (unit.sanctuaryCooldown > 0) unit.sanctuaryCooldown--;
-    if (unit.raised?.waits.epic) unit.raised.waits.epic--;
+    if (unit.raised) for (const q of STEPS) if (unit.raised.waits[q]) unit.raised.waits[q]!--;
 
     // Equipment upkeep (Heartwood regen, Runeward barrier) — pre-gate like kit
     // onTick, so it runs even while stunned. No-op for unequipped units.
@@ -1456,7 +1479,7 @@ export function stepSimulation(state: SimState): void {
     if (unit.knows && !marks.some((m) => unit.knows!.includes(itself(m)))) unit.knows = undefined;
     if (unit.tiedTo && !stillTied(unit, byUid)) unit.tiedTo = undefined;
     const held = !unit.thrown && stillHeld(unit, byUid);
-    if (unit.struggle && !gripOn(unit, byUid)) unit.struggle = undefined;
+    if (unit.struggle && !gripOn(unit, byUid) && !openRift(unit)) unit.struggle = undefined;
     if (unit.thrown || held) {
       // (One who leaps clear of his own will is not stunned.)
       transitionTo(unit, unit.thrown?.leap ? "moving" : "stunned");
@@ -1472,6 +1495,19 @@ export function stepSimulation(state: SimState): void {
     if (unit.spreeTicks > 0) {
       stepKillingSpree(state, unit, dealDamage);
       continue;
+    }
+
+    // [seam] A turn nothing can keep it from (Bladestorm: kits/warrior; a brute that climbs out: kits/warlock).
+    {
+      const clear = (): boolean => {
+        const mark = marks.length > 0 ? threatTo(unit, marks) : null;
+        if (mark) runClear(unit, mark, marks, state.units);
+        return !!mark;
+      };
+      if (getKit(unit.defId)?.ownTurn?.(unit, makeKitCtx(unit), clear, (at) => !stepsInto(unit, marks, unit.pos, at))) {
+        transitionTo(unit, unit.runTo ? "moving" : "idle");
+        continue;
+      }
     }
 
     // (Engineer Field Repairs now lives in kits/engineer.ts onTick — the pre-gate
@@ -1574,6 +1610,22 @@ export function stepSimulation(state: SimState): void {
     const enemies = alive.filter((e) => e.team !== unit.team);
     updateTarget(unit, byUid, enemies);
 
+    // [seam] The move a promotion to Epic brought (data/promotions), if it is time for it.
+    const kitOf = getKit(unit.defId);
+    const madeEpicMove = (): boolean => {
+      if (!kitOf?.epicMove || !unit.raised || !raisedTo(unit, "epic") || unit.raised.waits.epic) return false;
+      if ((unit.castTicks > 0 && !kitOf.epicAtOnce) || isSilenced(unit) || opening(unit)) return false;
+      if (!kitOf.epicMove(unit, makeKitCtx(unit), (at) => !stepsInto(unit, marks, unit.pos, at))) return false;
+      unit.raised.waits.epic = Math.round(
+        abilityCooldownTicks(PROMOTIONS[unit.defId].epic!.move) *
+          rankWait(unit) *
+          (unit.itemMods?.cooldownMult ?? 1) *
+          state.teamMods[unit.team].abilityCooldownMult
+      );
+      return true;
+    };
+    if (kitOf?.epicAtOnce) madeEpicMove();
+
     // Standing where a big move is about to land: get out of there. The ranged
     // go on shooting as they walk; a cast already begun is finished first.
     const danger = marks.length > 0 && unit.castTicks <= 0 ? threatTo(unit, marks) : null;
@@ -1598,21 +1650,10 @@ export function stepSimulation(state: SimState): void {
     // post-idle act slot (onActTick: Rejuvenation / Necromancer cast) is after the
     // idle-out, where an instant act needs a live target.
     {
-      const kit = getKit(unit.defId);
-      if (kit?.onReactTick) kit.onReactTick(unit, makeKitCtx(unit));
+      if (kitOf?.onReactTick) kitOf.onReactTick(unit, makeKitCtx(unit));
 
-      // [seam] ... and the move a promotion to Epic brought (data/promotions), which may
-      // send it off after somebody else altogether.
-      if (
-        kit?.epicMove && unit.raised && !unit.raised.waits.epic && unit.castTicks <= 0 && !isSilenced(unit) && !opening(unit) &&
-        kit.epicMove(unit, makeKitCtx(unit), (at) => !stepsInto(unit, marks, unit.pos, at))
-      ) {
-        unit.raised.waits.epic = Math.round(
-          abilityCooldownTicks(movesOf(unit.defId, "epic")[0]) *
-            rankWait(unit) *
-            (unit.itemMods?.cooldownMult ?? 1) *
-            state.teamMods[unit.team].abilityCooldownMult
-        );
+      // (An Epic move may send it off after somebody else altogether.)
+      if (!kitOf?.epicAtOnce && madeEpicMove()) {
         transitionTo(unit, "moving");
         continue;
       }
@@ -1642,7 +1683,8 @@ export function stepSimulation(state: SimState): void {
       enemies,
       allies,
       dealDamage,
-      heal,
+      heal: healBy(unit),
+      did: (deed, n) => note(state.deeds, unit, deed, n),
       spawnProjectile: (p) => spawnProjectile(state, p),
       spawnVfx: (v) => spawnVfx(state, v),
       spawnUnit: (defId, team, pos, init, sure) =>
@@ -1938,11 +1980,12 @@ function performBasicAttack(
   // — either firing doubles the default swing.
   const itemCrit =
     im != null && im.critEveryNth > 0 && unit.attackCount % im.critEveryNth === 0;
+  const sharp = kit?.blowPower?.(unit, target) ?? 1; // [seam]
   const critMult =
-    (tmods.critEveryNth > 0 && unit.attackCount % tmods.critEveryNth === 0) ||
+    ((tmods.critEveryNth > 0 && unit.attackCount % tmods.critEveryNth === 0) ||
     itemCrit
       ? 2
-      : 1;
+      : 1) * sharp;
 
   // [seam] replace the default swing entirely (open contract 2 — Mystic / Ranger /
   // Warrior do their own thing). attackCount is already bumped, matching today.
@@ -1970,7 +2013,7 @@ function performBasicAttack(
     // rider every Nth attack — pure UnitDef data, resolved in stepProjectiles.
     const sr = def.basicShotRider;
     const rider =
-      sr && unit.attackCount % sr.everyNthAttack === 0 ? grownRider(unit, sr.rider, true) : undefined;
+      sr && unit.attackCount % sr.everyNthAttack === 0 && (!sr.move || knows(unit, sr.move)) ? grownRider(unit, sr.rider, true) : undefined;
     spawnProjectile(state, {
       pos: { x: unit.pos.x, y: unit.pos.y },
       target: { x: target.pos.x, y: target.pos.y },
@@ -1984,18 +2027,21 @@ function performBasicAttack(
       angle: 0,
       basic: true,
       rider,
+      ...(sharp > 1 ? { sharp: sharp - 1 } : {}),
       itemRider: itemRiderEff && grownRider(unit, itemRiderEff.rider),
     });
   } else {
     // [seam] Warrior Whirlwind (the AoE spin + bleed that replaces the swing) now
     // lives in kits/warrior.ts onBasicAttack, fired above.
     dealDamage(target, unit.damage * critMult, unit);
+    const before = unit.hp;
     applyLifesteal(
       unit,
       unit.damage * critMult,
       heal,
       tmods.lifestealBonus + (im?.lifesteal ?? 0) // Bloodletter adds on top
     );
+    note(state.deeds, unit, "stolen", Math.round(unit.hp - before));
 
     // Equipment on-hit rider lands with the melee swing.
     if (itemRiderEff) {
@@ -2051,7 +2097,7 @@ function applyRangedLifesteal(
 ): void {
   if (!proj.basic) return;
   const frac =
-    (getUnitDef(source.defId).lifesteal ?? 0) +
+    ownLifesteal(source) +
     state.teamMods[source.team].rangedLifesteal +
     (source.itemMods?.lifesteal ?? 0);
   if (frac > 0) heal(source, Math.round(proj.damage * frac));
@@ -2100,9 +2146,10 @@ function stepProjectiles(
           }
         } else if (isBasic) {
           if (source) {
+            note(state.deeds, source, "hits");
             dealDamage(target, proj.damage, source);
             applyRangedLifesteal(state, source, proj, heal);
-            if (proj.burnsFloor) lightFire(state, target.pos, source.uid);
+            if (proj.burnsFloor) lightFire(state, target.pos, source.uid, source.team, CALLED_DEMONS[source.defId] ? Math.max(1, Math.round(source.damage * CALLED_FIRE)) : undefined);
           }
           // On-hit rider (Ice freeze / Fire burn) — applied generically from the
           // shot's data-descriptor (UnitDef.basicShotRider → proj.rider), so no
@@ -2118,9 +2165,11 @@ function stepProjectiles(
                 tickIntervalSec: r.tickIntervalSec,
                 magnitude: r.magnitude,
                 cold: r.vfxKind === "frost" || undefined,
+                pin: !r.vfxKind || undefined,
               })
             );
-            spawnVfx(state, {
+            if (source && r.vfxKind && hasEffect(target, r.effectType)) note(state.deeds, source, r.effectType === "burn" ? "burns" : "freezes");
+            if (r.vfxKind) spawnVfx(state, {
               kind: r.vfxKind,
               pos: { x: target.pos.x, y: target.pos.y },
               life: secToTicks(0.4),
@@ -2133,7 +2182,10 @@ function stepProjectiles(
           if (proj.itemRider) {
             applyItemRider(state, target, proj.sourceUid, proj.itemRider);
           }
+          // [seam]
+          if (source?.raised) getKit(source.defId)?.afterShot?.(source, target, proj, makeKitCtx(source));
         } else {
+          if (source) note(state.deeds, source, "bolts");
           onProjectileHit(proj, target, source, {
             dealDamage,
             spawnVfx: (v) => spawnVfx(state, v),

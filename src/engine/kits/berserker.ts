@@ -9,8 +9,12 @@ import type { UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { strikeDist } from "@/engine/Reach";
-import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, hasEffect, makeEffect } from "../StatusEffectSystem";
 import { rankPower } from "../Growth";
+import { knows } from "@/data/promotions";
+
+/** A swing through as many foes as this is one to remember. */
+const WIDE = 3;
 
 export const berserkerKit: UnitKit = {
   roleClass: "melee",
@@ -25,8 +29,9 @@ export const berserkerKit: UnitKit = {
   },
 
   onWouldDie(unit, _source, ctx) {
-    if (unit.lastStandUsed) return false;
+    if (unit.lastStandUsed || !knows(unit, "last_stand")) return false;
     unit.lastStandUsed = true;
+    ctx.did?.("lastStands");
     unit.hp = 1;
     applyEffect(
       unit,
@@ -45,15 +50,21 @@ export const berserkerKit: UnitKit = {
 
   onKill(source, _victim, ctx) {
     // Same round+clamp as the old direct write; runs through the HP funnel.
+    if (hasEffect(source, "death_immune")) ctx.did?.("lastKills");
     ctx.heal(source, source.maxHp * 0.05);
   },
 
   onAfterAttack(unit, target, ctx) {
+    if (!knows(unit, "cleave")) return;
     const reach = unit.range + unit.radius;
+    let struck = 1;
     for (const e of ctx.enemies) {
       if (e === target) continue; // primary already took the hit
-      if (strikeDist(unit, e) <= reach) ctx.dealDamage(e, unit.damage, unit);
+      if (strikeDist(unit, e) > reach) continue;
+      struck++;
+      ctx.dealDamage(e, unit.damage, unit);
     }
+    if (struck >= WIDE) ctx.did?.("cleaves");
     ctx.spawnVfx({
       kind: "slam",
       pos: { x: unit.pos.x, y: unit.pos.y },

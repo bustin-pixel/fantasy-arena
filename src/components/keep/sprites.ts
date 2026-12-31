@@ -5,6 +5,8 @@
 
 import { getPixelFrame, getStance, hasStance } from "@/assets/imageSprites";
 import { wornBody } from "@/assets/wardrobe";
+import { DRAWN_AS, VISAGE_IDS } from "@/data/units";
+import { inViolet } from "@/engine/RuneFx";
 import type { Ctx } from "@/components/pixel/kit";
 
 /** A sheet turned to stone: the padlocked, and those who can't take a place. */
@@ -68,6 +70,22 @@ export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number,
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(edge, X + dx, Y + dy);
   }
   g.drawImage(src, f.sx, 0, f.cell, f.cell, X, Y, f.cell, f.cell);
+  return true;
+}
+
+/** One look of a unit, whatever it wears now (data/promotions lookOf). `white`: how much of
+ *  it is light, 0 to 1. */
+export function drawBody(g: Ctx, body: string, x: number, foot: number, t: number, white = 0): boolean {
+  const f = getStance(body, ((t * 7 + 0.01) / 8) % 1);
+  if (!f) return false;
+  const [X, Y] = [Math.round(x) - f.ax, Math.round(foot) - f.ay];
+  g.drawImage(f.img, f.sx, 0, f.cell, f.cell, X, Y, f.cell, f.cell);
+  if (white > 0) {
+    g.save();
+    g.globalAlpha = white;
+    g.drawImage(shape(f.img, f.sx, f.cell, "#fff6dc"), X, Y);
+    g.restore();
+  }
   return true;
 }
 
@@ -216,6 +234,17 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   hellhound: { up: 23 },
   pit_brute: { up: 61 },
   demon_king: { up: 142 },
+  // A Warlock's, in the little squares under his name: eyes and mouth, no more fits.
+  pact_hound: { up: 20 },
+  pact_imp: { up: 21 },
+  pact_fiend: { up: 70 },
+  pact_soul: { up: 32 },
+  pact_brute: { up: 54 },
+  pact_spitter: { up: 25 },
+  pact_priestess: { up: 45 },
+  pact_bearer: { up: 51 },
+  pact_bat: { up: 38 },
+  pact_jester: { up: 34 },
 };
 /** Columns across at which the head of anybody else starts: the skull, not what
  *  stands up from it. */
@@ -225,14 +254,15 @@ const HEAD = 9;
  *  it is, else the top of the sprite, centred on the head. `more` columns either
  *  side of the square show the shoulders too. */
 /** Too broad a face for any small square: its little one's, which is the same. And a
- *  mirror image has no other than the Archmage's. */
-const LENDS: Record<string, string> = { slime: "slime_clone", mirror_image: "archmage" };
+ *  mirror image has no other than the Archmage's; a ghost has that of who it is a ghost of. */
+const LENDS: Record<string, string> = { slime: "slime_clone", mirror_image: "archmage", ...DRAWN_AS };
 
 export function drawFace(g: Ctx, who: string, x: number, y: number, size: number, more = 0): boolean {
   const id = LENDS[who] ?? who;
-  const f = getStance(wornBody(id), 0);
-  if (!f) return false;
-  const face = FACES[id];
+  const own = getStance(wornBody(id), 0);
+  if (!own) return false;
+  const f = VISAGE_IDS.has(who) ? inViolet(own, who) : own;
+  const face = FACES[who] ?? FACES[id];
   const [left, top] = face ? [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)] : headOf(f, size);
   g.save();
   g.beginPath();

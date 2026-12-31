@@ -16,7 +16,7 @@ import {
   type ItemCarry,
 } from "@/entities/createUnit";
 import { MATCH_TIME_SEC } from "@/utils/constants";
-import type { Team, Unit } from "@/types";
+import type { Team, Unit, Quality } from "@/types";
 
 /** Run a full match (both sides auto-played) to a terminal phase or a tick cap. */
 export function runMatch(
@@ -76,6 +76,9 @@ export function place(
   s.units.push(u);
   return u;
 }
+
+/** What it is once it has been promoted that far (data/promotions). */
+export const raise = (u: Unit, to: Quality): Unit => Object.assign(u, { raised: { to, waits: {}, spent: {} } });
 
 /** Turn a placed unit into a stationary, harmless practice dummy: it never moves
  *  (so it won't trigger a ranged unit's kiting/Blink) and deals no damage (so any

@@ -6,9 +6,14 @@
 // (Slippery, kits/slippery.ts).
 import type { UnitKit } from "./UnitKit";
 import { MATCH_TIME_SEC } from "@/utils/constants";
-import { applyEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, hasEffect, makeEffect } from "../StatusEffectSystem";
 import { rollDodge } from "./slippery";
 import { grownHit } from "../Growth";
+import { getUnitDef } from "@/data/units";
+import { learned } from "@/data/promotions";
+
+/** Quick Hands: a third faster at somebody who is poisoned already. */
+const QUICK = 1 / (1 + 1 / 3);
 
 export const rogueKit: UnitKit = {
   roleClass: "melee",
@@ -30,7 +35,10 @@ export const rogueKit: UnitKit = {
     return rollDodge(unit, ctx);
   },
 
-  onAfterAttack(unit, target) {
+  onAfterAttack(unit, target, ctx) {
+    // How long until the next one: by what this one found.
+    unit.attackSpeed = getUnitDef(unit.defId).attackSpeed * (learned(unit, "quick_hands") && hasEffect(target, "poison") ? QUICK : 1);
+    if (!hasEffect(target, "poison")) ctx.did?.("poisons");
     applyEffect(
       target,
       makeEffect("poison", {

@@ -20,6 +20,7 @@ import type { Rarity } from "@/types";
 import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
+import { qualityOf, roadOf } from "@/meta/promotion";
 import { dropInto, onlyTarget, placeInto, swapSlots, useLabel, useOutcome } from "@/meta/armoury";
 import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
@@ -45,6 +46,9 @@ interface Toast {
 export function HubScreen() {
   const {
     save,
+    qualities,
+    rising,
+    promoteUnit,
     setDeck,
     setActiveWarband,
     purchaseUnit,
@@ -114,13 +118,13 @@ export function HubScreen() {
         : [...DECKABLE_UNIT_IDS];
     return base
       .filter((id) => !deck.includes(id))
-      .filter((id) => !rarity || getUnitDef(id).rarity === rarity)
+      .filter((id) => !rarity || qualityOf(qualities, id) === rarity)
       .sort(
         (a, b) =>
           Number(!unlockedUnits.includes(a)) - Number(!unlockedUnits.includes(b)) ||
-          rarityRank(getUnitDef(b).rarity) - rarityRank(getUnitDef(a).rarity)
+          rarityRank(qualityOf(qualities, b)) - rarityRank(qualityOf(qualities, a))
       );
-  }, [scope, rarity, deck, unlockedUnits]);
+  }, [scope, rarity, deck, unlockedUnits, qualities]);
 
   const unworn = useMemo(
     () =>
@@ -369,6 +373,8 @@ export function HubScreen() {
       : `Tap a pedestal to put ${nameOf(place)} there`
     : "";
 
+  // The way to its next quality, for one that is owned.
+  const road = detailId ? roadOf({ ...save, unitQuality: qualities }, detailId) : null;
   // Detail-panel unlock state for a quest-gated unit, as before: a "how to
   // earn it" hint until the quest is done, then its discounted price.
   const detailQuest = detailId ? questForUnlock(detailId) : undefined;
@@ -380,9 +386,9 @@ export function HubScreen() {
   const equipUnits = useMemo(() => {
     const rest = DECKABLE_UNIT_IDS.filter(
       (id) => unlockedUnits.includes(id) && !deck.includes(id)
-    ).sort((a, b) => rarityRank(getUnitDef(b).rarity) - rarityRank(getUnitDef(a).rarity));
+    ).sort((a, b) => rarityRank(qualityOf(qualities, b)) - rarityRank(qualityOf(qualities, a)));
     return [...deck, ...rest];
-  }, [deck, unlockedUnits]);
+  }, [deck, unlockedUnits, qualities]);
 
   const pickScope = (s: "owned" | "all") => {
     playSfx("uiTap");
@@ -439,6 +445,7 @@ export function HubScreen() {
           onEquip={(key) => equipItem(detailId, key)}
           onUnequip={(slot) => unequipItem(detailId, slot)}
           stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, detailId) }}
+          rise={road ? { road, gold: save.gold, onPromote: () => promoteUnit(detailId) } : undefined}
         />
       )}
     </>
@@ -474,6 +481,7 @@ export function HubScreen() {
         flash={flash}
         loadouts={save.loadouts}
         unworn={unworn}
+        rising={rising}
         gold={save.gold}
         shards={save.soulShards}
         tip={tip}

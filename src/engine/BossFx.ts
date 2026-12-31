@@ -19,6 +19,7 @@
 // they leave behind on the wall clock. All of it is drawn in the units' pixels.
 // ============================================================================
 
+import { CALLED_DEMONS } from "@/data/units";
 import type { BattleSnapshot, BossMove, FloorMark, RareMoveId, Unit, Vec2 } from "@/types";
 import { dir8Index } from "@/assets/imageSprites";
 import { APART_FLY, BLAST } from "@/engine/kits/abomination";
@@ -568,6 +569,8 @@ export function drawBossGround(ctx: Ctx, k: number, snap: BattleSnapshot, frac: 
     const mv = by?.bossMove;
     if (by && mv && isRareMove(by, mv.id)) continue;
     if (ownMark(m)) continue; // (GiantFx)
+    // (A red ring means: out of here, tap! What a Warlock's demon is about to hit is no such place.)
+    if (by && CALLED_DEMONS[by.defId]) continue;
     inSpritePixels(ctx, k, m.pos.x, m.pos.y + FEET, (g) => {
       if (m.to) return drawLane(g, m, frac, ratio);
       if (m.kind === "beam") return drawBeamMark(g, m, frac, ratio);

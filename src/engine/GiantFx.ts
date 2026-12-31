@@ -9,6 +9,7 @@
 //
 // Presentation only: it reads snapshots. All of it is drawn in the units' pixels.
 // ============================================================================
+import { demonOf } from "@/data/units";
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
 import { ANKLE, gripAt } from "@/assets/giantPoints";
 import { dir8Index, getMoveFrame } from "@/assets/imageSprites";
@@ -89,7 +90,7 @@ export function fingersOver(by: Unit, now: number): string | null {
   if (behindTheFoot(by)) return "hold_over";
   if (mv?.id !== "crushing_fist" || mv.preyUid === undefined) return null;
   const clip = `${giantClip(mv, now)[0]}_over`;
-  return getMoveFrame(by.defId, 0, clip, 0) ? clip : null;
+  return getMoveFrame(demonOf(by.defId), 0, clip, 0) ? clip : null;
 }
 
 /** Whoever is in his fist, where that is in this picture of it. */
@@ -133,7 +134,7 @@ export const behindTheFoot = (u: Unit): boolean => {
  *  under everybody who stands there once it is a heap of ash. */
 const HEAP = 40;
 export const depthOf = (u: Unit, prey?: Vec2): number =>
-  behindTheFoot(u) ? Math.min(u.pos.y, (prey ?? u.pos).y - 0.01) : u.defId === "ash_crawler" && u.state === "dead" ? u.pos.y - HEAP : u.pos.y;
+  behindTheFoot(u) ? Math.min(u.pos.y, (prey ?? u.pos).y - 0.01) : demonOf(u.defId) === "ash_crawler" && u.state === "dead" ? u.pos.y - HEAP : u.pos.y;
 /** So many ticks until its hands are round it. */
 const REACHES = 5;
 /** It has crept up to whoever it holds, so that the ankle is where its hands are. */
@@ -166,7 +167,7 @@ export function observeGiant(units: readonly Unit[], now: number, fresh: boolean
   }
   for (const u of units) {
     const b = u.demon?.burst;
-    const kind = isGiant(u) ? "palm" : u.defId === "pit_brute" ? "smash" : u.defId === "lost_soul" ? "soul" : null;
+    const kind = isGiant(u) ? "palm" : demonOf(u.defId) === "pit_brute" ? "smash" : demonOf(u.defId) === "lost_soul" ? "soul" : null;
     if (!b || !kind || seen.get(u.uid) === b.tick) continue;
     seen.set(u.uid, b.tick);
     if (fresh) continue;

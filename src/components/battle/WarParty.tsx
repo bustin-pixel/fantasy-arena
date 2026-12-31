@@ -48,7 +48,7 @@ const MOST = 6;
 /** Rows over the first of the abilities: portrait, or name, life and spell. */
 const headRows = (defId: string): number => (casts(defId) ? 35 : PORTRAIT + 8);
 export const boxRows = (defId: string): number =>
-  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId, wornQuality(defId)).length * STEP + (petsOf(defId) ? PET_ROW : 0) + 3;
+  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId, wornQuality(defId)).length * STEP + (petsOf(defId, wornQuality(defId)) ? PET_ROW : 0) + 3;
 /** Rows of all of them, the chains between them too. */
 export const partyRows = (ids: readonly string[]): number => ids.reduce((n, id) => n + boxRows(id) + LINKS, 0);
 
@@ -225,7 +225,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
     text(g, fitted(t.name, room - 3 - wide, ["narrow"]).s, ux + 4, y + 1, ink, { face: "narrow", shadow: "k" });
     y += STEP;
   }
-  const pets = petsOf(m.defId);
+  const pets = petsOf(m.defId, wornQuality(m.defId));
   if (pets) petRow(g, m.pets, y, pets);
   if (m.dead && m.timers.length) dim(g, ux, top + headRows(m.defId), UNDER.w, m.timers.length * STEP, 0.6, 0.2);
 }

@@ -53,7 +53,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(25);
+    expect(save.version).toBe(29);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -477,7 +477,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(25);
+    expect(save.version).toBe(29);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -692,6 +692,28 @@ describe("migrateSave", () => {
     expect(migrateSave({ version: 21, starmetal: "lots" as unknown as number }).starmetal).toBe(0);
   });
 
+  it("v28: an older save starts counting deeds; a newer one keeps them, and the copies are gone", () => {
+    const old = migrateSave({ version: 25, unlockedUnits: ["knight"] });
+    expect([old.deeds, old.hearts]).toEqual([{}, { held: 0, won: 0 }]);
+    const mine = { deeds: { knight: { taunts: 46, bosses: 2 }, rogue: { dodges: 3 } }, hearts: { held: 1, won: 4 }, unitQuality: { knight: "epic" as const } };
+    const kept = migrateSave({ version: 28, ...mine, unitCopies: { knight: 46 }, hardWins: { knight: ["depths"] } } as never);
+    expect(kept).toMatchObject(mine);
+    expect(["unitCopies", "hardWins"].filter((k) => k in kept)).toEqual([]);
+    // Nobody but a unit of the player's, nothing that is not counted, no more hearts than were won, no quality it cannot have.
+    const odd = migrateSave({ version: 29, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 9, won: 2 }, unitQuality: { ogre: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
+    expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, won: 2 }, {}]);
+  });
+
+  it("v29: whoever is owned already stays Rare or Epic; what comes later, and a new player's, starts Uncommon", () => {
+    const old = migrateSave({ version: 28, unlockedUnits: ["knight", "archer", "ogre", "priest", "hunter"], unitQuality: { knight: "legendary" } } as never);
+    expect(old.unitQuality).toEqual({ knight: "legendary", healer: "rare", archer: "rare", mage: "rare", ogre: "epic", priest: "epic" });
+    // …but only the once.
+    const later = migrateSave({ ...old, unlockedUnits: [...old.unlockedUnits, "orc"] });
+    expect(later.unitQuality).toEqual(old.unitQuality);
+    expect(migrateSave(null).unitQuality).toEqual({});
+    for (const id of DECKABLE_UNIT_IDS) expect(["uncommon", "legendary"], id).toContain(UNITS[id].rarity);
+  });
+
   it("v24: an older save meets a smith who has yet to learn; a newer one keeps his", () => {
     expect(migrateSave({ version: 23 }).smith).toEqual({ xp: 0, talents: {}, streak: {}, cracked: {} });
     const smith = { xp: 700, talents: { steady_hand: 3 }, streak: { epic: 2 }, cracked: { "hexblade:rare:3": 1 } };
@@ -811,7 +833,7 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
     dungeons,
   });
 
-  it("2x and 3x open once the dungeon is beaten, on each difficulty by itself", () => {
+  it("2.5x opens once the dungeon is beaten, on each difficulty by itself", () => {
     const none = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors - 1 } });
     expect(speedsOpen(none, "depths", "depths", "normal")).toBe(false);
     const normal = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors } });

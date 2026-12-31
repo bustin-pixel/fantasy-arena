@@ -1,7 +1,7 @@
 // ============================================================================
-// Trying out promotions before anybody can earn one (docs/unit-promotions-plan.md): the
-// dev panel sets a unit's quality here, on this computer only. In the finished game there
-// is no dev panel and this is always empty; once promotions are earned, the save takes its place.
+// Trying out a promotion nobody has earned (docs/unit-promotions-plan.md): the dev panel
+// sets a unit's quality here, on this computer only, whatever the save says of it. In the
+// finished game there is no dev panel and this is always empty.
 // The Burning Rift can be thrown open here in the same way (state/persistence riftOpen).
 // ============================================================================
 import type { Qualities } from "@/data/promotions";
@@ -32,7 +32,7 @@ export function tryRift(open: boolean): void {
   location.reload();
 }
 
-/** `null`: as it was born. The page starts afresh with it. */
+/** `null`: as the save has it. The page starts afresh with it. */
 export function tryQuality(defId: string, to: Quality | null): void {
   const { [defId]: _, ...rest } = read();
   localStorage.setItem(KEY, JSON.stringify(to ? { ...rest, [defId]: to } : rest));

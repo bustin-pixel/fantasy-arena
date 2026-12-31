@@ -1,19 +1,19 @@
-// Promotions (data/promotions): what a unit gains above the quality it was born with, and
-// who keeps it where. So far the Knight: Intercept (Epic) and Oathkeeper (Legendary).
+// Promotions (data/promotions): what a unit gains above the quality it started with, and
+// who keeps it where. Here the Knight's: Intercept (Epic) and Oathkeeper (Legendary); what
+// Rare brings to everybody: rareMoves.test.ts.
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { MatchController } from "@/engine/MatchController";
 import { applyEffect, hasEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { bodyOf } from "@/assets/bodies";
 import { mixedTurn } from "@/engine/MixedSwings";
-import { PROMOTIONS, arenaQualities, lookOf, movesOf } from "@/data/promotions";
+import { PROMOTIONS, arenaQualities, lookOf, mirrorQualities, movesOf } from "@/data/promotions";
 import { ABILITIES } from "@/data/abilities";
 import { UNITS } from "@/data/units";
-import type { Quality, Unit } from "@/types";
+import type { Quality } from "@/types";
 import { secToTicks } from "@/utils/constants";
-import { battleState, digest, makeDummy, place, runMatch } from "./helpers";
+import { battleState, digest, makeDummy, place, raise, runMatch } from "./helpers";
 
-const raise = (u: Unit, to: Quality): Unit => Object.assign(u, { raised: { to, waits: {}, spent: {} } });
 const steps = (s: SimState, n: number) => {
   for (let i = 0; i < n; i++) stepSimulation(s);
 };
@@ -35,13 +35,20 @@ describe("the table", () => {
       expect(UNITS[id]).toBeDefined();
       for (const s of Object.values(steps)) expect(ABILITIES[s.move].id).toBe(s.move);
     }
-    expect([movesOf("knight", null), movesOf("knight", "epic"), movesOf("knight", "legendary")]).toEqual([[], ["intercept"], ["intercept", "oathkeeper"]]);
+    expect([movesOf("knight", null), movesOf("knight", "epic"), movesOf("knight", "legendary")]).toEqual([[], ["steadfast", "intercept"], ["steadfast", "intercept", "oathkeeper"]]);
     expect([lookOf("knight", null), lookOf("knight", "epic"), lookOf("knight", "legendary"), lookOf("ogre", "epic")]).toEqual(["knight", "knight_epic", "knight_legendary", "ogre"]);
   });
 
   it("in the arena only the first of the band keeps it", () => {
     expect(arenaQualities(["knight", "ogre"], { knight: "epic" })).toEqual({ knight: "epic" });
     expect(arenaQualities(["ogre", "knight"], { knight: "epic" })).toEqual({});
+  });
+
+  it("…and the first of the other side comes at yours, or as near to it as there is one", () => {
+    expect(mirrorQualities(["knight", "ogre"], ["berserker", "orc"], { knight: "legendary", ogre: "epic" })).toEqual({ berserker: "rare" });
+    expect(mirrorQualities(["ogre"], ["knight"], { ogre: "epic" })).toEqual({ knight: "epic" });
+    expect(mirrorQualities(["knight"], ["hunter", "archer"], { knight: "epic" })).toEqual({});
+    expect(mirrorQualities(["ogre", "knight"], ["knight"], { knight: "epic" })).toEqual({});
   });
 });
 
@@ -69,7 +76,8 @@ describe("Intercept", () => {
   });
 
   it.each([
-    ["as he was born", null, "archer", "skeleton"],
+    ["as he started", null, "archer", "skeleton"],
+    ["at Rare", "rare", "archer", "skeleton"],
     ["for a fighter in good health", "epic", "ogre", "skeleton"],
     ["for a pet", "epic", "turret", "skeleton"],
     ["for one who is shot at", "epic", "archer", "skeleton_archer"],
@@ -195,12 +203,13 @@ describe("in a match", () => {
   const all = { knight: "legendary", ogre: "epic" } as const;
   const his = (mc: MatchController) => mc.state.units.filter((u) => u.defId === "knight").map((u) => [u.team, u.raised?.to ?? null, bodyOf(u)]);
 
-  it("in a dungeon everybody keeps it, in the arena the first, and the other side never", () => {
+  it("in a dungeon everybody keeps it, in the arena the first, and the other side's first has as much", () => {
     const deep = new MatchController(5, ["archer", "knight"], [], { mode: "depths", unitQuality: all });
     for (const id of ["archer", "knight"]) deep.deploy("player", id, { x: 200, y: 600 });
     expect(his(deep)).toEqual([["player", "legendary", "knight_legendary"]]);
     for (const [deck, to] of [[["knight", "archer", "healer", "mage"], "legendary"], [["archer", "knight", "healer", "mage"], null]] as const) {
-      const mc = runMatch(5, [...deck], ["knight", "rogue", "priest", "orc"], { unitQuality: all });
+      const mc = runMatch(5, [...deck], ["rogue", "knight", "priest", "orc"], { unitQuality: all });
+      expect(mc.state.units.filter((u) => u.team === "enemy" && u.raised).map((u) => [u.defId, u.raised!.to])).toEqual(to ? [["rogue", "rare"]] : []);
       expect(his(mc).sort()).toEqual([["enemy", null, "knight"], ["player", to, to ? "knight_legendary" : "knight"]]);
       expect(mc.getReplay().unitQuality).toEqual(to ? { knight: to } : undefined);
     }
@@ -211,7 +220,7 @@ describe("in a match", () => {
     for (const seed of [3, 11, 29]) {
       const play = (q?: Record<string, Quality>) => digest(runMatch(seed, deck, ["rogue", "assassin", "orc", "berserker"], { unitQuality: q }).state);
       expect(play({ knight: "legendary" })).toBe(play({ knight: "legendary" }));
-      expect(play({ archer: "epic" })).toBe(play());
+      expect(play({ archer: "rare" })).toBe(play());
     }
   });
 

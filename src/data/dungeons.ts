@@ -14,6 +14,7 @@ import type { ArenaThemeId } from "@/assets/arenaThemes";
 import type { ChestTier } from "@/meta/economy"; // leaf constants module — no cycle
 import type { TierId } from "./tiers";
 import { RIFT } from "./rift";
+import { YARD } from "./yard";
 import { keyLevel } from "./keys";
 import { LEVEL_CAP } from "@/meta/leveling"; // leaf module - no cycle
 import {
@@ -35,6 +36,8 @@ export interface Dungeon {
   theme: ArenaThemeId;
   /** The one difficulty it has (the Burning Rift). Absent: all three, and then its keys. */
   only?: TierId;
+  /** What the results say when its boss has fallen, if "the dungeon is yours" would be wrong. */
+  won?: { title: string; say: string };
   /** Deepest selectable floor (the floor picker caps here). */
   floors: number;
   /** Monster tables, in floor-range bands (same shape as DEPTHS_TIERS). */
@@ -470,8 +473,14 @@ export const DUNGEONS: Record<string, Dungeon> = {
   },
 };
 
+/** What is fought through like a dungeon and is none of the nine: the rift, and the yard where the
+ *  stranger waits. */
+const APART: Record<string, Dungeon> = { [RIFT.id]: RIFT, [YARD.id]: YARD };
+export const isApart = (id: string): boolean => id in APART;
+export const isPlace = (id: string): boolean => id in DUNGEONS || id in APART;
+
 export function getDungeon(id: string): Dungeon {
-  const d = DUNGEONS[id] ?? (id === RIFT.id ? RIFT : undefined);
+  const d = DUNGEONS[id] ?? APART[id];
   if (!d) throw new Error(`Unknown dungeon: ${id}`);
   return d;
 }

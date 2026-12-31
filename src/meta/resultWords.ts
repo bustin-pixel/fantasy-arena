@@ -25,11 +25,13 @@ interface Ending {
   waves: number;
   best: number;
   retired: boolean;
+  /** What this place says of it itself (data/dungeons Dungeon.won). */
+  won?: { title: string; say: string };
   /** A run at a key is over with this (data/keys). */
   key?: { from: number; to: number; clean: boolean };
 }
 const waves = (n: number) => (n === 1 ? " wave" : " waves");
-export function resultWords({ mode, phase, isBoss, waves: n, best, retired, key }: Ending): ResultWords {
+export function resultWords({ mode, phase, isBoss, waves: n, best, retired, key, won }: Ending): ResultWords {
   if (mode === "endless") {
     const top: ResultWords["say"] = [" Best: ", Math.max(best, n)];
     // Read off the wave count, not the phase: whoever pressed on past the summit
@@ -55,6 +57,7 @@ export function resultWords({ mode, phase, isBoss, waves: n, best, retired, key 
     return { title: phase === "defeat" ? "Defeat" : "Draw", tone: phase === "defeat" ? "lost" : "drawn", say: [lost, key.to < key.from ? ", and your key drops by one." : ". Your key stays as it is."] };
   }
   if (phase === "victory") {
+    if (isBoss && won) return { title: won.title, tone: "crowned", say: [won.say] };
     return mode === "depths" && isBoss
       ? { title: "Dungeon Cleared!", tone: "crowned", say: ["The boss is slain — the dungeon is yours."] }
       : { title: "Victory", tone: "won", say: ["Your warband stands triumphant."] };

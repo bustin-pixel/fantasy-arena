@@ -665,6 +665,15 @@ The user's pick; it was Knight, Archer, Warrior and Mage. The Cleric was The Dep
 Players from before keep the Warrior and get the Cleric as well (save v25). 60 fights a step at levels 1 to 5, bare: the four
 rooms won as before but 6 to 10 s longer, the Bloater 82-90 % → 97-100 % with nobody tapping.
 
+### Three speeds: 1x, 1.5x always open, 2.5x once beaten (built 2026-12-31, local)
+
+The user asked whether a faster base speed would feel better, saw 1x, 1.25x and 1.5x side by side, played at 1.25x and 1.1x, then:
+"lets keep everything at 1x but give the option for 1.5x without having to beat the dungeon". So 1x is real 1x, 1.5x stands beside it
+without a padlock (also as the default speed in Settings). Then "just have 1x 1.5x and 2.5x": 2x and 3x are gone, 2.5x has their
+padlock until the dungeon is beaten on that difficulty; a stored default of 2x or 3x becomes 2.5x. With
+somebody to tap it drops to 1x like the others. NOTES (the taps section). The same day: the 3, 2, 1 before a battle can be tapped or
+clicked along, one number a tap (`hurryStart`).
+
 ### 2x and 3x only where you have won before (built 2026-12-28, merged in PR #87 the same day)
 
 Asked for: in a dungeon, 2x and 3x stay locked until it has been beaten on that difficulty. They carry a padlock, a tap
@@ -694,7 +703,7 @@ leap clear, XP Stones, keystones after Elite. The user's picks, what was measure
 and Endless wave 100. Rooms past Normal mostly pay gold and XP; every boss leaves a piece. Hard, Elite and the keys were set again for
 bands in that gear. Picks, numbers and tables: `docs/gear-ladder.md`; code: NOTES §4o. Added the same day: Uncommon
 (green) gear, every piece a step below Rare; two ★★★ make a Rare ★. Then ("Too many rares and epics are still dropping") most of what
-drops became green: 3 Rares an hour in Normal instead of 16, an Epic every two hours or so past it. Commissions are Uncommon ★ for 1,000
+drops became green: 3 Rares an hour in Normal instead of 16, an Epic every two hours or so past it. Commissions are Uncommon ★ for 250 (since 2026-12-30, with dearer Rare, Epic and Legendary work; first 1,000)
 gold and only of pieces already found; Arms & Relics keeps a piece dark and nameless until it is found, and each quality's numbers until
 one that good was held (save v23). Then the forge ("another look at the failing system"): fails 25 / 30 / 40 / 50 % by quality, a crack
 costs a step instead of the piece, half the shards of a failed Legendary come back, Starmetal from 1 boss in 300; and the smith has 20 levels
@@ -717,20 +726,49 @@ Starmetal keeps its rarity and stands in for the missing twin in a merge that ma
 Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
 width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
 
-### Unit promotions (PLANNED 2026-12-28; the Knight built to try the same day, not committed, not merged)
+### Unit promotions (PLANNED 2026-12-28; the Knight built the same day, copies and the promotion to Epic 2026-12-29, not merged)
+
+**The Cleric's way up, 2026-12-30, local, not committed.** Mercy (Epic) and Miracle (Legendary) are built and tried (`clericMoves.test.ts`), and so are his
+looks, the Bishop (`healer_epic`, `healer_legendary`; `public/mockups/cleric-looks.html`): he can go all the way up, and carry the lamp in the Nine Seals quest.
+**The Archer's and the Mage's, 2026-12-30, local, not committed.** The four moves are built and tried (`archerMoves.test.ts`, `mageMoves.test.ts`; Steady Aim, Falcon,
+Visage of a Knight, Visage of a Cleric), and so are the looks the user picked: the Archer in a Robin Hood hat, tan at Epic and light green at Legendary, and the Mage as
+the Stargazer (`archer_epic`, `mage_epic`, …). All four starters can go up to Legendary now, and carry the lamp in the Nine Seals quest.
+**The Warrior's and the Warlock's, 2026-12-30, local, not committed.** The four moves are built and tried (`warriorMoves.test.ts`, `warlockMoves.test.ts`; Bladestorm,
+Maelstrom, Dark Pact, Call of the Rift: any of the rift's eleven demons, four fifths as strong, each up out of the rift facing its foe). The Warlock wears the Horned Skull (`warlock_epic`, `warlock_legendary`) and can go up to Legendary. The Warrior is the Executioner
+with the Warbringer's sword (`warrior_epic`, `warrior_legendary`), and can go up to Legendary too. All three of him hold the sword edge first.
+**The Ranger's and the Orc's, 2026-12-30, local, not committed.** The four moves are built and tried (`rangerOrcMoves.test.ts`; Full Quiver, Ricochet, Thick Skin, War Cry).
+Three looks each are drawn and shown (`public/mockups/ranger-looks.html`, `orc-looks.html`). The Orc's is picked and in (`orc_epic`, `orc_legendary`): the Iron Warlord, his axe and banner red, the horn beside
+the axe cut short under a gold cap; it can go up to Legendary. Its Epic step brings a second move, Execute (the user: "an execute ... like a big glowing axe that executes under 25% HP"). The Ranger's three were turned down the same night ("Im not a fan of the rangers you chose"); the Phantom, picked from five ideas told in words, is his look now, in the local game with green arrows of his own; he can go up to Legendary.
+
+**For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 25. Pictures and a list of what each
+still needs: `docs/_archive/skins/README.md` (local, not committed). How a skin is got is not decided; nothing is built.
+
+**Built 2026-12-30, local, not committed: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 4 hours and
+1,000 gold), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
+Visage of a Ranger, No Arrow Wasted, Fighting Spirit, Soul Link, Quick Hands). Players keep the quality of what they own. The info panel has two pages, Abilities (with the stats) and Milestones.
+Save v29, NOTES §8b. Next, only on the user's word: the Epic and Legendary moves and looks, a few units at a time (every move is picked: the two tables in
+`docs/unit-promotions-plan.md`).
+
+**Built 2026-12-30, local, not committed: milestones instead of copies** (the user: "it should be like milestones like you said before about healing 1,000 times").
+Every unit has three of its own (Knight: foes taunted, blows taken, bosses beaten), about 15 hours of fighting for Epic and 60 for Legendary; Epic takes 5,000 gold,
+Legendary 40,000 gold and a Demon Heart from the Fallen King, who is two levels stronger after each win. All 19 count already; past Rare only the Knight and the Cleric have forms to turn
+into. The hero of the Nine Seals turns Legendary at the ninth seal, for nothing. Save v28. Rules: NOTES §8b, `data/milestones.ts`. The rift, the King, the Giant
+and the Prince below were committed on 2026-12-29 (`8535035e`, not pushed).
+
+**Built 2026-12-29, local, not committed: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight
+of the bosses with words of their own, the stranger at the gate who has the ninth (pay him, give him a good piece, or fight him as the King's Hand in the yard at night),
+the rift tearing open, and the hero turning Legendary at the ninth seal (since 2026-12-30). NOTES §4q. Recruitment was set aside by the user on 2026-12-30, nothing built. Next, only on the user's word: the
+looks and moves of the Archer and the Mage, who can then be chosen too.
 
 **Built:** the Epic and Legendary Knight behind a test switch ("dev" button, local build only): both looks with their own run and both
 attacks, Intercept, Oathkeeper, the arena rule, bars and marks in the party boxes. He runs for anybody under 70% health, not 40%
 (at 40% he hardly ever ran). Nothing changes for normal play. Rules and measurements: "Built to try" in the plan doc. Everything below
-is still the plan, except how a promotion is earned, picked anew on 2026-12-28/29: 99 copies and all nine on Hard for Epic; for the first
-Legendary a story quest (the Nine Seals, one of the four starters), ending with a giant Demon in a rift above the Fallen Cathedral; for
-everybody else 199 copies, great deeds and a Demon Heart; a Recruitment tab that sends the bench out for copies: `docs/road-to-legendary-plan.md`.
+is still the plan, except how a promotion is earned (milestones, above) and the first Legendary, which comes through the Nine Seals: `docs/road-to-legendary-plan.md`.
 Built of it to try (2026-12-29, try page only, not committed): the whole last fight. The Fallen King with his throne room, hellhounds, coal-black imps and
 Winged Fiend; then the Chained Giant with Sweep, Crushing Fist, The Deal and his four demons. And the Fallen Prince with his four demons in a hall of his own
 before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, local, not committed): the mountains above the
-Cathedral lie under cloud with a red glow until all nine are won on Elite, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
-Prince's hall; he is at home in 15 %) and the throne, one way, one difficulty (level 85). NOTES §4p. Not built: copies, the quest line (it will be what opens the rift, and
-what the King's fall pays), Recruitment, the rift's own music and its Compendium pages.
+Cathedral lie under cloud with a red glow until all nine seals are broken, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
+Prince's hall; he is at home in 15 %) and the throne, one way, one difficulty (level 85). NOTES §4p. Not built: Recruitment, the rift's own music and its Compendium pages.
 
 Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
 move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena

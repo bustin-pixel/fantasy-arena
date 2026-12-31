@@ -22,6 +22,7 @@ import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectS
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { grownHeal, rankWait } from "../Growth";
+import { knows } from "@/data/promotions";
 
 // Renew: 5 HP every 1s for 6s (30 total) on the most-wounded ally in range.
 const RENEW_HEAL_PER_TICK = 5;
@@ -96,6 +97,7 @@ export const priestKit: UnitKit = {
     if (
       unit.castTicks <= 0 &&
       unit.renewCooldown <= 0 &&
+      knows(unit, "renew") && // (the Penitent always does)
       !isStunned(unit) &&
       !isSilenced(unit)
     ) {
@@ -110,6 +112,7 @@ export const priestKit: UnitKit = {
             durationSec: RENEW_DURATION_SEC,
           })
         );
+        ctx.did?.("renews");
         healVfx(ctx, best, "heal_hot");
         unit.renewCooldown = Math.round(abilityCooldownTicks("renew") * rankWait(unit));
       }

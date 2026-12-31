@@ -6,7 +6,7 @@ import { OTHER_BODIES } from "@/assets/bodies";
 import { canBeSeen, fetchFirst, getPixelFrame, getStance, hasStance, preloadEverybody, preloadStances, resetPixelSprites, subscribeSpriteLoad } from "@/assets/imageSprites";
 import { shelf } from "@/assets/loadImage";
 import { DUNGEONS, dungeonBestiaryIds } from "@/data/dungeons";
-import { UNITS } from "@/data/units";
+import { DRAWN_AS, UNITS } from "@/data/units";
 
 const { readFileSync } = await import("node:fs" as string);
 
@@ -260,9 +260,10 @@ describe("the real pictures", () => {
     const manifest = JSON.parse(readFileSync("public/sprites/pixel/manifest.json", "utf8"));
     for (const d of Object.values(DUNGEONS)) for (const id of dungeonBestiaryIds(d)) expect(manifest[id], id).toBeDefined();
     // (A sewn limb is always one of four; what the Elder Treant grows has no body, nor has a
-    // piece of the Rune Golem's plates. Two sorts of picture of an Archmage are drawn as one.)
+    // piece of the Rune Golem's plates. Two sorts of picture of an Archmage are drawn as one, and
+    // a Mage's ghost as who it was, a Warlock's brute as those of the rift.)
     const all = [...Object.keys(UNITS).filter((id) => !["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"].includes(id)), ...Object.values(OTHER_BODIES).flat()];
-    for (const id of all) expect(manifest[{ mirror_image: "archmage", archmage_double: "archmage_rare" }[id] ?? id], id).toBeDefined();
+    for (const id of all) expect(manifest[{ mirror_image: "archmage", archmage_double: "archmage_rare", ...DRAWN_AS }[id] ?? id], id).toBeDefined();
   });
 });
 

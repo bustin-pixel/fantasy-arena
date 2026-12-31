@@ -8,10 +8,10 @@
 // ============================================================================
 
 import type { Unit } from "@/types";
-import { getUnitDef } from "@/data/units";
+import { demonOf, getUnitDef, VISAGE_IDS } from "@/data/units";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { inRage } from "@/engine/rareFx/apex";
-import { burnsOrange, inOrange } from "@/engine/RuneFx";
+import { burnsOrange, inOrange, inViolet } from "@/engine/RuneFx";
 import { twisted } from "@/engine/TwistFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
@@ -98,7 +98,7 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
 };
 
 /** How far under a unit's own spot its feet stand on the field. */
-export const footOf = (defId: string): number => (SHADOW_BY_ID[defId] ?? DEFAULT_SHADOW).y;
+export const footOf = (defId: string): number => (SHADOW_BY_ID[demonOf(defId)] ?? DEFAULT_SHADOW).y;
 
 /** The body it is on; till all of that is here, the one it came with. */
 function bodyHere(unit: Unit): string {
@@ -232,7 +232,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
   // ⚠ The clips carry all of a body's own motion. A lunge on top of them was
   // tried and the reviewer rejected it ("I do not like the lunge"); do not
   // reintroduce it without asking.
-  const sh = SHADOW_BY_ID[def.id] ?? DEFAULT_SHADOW;
+  const sh = SHADOW_BY_ID[demonOf(def.id)] ?? DEFAULT_SHADOW;
   ctx.save();
   // Anchor an enlarged boss by its feet (shadow line) so it stands on the same
   // spot a normal unit would — the extra height rises UPWARD instead of sinking
@@ -258,8 +258,10 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.globalAlpha *= 0.65;
       ctx.scale(0.95, 0.95);
     }
+    const ghost = VISAGE_IDS.has(def.id) && !opts.sheep;
+    if (ghost) ctx.globalAlpha *= 0.72;
     const hot = opts.sheep ? 0 : heatIn(unit);
-    const as = hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
+    const as = ghost ? inViolet(frame, def.id) : hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
     blitPixelFrame(ctx, twisted(unit, as), sh.y, scale, opts.turned);
   }
   ctx.restore();

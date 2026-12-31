@@ -160,6 +160,39 @@ shards decide when it comes. With 1,000 gold commissions and dearer Legendary wo
 | **1,000 / 1,000 / 1,500 (now)** | 56 h | 5 in 30 | 1.5 / 3.1 / 8.8 |
 | 1,500 / 1,500 / 2,000 | 81 h | 17 in 30 | 0.3 / 2.7 / 7.1 |
 
+## Cheaper commissions, dearer work (2026-12-30)
+
+The user: "Can we reduce the commision to 250gold just increase the forge cost at higher rarity, ask me what values you think are good". Built
+with their picks. Gold for making each step, a failure loses it as before:
+
+| | ★ | ★★ | ★★★ |
+|---|---|---|---|
+| Uncommon | 250 (commission, was 1,000) | 20 | 40 |
+| Rare | 100 (was 80) | 250 (was 100) | 500 (was 200) |
+| Epic | 1,000 (was 600) | 2,000 (was 1,500) | 5,000 (was 4,000) |
+| Legendary, on top of 1,000 / 1,000 / 1,500 shards | 5,000 (was 0) | 7,500 (was 0) | 10,000 (was 0) |
+
+Measured, 30 players each, half their gold going to units:
+
+| | half the band's gear Epic ★★★ | all of it | Legendaries at 61 h / 100 h |
+|---|---|---|---|
+| before | 37 h | 55 h | 2.4 / 5.4 |
+| commission at 250, nothing else | 31 h | 50 h | 2.6 / 5.3 |
+| **the user's picks** | 34 h | 55 h | 1.9 / 4.8 |
+| Epics at 2,500 / 5,000 / 10,000 instead | never | never | 1.4 / 3.6 |
+
+Then, the same day: "reduce the crystal cost to 100". Every Legendary step takes 100 Soul Shards now (and the gold above); a failure loses 50.
+Measured the same way:
+
+| shards for ★ / ★★ / ★★★ | first Legendary | Legendaries at 61 h / 100 h |
+|---|---|---|
+| 1,000 / 1,000 / 1,500 | 44 h | 1.9 / 4.8 |
+| 500 / 500 / 750 | 38 h | 3.2 / 7.2 |
+| 300 / 300 / 450 | 37 h | 4.0 / 8.4 |
+| **100 / 100 / 100 (now)** | 37 h | 7.5 / 11.6 |
+
+Gold and pairs of Epic ★★★ are the brake from here on, no longer the shards. A bought Starmetal (1,000 shards) saves 50 shards and the gold.
+
 ## The dungeons, set again for that gear
 
 `might` (rooms), before → now. Normal changed only in the last two.

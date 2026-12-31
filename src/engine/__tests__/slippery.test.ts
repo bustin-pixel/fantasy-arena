@@ -13,7 +13,7 @@ const FAMILY = ["rogue", "outlaw", "assassin", "trickster"];
 
 describe.each(FAMILY)("Slippery — %s", (id) => {
   it("says so on its panel", () => {
-    expect(getUnitDef(id).traits?.some((t) => t.name === "Slippery")).toBe(true);
+    expect(getUnitDef(id).nature?.name).toBe("Slippery");
   });
 
   it("dodges about half of incoming hits", () => {

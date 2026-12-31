@@ -15,10 +15,11 @@ import { DECKABLE_UNIT_IDS, getUnitDef, UNITS } from "@/data/units";
 import { CHEST_LABEL } from "@/meta/economy";
 import type { ChestContent } from "@/meta/rewards";
 import { SPELLS } from "@/meta/commander";
+import { getDungeon } from "@/data/dungeons";
 import { resultWords } from "@/meta/resultWords";
 import { DEFAULT_SAVE } from "@/state/persistence";
 import { cast, GOLD, GREAT_ROWS } from "../art";
-import { spellWidth } from "../controls";
+import { SPEEDS_W, spellWidth } from "../controls";
 import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, TRAY, WAR_W } from "../fit";
 import { boonChip, boonChipWidth, rowsOf } from "../Flow";
 import { CHAIN, PLATE_ROWS, RESERVES_HEAD, SCORE_H } from "../WarSides";
@@ -89,6 +90,11 @@ describe("the panels at the arena's sides", () => {
     }
     for (const id of Object.keys(SPELLS) as (keyof typeof SPELLS)[]) expect(spellWidth(id), id).toBeLessThanOrEqual(SIDE_W + 12);
   });
+
+  it("leave the speeds their room, beside the longest spell on a phone too", () => {
+    expect(SPEEDS_W).toBeLessThanOrEqual(SIDE_W);
+    for (const id of Object.keys(SPELLS) as (keyof typeof SPELLS)[]) expect(3 + spellWidth(id) + SPEEDS_W + 3, id).toBeLessThan(WAR_W);
+  });
 });
 
 describe("the reserves", () => {
@@ -147,6 +153,17 @@ describe("the results", () => {
       expect(textWidth(title.toUpperCase(), "bold"), title).toBeLessThanOrEqual(182 - 20 - 6);
     }
     expect(ends.map((e) => e.title)).toEqual(expect.arrayContaining(["Victory", "Defeat", "Draw", "Dungeon Cleared!", "Run Over", "Run Complete", "Endless Conquered"]));
+  });
+
+  it("say it in the rift's and the yard's own words, and only when they are won", () => {
+    for (const id of ["rift", "yard"]) {
+      const { won } = getDungeon(id);
+      const said = (phase: string) => resultWords({ mode: "depths", phase, isBoss: true, waves: 0, best: 0, retired: false, won });
+      expect(said("victory")).toMatchObject({ title: won!.title, tone: "crowned", say: [won!.say] });
+      expect(said("defeat").title).toBe("Defeat");
+      expect(canWrite(won!.title.toUpperCase() + won!.say), id).toBe(true);
+      expect(textWidth(won!.title.toUpperCase(), "bold"), id).toBeLessThanOrEqual(182 - 20 - 6);
+    }
   });
 
   it("count waves right", () => {

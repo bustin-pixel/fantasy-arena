@@ -4,7 +4,7 @@
 // dummies so the assertion targets one thing.
 import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 /** Record each Arcane Barrage missile the first time it appears: which tick it was
  *  fired on and who it targets. Lets us assert "3 missiles, one after another, same
@@ -28,7 +28,7 @@ function trackMissiles(
 describe("Arcane Mage — Arcane Barrage (active)", () => {
   it("fires 3 missiles one after another at the same target", () => {
     const s = battleState(1);
-    place(s, "arcane_mage", "player", 240, 600);
+    raise(place(s, "arcane_mage", "player", 240, 600), "rare");
     const dummy = makeDummy(place(s, "ogre", "enemy", 240, 450)); // in range
 
     const volley = trackMissiles(s, 30); // < 6s, so just the first volley
@@ -41,7 +41,7 @@ describe("Arcane Mage — Arcane Barrage (active)", () => {
 
   it("focuses one target even when several foes are in range", () => {
     const s = battleState(2);
-    place(s, "arcane_mage", "player", 240, 600);
+    raise(place(s, "arcane_mage", "player", 240, 600), "rare");
     // Three foes, all within firing range (~120-145px).
     makeDummy(place(s, "ogre", "enemy", 160, 480));
     makeDummy(place(s, "ogre", "enemy", 240, 480));
@@ -55,7 +55,7 @@ describe("Arcane Mage — Arcane Barrage (active)", () => {
 
   it("respects the 6s cooldown (≈ one volley per 6s, not faster)", () => {
     const s = battleState(3);
-    place(s, "arcane_mage", "player", 240, 600);
+    raise(place(s, "arcane_mage", "player", 240, 600), "rare");
     makeDummy(place(s, "ogre", "enemy", 240, 450));
 
     // Accumulate every distinct missile id across the whole run.
@@ -75,7 +75,7 @@ describe("Arcane Mage — Arcane Barrage (active)", () => {
 describe("Arcane Mage — Blink", () => {
   it("teleports away from an adjacent melee attacker and goes on cooldown", () => {
     const s = battleState(4);
-    const mage = place(s, "arcane_mage", "player", 240, 400);
+    const mage = raise(place(s, "arcane_mage", "player", 240, 400), "rare");
     place(s, "knight", "enemy", 240, 455); // 55px below — inside Blink threat range
     const before = { x: mage.pos.x, y: mage.pos.y };
 

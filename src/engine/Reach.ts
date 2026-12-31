@@ -6,7 +6,7 @@
 // (the user, 2026-12-28). So between foes a step sideways counts for more than one
 // up or down: 64 "apart" is still where two bodies touch, 80 where a blow lands.
 // ============================================================================
-import { standsFirm } from "@/data/units";
+import { demonOf, standsFirm } from "@/data/units";
 import type { Unit, Vec2 } from "@/types";
 import { dist } from "@/utils/math";
 
@@ -25,16 +25,18 @@ const ROOM: Record<string, number> = {
   slime: 46,
   apex_beast: 58,
   demon_prince: 32,
+  kings_hand: 30,
 };
 const SLIM = 34;
 /** One of the Fallen Prince's own with the burning crown on: twice as broad as it was. */
 const CHAMPION = 64;
 /** Half the room its body takes up from side to side. */
 function half(u: Unit): number {
-  if (standsFirm(u) && u.defId !== "pit_brute") return ROOM[u.defId] ?? SLIM;
-  if (u.defId === "pit_brute") return 44;
+  const who = demonOf(u.defId);
+  if (who === "pit_brute") return 44;
+  if (standsFirm(u)) return ROOM[u.defId] ?? SLIM;
   if (u.crowned) return CHAMPION;
-  return u.transformed || LONG.has(u.defId) ? 28 : 22;
+  return u.transformed || LONG.has(who) ? 28 : 22;
 }
 /** How much more a step sideways counts between these two. Friends leave each other room to be seen. */
 export const sideways = (a: Unit, b: Unit): number => (a.team === b.team ? 1 : (a.radius + b.radius) / (half(a) + half(b)));

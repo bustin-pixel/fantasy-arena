@@ -88,9 +88,9 @@ export function placeUnder(x: number, y: number, from: number, count: number): n
   if (i >= count) return from < 0 ? count : null;
   return i;
 }
-/** Tall enough for the Orc's axe: everyone stands wholly inside their card. */
-export const CARD = { w: 61, h: 79 };
-const PITCH = { x: 64, y: 83 };
+/** Tall enough for the Orc's axe and the feather of a Legendary Archer: everyone stands wholly inside their card. */
+export const CARD = { w: 61, h: 85 };
+const PITCH = { x: 64, y: 89 };
 /** Rows of a card under its unit's feet: the name strip and the frame. */
 export const CARD_FOOT = 14;
 /** Columns a unit stands off the middle of a card `w` wide, so that a long
@@ -98,6 +98,11 @@ export const CARD_FOOT = 14;
 export function sidestep(w: number, [left, right]: readonly [left: number, right: number]): number {
   const room = (w >> 1) - 3;
   return Math.max(0, left - room) - Math.max(0, right - room);
+}
+/** Where a unit stands whose place is at `x` of a screen `view` wide: there, or as far in as its
+ *  long blade needs to stay on the screen, with the line of light round it. */
+export function inView(x: number, view: number, [left, right]: readonly [left: number, right: number]): number {
+  return Math.max(Math.min(x, view - 3 - right), left + 2);
 }
 /** Room above the first row for a chosen card to grow, and under the last for
  *  its Info / Use bar and a notice. */

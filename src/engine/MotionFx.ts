@@ -346,6 +346,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
   // (So much of him in white all the time would be all there is to see.)
   if (u.defId === "demon_king") out.white *= 0.4;
   if (u.defId === "demon_prince") out.white *= 0.5;
+  if (u.defId === "kings_hand") out.white *= 0.3;
   if (u.defId === "demon_giant") out.white *= 0.12;
 
   if (dead) {
@@ -372,7 +373,10 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
 }
 
 const isBig = (u: Unit): boolean => bigness(u) > 1;
-const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
+const lingerOf = (u: Unit): number => (stays !== null && u.defId === stays && u.team === "player" && !u.spawnedBy ? Infinity : isBig(u) ? BIG_LINGER : DEATH_LINGER);
+let stays: string | null = null;
+/** One of the band whose body does not fade (engine/SealFx). */
+export const keepsLying = (defId: string | null): void => void (stays = defId);
 
 /** How far through its fall a dead unit is, 0..1. On the wall clock and not the
  *  sim's `deathFade`: the sim stops on the killing blow that ends a fight, and

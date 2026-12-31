@@ -11,9 +11,11 @@ import { secToTicks } from "@/utils/constants";
 import { strikeDist } from "@/engine/Reach";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { grownHit } from "../Growth";
+import { knows } from "@/data/promotions";
 
 function secondWind(unit: Unit, ctx: KitCtx): void {
   unit.secondWindUsed = true;
+  ctx.did?.("secondWinds");
   unit.hp = unit.maxHp;
   ctx.spawnFloatingText(unit, "Second Wind!", "heal");
   ctx.spawnVfx({
@@ -29,11 +31,11 @@ export const ogreKit: UnitKit = {
   roleClass: "melee",
 
   onDamaged(unit, _amount, _source, ctx) {
-    if (!unit.secondWindUsed && unit.hp <= unit.maxHp * 0.25) secondWind(unit, ctx);
+    if (!unit.secondWindUsed && knows(unit, "second_wind") && unit.hp <= unit.maxHp * 0.25) secondWind(unit, ctx);
   },
 
   onWouldDie(unit, _source, ctx) {
-    if (unit.secondWindUsed) return false;
+    if (unit.secondWindUsed || !knows(unit, "second_wind")) return false;
     secondWind(unit, ctx);
     return true; // survived this blow at full HP
   },
@@ -51,6 +53,7 @@ export const ogreKit: UnitKit = {
       target,
       makeEffect("stun", { source: unit.uid, durationSec: 1.5 })
     );
+    ctx.did?.("slams");
     ctx.spawnVfx({
       kind: "slam",
       pos: { x: target.pos.x, y: target.pos.y },

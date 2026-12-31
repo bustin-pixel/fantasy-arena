@@ -26,6 +26,8 @@ const EFFECT_LABELS: Record<string, string> = {
   shield: "Shielded",
   haste: "Hastened",
   poison: "Poisoned",
+  bleed: "Bleeding",
+  war_cry: "War Cry",
   silence: "Silenced",
   stealth: "Hidden",
   death_immune: "Undying",

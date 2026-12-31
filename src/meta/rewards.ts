@@ -8,6 +8,7 @@
 
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import type { ItemLoadouts } from "@/types";
+import { RIFT } from "@/data/rift";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { questRequiredUnits, questUnlockIds } from "@/data/depths";
 import { RARITIES } from "@/data/rarities";
@@ -78,6 +79,7 @@ import { keyAfterLoss, keyAfterWin } from "@/data/keys";
 export type ChestContent =
   | { kind: "gold"; amount: number }
   | { kind: "unit"; unitId: string }
+  /** One that is owned already: gold, and a copy of it (meta/promotion). */
   | { kind: "duplicate"; unitId: string; gold: number }
   | { kind: "item"; lineId: string; quality: ItemQuality }
   | { kind: "shards"; amount: number }
@@ -118,6 +120,8 @@ export interface BattleRewards {
   /** Lumps of Starmetal the boss was carrying (STARMETAL_BOSS_CHANCE). Absent
    *  when there was none, like questUnlocks. */
   starmetal?: number;
+  /** The Fallen King's: one every time he is beaten. Absent for anybody else. */
+  demonHeart?: number;
   /** A run at a key (data/keys) has come to its end: the key it was, and what has become of
    *  it (`clean`: nobody fell on the way). Absent as long as the run goes on. */
   key?: { from: number; to: number; clean: boolean };
@@ -131,7 +135,7 @@ export interface BattleRewards {
 
 /** Roll a chest's contents. Pure: same (seed, tier, unlockedUnits, opts) →
  *  same contents. Unit drops roll from the FULL deckable pool weighted by
- *  rarity deckWeight — already-owned units convert to gold.
+ *  rarity deckWeight — already-owned units are a copy and gold.
  *
  *  The item-era rolls (shard drip → item → dungeon signature) are APPENDED
  *  after the legacy gold/unit rolls, so any pre-items seed keeps its old
@@ -497,6 +501,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     const boss = input.isBoss ?? false;
     const bossCleared = input.bossCleared ?? false;
     const starmetal = boss && new RNG(chestSeed ^ STARMETAL_SALT).next() < STARMETAL_BOSS_CHANCE ? { starmetal: 1 } : {};
+    const demonHeart = boss && dungeonId === RIFT.id ? { demonHeart: 1 } : {};
     if (boss && key > 0) {
       // A key pays every time, and the more the higher it was.
       return {
@@ -534,6 +539,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         firstClear: true,
         questUnlocks: questUnlock,
         ...starmetal,
+        ...demonHeart,
       };
     }
     if (boss) {
@@ -550,6 +556,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         chest: makeChest(BOSS_CHEST[tier], { dungeonId }),
         questUnlocks: questUnlock,
         ...starmetal,
+        ...demonHeart,
       };
     }
     // A non-boss floor within a run: a modest, repeatable clear reward — gold

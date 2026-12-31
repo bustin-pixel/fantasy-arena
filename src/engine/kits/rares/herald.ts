@@ -6,12 +6,11 @@
 //     the violet one slows.
 import type { BossMove, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
-import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { eclipseHeraldKit } from "../eclipseHerald";
 import { along, inMark } from "../../BossMoves";
-import { applyEffect, makeEffect } from "../../StatusEffectSystem";
+import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import { DISCS_FLY, DISCS_OUT, DISCS_R, DISCS_TICKS, DISCS_WAIT, MOON_RISES, MOON_TICKS, PLACES_SWAP, PLACES_TICKS, RING_FAR, RING_GROWS, RING_LATER, RINGS_GO, RINGS_TICKS } from "./beats";
 import { at, band, blow, by, inReach, middle, rareKit, span, toWall, up, wayTo, type Power } from "./moves";
 
@@ -104,7 +103,7 @@ export const rareHeraldKit = rareKit(
       return { ticks: DISCS_TICKS, stopBefore: DISCS_FLY, aim: middle(foes), struck: [], marks: [...lanes.map((m) => ({ ...m, at: DISCS_FLY })), ...lanes.map((m) => ({ ...m, since: DISCS_FLY + 6, at: back }))] };
     }, step: discs },
     { id: "trading_places", every: 11, start: (unit, ctx) => {
-      const foes = band(unit, ctx.enemies).filter((e) => inReach(e) && !e.heldBy && !getUnitDef(e.defId).immovable);
+      const foes = band(unit, ctx.enemies).filter((e) => inReach(e) && !e.heldBy && !unmoved(e));
       if (foes.length < 2 || dist(foes[0].pos, foes[foes.length - 1].pos) < 60) return null;
       return { ticks: PLACES_TICKS, stopBefore: PLACES_SWAP, aim: middle(foes), ties: [foes[0].uid, foes[foes.length - 1].uid] };
     }, step: places },
