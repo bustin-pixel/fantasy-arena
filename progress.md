@@ -728,34 +728,46 @@ width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Bu
 
 ### Unit promotions (PLANNED 2026-12-28; the Knight built the same day, copies and the promotion to Epic 2026-12-29, not merged)
 
-**The Cleric's way up, 2026-12-30, local, not committed.** Mercy (Epic) and Miracle (Legendary) are built and tried (`clericMoves.test.ts`), and so are his
+**The Cleric's way up, 2026-12-30, in PR #88, not merged yet.** Mercy (Epic) and Miracle (Legendary) are built and tried (`clericMoves.test.ts`), and so are his
 looks, the Bishop (`healer_epic`, `healer_legendary`; `public/mockups/cleric-looks.html`): he can go all the way up, and carry the lamp in the Nine Seals quest.
-**The Archer's and the Mage's, 2026-12-30, local, not committed.** The four moves are built and tried (`archerMoves.test.ts`, `mageMoves.test.ts`; Steady Aim, Falcon,
+**The Archer's and the Mage's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`archerMoves.test.ts`, `mageMoves.test.ts`; Steady Aim, Falcon,
 Visage of a Knight, Visage of a Cleric), and so are the looks the user picked: the Archer in a Robin Hood hat, tan at Epic and light green at Legendary, and the Mage as
 the Stargazer (`archer_epic`, `mage_epic`, …). All four starters can go up to Legendary now, and carry the lamp in the Nine Seals quest.
-**The Warrior's and the Warlock's, 2026-12-30, local, not committed.** The four moves are built and tried (`warriorMoves.test.ts`, `warlockMoves.test.ts`; Bladestorm,
+**The Warrior's and the Warlock's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`warriorMoves.test.ts`, `warlockMoves.test.ts`; Bladestorm,
 Maelstrom, Dark Pact, Call of the Rift: any of the rift's eleven demons, four fifths as strong, each up out of the rift facing its foe). The Warlock wears the Horned Skull (`warlock_epic`, `warlock_legendary`) and can go up to Legendary. The Warrior is the Executioner
 with the Warbringer's sword (`warrior_epic`, `warrior_legendary`), and can go up to Legendary too. All three of him hold the sword edge first.
-**The Ranger's and the Orc's, 2026-12-30, local, not committed.** The four moves are built and tried (`rangerOrcMoves.test.ts`; Full Quiver, Ricochet, Thick Skin, War Cry).
+**The Ranger's and the Orc's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`rangerOrcMoves.test.ts`; Full Quiver, Ricochet, Thick Skin, War Cry).
 Three looks each are drawn and shown (`public/mockups/ranger-looks.html`, `orc-looks.html`). The Orc's is picked and in (`orc_epic`, `orc_legendary`): the Iron Warlord, his axe and banner red, the horn beside
 the axe cut short under a gold cap; it can go up to Legendary. Its Epic step brings a second move, Execute (the user: "an execute ... like a big glowing axe that executes under 25% HP"). The Ranger's three were turned down the same night ("Im not a fan of the rangers you chose"); the Phantom, picked from five ideas told in words, is his look now, in the local game with green arrows of his own; he can go up to Legendary.
 
-**For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 25. Pictures and a list of what each
+**The Berserker's and the Ogre's, 2026-12-31, in PR #88, not merged yet.** The four moves are built and tried (`berserkerOgreMoves.test.ts`; Last Stand, Undying Rage, Wide Swing,
+Ground Breaker). The Berserker is the Unchained (`berserker_epic`, `berserker_legendary`), the Ogre the Mountain, bigger at every quality on the user's wish (`ogre`, `ogre_rare`, `ogre_epic`,
+`ogre_legendary`), both with new swings at every quality. All three Orcs swing the whole axe now (it was cut at the floor). Ten units can go up to Legendary.
+**The Electric Mage's, 2026-12-31, in PR #88, not merged yet.** The Living Storm (`electric_mage_epic`, `electric_mage_legendary`), with Bouncing Bolt and Thundercloud (`electricMoves.test.ts`), their sounds
+and a timer. Lightning runs round him all the time, whatever he does, on the field and in the menus (NOTES, `aura`). Eleven units could go up to Legendary then.
+**The Fire, Ice and Arcane Mage's, the Assassin's and the Priest's, 2026-12-31, in PR #88, not merged yet.** The Burning Crown, the Frost King, the Golden Mask, the Night Lord and the Cardinal
+(`<unit>_epic`, `<unit>_legendary`), with their ten moves (`fiveMoves.test.ts`), sounds and timers. Sixteen units can go up to Legendary now.
+**The Trickster's and the Holy Knight's, 2026-12-31, in PR #88, not merged yet.** The Nightmare and the Vigil (`<unit>_epic`, `<unit>_legendary`), with Decoy (a shadow demon that taunts) and Shadow Clones,
+Cleansing and Holy Ground (`shadowAndLight.test.ts`), sounds and timers. Eighteen units can go up to Legendary now.
+**The Rogue's, 2026-12-31, in PR #88, not merged yet.** The Venomborn (`rogue_epic`, `rogue_legendary`), with Deep Poison and Toxic Cloud (`venomMoves.test.ts`), sounds and a timer. With it all nineteen
+units that start Uncommon can go up to Legendary.
+
+**For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 52. Pictures and a list of what each
 still needs: `docs/_archive/skins/README.md` (local, not committed). How a skin is got is not decided; nothing is built.
 
-**Built 2026-12-30, local, not committed: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 4 hours and
+**Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 4 hours and
 1,000 gold), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
 Visage of a Ranger, No Arrow Wasted, Fighting Spirit, Soul Link, Quick Hands). Players keep the quality of what they own. The info panel has two pages, Abilities (with the stats) and Milestones.
 Save v29, NOTES §8b. Next, only on the user's word: the Epic and Legendary moves and looks, a few units at a time (every move is picked: the two tables in
 `docs/unit-promotions-plan.md`).
 
-**Built 2026-12-30, local, not committed: milestones instead of copies** (the user: "it should be like milestones like you said before about healing 1,000 times").
+**Built 2026-12-30, in PR #88, not merged yet: milestones instead of copies** (the user: "it should be like milestones like you said before about healing 1,000 times").
 Every unit has three of its own (Knight: foes taunted, blows taken, bosses beaten), about 15 hours of fighting for Epic and 60 for Legendary; Epic takes 5,000 gold,
 Legendary 40,000 gold and a Demon Heart from the Fallen King, who is two levels stronger after each win. All 19 count already; past Rare only the Knight and the Cleric have forms to turn
 into. The hero of the Nine Seals turns Legendary at the ninth seal, for nothing. Save v28. Rules: NOTES §8b, `data/milestones.ts`. The rift, the King, the Giant
 and the Prince below were committed on 2026-12-29 (`8535035e`, not pushed).
 
-**Built 2026-12-29, local, not committed: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight
+**Built 2026-12-29, in PR #88, not merged yet: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight
 of the bosses with words of their own, the stranger at the gate who has the ninth (pay him, give him a good piece, or fight him as the King's Hand in the yard at night),
 the rift tearing open, and the hero turning Legendary at the ninth seal (since 2026-12-30). NOTES §4q. Recruitment was set aside by the user on 2026-12-30, nothing built. Next, only on the user's word: the
 looks and moves of the Archer and the Mage, who can then be chosen too.
@@ -764,9 +776,9 @@ looks and moves of the Archer and the Mage, who can then be chosen too.
 attacks, Intercept, Oathkeeper, the arena rule, bars and marks in the party boxes. He runs for anybody under 70% health, not 40%
 (at 40% he hardly ever ran). Nothing changes for normal play. Rules and measurements: "Built to try" in the plan doc. Everything below
 is still the plan, except how a promotion is earned (milestones, above) and the first Legendary, which comes through the Nine Seals: `docs/road-to-legendary-plan.md`.
-Built of it to try (2026-12-29, try page only, not committed): the whole last fight. The Fallen King with his throne room, hellhounds, coal-black imps and
+Built of it to try (2026-12-29, in PR #88, not merged yet): the whole last fight. The Fallen King with his throne room, hellhounds, coal-black imps and
 Winged Fiend; then the Chained Giant with Sweep, Crushing Fist, The Deal and his four demons. And the Fallen Prince with his four demons in a hall of his own
-before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, local, not committed): the mountains above the
+before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, in PR #88, not merged yet): the mountains above the
 Cathedral lie under cloud with a red glow until all nine seals are broken, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
 Prince's hall; he is at home in 15 %) and the throne, one way, one difficulty (level 85). NOTES §4p. Not built: Recruitment, the rift's own music and its Compendium pages.
 

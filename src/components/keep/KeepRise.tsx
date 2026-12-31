@@ -32,7 +32,7 @@ import { ALCOVE } from "./panelSheets";
 import { Overlay } from "./Overlay";
 import { Paper, usePage } from "./parts";
 import { foeBox, gauge } from "./sheetArt";
-import { drawBody } from "./sprites";
+import { drawBody, paceOf } from "./sprites";
 import { wornPlate } from "./ui";
 
 /** What a unit's page has to know of it. (The sheet keeps the one it was opened with: the
@@ -239,7 +239,7 @@ function Look({ defId, road, gold, was, moves, page, onPromote, onClose }: Sheet
     return c;
   }, []);
   useClock(
-    ref, life ? FPS : 0,
+    ref, paceOf(life ? FPS : 0, [was.body, look]),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;

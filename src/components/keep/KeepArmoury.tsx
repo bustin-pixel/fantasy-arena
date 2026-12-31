@@ -25,7 +25,7 @@ import { FPS, paintRoom, usePanelsAhead, useRoom } from "./art";
 import { useClock, useMotion } from "./clock";
 import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, inView, sidestep, STAGE, type PageFit } from "./fit";
 import { KeepScale, Lane, Purses, usePage, useReveal } from "./parts";
-import { drawHeld, drawUnit, GRIP, heightOf, reachOf, SWING } from "./sprites";
+import { drawHeld, drawUnit, GRIP, heightOf, paceOf, reachOf, SWING } from "./sprites";
 import { ART, chip, chipWidth, fitted, gearMarks, glow, goldPrice, knob, stud, studWidth, pedestalName } from "./ui";
 
 export interface BarButton {
@@ -285,7 +285,7 @@ function Hall({ cols, view, mid, deck, lit, grey, lifted, away, calls, here, lan
   const who = deck.join();
   useEffect(() => fetchFirst(who ? who.split(",") : []), [who]);
   useClock(
-    ref, life ? (landed ? FPS * 3 : FPS) : 0,
+    ref, life ? paceOf(landed ? FPS * 3 : FPS, deck) : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
@@ -621,8 +621,8 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
         return;
       }
       left.current = 0;
-      const x = cx + sidestep(box.w, reachOf(id) ?? [0, 0]);
-      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (drops ? fall(drops, t) : 0), drops ? 0 : t, { grey: !owned }));
+      const x = cx + sidestep(box.w, reachOf(id, true) ?? [0, 0]);
+      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (drops ? fall(drops, t) : 0), drops ? 0 : t, { grey: !owned, boxed: true }));
       g.drawImage(above, 0, 0);
     },
     [under, above, epoch, away, drops]

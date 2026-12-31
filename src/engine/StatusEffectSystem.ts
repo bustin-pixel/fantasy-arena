@@ -60,8 +60,10 @@ export function makeEffect(
 
 /** What keeps a unit from doing what it wants. */
 const HOLDS: ReadonlySet<ActiveStatusEffect["type"]> = new Set(["stun", "slow", "fear", "polymorph", "silence", "snare"]);
-/** In the middle of a Bladestorm (kits/warrior) nothing holds, pushes or carries it off. */
-export const unstoppable = (unit: Unit): boolean => !!unit.raised?.storm && unit.state !== "dead";
+/** In the middle of a Bladestorm (kits/warrior), or of a leap (kits/ogre), nothing holds, pushes or carries it off. */
+export const unstoppable = (unit: Unit): boolean => (!!unit.raised?.storm || (unit.raised?.leap?.t ?? 0) >= LEAP_OFF) && unit.state !== "dead";
+/** The Ogre is off the floor after so many ticks. */
+export const LEAP_OFF = 7;
 /** It cannot be pulled, thrown or carried off: whoever is made so, and for as long as it lasts a Bladestorm. */
 export const unmoved = (unit: Unit): boolean => unstoppable(unit) || getUnitDef(unit.defId).immovable === true;
 
@@ -94,6 +96,7 @@ export function applyEffect(unit: Unit, effect: ActiveStatusEffect): void {
     if (effect.magnitude != null) {
       existing.magnitude = Math.max(existing.magnitude ?? 0, effect.magnitude);
     }
+    if (effect.piles != null) existing.piles = effect.piles;
     if (effect.charges != null) {
       existing.charges = (existing.charges ?? 0) + effect.charges;
     }
@@ -186,8 +189,9 @@ export function moveSpeedMultiplier(unit: Unit): number {
 export function attackDelayMultiplier(unit: Unit): number {
   const slow = getEffect(unit, "slow");
   const rage = (unit.raging ? RAGE : 1) * stirred(unit);
-  if (slow?.magnitude) return 1 / (1 - slow.magnitude) / rage;
-  return 1 / rage;
+  const warp = 1 + (getEffect(unit, "time_warp")?.magnitude ?? 0);
+  if (slow?.magnitude) return 1 / (1 - slow.magnitude) / rage / warp;
+  return 1 / rage / warp;
 }
 
 /**

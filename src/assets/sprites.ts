@@ -15,7 +15,8 @@ import { burnsOrange, inOrange, inViolet } from "@/engine/RuneFx";
 import { twisted } from "@/engine/TwistFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
-import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { allHere, auraOf, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { inLight } from "@/assets/glow";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -64,6 +65,10 @@ interface DrawOpts {
   turned?: boolean;
   /** No shadow: a piece of a body that is drawn already. */
   bare?: boolean;
+  /** Only what plays round it behind it (its shadow too), only itself, or only what plays before it. */
+  part?: "under" | "body" | "over";
+  /** Milliseconds, for what plays round it on a clock of its own (assets/imageSprites auraOf). */
+  clock: number;
 }
 
 /** Ground-shadow ellipse at the humanoid foot line — the default for most units. */
@@ -242,7 +247,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
 
   // Drawn BEFORE the lift below, so it stays on the ground under a hop. It is
   // also all there is of a unit whose pictures are still on their way.
-  const shrink = opts.bare ? 0 : Math.max(0.4, 1 - opts.lift / 80);
+  const shrink = opts.bare || (opts.part && opts.part !== "under") ? 0 : Math.max(0.4, 1 - opts.lift / 80);
   ctx.save();
   ctx.globalAlpha = 0.25 * shrink * bodyLeft(unit);
   ctx.fillStyle = "#000";
@@ -262,7 +267,12 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
     if (ghost) ctx.globalAlpha *= 0.72;
     const hot = opts.sheep ? 0 : heatIn(unit);
     const as = ghost ? inViolet(frame, def.id) : hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
-    blitPixelFrame(ctx, twisted(unit, as), sh.y, scale, opts.turned);
+    // (A Trickster's shadow of itself has no shadows of its own.)
+    const round = opts.bare || opts.turned || def.id === "shadow_clone" ? null : auraOf(frame, opts.clock);
+    const { part } = opts;
+    if (!part || part === "under") for (const f of round?.under ?? []) blitPixelFrame(ctx, f, sh.y, scale);
+    if (!part || part === "body") blitPixelFrame(ctx, twisted(unit, round?.glow ? inLight(as, round.glow) : as), sh.y, scale, opts.turned);
+    if (!part || part === "over") for (const f of round?.over ?? []) blitPixelFrame(ctx, f, sh.y, scale);
   }
   ctx.restore();
 }

@@ -58,8 +58,8 @@ describe("the party boxes", () => {
   it.each(DECKABLE_UNIT_IDS.filter((id) => timersOf(id, top(id)).some((t) => t.left)))("%s: each ability is used up, counts down and comes back full", (id) => {
     const { seen } = fight(id, id === "outlaw" ? 260 : 700, top(id));
     // (Nobody leaps, blinks, steps or loses a boar unless something makes him; and here nobody is ever
-    // near enough to death for the Orc's axe: engine/__tests__/rangerOrcMoves.)
-    const forced = ["Execute", "Kiting Leap", "Intercept", "Blink", "Shadow Step", "Call Boar"];
+    // near enough to death for the Orc's axe or the Assassin's: engine/__tests__/rangerOrcMoves, fiveMoves.)
+    const forced = ["Execute", "Death Blow", "Kiting Leap", "Intercept", "Blink", "Shadow Step", "Call Boar"];
     timersOf(id, top(id)).forEach((t, i) => {
       if (t.spent || forced.includes(t.name)) return;
       const was = seen.map((m) => m.timers[i]);

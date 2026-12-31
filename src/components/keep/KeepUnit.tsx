@@ -33,7 +33,7 @@ import { ALCOVE } from "./panelSheets";
 import { RiseSheet, roadBlocks, type RiseStore } from "./KeepRise";
 import { stoneBlocks, StoneSheet, type StoneStore } from "./KeepStones";
 import { Paper, usePage } from "./parts";
-import { drawUnit, heightOf, sunk } from "./sprites";
+import { drawUnit, heightOf, paceOf, sunk } from "./sprites";
 import { knob, wornPlate } from "./ui";
 
 export interface UnitDetailProps {
@@ -298,7 +298,7 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
   const { life, weather } = useMotion();
   const q = RARITY_INK[wornRarity(id)];
   useClock(
-    ref, life ? FPS : 0,
+    ref, paceOf(life ? FPS : 0, [grey ? null : id]),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;

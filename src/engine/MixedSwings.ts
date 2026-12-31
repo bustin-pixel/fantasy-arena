@@ -10,6 +10,8 @@
 // ============================================================================
 import type { Unit } from "@/types";
 import type { Turn } from "@/engine/MysticShots";
+import { isWide } from "@/engine/kits/ogre";
+import { learned } from "@/data/promotions";
 
 const AT_RANDOM: ReadonlySet<string> = new Set(["healer", "visage_cleric"]);
 
@@ -41,6 +43,8 @@ export const isSecond = (who: number, n: number): boolean => n > 0 && roll(who, 
 export function mixedTurn(u: Unit): Turn | null {
   // The Knight's rush ends in a blow with his shield, his second attack; then in turn again.
   if (u.raised?.slam === u.attackCount) return { landed: 1, next: u.attackCount % 2 };
+  // An Ogre that has the Wide Swing: that is his second attack, and he strikes with it when it is one.
+  if (learned(u, "wide_swing")) return { landed: isWide(u, u.attackCount) ? 1 : 0, next: isWide(u, u.attackCount + 1) ? 1 : 0 };
   if (!AT_RANDOM.has(u.defId)) return null;
   const who = numberOf(u);
   return { landed: isSecond(who, u.attackCount) ? 1 : 0, next: isSecond(who, u.attackCount + 1) ? 1 : 0 };

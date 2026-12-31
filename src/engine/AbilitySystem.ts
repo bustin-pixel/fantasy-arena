@@ -277,7 +277,7 @@ export function onProjectileHit(
 }
 
 /** How much of its own blows heals it: nothing, before it has learned to (the Orc), and all of it after his War Cry. */
-export const ownLifesteal = (unit: Unit): number => (learned(unit, "war_cry") && hasEffect(unit, "war_cry") ? 1 : knows(unit, "lifesteal") ? getUnitDef(unit.defId).lifesteal ?? 0 : 0);
+export const ownLifesteal = (unit: Unit): number => ((learned(unit, "war_cry") && hasEffect(unit, "war_cry")) || (unit.raised?.rage && learned(unit, "undying_rage")) ? 1 : knows(unit, "lifesteal") ? getUnitDef(unit.defId).lifesteal ?? 0 : 0);
 
 /** Passive lifesteal hook, invoked by CombatSystem after a basic attack lands.
  *  Driven by the unit's `lifesteal` fraction in data, independent of its ability

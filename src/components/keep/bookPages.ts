@@ -18,7 +18,7 @@ import { framed, GOOD, HEAD, headingBlock, INK, lettered, LINE, rows, RULE, SOFT
 import { sidestep } from "./fit";
 import { bookMark } from "./marks";
 import { lampBlocks, quoteBlock, sealBlock } from "./ninePages";
-import { drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
+import { boxedBody, drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
 
 export interface Leaf {
   /** Its name alone in the middle: the title page. */
@@ -45,8 +45,13 @@ const GROUND = 8;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
-const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
-export const plateFor = (id: string): number => TALL[id] ?? PLATE;
+const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69,
+  // …and in what a promotion dresses them in.
+  healer_legendary: 64, archer_epic: 72, archer_legendary: 75, warlock_epic: 64, warlock_legendary: 64, ogre_rare: 77, ogre_epic_box: 79, ogre_legendary_box: 79, orc_epic: 76, orc_legendary: 79, electric_mage_legendary: 64,
+  fire_mage_epic: 71, fire_mage_legendary: 71, ice_mage_legendary: 67, arcane_mage_legendary: 68, priest_legendary: 63, trickster_epic: 65, trickster_legendary_box: 70 };
+/** The rows `id` needs with this body on. */
+export const plateOf = (id: string, body: string): number => TALL[body] ?? TALL[id] ?? PLATE;
+export const plateFor = (id: string): number => plateOf(id, boxedBody(id));
 export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, slime: 96, lich: 96, archmage_rare: 92, ancient_automaton: 98, eclipse_herald: 100, penitent: 90, silencer: 88, apex_beast: 106, wildheart: 106, elder_treant: 124, rune_golem: 134, forge_golem: 134, eclipse_warden: 128, fallen_seraph: 134, bandit_king: 134 };
 
 /** The Sealed Vault's Archmage stands taller than the one in a warband. */
@@ -90,10 +95,10 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
     for (let j = 0; j < GROUND; j++) {
       for (let i = x + 2; i < x + w - 2; i++) if ((i * 3 + j * 5) % (j < 2 ? 7 : 4) < 2) g.fillRect(i, foot - 1 + j, 1, 1);
     }
-    const reach = reachOf(look);
+    const reach = reachOf(look, true);
     const at = reach && !bust ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
-    if (known) drawUnit(g, look, at, foot, 0);
+    if (known) drawUnit(g, look, at, foot, 0, { boxed: true });
     else shadowOf(g, look, at, foot, FILL[tier]);
   });
   const edge: Ink = mastered ? "G" : known ? rarity.d : "y";

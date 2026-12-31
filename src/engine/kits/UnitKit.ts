@@ -77,7 +77,7 @@ import { mimicKit } from "./rares/mimic";
 import { rareSilencerKit } from "./rares/silencer";
 import { slimeKnightKit, slimeBlobKit } from "./slimeKnight";
 import { treasureGoblinKit } from "./treasureGoblin";
-import { tricksterKit } from "./trickster";
+import { shadowDemonKit, tricksterKit } from "./trickster";
 import { warlockKit } from "./warlock";
 import { calledKits } from "./calledDemons";
 import { warriorKit } from "./warrior";
@@ -216,6 +216,9 @@ export interface UnitKit {
   /** A plain shot of its own has just struck, and done what it does (the Ranger's Ricochet). */
   afterShot?(unit: Unit, target: Unit, proj: Projectile, ctx: KitCtx): void;
 
+  /** A spell of its own that flies has just struck, and done what it does (the Fire Mage's Blast). */
+  afterSpell?(unit: Unit, target: Unit, proj: Projectile, ctx: KitCtx): void;
+
   /** Resolve the on-contact effect when THIS unit's charge reaches its target —
    *  the Orc slams (bonus damage + stagger), the Boar taunts it off the Hunter. The
    *  shared dash driver (stepCharge) stays engine plumbing, field-gated on
@@ -305,6 +308,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   summoner: druidKit,
   treasure_goblin: treasureGoblinKit, // …and who sits in the best one
   trickster: tricksterKit,
+  shadow_demon: shadowDemonKit, // the Trickster's Decoy
   visage_cleric: clericKit, // …of the Cleric: a third of a Mend
   visage_knight: knightKit, // …of the Knight: the Roar and a third of its shield
   visage_ranger: rangerKit, // the Mage's ghost of him: a volley every second time, and no more than that

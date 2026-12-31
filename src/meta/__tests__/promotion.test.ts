@@ -96,7 +96,7 @@ describe("the way to the next quality", () => {
     });
     expect(promotable(everybody)).toEqual(Object.keys(PROMOTIONS));
     const rare = { ...everybody, unitQuality: Object.fromEntries(Object.keys(PROMOTIONS).map((id) => [id, "rare" as const])) };
-    expect(promotable(rare)).toEqual(["knight", "healer", "archer", "mage", "ranger", "warrior", "warlock", "orc"]);
+    expect(promotable(rare)).toEqual(["knight", "healer", "archer", "mage", "ranger", "warrior", "warlock", "ogre", "orc", "fire_mage", "ice_mage", "electric_mage", "arcane_mage", "assassin", "rogue", "trickster", "berserker", "holy_knight", "priest"]);
     for (const id of DECKABLE_UNIT_IDS) {
       const born = getUnitDef(id).rarity;
       expect(roadOf(rare, id)?.to ?? null, id).toBe(born === "legendary" ? null : "epic");

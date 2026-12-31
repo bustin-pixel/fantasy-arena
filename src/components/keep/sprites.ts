@@ -3,7 +3,8 @@
 // pixel to one of ours, breathing on the shared clock.
 // ============================================================================
 
-import { getPixelFrame, getStance, hasStance } from "@/assets/imageSprites";
+import { inLight } from "@/assets/glow";
+import { auraOf, getPixelFrame, getStance, hasAura, hasStance, type PixelFrame } from "@/assets/imageSprites";
 import { wornBody } from "@/assets/wardrobe";
 import { DRAWN_AS, VISAGE_IDS } from "@/data/units";
 import { inViolet } from "@/engine/RuneFx";
@@ -52,7 +53,32 @@ function shape(src: CanvasImageSource, sx: number, cell: number, colour: string)
   return cut;
 }
 
+/** Whoever has become too big for the boxes of the menus has a smaller picture of the same look for
+ *  them (never the big one squeezed: its pixels would tear). On a pedestal, in the alcove of its own
+ *  page and in a fight it stands as big as it is. */
+const IN_A_BOX: Record<string, string> = { ogre_epic: "ogre_epic_box", ogre_legendary: "ogre_legendary_box", trickster_legendary: "trickster_legendary_box" };
+export const boxOf = (body: string): string => IN_A_BOX[body] ?? body;
+/** The picture it stands in a box of the menus with. */
+export const boxedBody = (id: string): string => boxOf(wornBody(id));
+
+/** Where a unit stands still, the lightning round it does too: in the picture where it runs round
+ *  him and not across him. */
+const STILL = 10 * 40;
+/** What plays round it (assets/imageSprites auraOf), under or over it. */
+function around(g: Ctx, f: PixelFrame, which: "under" | "over", X: number, Y: number, t: number): void {
+  for (const a of auraOf(f, t ? t * 1000 : STILL)?.[which] ?? []) g.drawImage(a.img, a.sx, 0, a.cell, a.cell, X - a.ax, Y - a.ay, a.cell, a.cell);
+}
+/** The body with the light on it that what plays round it gives. */
+function inItsLight(f: PixelFrame, t: number): PixelFrame {
+  const glow = auraOf(f, t ? t * 1000 : STILL)?.glow;
+  return glow ? inLight(f, glow) : f;
+}
+/** How often a picture with these in it is painted: `fps`, or as often as what plays round one of them needs. */
+export const paceOf = (fps: number, ids: readonly (string | null | undefined)[]): number => (fps && ids.some((id) => id && hasAura(wornBody(id))) ? Math.max(fps, 21) : fps);
+
 export interface Stance {
+  /** It stands in a box: a card, a page of a book, a frame. */
+  boxed?: boolean;
   /** Frames it runs ahead of the clock, so a row of them doesn't breathe as one. */
   lag?: number;
   grey?: boolean;
@@ -60,8 +86,8 @@ export interface Stance {
   lit?: boolean;
 }
 /** Stands `id` on (x, foot) as it is at `t`. False until its art is here. */
-export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number, { lag = 0, grey, lit }: Stance = {}): boolean {
-  const f = getStance(wornBody(id), grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
+export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number, { lag = 0, grey, lit, boxed }: Stance = {}): boolean {
+  const f = getStance(boxed ? boxedBody(id) : wornBody(id), grey ? 0 : ((t * 7 + 0.01 + lag) / 8) % 1);
   if (!f) return false;
   const src = grey ? greyed(f.img) : f.img;
   const [X, Y] = [Math.round(x) - f.ax, Math.round(foot) - f.ay];
@@ -69,7 +95,10 @@ export function drawUnit(g: Ctx, id: string, x: number, foot: number, t: number,
     const edge = shape(src, f.sx, f.cell, "#ffd978");
     for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) g.drawImage(edge, X + dx, Y + dy);
   }
-  g.drawImage(src, f.sx, 0, f.cell, f.cell, X, Y, f.cell, f.cell);
+  if (!grey) around(g, f, "under", X + f.ax, Y + f.ay, t);
+  const b = grey ? f : inItsLight(f, t);
+  g.drawImage(grey ? src : b.img, b.sx, 0, b.cell, b.cell, X + f.ax - b.ax, Y + f.ay - b.ay, b.cell, b.cell);
+  if (!grey) around(g, f, "over", X + f.ax, Y + f.ay, t);
   return true;
 }
 
@@ -79,7 +108,10 @@ export function drawBody(g: Ctx, body: string, x: number, foot: number, t: numbe
   const f = getStance(body, ((t * 7 + 0.01) / 8) % 1);
   if (!f) return false;
   const [X, Y] = [Math.round(x) - f.ax, Math.round(foot) - f.ay];
-  g.drawImage(f.img, f.sx, 0, f.cell, f.cell, X, Y, f.cell, f.cell);
+  around(g, f, "under", X + f.ax, Y + f.ay, t);
+  const b = inItsLight(f, t);
+  g.drawImage(b.img, b.sx, 0, b.cell, b.cell, X + f.ax - b.ax, Y + f.ay - b.ay, b.cell, b.cell);
+  around(g, f, "over", X + f.ax, Y + f.ay, t);
   if (white > 0) {
     g.save();
     g.globalAlpha = white;
@@ -105,8 +137,10 @@ export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, le
   limp.height = f.cell + 2;
   const c = limp.getContext("2d")!;
   const edge = shape(f.img, f.sx, f.cell, "#ffd978");
+  around(c, f, "under", 1 + f.ax, 1 + f.ay, t);
   for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2]]) c.drawImage(edge, dx, dy);
   c.drawImage(f.img, f.sx, 0, f.cell, f.cell, 1, 1, f.cell, f.cell);
+  around(c, f, "over", 1 + f.ax, 1 + f.ay, t);
   const collar = f.ay - tall + grip;
   for (let j = 0; j < limp.height; j++) {
     const down = (j - 1 - collar) / tall;
@@ -123,7 +157,7 @@ export const SWING = 17;
 
 /** Only the shape of it, in one colour: a creature not met yet. */
 export function shadowOf(g: Ctx, id: string, x: number, foot: number, colour: string): boolean {
-  const f = getStance(wornBody(id), 0);
+  const f = getStance(boxedBody(id), 0);
   if (!f) return false;
   g.drawImage(shape(f.img, f.sx, f.cell, colour), Math.round(x) - f.ax, Math.round(foot) - f.ay);
   return true;
@@ -136,14 +170,14 @@ interface Reach {
 const reaches = new WeakMap<HTMLImageElement, Reach>();
 /** How far `id` reaches either side of its feet as it breathes: a long staff
  *  or a wing. Null until its art is here. */
-export const reachOf = (id: string): [left: number, right: number] | null => measure(id)?.sides ?? null;
+export const reachOf = (id: string, boxed = false): [left: number, right: number] | null => measure(id, boxed)?.sides ?? null;
 /** The Chained Giant fits no alcove: it is his skull and shoulders that fill it, and so many rows of
  *  him, hands and all, are below its floor. */
 export const sunk = (id: string): number => (id === "demon_giant" ? 40 : 0);
 /** Rows from its feet to its highest point. */
-export const heightOf = (id: string): number => measure(id)?.up ?? 0;
-function measure(id: string): Reach | null {
-  const f = getStance(wornBody(id), 0);
+export const heightOf = (id: string, boxed = false): number => measure(id, boxed)?.up ?? 0;
+function measure(id: string, boxed: boolean): Reach | null {
+  const f = getStance(boxed ? boxedBody(id) : wornBody(id), 0);
   if (!f) return null;
   const done = reaches.get(f.img);
   if (done) return done;
@@ -185,6 +219,9 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   slime_knight: { up: 35 },
   berserker: { up: 32, x: -1 },
   ogre: { up: 32, x: -1 },
+  ogre_rare: { up: 35, x: -1 },
+  ogre_epic: { up: 38, x: -1 },
+  ogre_legendary: { up: 43, x: -1 },
   orc: { up: 32, x: -1 },
   mage: { up: 29 },
   arcane_mage: { up: 29 },
@@ -204,6 +241,8 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   outlaw: { up: 35 },
   rogue: { up: 34 },
   trickster: { up: 34 },
+  shadow_clone: { up: 34 },
+  shadow_demon: { up: 29 },
   engineer: { up: 33, x: -1 },
   // What they call up.
   boar: { up: 10, x: -1 },
@@ -262,7 +301,7 @@ export function drawFace(g: Ctx, who: string, x: number, y: number, size: number
   const own = getStance(wornBody(id), 0);
   if (!own) return false;
   const f = VISAGE_IDS.has(who) ? inViolet(own, who) : own;
-  const face = FACES[who] ?? FACES[id];
+  const face = FACES[wornBody(id)] ?? FACES[who] ?? FACES[id];
   const [left, top] = face ? [f.ax + (face.x ?? 0) - (size >> 1), f.ay - face.up - (size >> 1)] : headOf(f, size);
   g.save();
   g.beginPath();

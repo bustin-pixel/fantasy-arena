@@ -335,7 +335,7 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
     // (A boss winding up a big move is on its feet: engine/BossFx. And once the fight
     // is over the clock stands still, so whatever is still charging goes out.)
     // (An Orc roars, or lifts his axe: that is no spell. engine/CryFx, engine/AxeFx.)
-    const charging = u.castTicks > 0 && u.castTicksMax > 0 && u.raised?.casts !== "war_cry" && u.raised?.casts !== "execute";
+    const charging = u.castTicks > 0 && u.castTicksMax > 0 && u.raised?.casts !== "war_cry" && u.raised?.casts !== "execute" && u.raised?.casts !== "death_blow" && u.raised?.casts !== "toxic_cloud" && u.raised?.casts !== "holy_ground";
     if (alive && !u.bossMove && charging && fighting) {
       const p = clamp01(1 - u.castTicks / u.castTicksMax);
       if (c) c.p = p;

@@ -33,6 +33,8 @@ export type StatusEffectType =
   | "shield"
   | "haste"
   | "war_cry"
+  /** An Arcane Mage's Time Warp: it strikes and casts so much faster. */
+  | "time_warp"
   | "poison"
   | "curse"
   | "regen"
@@ -148,7 +150,29 @@ export type AbilityId =
   | "quick_hands"
   | "cloak"
   | "cleave"
-  | "last_stand";
+  | "last_stand"
+  | "undying_rage"
+  | "wide_swing"
+  | "ground_breaker"
+  // …and what the nine others will get, once they have their looks.
+  | "blast"
+  | "out_of_ashes"
+  | "ice_shield"
+  | "blizzard"
+  | "bouncing_bolt"
+  | "thundercloud"
+  | "rising_power"
+  | "time_warp"
+  | "back_to_dark"
+  | "death_blow"
+  | "deep_poison"
+  | "toxic_cloud"
+  | "decoy"
+  | "shadow_clones"
+  | "cleansing"
+  | "holy_ground"
+  | "prayer_shield"
+  | "great_hymn";
 
 export interface Vec2 {
   x: number;
@@ -284,6 +308,8 @@ export interface ActiveStatusEffect {
   magnitude?: number;
   /** Charges remaining (e.g. shield blocks). */
   charges?: number;
+  /** Deep Poison: so many stabs deep. */
+  piles?: number;
   /** Frost did this. */
   cold?: true;
   /** A boss's or a rare's, and a long one: enough taps shake it off (engine/Taps). */
@@ -298,6 +324,16 @@ export interface ActiveStatusEffect {
   need?: number;
   chains?: true;
   source: string; // unit id that applied it
+}
+
+/** What a promoted unit has laid on the floor, or hung over it (kits/ground). */
+export interface Patch {
+  kind: "blizzard" | "thundercloud" | "toxic_cloud" | "holy_ground";
+  x: number;
+  y: number;
+  r: number;
+  left: number;
+  all: number;
 }
 
 /** A live combatant in the simulation. */
@@ -625,7 +661,9 @@ export interface Unit {
    *  one, and strikes in so many ticks. `storm`: the Warrior's Bladestorm: ticks it still lasts,
    *  and whom he is on his way through. `gate`: the middle of the Warlock's open rift. `called`: whom he
    *  called out of it last. `skin`: how many foes stand close about the Orc (Thick Skin). `roars`: his War Cry
-   *  still rings out, for so many ticks. `axe`: his Execute: whom he has lifted it over, where that one
+   *  (or the roar of a Berserker's Last Stand) still rings out, for so many ticks. `rage`: ticks that Last
+   *  Stand still lasts. `leap`: the Ogre's Ground Breaker: from where to where, and how many ticks he has been at
+   *  it. `axe`: his Execute: whom he has lifted it over, where that one
    *  stands, and, once it has come down, for how many ticks he is still bent over it. */
   raised?: {
     to: Quality;
@@ -641,7 +679,21 @@ export interface Unit {
     called?: string;
     skin?: number;
     roars?: number;
+    rage?: number;
+    leap?: { from: Vec2; to: Vec2; t: number };
     axe?: { uid: string; x: number; y: number; left: number };
+    // Of the nine (kits/ground and their own kits). `patch`: a piece of floor, or the air over it, that is its own for a
+    // while. `ashes`: ticks since it burnt down. `ice`: ticks its Ice Shield still holds. `bolt`: a Chain Lightning on
+    // its way. `power`: so many Barrages so far. `blow`: whom its Death Blow is meant for. `flask`: thrown, from where
+    // to where, and how many ticks it has flown. `hymn`: ticks it still sings.
+    patch?: Patch;
+    ashes?: number;
+    ice?: number;
+    bolt?: { uid: string; from: Vec2; left: number; wait: number; dmg: number; hits: Record<string, number> };
+    power?: number;
+    blow?: { uid: string; x: number; y: number; left: number };
+    flask?: { from: Vec2; to: Vec2; t: number };
+    hymn?: number;
   };
   /** A demon that a Warlock has called is on its way up out of the rift: ticks until it has climbed out. */
   climbs?: number;
@@ -1071,7 +1123,7 @@ export interface FloatingText {
  *   summon      — the flash a kit made as it summoned. Draws nothing: the
  *                 summon's own entrance (engine/SummonFx) is the visual now
  */
-export type VfxLook = "heal" | "heal_hot" | "mercy" | "miracle" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon";
+export type VfxLook = "heal" | "heal_hot" | "mercy" | "miracle" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon" | "last_stand" | "wide_swing" | "ground_breaker" | "blast" | "rebirth" | "ice_shield" | "frozen" | "sky_bolt" | "warp" | "rehide" | "death_blow" | "cleansed" | "prayer";
 
 export type VfxKind =
   | "slam"

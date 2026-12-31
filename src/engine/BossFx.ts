@@ -37,6 +37,7 @@ import { drawRareGround, drawRareOver, inBelly, isRareMove, observeRares, rareCl
 import { armsHold, inItsHand, onTongue, tongueHolds } from "@/engine/rareFx/mimic";
 import { drawGolemGround, drawGolemOver, drawPlateMark, golemClip, observeGolem } from "@/engine/RuneFx";
 import { atTheFoot, behindTheFoot, drawGiantGround, drawGiantOver, giantClip, hisDemonsClip, inHisFist, observeGiant, ownMark } from "@/engine/GiantFx";
+import { leapAt } from "@/engine/OgreFx";
 import { drawPit, drawRiftOver, observeRift, onTheLip, pitOpen } from "@/engine/RiftFx";
 import { isGiant } from "@/engine/Rift";
 import { demonClip, drawDemonGround, drawDemonOver, fiendLift, flying as onTheWing, inTalons, observeDemons } from "@/engine/DemonFx";
@@ -269,6 +270,8 @@ function held(u: Unit, by: Unit, frac: number): { pos: Vec2; lift: number; turne
 export function onItsWay(u: Unit, frac: number): Unit {
   // (He stands where the lip of his pit is drawn: engine/RiftFx.)
   if (isGiant(u)) return { ...u, pos: onTheLip() ?? u.pos };
+  const leap = leapAt(u, frac);
+  if (leap) return { ...u, pos: leap };
   if (u.thrown && u.state !== "dead") {
     const { to } = u.thrown;
     const from = fallsFrom(u, frac).pos;

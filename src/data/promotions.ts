@@ -4,7 +4,7 @@
 // up, to Rare, Epic and Legendary, brings one more move, and no more health or damage. A
 // unit keeps the moves of the steps below it. Epic and Legendary bring another look as well.
 //
-// Built so far: Rare for all nineteen, everything for the four starters, the Warrior and the Warlock. What the way up takes:
+// Built so far: Rare for all nineteen, everything for whoever has an Epic and a Legendary row below. What the way up takes:
 // meta/promotion. Every quality can be tried out in the dev panel (state/trial).
 // ============================================================================
 import { CALLED_DEMONS } from "@/data/units";
@@ -13,7 +13,7 @@ import type { AbilityId, Quality, Unit } from "@/types";
 /** Whom of a warband has been promoted, and how far. */
 export type Qualities = Readonly<Record<string, Quality>>;
 
-interface Step {
+export interface Step {
   move: AbilityId;
   /** A second one that comes with it. */
   also?: AbilityId;
@@ -37,18 +37,18 @@ export const PROMOTIONS: Readonly<Record<string, Partial<Record<Quality, Step>>>
   ranger: { rare: { move: "no_arrow_wasted" }, epic: { move: "full_quiver", body: "ranger_epic" }, legendary: { move: "ricochet", body: "ranger_legendary" } },
   warrior: { rare: { move: "fighting_spirit" }, epic: { move: "bladestorm", body: "warrior_epic" }, legendary: { move: "maelstrom", body: "warrior_legendary" } },
   warlock: { rare: { move: "soul_link" }, epic: { move: "dark_pact", body: "warlock_epic" }, legendary: { move: "rift_call", body: "warlock_legendary", brings: Object.values(CALLED_DEMONS) } },
-  ogre: { rare: { move: "second_wind" } },
+  ogre: { rare: { move: "second_wind", body: "ogre_rare" }, epic: { move: "wide_swing", body: "ogre_epic" }, legendary: { move: "ground_breaker", body: "ogre_legendary" } },
   orc: { rare: { move: "lifesteal" }, epic: { move: "thick_skin", also: "execute", body: "orc_epic" }, legendary: { move: "war_cry", body: "orc_legendary" } },
-  fire_mage: { rare: { move: "kindling" } },
-  ice_mage: { rare: { move: "frostbite" } },
-  electric_mage: { rare: { move: "paralyze" } },
-  arcane_mage: { rare: { move: "blink" } },
-  assassin: { rare: { move: "vanish" } },
-  rogue: { rare: { move: "quick_hands" } },
-  trickster: { rare: { move: "cloak" } },
-  berserker: { rare: { move: "cleave" }, epic: { move: "last_stand", soon: true } },
-  holy_knight: { rare: { move: "bulwark_of_faith" } },
-  priest: { rare: { move: "renew" } },
+  fire_mage: { rare: { move: "kindling" }, epic: { move: "blast", body: "fire_mage_epic" }, legendary: { move: "out_of_ashes", body: "fire_mage_legendary" } },
+  ice_mage: { rare: { move: "frostbite" }, epic: { move: "ice_shield", body: "ice_mage_epic" }, legendary: { move: "blizzard", body: "ice_mage_legendary" } },
+  electric_mage: { rare: { move: "paralyze" }, epic: { move: "bouncing_bolt", body: "electric_mage_epic" }, legendary: { move: "thundercloud", body: "electric_mage_legendary" } },
+  arcane_mage: { rare: { move: "blink" }, epic: { move: "rising_power", body: "arcane_mage_epic" }, legendary: { move: "time_warp", body: "arcane_mage_legendary" } },
+  assassin: { rare: { move: "vanish" }, epic: { move: "back_to_dark", body: "assassin_epic" }, legendary: { move: "death_blow", body: "assassin_legendary" } },
+  rogue: { rare: { move: "quick_hands" }, epic: { move: "deep_poison", body: "rogue_epic" }, legendary: { move: "toxic_cloud", body: "rogue_legendary" } },
+  trickster: { rare: { move: "cloak" }, epic: { move: "decoy", body: "trickster_epic", brings: "shadow_demon" }, legendary: { move: "shadow_clones", body: "trickster_legendary" } },
+  berserker: { rare: { move: "cleave" }, epic: { move: "last_stand", body: "berserker_epic" }, legendary: { move: "undying_rage", body: "berserker_legendary" } },
+  holy_knight: { rare: { move: "bulwark_of_faith" }, epic: { move: "cleansing", body: "holy_knight_epic" }, legendary: { move: "holy_ground", body: "holy_knight_legendary" } },
+  priest: { rare: { move: "renew" }, epic: { move: "prayer_shield", body: "priest_epic" }, legendary: { move: "great_hymn", body: "priest_legendary" } },
 };
 export const STEPS: readonly Quality[] = ["rare", "epic", "legendary"];
 

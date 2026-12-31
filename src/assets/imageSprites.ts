@@ -23,6 +23,7 @@
  * what every unit did before idle clips existed.
  */
 
+import type { Glow } from "./glow";
 import { AGAIN_MS, insist } from "./loadImage";
 import { fromPack, imageOf, openPack } from "./pack";
 
@@ -101,6 +102,26 @@ interface UnitManifest {
   /** Optional: a boss's own moves (engine/BossFx), in a larger cell than the rest
    *  of it. See getMoveFrame. */
   moves?: { cell: number; anchor: [number, number]; clips: Record<string, Partial<Record<Dir8, StripEntry>>> };
+  /** Optional: what plays round it without a rest. See auraOf. */
+  aura?: AuraEntry;
+}
+
+/** Strips that run under and over a body on a clock of their own, whatever it is doing
+ *  meanwhile. Each hangs on a point of the body. */
+interface AuraEntry {
+  /** How long each picture shows, and how many there are. */
+  ms: number;
+  frames: number;
+  /** Which picture each step of the loop shows; without it they come one after another. */
+  play?: number[];
+  /** For each step how much light is round the body itself, 0 to 3 (assets/glow). */
+  glow?: { tones: [string, string]; at: number[] };
+  /** `dir`: it is there only while the body faces that way. */
+  layers: { file: string; cell: number; anchor: [number, number]; pin: "feet" | "chest" | "head" | "staff"; under?: boolean; dir?: Dir8 }[];
+  /** Where those points are: for each clip and facing six letters a picture, two each for chest,
+   *  head and staff. The first is so many columns right of the feet + 80, the second 40 - rows
+   *  under them; blank where it is hidden. */
+  pins: Record<string, Partial<Record<Dir8, string>>>;
 }
 
 /** A decoded strip: the image plus how many cells sit along it. */
@@ -134,6 +155,8 @@ interface LoadedUnit {
   death: Partial<Record<Dir8, Strip>>;
   corpse: Partial<Record<Dir8, HTMLImageElement>>;
   moves: Record<string, Partial<Record<Dir8, Strip>>>;
+  /** In the order of `AuraEntry.layers`; a gap where one is still to come. */
+  aura: HTMLImageElement[];
 }
 
 /** `base` is relative ("./") so the built bundle works from a domain root or a
@@ -308,6 +331,7 @@ const geometry = (m: UnitManifest): LoadedUnit => ({
   walk_attack_alts: (m.walk_attack_alts ?? []).map(() => ({})),
   corpse: {},
   moves: Object.fromEntries(Object.keys(m.moves?.clips ?? {}).map((clip) => [clip, {}])),
+  aura: [],
 });
 
 function askStance(defId: string): void {
@@ -326,11 +350,15 @@ function askStance(defId: string): void {
   if (!file) return;
   stancesDue++;
   const mine = era;
-  stancePicture(file)
+  // (What plays round it comes along; without that it can still be seen.)
+  const round = Promise.all((m.aura?.layers ?? []).map((l) => (l.dir && l.dir !== (di ?? ds) ? null : stancePicture(l.file).catch(() => null))));
+  Promise.all([stancePicture(file), round])
     .then(
-      (img) => {
+      ([img, aura]) => {
         if (mine !== era) return;
         const out = geometry(m);
+        aura.forEach((p, k) => p && (out.aura[k] = p));
+        hang(m, out, img, "idle", di ?? ds!);
         if (di && strip) out.idle[di] = { img, frames: strip.frames };
         else if (ds) out.still[ds] = img;
         measure(defId, out, [["s", img]]);
@@ -402,7 +430,7 @@ const REACHES_UP = new Set(["eclipse_herald", "ancient_automaton", "shadow_wrait
 /** Whose blade stands far over its head from some sides: how tall it is itself. The bar stays
  *  over the helmet, and does not jump with the blade as it turns. (The Orc's stays where it
  *  has always been: the point of the new axe is a hand higher than the old one's.) */
-const ITSELF: Record<string, number> = { warrior_epic: 50, warrior_legendary: 50, orc_epic: 64, orc_legendary: 64 };
+const ITSELF: Record<string, number> = { warrior_epic: 50, warrior_legendary: 50, orc_epic: 64, orc_legendary: 64, ogre_rare: 64, ogre_epic: 65, ogre_legendary: 72 };
 
 /** The first row of a picture with anything on it. */
 function firstRow(img: HTMLImageElement): number {
@@ -451,17 +479,18 @@ async function loadUnit(defId: string, m: UnitManifest): Promise<void> {
     for (const [d, file] of Object.entries(files) as [Dir8, string][])
       if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = img)));
   };
-  const strips = (set: Partial<Record<Dir8, StripEntry>> | undefined, into: Partial<Record<Dir8, Strip>>) => {
+  const strips = (set: Partial<Record<Dir8, StripEntry>> | undefined, into: Partial<Record<Dir8, Strip>>, clip: string) => {
     // `?? {}` covers a manifest exported before that motion existed.
     for (const [d, { file, frames, hit, box }] of Object.entries(set ?? {}) as [Dir8, StripEntry][])
-      if (!into[d]) jobs.push(picture(file).then((img) => void (into[d] = { img, frames, hit, box })));
+      if (!into[d]) jobs.push(picture(file).then((img) => (hang(m, out, img, clip, d), void (into[d] = { img, frames, hit, box }))));
   };
   ones(m.still, out.still);
   const stills = [...jobs];
   ones(m.corpse, out.corpse);
-  for (const kind of ["idle", "walk", "run", "attack", "walk_attack", "death"] as const) strips(m[kind], out[kind]);
-  for (const kind of ["attack_alts", "walk_attack_alts"] as const) (m[kind] ?? []).forEach((set, k) => strips(set, out[kind][k]));
-  for (const [clip, set] of Object.entries(m.moves?.clips ?? {})) strips(set, out.moves[clip]);
+  for (const kind of ["idle", "walk", "run", "attack", "walk_attack", "death"] as const) strips(m[kind], out[kind], kind);
+  for (const kind of ["attack_alts", "walk_attack_alts"] as const) (m[kind] ?? []).forEach((set, k) => strips(set, out[kind][k], `${kind === "attack_alts" ? "attack" : "walk_attack"}${k + 2}`));
+  for (const [clip, set] of Object.entries(m.moves?.clips ?? {})) strips(set, out.moves[clip], clip);
+  m.aura?.layers.forEach(({ file }, k) => void (out.aura[k] ?? jobs.push(picture(file).then((img) => void (out.aura[k] = img)))));
 
   const mine = era;
   void Promise.allSettled(stills).then(() => measure(defId, out, Object.entries(out.still) as [Dir8, HTMLImageElement][]));
@@ -676,10 +705,10 @@ export function getMoveFrame(defId: string, dir: number, clip: string, i: number
   const unit = ensureLoaded(defId) ?? soFar(defId);
   const m = manifest?.[defId]?.moves;
   // (Its ordinary standing, running, or its attack, picture by picture.)
-  if (unit && (clip === "idle" || clip === "walk" || clip === "attack")) {
+  if (unit && (clip === "idle" || clip === "walk" || clip === "attack" || (clip === "death" && !m?.clips.death))) {
     const own = facing(manifest?.[defId]?.[clip], unit[clip], dir);
     const strip = own ? unit[clip][own] : undefined;
-    return strip ? { img: strip.img, sx: (i % strip.frames) * unit.cell, ...geomOf(unit) } : null;
+    return strip ? { img: strip.img, sx: (clip === "death" ? Math.min(i, strip.frames - 1) : i % strip.frames) * unit.cell, ...geomOf(unit) } : null;
   }
   // (Its second attack, for one that has no move of that name.)
   if (unit && clip === "attack2" && !m?.clips.attack2) {
@@ -697,6 +726,35 @@ export function getMoveFrame(defId: string, dir: number, clip: string, i: number
     return { img: strip.img, sx: at * w, cell: w, high: h, ax, ay, authoredScale: unit.authoredScale };
   }
   return { img: strip.img, sx: at * m.cell, cell: m.cell, ax: m.anchor[0], ay: m.anchor[1], authoredScale: unit.authoredScale };
+}
+
+const hung = new WeakMap<HTMLImageElement, { aura: AuraEntry; images: HTMLImageElement[]; at: string; d: Dir8 }>();
+/** Each of its strips knows where on it those of its aura hang. */
+function hang(m: UnitManifest, unit: LoadedUnit, img: HTMLImageElement, clip: string, d: Dir8): void {
+  const at = m.aura?.pins[clip]?.[d];
+  if (m.aura && at) hung.set(img, { aura: m.aura, images: unit.aura, at, d });
+}
+/** Something plays round it all the time, faster than it breathes. */
+export const hasAura = (defId: string): boolean => !!manifest?.[defId]?.aura;
+const PINS = { feet: -1, chest: 0, head: 2, staff: 4 } as const;
+/** What plays round the body in this picture of it, at so many milliseconds: what goes under it
+ *  and what goes over it, and the light on it. Null for one with nothing round it, and for one that has fallen. */
+export function auraOf(frame: PixelFrame, ms: number): { under: PixelFrame[]; over: PixelFrame[]; glow: Glow | null } | null {
+  const on = hung.get(frame.img);
+  if (!on) return null;
+  const { aura, images, at, d } = on;
+  const step = Math.floor(ms / aura.ms) % (aura.play?.length ?? aura.frames);
+  const now = aura.play?.[step] ?? step;
+  const level = aura.glow?.at[step] ?? 0;
+  const of = Math.round(frame.sx / frame.cell) * 6;
+  const out: { under: PixelFrame[]; over: PixelFrame[]; glow: Glow | null } = { under: [], over: [], glow: level ? { level, tones: aura.glow!.tones } : null };
+  aura.layers.forEach(({ cell, anchor, pin, under, dir }, k) => {
+    const from = of + PINS[pin];
+    if (!images[k] || (dir && dir !== d) || (pin !== "feet" && (at[from] ?? " ") === " ")) return;
+    const [x, y] = pin === "feet" ? [0, 0] : [at.charCodeAt(from) - 80, 40 - at.charCodeAt(from + 1)];
+    out[under ? "under" : "over"].push({ img: images[k], sx: now * cell, cell, ax: anchor[0] - x, ay: anchor[1] - y, authoredScale: frame.authoredScale });
+  });
+  return out;
 }
 
 /** Picture `i` of its ordinary attack; as long as that is not here, the unit as it stands. */

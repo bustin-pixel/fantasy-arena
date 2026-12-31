@@ -25,7 +25,7 @@ import { lines, MARK } from "./panelArt";
 import { usePage } from "./parts";
 import { head, iron } from "./sheetArt";
 import { EDGES, FOOT_H, FRAME_PIC, ICON, iconGrid, NAMED, OPENING, PAGE, pairFit, STAND, standAt, titlePlan } from "./sheetFit";
-import { drawFace, drawUnit, heightOf, reachOf } from "./sprites";
+import { drawFace, drawUnit, heightOf, paceOf, reachOf } from "./sprites";
 import { chip, glow, knob } from "./ui";
 
 export function KeepProfile({ onClose }: { onClose: () => void }) {
@@ -182,14 +182,14 @@ function Portrait({ id, wall, h, name, title, epoch }: PortraitProps) {
   const w = Math.min(PAGE - 8, Math.max(ours ? textWidth(name) : 100, title ? textWidth(title) : 0) + 20);
   const plateH = title ? 24 : 15;
   const y = h - NAMED;
-  useClock(ref, life ? FPS : 0, (t) => {
+  useClock(ref, paceOf(life ? FPS : 0, [id]), (t) => {
     const g = ref.current?.getContext("2d");
     if (!g || !wall) return;
     g.drawImage(wall, 7, FRAME.h - h, PAGE, h, 0, 0, PAGE, h);
-    const at = standAt(heightOf(id), reachOf(id) ?? [0, 0]);
+    const at = standAt(heightOf(id, true), reachOf(id, true) ?? [0, 0]);
     clipped(g, OPENING.x, h - FRAME.h + OPENING.y, OPENING.w, OPENING.h, () => {
       ellipse(g, at.x, h - at.up, 20, 4, "K", 2);
-      drawUnit(g, id, at.x, h - at.up, t);
+      drawUnit(g, id, at.x, h - at.up, t, { boxed: true });
     });
     namePlate(g, STAND.x - (w >> 1), y, w, plateH, ours ? name : "", title);
   }, [id, wall, h, name, title, epoch]);

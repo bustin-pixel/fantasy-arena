@@ -700,7 +700,7 @@ describe("migrateSave", () => {
     expect(kept).toMatchObject(mine);
     expect(["unitCopies", "hardWins"].filter((k) => k in kept)).toEqual([]);
     // Nobody but a unit of the player's, nothing that is not counted, no more hearts than were won, no quality it cannot have.
-    const odd = migrateSave({ version: 29, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 9, won: 2 }, unitQuality: { ogre: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
+    const odd = migrateSave({ version: 29, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 9, won: 2 }, unitQuality: { slime_knight: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
     expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, won: 2 }, {}]);
   });
 

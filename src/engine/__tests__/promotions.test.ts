@@ -36,7 +36,7 @@ describe("the table", () => {
       for (const s of Object.values(steps)) expect(ABILITIES[s.move].id).toBe(s.move);
     }
     expect([movesOf("knight", null), movesOf("knight", "epic"), movesOf("knight", "legendary")]).toEqual([[], ["steadfast", "intercept"], ["steadfast", "intercept", "oathkeeper"]]);
-    expect([lookOf("knight", null), lookOf("knight", "epic"), lookOf("knight", "legendary"), lookOf("ogre", "epic")]).toEqual(["knight", "knight_epic", "knight_legendary", "ogre"]);
+    expect([lookOf("knight", null), lookOf("knight", "epic"), lookOf("knight", "legendary"), lookOf("rogue", "rare")]).toEqual(["knight", "knight_epic", "knight_legendary", "rogue"]);
   });
 
   it("in the arena only the first of the band keeps it", () => {
@@ -45,7 +45,14 @@ describe("the table", () => {
   });
 
   it("…and the first of the other side comes at yours, or as near to it as there is one", () => {
-    expect(mirrorQualities(["knight", "ogre"], ["berserker", "orc"], { knight: "legendary", ogre: "epic" })).toEqual({ berserker: "rare" });
+    expect(mirrorQualities(["knight", "ogre"], ["rogue", "orc"], { knight: "legendary", ogre: "epic" })).toEqual({ rogue: "legendary" });
+    // (Everybody has all three steps by now; a new unit might not.)
+    const rogue = PROMOTIONS.rogue as Record<string, unknown>;
+    const { epic, legendary } = rogue;
+    delete rogue.epic;
+    delete rogue.legendary;
+    expect(mirrorQualities(["knight"], ["rogue", "orc"], { knight: "legendary" })).toEqual({ rogue: "rare" });
+    Object.assign(rogue, { epic, legendary });
     expect(mirrorQualities(["ogre"], ["knight"], { ogre: "epic" })).toEqual({ knight: "epic" });
     expect(mirrorQualities(["knight"], ["hunter", "archer"], { knight: "epic" })).toEqual({});
     expect(mirrorQualities(["ogre", "knight"], ["knight"], { knight: "epic" })).toEqual({});
@@ -209,7 +216,7 @@ describe("in a match", () => {
     expect(his(deep)).toEqual([["player", "legendary", "knight_legendary"]]);
     for (const [deck, to] of [[["knight", "archer", "healer", "mage"], "legendary"], [["archer", "knight", "healer", "mage"], null]] as const) {
       const mc = runMatch(5, [...deck], ["rogue", "knight", "priest", "orc"], { unitQuality: all });
-      expect(mc.state.units.filter((u) => u.team === "enemy" && u.raised).map((u) => [u.defId, u.raised!.to])).toEqual(to ? [["rogue", "rare"]] : []);
+      expect(mc.state.units.filter((u) => u.team === "enemy" && u.raised).map((u) => [u.defId, u.raised!.to])).toEqual(to ? [["rogue", "legendary"]] : []);
       expect(his(mc).sort()).toEqual([["enemy", null, "knight"], ["player", to, to ? "knight_legendary" : "knight"]]);
       expect(mc.getReplay().unitQuality).toEqual(to ? { knight: to } : undefined);
     }

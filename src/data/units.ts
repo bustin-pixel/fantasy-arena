@@ -12,7 +12,7 @@ import { FIELD_THIRD, FIELD_WIDTH } from "@/utils/constants";
 
 // melee range is the contact distance at which melee units stop and swing.
 // With a 32px unit radius (64px body-to-body), 48 keeps them nearly touching.
-const MELEE = 48;
+export const MELEE = 48;
 
 // Nothing holds a dungeon boss, a rare or the mimic (the user, 2026-12-27): no stun, slow,
 // snare, silence, fear or sheep. A Taunt is no such thing, it only tells him whom to hit: a tank still tanks him.
@@ -492,6 +492,36 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     color: "#7c3aed",
     accent: "#c4b5fd",
+  },
+  // What the Trickster leaves behind (kits/trickster): its shadow, stood up, and shadows of itself.
+  shadow_demon: {
+    id: "shadow_demon",
+    name: "Shadow Demon",
+    rarity: "epic",
+    role: "Summoned",
+    hp: 60,
+    damage: 0,
+    attackSpeed: 99,
+    moveSpeed: 0,
+    range: 0,
+    ability: "decoy",
+    immovable: true,
+    color: "#38195d",
+    accent: "#5eead4",
+  },
+  shadow_clone: {
+    id: "shadow_clone",
+    name: "Shadow Clone",
+    rarity: "legendary",
+    role: "Summoned",
+    hp: 26,
+    damage: 5,
+    attackSpeed: 1.2,
+    moveSpeed: 80,
+    range: MELEE,
+    ability: "shadow_clones",
+    color: "#312e81",
+    accent: "#818cf8",
   },
   skeleton: {
     id: "skeleton",
@@ -2668,17 +2698,19 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
   "visage_ranger",
   "visage_knight",
   "visage_cleric",
+  "shadow_demon",
+  "shadow_clone",
   ...Object.keys(CALLED_DEMONS),
 ]);
 
 /** Ghosts of our own units that a Mage has beside him, and whose. */
 export const VISAGE_OF: Readonly<Record<string, string>> = { visage_ranger: "ranger", visage_knight: "knight", visage_cleric: "healer" };
 export const VISAGE_IDS: ReadonlySet<string> = new Set(Object.keys(VISAGE_OF));
-/** Whoever is drawn as somebody else is. */
-export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS };
+/** Whoever is drawn as somebody else is. (Only a Legendary Trickster leaves a shadow of itself.) */
+export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary" };
 /** Called by a promoted unit, one call at a time: they leave the other summoners of the warband all
  *  their room (engine/CombatSystem flushSpawns). */
-export const EXTRA_IDS: ReadonlySet<string> = new Set(Object.keys(DRAWN_AS));
+export const EXTRA_IDS: ReadonlySet<string> = new Set([...Object.keys(DRAWN_AS), "shadow_demon"]);
 
 /** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
  *  page in the Compendium and are not counted there. */

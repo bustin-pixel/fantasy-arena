@@ -28,6 +28,7 @@ const EFFECT_LABELS: Record<string, string> = {
   poison: "Poisoned",
   bleed: "Bleeding",
   war_cry: "War Cry",
+  time_warp: "Time Warp",
   silence: "Silenced",
   stealth: "Hidden",
   death_immune: "Undying",

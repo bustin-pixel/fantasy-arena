@@ -3,7 +3,7 @@
 // Bows, guns, throwers and everybody who fights hand to hand: 3. A caster's staff is at its brightest in 3 and bursts into
 // sparks in 4, and that is when the shot leaves it; three of them hold the light one picture longer.
 const LATE = {
-  4: "fire_mage ice_mage electric_mage arcane_mage mage mage_epic mage_legendary warlock warlock_epic warlock_legendary necromancer archmage archmage_rare healer healer_epic healer_legendary priest summoner bonecaller lich cultist dryad eclipse_acolyte fallen_seraph",
+  4: "fire_mage ice_mage electric_mage arcane_mage mage mage_epic mage_legendary electric_mage_epic electric_mage_legendary fire_mage_epic fire_mage_legendary ice_mage_epic ice_mage_legendary arcane_mage_epic arcane_mage_legendary priest_epic priest_legendary warlock warlock_epic warlock_legendary necromancer archmage archmage_rare healer healer_epic healer_legendary priest summoner bonecaller lich cultist dryad eclipse_acolyte fallen_seraph",
   5: "seraph eclipse_herald penitent",
 };
 const late = new Map(Object.entries(LATE).flatMap(([n, ids]) => ids.split(" ").map((id) => [id, +n])));

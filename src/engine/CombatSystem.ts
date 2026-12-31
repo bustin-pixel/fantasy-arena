@@ -1169,6 +1169,18 @@ function stepKillingSpree(
 // kits/necromancer.ts onActTick, which returns true so the engine bypasses its
 // standard cast-handling chain. Raise Dead moved to that kit's onTick.)
 
+/** A tick more off all it waits for. */
+function hurry(unit: Unit): void {
+  if (unit.abilityCooldown > 0) unit.abilityCooldown--;
+  if (unit.blinkCooldown > 0) unit.blinkCooldown--;
+  if (unit.shadowCooldown > 0) unit.shadowCooldown--;
+  if (unit.curseCooldown > 0) unit.curseCooldown--;
+  if (unit.rejuvCooldown > 0) unit.rejuvCooldown--;
+  if (unit.renewCooldown > 0) unit.renewCooldown--;
+  if (unit.sanctuaryCooldown > 0) unit.sanctuaryCooldown--;
+  if (unit.castTicks > 1 && !unit.bossMove) unit.castTicks--;
+}
+
 // Create queued summons into the live unit list, respecting a hard per-team cap so a
 // summoner (or a splitting slime) can't flood the board past the perf ceiling. Summon
 // headroom rides on the side's concurrent cap: Arena (cap 2) keeps its proven 5/7
@@ -1447,6 +1459,8 @@ export function stepSimulation(state: SimState): void {
     if (unit.renewCooldown > 0) unit.renewCooldown--;
     if (unit.sanctuaryCooldown > 0) unit.sanctuaryCooldown--;
     if (unit.raised) for (const q of STEPS) if (unit.raised.waits[q]) unit.raised.waits[q]!--;
+    // In a Time Warp every third tick counts twice, for what it casts and for what it waits for.
+    if (state.tick % 3 === 0 && unit.effects.some((e) => e.type === "time_warp")) hurry(unit);
 
     // Equipment upkeep (Heartwood regen, Runeward barrier) — pre-gate like kit
     // onTick, so it runs even while stunned. No-op for unequipped units.
@@ -2190,6 +2204,8 @@ function stepProjectiles(
             dealDamage,
             spawnVfx: (v) => spawnVfx(state, v),
           });
+          // [seam]
+          if (source?.raised) getKit(source.defId)?.afterSpell?.(source, target, proj, makeKitCtx(source));
         }
       }
       proj.alive = false;

@@ -10,7 +10,7 @@ import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { FIELD_WIDTH, PLAYER_ZONE, SEC_PER_TICK, fieldTransform } from "@/utils/constants";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { drawUnitSprite, footOf, uidPhase01 } from "@/assets/sprites";
-import { afterBlow, attackOf, bigSpriteHeight, dir8Index, moveHeight, roomOf, spriteHeight } from "@/assets/imageSprites";
+import { afterBlow, attackOf, bigSpriteHeight, dir8Index, hasAura, moveHeight, roomOf, spriteHeight } from "@/assets/imageSprites";
 import { tipOf } from "@/assets/shotTips";
 import type { GateDir } from "@/assets/arenaArt";
 import type { ArenaStage, Passing } from "@/engine/ArenaStage";
@@ -32,6 +32,9 @@ import { drawOath } from "@/engine/OathFx";
 import { aimedAt, drawFalcons, drawFalconShadows, observeFalcons } from "@/engine/FalconFx";
 import { cameLooking, climbsAt, drawClimb, drawGates, drawPact, gatesIn, observeGates } from "@/engine/GateFx";
 import { axeFalls, chopOf, drawAxeGround, drawAxeOver, observeAxes } from "@/engine/AxeFx";
+import { drawBroken, drawStones, drawSwing, leapLooks, leapOf, observeOgres } from "@/engine/OgreFx";
+import { blowFalls, drawNineBody, drawNineGround, drawNineOver, inAshes, nineOf, observeNine, shadowTint } from "@/engine/NineFx";
+import { drawPatchGround, drawPatchOver, observePatches } from "@/engine/PatchFx";
 import { drawCries, drawHeat, drawRoar, observeCries, roarOf } from "@/engine/CryFx";
 import { drawPull, drawWind, observeStorms, WHIRL, whirlOf } from "@/engine/StormFx";
 import { STEADY_MOST } from "@/engine/kits/archer";
@@ -215,6 +218,9 @@ const bodiesAt = (now: number): Bodies => ({
   },
 });
 
+/** How far from him the head of the Ogre's club goes round, in sprite pixels: he is bigger at every step. */
+const swingWide = (u: Unit): number => (artOf(u) === "ogre_legendary" ? 79 : 70);
+
 /** Whom an Archer keeps shooting at, and how sharp his next arrow is (Steady Aim). */
 let aimed: ReadonlyMap<string, number> = new Map();
 
@@ -285,8 +291,10 @@ export function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   const scare = u.animState === "moving" ? u.effects.find((e) => e.type === "fear") : undefined;
   const from = scare && posByUid.get(scare.source);
   if (from) return dir8Index(u.pos.x - from.x, u.pos.y - from.y);
+  const leaps = leapLooks(u);
+  if (leaps) return dir8Index(leaps.x, leaps.y);
   // (An Orc's axe of light need not be meant for the one it is fighting.)
-  const falls = axeFalls(u);
+  const falls = axeFalls(u) ?? blowFalls(u);
   if (falls) return falls.x === u.pos.x && falls.y === u.pos.y ? looking.get(u.uid) ?? DIR_S : dir8Index(falls.x - u.pos.x, falls.y - u.pos.y);
   // A charge need not go for whoever it was fighting (a boar rushes to its Hunter's side).
   const rush = u.chargeTicks > 0 && u.chargeTargetUid ? posByUid.get(u.chargeTargetUid) : undefined;
@@ -838,7 +846,7 @@ const PIN_HIGH: ReadonlySet<number> = new Set([3, 4, 5]);
 /** `pass`: this one is inside a way of the arena (engine/ArenaStage) — how dark
  *  it is there, how faded; no health bar or status icons in there. */
 function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing | null): void {
-  if (u.eaten) return;
+  if (u.eaten || inAshes(u)) return;
   const clings = kingClings(u, now);
   if (clings) return inSpritePixels(ctx, inPixels, u.pos.x, u.pos.y + SPRITE_FEET, clings);
   // Called every frame even mid-freeze: it keeps learning the swing period.
@@ -868,7 +876,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     ctx.globalAlpha = 0.3;
   }
   // In the Slime's belly, or caught in a stopped clock (engine/RareFx).
-  const look2 = rareTint(u, holderOf(u), tickFrac) ?? turnedTint(u, now);
+  const look2 = rareTint(u, holderOf(u), tickFrac) ?? turnedTint(u, now) ?? shadowTint(u);
   ctx.globalAlpha *= sf.alpha * (pass?.alpha ?? 1) * (look2?.alpha ?? 1);
   // Knockback slides the whole body, shadow and aura included — and so does
   // an entrance's run-in, fling or slide.
@@ -895,7 +903,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   // charges, a slam bounces its victim, heals and casts tint the sprite.
   const sp = unitSpell(u, now);
   const pose = bossPose(u, tickFrac, now);
-  const lift = mo.lift + sp.lift + sf.lift + (pose?.lift ?? 0);
+  const leaps = leapOf(u, artOf(u), mo.dir8, tickFrac);
+  const lift = mo.lift + sp.lift + sf.lift + (pose?.lift ?? 0) + (leaps?.lift ?? 0);
 
   const bs = bossScaleOf(u);
   ctx.save();
@@ -916,6 +925,9 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   const roars = chops ? null : roarOf(u, artOf(u), mo.dir8);
   drawWind(ctx, inPixels, u, false);
   drawHeat(ctx, inPixels, u, false, now);
+  drawSwing(ctx, inPixels, u, false, swingWide(u), now);
+  const nine = nineOf(u, artOf(u), mo.dir8, now);
+  drawNineBody(ctx, inPixels, u, false, MAN, now);
 
   const resting = mo.animPhase >= REST;
   const strikes = u.animState === "attacking" && !resting && !u.bossMove && ends === null ? blowClip(u, mo.animPhase) : null;
@@ -932,8 +944,10 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     struck: justStruck(u) || (castPhase(u, now) !== null && !u.bossMove),
     sheep: isSheep(u.uid),
     lift,
-    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : whirl !== null ? { clip: "attack", frame: WHIRL } : chops ? chops : roars ? roars : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : null,
+    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : whirl !== null ? { clip: "attack", frame: WHIRL } : leaps ? leaps : chops ? chops : roars ? roars : nine ? nine : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : null,
     turned: pose?.turned,
+    // (Two of a kind do not crackle as one.)
+    clock: (now + uidPhase01(u.uid)) * 1000,
   };
   // Its own moves take more room than it does standing.
   const wide = pose || bs > 1 ? bs * 1.35 : bs;
@@ -967,22 +981,33 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   // always read).
   const tints: SummonTint[] = [...sf.tints, ...sp.tints];
   if (look2) tints.push(look2);
-  if (mo.white > 0) tints.push({ color: "#ffffff", a: mo.white });
+  const flash: SummonTint | null = mo.white > 0 ? { color: "#ffffff", a: mo.white } : null;
+  if (flash) tints.push(flash);
   if (pass && pass.dark > 0) tints.push({ color: "#0b090d", a: pass.dark });
-  const body = (sprite: (c: Ctx) => void) => {
-    if (tints.length === 0 || stealthed) return sprite(ctx);
+  // (See-through, it is laid on in one piece: what plays round it must not show through the body.)
+  const whole = ctx.globalAlpha < 1 && hasAura(artOf(u));
+  const body = (sprite: (c: Ctx) => void, washes = tints) => {
+    if (stealthed) washes = [];
+    if (washes.length === 0 && !whole) return sprite(ctx);
     // All of the picture has to fit, or the top of it is missing for as long as it is washed.
     const own = roomOf(artOf(u));
     const side = Math.max(52 * wide, own ? own.side / pixelRatio : 0);
     const up = Math.max(72 * wide, own ? own.up / pixelRatio - SPRITE_FEET : 0);
     const down = Math.max(38 * wide, own ? own.down / pixelRatio + SPRITE_FEET : 0);
-    drawTinted(ctx, u.pos.x, u.pos.y, side, up + lift, down, tints, sprite);
+    drawTinted(ctx, u.pos.x, u.pos.y, side, up + lift, down, washes, sprite);
   };
+  const drawn = (part?: "under" | "body" | "over") => (c: Ctx) => drawUnitSprite(c, u, u.pos.x, u.pos.y, part ? { ...opts, part } : opts);
   // The flames of his pit stand before the Chained Giant, but not before an arm that hangs over its edge.
   const flames = isGiant(u) && !pass;
   const hangs = !!opts.move && overEdgeNow(opts.move.clip, opts.move.frame);
   if (flames && hangs) fireBefore(ctx, inPixels);
-  body((c) => drawUnitSprite(c, u, u.pos.x, u.pos.y, opts));
+  // A blow makes the body flash, not all the light or the shadows that play round it.
+  if (flash && !stealthed && hasAura(artOf(u))) {
+    const calm = tints.filter((t) => t !== flash);
+    body(drawn("under"), calm);
+    body(drawn("body"));
+    body(drawn("over"), calm);
+  } else body(drawn());
   if (flames && !hangs) fireBefore(ctx, inPixels);
   // With somebody in his arm: the arm and the blade once more, over them.
   const fingers = fingersOver(u, now);
@@ -1011,6 +1036,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   ctx.restore();
   drawWind(ctx, inPixels, u, true);
   drawHeat(ctx, inPixels, u, true, now);
+  drawSwing(ctx, inPixels, u, true, swingWide(u), now);
+  drawNineBody(ctx, inPixels, u, true, spriteHeight(artOf(u), mo.dir8) || MAN, now);
   if (roars) drawRoar(ctx, inPixels, u, 34, now);
   // An arrow through the leg, till it can walk again.
   if (!opts.sheep && u.state !== "dead" && u.effects.some((e) => e.pin)) pixelPin(ctx, inPixels, u.pos.x + (PIN_LEFT.has(mo.dir8) ? -3 : 3), feet - lift - 11, PIN_LEFT.has(mo.dir8), !PIN_HIGH.has(mo.dir8));
@@ -1028,7 +1055,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   if (u.state !== "dead" && sf.bars && !pass && !u.bossMove?.untouchable) {
     // Whoever hangs in the Bandit King's arm has it under them: over them is his face.
     const under = holderOf(u)?.bossMove?.id === "hostage" ? 66 : 0;
-    const up = pose?.lift ? { ...u, pos: { x: u.pos.x, y: u.pos.y - pose.lift + under } } : u;
+    const high = (pose?.lift ?? 0) + (leaps?.lift ?? 0);
+    const up = high ? { ...u, pos: { x: u.pos.x, y: u.pos.y - high + under } } : u;
     drawHealthBar(ctx, up);
     drawStatusIcons(ctx, up);
   }
@@ -1280,6 +1308,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   observeStorms(snap, tickFrac, now, (uid) => looking.get(uid) ?? DIR_S);
   observeCries(snap, now);
   observeAxes(snap, now);
+  observeOgres(snap, now);
+  observeNine(snap, now);
+  observePatches(snap, now);
   observeFalcons(snap, tickFrac, now, (u) => (0.86 * (thingTop(u) ?? (spriteHeight(artOf(u), looking.get(u.uid) ?? DIR_S) || MAN))) / pixelRatio - footOf(u.defId));
 
   // Whoever is still coming in: worked out first, because an entrance opens
@@ -1389,6 +1420,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   drawPull(ctx, inPixels);
   drawCries(ctx, inPixels, now);
   drawAxeGround(ctx, inPixels, now);
+  drawBroken(ctx, inPixels, now);
+  drawPatchGround(ctx, inPixels, now);
+  drawNineGround(ctx, inPixels, snap, now);
   drawFalconShadows(ctx, inPixels);
 
   const drawList: { y: number; draw: () => void }[] = [];
@@ -1517,6 +1551,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     if (v.to) high = around(high, v.to.x, v.to.y, 20, 20, 20);
   }
   drawAxeOver(ctx, inPixels, now);
+  drawStones(ctx, inPixels, now);
+  drawNineOver(ctx, inPixels, now);
+  drawPatchOver(ctx, inPixels, snap, tickFrac, now);
   drawBossOver(ctx, inPixels, snap, tickFrac, now, (side, y) => arena?.edge(side, y) ?? { x: side < 0 ? 0 : FIELD_WIDTH, y }, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH }, barTop);
   drawFalcons(ctx, inPixels, snap.tick, tickFrac);
   overLayer.draw(ctx, inPixels, high, now, drawOver);

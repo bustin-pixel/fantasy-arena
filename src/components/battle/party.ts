@@ -79,7 +79,7 @@ const ghost = (id: AbilityId, q: Quality, is = (defId: string): boolean => defId
  *  others are always there: nothing to wait for. */
 const MOVES: Partial<Record<AbilityId, Timer>> = {
   second_wind: once("second_wind", (u) => u.secondWindUsed),
-  last_stand: once("last_stand", (u) => u.lastStandUsed),
+  last_stand: { ...once("last_stand", (u) => u.lastStandUsed), on: (u) => !!u.raised?.rage },
   vanish: once("vanish", (u) => u.vanishUsed),
   oathkeeper: once("oathkeeper", (u) => !!u.raised?.spent.legendary),
   blink,
@@ -91,10 +91,22 @@ const MOVES: Partial<Record<AbilityId, Timer>> = {
   bladestorm: { ...by("bladestorm", (u) => u.raised?.waits.epic ?? 0), on: (u) => !!u.raised?.storm },
   execute: by("execute", (u) => u.raised?.waits.epic ?? 0),
   war_cry: { ...by("war_cry", (u) => u.raised?.waits.legendary ?? 0), on: (u) => u.effects.some((e) => e.type === "war_cry") },
+  ground_breaker: { ...by("ground_breaker", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.leap },
   visage_ranger: ghost("visage_ranger", "rare"),
   visage_knight: ghost("visage_knight", "epic"),
   visage_cleric: ghost("visage_cleric", "legendary"),
+  decoy: by("decoy", (u) => u.raised?.waits.epic ?? 0),
+  holy_ground: { ...by("holy_ground", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.patch },
+  toxic_cloud: { ...by("toxic_cloud", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.patch },
   dark_pact: by("dark_pact", (u) => u.raised?.waits.epic ?? 0),
+  thundercloud: { ...by("thundercloud", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.patch },
+  out_of_ashes: { ...once("out_of_ashes", (u) => !!u.raised?.spent.legendary), on: (u) => u.raised?.ashes !== undefined },
+  ice_shield: { ...by("ice_shield", (u) => u.raised?.waits.epic ?? 0), on: (u) => !!u.raised?.ice },
+  blizzard: { ...by("blizzard", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.patch },
+  time_warp: { ...by("time_warp", (u) => u.raised?.waits.legendary ?? 0), on: (u) => u.effects.some((e) => e.type === "time_warp" && e.source === u.uid) },
+  death_blow: by("death_blow", (u) => u.raised?.waits.legendary ?? 0),
+  prayer_shield: by("prayer_shield", (u) => u.raised?.waits.epic ?? 0),
+  great_hymn: { ...by("great_hymn", (u) => u.raised?.waits.legendary ?? 0), on: (u) => !!u.raised?.hymn },
   rift_call: ghost("rift_call", "legendary", (id) => !!CALLED_DEMONS[id]),
 };
 
@@ -137,7 +149,9 @@ export const casts = (defId: string): boolean => (ABILITIES[getUnitDef(defId).ab
 const PETS: Record<string, "one" | "some"> = { hunter: "one", summoner: "some", warlock: "some", engineer: "some", necromancer: "some", archmage: "some", [LOOSE]: "some" };
 export function petsOf(defId: string, to?: Quality | null): "one" | "some" | null {
   if (PETS[defId]) return PETS[defId];
-  const ghosts = movesOf(defId, to).filter((id) => VISAGE_IDS.has(id)).length;
+  const moves = movesOf(defId, to);
+  if (moves.includes("decoy")) return moves.includes("shadow_clones") ? "some" : "one";
+  const ghosts = moves.filter((id) => VISAGE_IDS.has(id)).length;
   return ghosts > 1 ? "some" : ghosts ? "one" : null;
 }
 
@@ -206,7 +220,7 @@ export class PartyWatch {
   }
 
   private time(u: Unit, t: Timer, scene: Scene): PartyTimer {
-    if (t.spent) return t.spent(u) ? { name: t.name, left: 0, part: 0, state: "spent" } : { name: t.name, left: 0, part: 1, state: "ready" };
+    if (t.spent && !t.on?.(u)) return t.spent(u) ? { name: t.name, left: 0, part: 0, state: "spent" } : { name: t.name, left: 0, part: 1, state: "ready" };
     if (t.on?.(u)) return { name: t.name, left: 0, part: 1, state: "on" };
     const left = Math.max(0, t.left!(u, scene));
     const key = `${u.uid} ${t.name}`;

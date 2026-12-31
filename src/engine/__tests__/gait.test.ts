@@ -155,7 +155,7 @@ describe("running", () => {
     const manifest: Record<string, { walk: Set8; run?: Set8 }> = JSON.parse(readFileSync("public/sprites/pixel/manifest.json", "utf8"));
     const who = Object.keys(manifest).filter((id) => manifest[id].run);
     expect(who.sort()).toEqual(
-      ["aegis_knight", "assassin", "berserker", "boar", "holy_knight", "knight", "knight_epic", "knight_legendary", "ogre", "orc", "orc_epic", "orc_legendary", "outlaw", "rogue", "skeleton", "slime_knight", "slime_squire", "summoner_bear", "trickster", "warrior", "warrior_epic", "warrior_legendary", "wolf"]
+      ["aegis_knight", "assassin", "assassin_epic", "assassin_legendary", "berserker", "berserker_epic", "berserker_legendary", "boar", "holy_knight", "holy_knight_epic", "holy_knight_legendary", "knight", "knight_epic", "knight_legendary", "ogre", "ogre_epic", "ogre_legendary", "ogre_rare", "orc", "orc_epic", "orc_legendary", "outlaw", "rogue", "rogue_epic", "rogue_legendary", "skeleton", "slime_knight", "slime_squire", "summoner_bear", "trickster", "trickster_epic", "trickster_legendary", "warrior", "warrior_epic", "warrior_legendary", "wolf"]
     );
     for (const id of who) {
       const { run, walk } = manifest[id];

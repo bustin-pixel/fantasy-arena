@@ -78,7 +78,7 @@ const SECOND_WALKING: Readonly<Record<string, Views>> = {
   hunter: [[-1, -19], [18.5, -23], [27, -33], [18.5, -41.5], [0.5, -43.5], [-19, -42], [-27.5, -32], [-18.5, -24]],
 };
 /** Those who hold it just like another. */
-const LIKE: Readonly<Record<string, string>> = {
+export const LIKE: Readonly<Record<string, string>> = {
   ranger: "archer",
   hunter: "archer",
   mystic_archer: "archer",
@@ -103,6 +103,16 @@ const LIKE: Readonly<Record<string, string>> = {
   mage_legendary: "mage",
   warlock_epic: "warlock",
   warlock_legendary: "warlock",
+  electric_mage_epic: "electric_mage",
+  electric_mage_legendary: "electric_mage",
+  fire_mage_epic: "fire_mage",
+  fire_mage_legendary: "fire_mage",
+  ice_mage_epic: "ice_mage",
+  ice_mage_legendary: "ice_mage",
+  arcane_mage_epic: "arcane_mage",
+  arcane_mage_legendary: "arcane_mage",
+  priest_epic: "priest",
+  priest_legendary: "priest",
 };
 
 /** `body`: whose strips it is drawn from (assets/bodies). `attack`: which of its attacks, 0 the

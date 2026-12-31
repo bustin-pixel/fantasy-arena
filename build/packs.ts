@@ -23,6 +23,7 @@ interface Unit {
   version?: number;
   still: Record<string, string>;
   idle?: Record<string, Sheet>;
+  aura?: { layers: (Sheet & { dir?: string })[] };
 }
 /** One pack to be made. */
 export interface Pack {
@@ -47,7 +48,7 @@ export function packsOf(root: string, version: string): Pack[] {
   return [
     // Everybody once, standing and facing us: what the menus show, and what a
     // battle draws of somebody whose own pack is still on its way.
-    { path: `${UNITS}stances.pack`, stamp: `?v=${version}`, files: units.map(([, u]) => ofUnit(u.idle?.s?.file ?? u.still.s)) },
+    { path: `${UNITS}stances.pack`, stamp: `?v=${version}`, files: units.flatMap(([, u]) => [u.idle?.s?.file ?? u.still.s, ...(u.aura?.layers ?? []).filter((l) => !l.dir || l.dir === "s").map((l) => l.file)].map(ofUnit)) },
     ...units.map(([id, u]) => ({ path: `${UNITS}${id}.pack`, unit: id, stamp: u.version ? `?v=${u.version}` : "", files: [...new Set(sheets(u))].map(ofUnit) })),
     { path: "arenas/fx.pack", stamp: `?v=${version}`, files: fx.map((name) => ({ name, from: FX + name })) },
   ];

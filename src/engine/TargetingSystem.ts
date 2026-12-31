@@ -37,7 +37,7 @@ function alive(u: Unit | undefined): u is Unit {
  *  stand (engine/Twists), nor one who fights a duel behind his fire. (Nor somebody in a cage of
  *  roots: updateTarget.) */
 export function targetable(u: Unit | undefined): u is Unit {
-  return alive(u) && !u.bossMove?.untouchable && !u.guarded && !u.turned && !ringOn(u.bossMove) && !u.effects.some((e) => e.type === "stealth");
+  return alive(u) && !u.bossMove?.untouchable && !u.guarded && !u.turned && u.raised?.ashes === undefined && !ringOn(u.bossMove) && !u.effects.some((e) => e.type === "stealth");
 }
 
 /** How much farther than its reach a unit goes to save a boss's prey. */

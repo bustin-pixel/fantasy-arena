@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
-import { lookOf, mirrorQualities, stepOpen } from "@/data/promotions";
+import { lookOf, mirrorQualities, stepOpen, PROMOTIONS } from "@/data/promotions";
 import { tipOf } from "@/assets/shotTips";
 import type { Quality, Unit } from "@/types";
 import { secToTicks } from "@/utils/constants";
@@ -166,8 +166,15 @@ describe("in a match", () => {
     expect(mirrorQualities(["knight"], ["healer"], { knight: "legendary" })).toEqual({ healer: "legendary" });
   });
   it("nobody goes up to a move whose look is still to be drawn, and no rival comes with it", () => {
-    expect([stepOpen("berserker", "rare"), stepOpen("berserker", "epic")]).toEqual([true, false]);
-    expect(mirrorQualities(["knight"], ["berserker"], { knight: "legendary" })).toEqual({ berserker: "rare" });
+    // (Everybody's is drawn since 2026-12-31; so one is held back here for a moment.)
+    const step = PROMOTIONS.rogue!.epic as { soon?: boolean };
+    const last = PROMOTIONS.rogue!.legendary as { soon?: boolean };
+    step.soon = last.soon = true;
+    expect([stepOpen("rogue", "rare"), stepOpen("rogue", "epic")]).toEqual([true, false]);
+    expect(mirrorQualities(["knight"], ["rogue"], { knight: "legendary" })).toEqual({ rogue: "rare" });
+    delete step.soon;
+    delete last.soon;
+    expect(mirrorQualities(["knight"], ["rogue"], { knight: "legendary" })).toEqual({ rogue: "legendary" });
   });
   it("the shots of a Bishop leave the same staff and the same hand", () => {
     for (const body of ["healer_epic", "healer_legendary"]) for (let d = 0; d < 8; d++) for (const which of [0, 1]) expect(tipOf(body, d, which), `${body}, view ${d}`).toEqual(tipOf("healer", d, which));

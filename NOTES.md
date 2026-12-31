@@ -1463,7 +1463,7 @@ Rules that keep the system sound:
   is never saved. `epicAtOnce: true` = the Epic move takes no time (the Cleric's Mercy): asked before the unit steps out of a mark, in the middle
   of a cast too, and whatever it was doing goes on. A second cast on the one cast bar says whose it is in `raised.casts` (Miracle, from
   `onActTick`), which is the name the party box shows. `onChargeContact` may return true: that WAS its blow, so its next swing waits a full turn.
-- **`soon: true`** in `PROMOTIONS` = the move is built, the look is not (now the Berserker's Epic): whoever fights at that quality (try page) has it, `stepOpen` is false, so nobody
+- **`soon: true`** in `PROMOTIONS` = the move is built, the look is not (nobody at the moment): whoever fights at that quality (try page) has it, `stepOpen` is false, so nobody
   goes up to it, no rival comes with it, and he cannot be the hero of the seals (`heroIsReady`).
 - **Ghosts of our own units** (the Mage): `VISAGE_OF` in `data/units.ts` says whose kit, body and stance each has; `inViolet` paints it (steel and white cloth on a
   darker scale). A ghost shares a kit but has none of its promoted moves: `learned()` is false for it.
@@ -1486,6 +1486,14 @@ Rules that keep the system sound:
 - **The look**: `bodyOf(unit)` on the field; in menus `assets/wardrobe.ts` (`wornBody`, `wornRarity`). A battle puts on what is worn in
   THAT fight (`useWardrobe`): in the arena a Legendary Knight further back shows his born look in his box too.
 - A new body needs all 64 pictures (stand, walk, run, both attacks), and its name in `gait.test.ts`.
+- **A look too big for a card** (the Epic and the Legendary Ogre; a card takes 56 x 69 px): the same look drawn a little smaller, standing and facing us only (`ogre_epic_box`, `ogre_legendary_box`,
+  `install.cjs <body>_box <folder> --south --flies`), named in `IN_A_BOX` in `components/keep/sprites.ts` and drawn with `boxed: true`. Never shrink the sprite itself. Pedestal, own page and fight show
+  the full size. The books' plates go by the look, not the unit (`plateOf` in `bookPages.ts`); `keep.test.ts` says which look needs a taller one.
+- **What moves round a body without a rest is an `aura`, not part of its strips** (2026-12-31, the user: the Electric Mage's lightning stood still whenever a pose was held). `aura` in the manifest row: strips that run under and over the body on the clock of the field, each hung on its feet, chest, hat or staff; where those are in each picture stands in `pins`. `auraOf` in `assets/imageSprites.ts`, painted by `drawUnitSprite`. The Electric Mage has one at Epic and at Legendary. In the menus `around` (`components/keep/sprites.ts`) draws it, its strips come with `stances.pack`, and `paceOf` has a stage repainted often enough for it (the menus' own 7 a second make it stutter); a card that stands still shows it as one still picture (`STILL`). A look with an aura is installed like any other: `install.cjs` reads its `aura.json`.
+- **All nineteen have their Epic and Legendary since 2026-12-31**; `data/nextMoves.ts`, where moves waited for their looks, is gone. A new unit: its line in `data/promotions.ts`, its bodies, sounds
+  (`CAST_SOUND` goes by the move), a timer in `components/battle/party.ts`.
+- **What a unit makes out of itself** (the Trickster's `shadow_demon` and `shadow_clone`, `SUMMONED_UNIT_IDS` in `data/units.ts`): a clone is drawn as its owner (`DRAWN_AS`), dark and without the aura; whoever
+  can call something needs a row in his party box too (`petsOf` in `components/battle/party.ts`) and the small face a line in `FACES` (`components/keep/sprites.ts`).
 - The trial (`state/trial.ts`, the dev panel's switch) is `{}` in a real build. It lies on top of what the save has earned.
 
 **The way up** (`meta/promotion.ts`, pure; save v29: `deeds`, `hearts`, `unitQuality`): milestones, since 2026-12-30. No copies, no Hard wins, no level.

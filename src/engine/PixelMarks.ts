@@ -112,6 +112,8 @@ const AILS: Partial<Record<Ail, readonly string[]>> = {
   regen: ["...lll...", "...lDl...", "...lDl...", "lllllllll", "lDDDDDDlJ", "llllllllJ", "...lDJ...", "...llJ...", "...JJJ..."],
   // (A double axe: an Orc has roared.)
   war_cry: ["DE..H..ED", "DEE.H.EED", "DEEEHEEED", "DEEEHEEED", "DEE.H.EED", "DE..H..ED", "....G....", "....G....", "....G...."],
+  // (A clock: a Time Warp.)
+  time_warp: ["..vvvvv..", ".vDDDDDv.", "vDDDkDDDv", "vDDDkDDDv", "vDDDkkkDv", "vDDDDDDDv", "vDDDDDDDv", ".vDDDDDv.", "..vvvvv.."],
   silence: ["..DDDDD..", ".DDDDDDD.", "QDDDDDDDQ", "DQDDDDDQD", "DDQDDDQDD", "DDDQDQDDD", ".DDDQDDD.", "..DQDQD..", ".DQ...Q.."],
   stealth: [".........", "..66666..", ".6.....6.", "6..ddd..6", "6..dkd..6", ".6.....6.", "..66666..", ".6..6..6.", "........."],
   death_immune: ["...HHH...", "..HF.HH..", "..H...H..", "..HH.HH..", ".HHHHHHH.", ".hhHHHhh.", "...HH....", "...HH....", "...hh...."],

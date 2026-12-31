@@ -52,7 +52,7 @@ function meleeAttackerCount(
  *  a Warlock's rift still in that; and a Warlock's bat that is full of blood flies over everybody's head, right
  *  up to him. (The Fallen Prince's never get nearer to him than anybody else, and so he never drinks: with that
  *  put right he wins about 52 fights in 100 where it is 42. Left alone until the user has a say.) */
-const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || !!u.climbs || (!!u.comesHome && u.defId === "pact_bat") || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
+const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || !!u.climbs || (!!u.raised?.leap && unstoppable(u)) || (!!u.comesHome && u.defId === "pact_bat") || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
 
 /** Resolve overlap between all living units by pushing them apart. A boss or
  *  a rare (`standsFirm`) stays put and the other one gives way all the way;
