@@ -26,10 +26,11 @@ const SHADOWS = {
 };
 
 // The knights (the user, 2026-12-31: "Can't be pushed back by enemies", "when he's attacking and standing
-// still"; on the move he gives way like anybody). What it covers: `holdsGround`, below.
+// still"; 2027-01-01: "less push back not no push back at all"; on the move he gives way like anybody).
+// What it covers: `holdsGround`, below.
 const HONOUR = {
   name: "Stand Your Ground",
-  text: "Can't be pushed back by enemies while attacking or standing still.",
+  text: "Enemies push it back only half as far while it attacks or stands still.",
   firm: true,
 } as const;
 
@@ -2845,9 +2846,11 @@ export const standsFirm = (u: Pick<Unit, "defId" | "rare">): boolean => {
   return def.immovable === true || (!!u.rare && def.rareWards !== undefined);
 };
 
-/** A knight who stands where he is, or strikes from there: no enemy pushes him back, be it in the crowd
- *  (MovementSystem), with a blow (MotionFx) or with a move (`pushBack`, engine/BossMoves). Once he takes a
- *  step of his own he is like anybody. He can be seized, swallowed or pulled along at any time, and he
+/** So much of an enemy's push moves a knight who holds his ground. */
+export const GROUND_GIVEN = 0.5;
+/** A knight who stands where he is, or strikes from there: an enemy pushes him back only so far as
+ *  `GROUND_GIVEN` says, be it in the crowd (MovementSystem), with a blow (MotionFx) or with a move (`pushBack`,
+ *  engine/BossMoves). Once he takes a step of his own he is like anybody. He can be seized, swallowed or pulled along at any time, and he
  *  makes way for the body of a boss, which stands firmer yet (`standsFirm`). */
 export const holdsGround = (u: Pick<Unit, "defId" | "stride">): boolean =>
   getUnitDef(u.defId).nature?.firm === true && Math.hypot(u.stride?.x ?? 0, u.stride?.y ?? 0) < 0.05;

@@ -7,7 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
-import { getUnitDef, holdsGround, standsFirm } from "@/data/units";
+import { getUnitDef, GROUND_GIVEN, holdsGround, standsFirm } from "@/data/units";
 import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -59,8 +59,8 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
 /** Resolve overlap between all living units by pushing them apart. A boss or
  *  a rare (`standsFirm`) stays put and the other one gives way all the way;
  *  two of them still split it, or they would stand inside each other.
- *  A knight who stands still (`holdsGround`) is not moved by an enemy either: it gives way all the
- *  way. His own side he makes room for. */
+ *  A knight who stands still (`holdsGround`) is moved only a part of the way by an enemy, who gives way
+ *  for the rest of it. His own side he makes room for like anybody. */
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
   const firm = units.map(standsFirm);
   const holds = units.map(holdsGround);
@@ -108,7 +108,8 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
         if (a.team !== b.team && holds[i] !== holds[j]) {
           const [knight, other] = holds[i] ? [a, b] : [b, a];
           const boss = firm[i] || firm[j];
-          const [gives, rest] = boss ? [Math.min(penetration, MAKES_WAY), 0] : [0, penetration];
+          const given = (penetration / 2) * GROUND_GIVEN;
+          const [gives, rest] = boss ? [Math.min(penetration, MAKES_WAY), 0] : [given, penetration - given];
           [aShare, bShare] = holds[i] ? [gives, rest] : [rest, gives];
           if (!boss) {
             // (Dead ahead of him one would only push: off to the side, if it is on its way past him; and the

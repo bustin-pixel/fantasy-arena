@@ -318,7 +318,7 @@ describe("the Abomination", () => {
       expect(s.units.filter((u) => u.eaten)).toHaveLength(0);
     });
 
-    it("a knight who stands there takes the burst standing", () => {
+    it("the burst throws a knight who stands there only half the way", () => {
       const s = battleState(6);
       const b = stitched(s, "elite");
       b.abilityCooldown = 100000;
@@ -330,7 +330,8 @@ describe("the Abomination", () => {
       until(s, () => !!berserker.thrown, 12);
       until(s, () => !berserker.thrown, 13);
       expect(knight.thrown).toBeUndefined();
-      expect(knight.pos).toEqual(was);
+      const off = (p: { x: number; y: number }): number => Math.hypot(p.x - b.pos.x, p.y - b.pos.y);
+      expect(off(knight.pos)).toBeCloseTo((off(was) + off(berserker.pos)) / 2, 0);
     });
 
     it("the burst throws everybody near him back, clear of the pieces and onto the floor", () => {

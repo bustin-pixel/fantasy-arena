@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { bigness } from "@/assets/bodies";
-import { getUnitDef, holdsGround, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
+import { getUnitDef, GROUND_GIVEN, holdsGround, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
 
@@ -71,6 +71,8 @@ interface Track {
   hold: number;
   kx: number;
   ky: number;
+  /** So much of the push, and of the hop, it takes: a boss none, a knight on his feet a part. */
+  gives: number;
   /** Latest flash of any kind, and its strength. */
   flashAt: number;
   flashPeak: number;
@@ -140,6 +142,7 @@ function newTrack(u: Unit): Track {
     hitAt: -Infinity,
     kill: false,
     hold: 0,
+    gives: 1,
     kx: 0,
     ky: 0,
     flashAt: -Infinity,
@@ -193,8 +196,10 @@ function registerHit(
 
   // Spark on the side that was struck, at chest height.
   sparks.push({ x: u.pos.x - t.kx * 10, y: u.pos.y - 4 - t.ky * 6, at: now });
-  // A boss takes it standing, and so does a knight for as long as he lives: no slide (and no hop, in unitMotion).
-  if (standsFirm(u) || (holdsGround(u) && !kill)) t.kx = t.ky = 0;
+  // A boss takes it standing (no slide, no hop), a knight who holds his ground half of it, for as long as he lives.
+  t.gives = standsFirm(u) ? 0 : holdsGround(u) && !kill ? GROUND_GIVEN : 1;
+  t.kx *= t.gives;
+  t.ky *= t.gives;
   if (kill) addShake(now, SHAKE_KILL);
 }
 
@@ -329,8 +334,8 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !standsFirm(u) && (t.kill || !holdsGround(u))) {
-      lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
+    if (k < HOP_SEC && t.gives > 0) {
+      lift += (t.kill ? HOP_KILL_PX : HOP_PX) * t.gives * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }
 

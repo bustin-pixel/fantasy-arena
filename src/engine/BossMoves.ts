@@ -19,7 +19,7 @@
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
-import { CALLED_DEMONS, getUnitDef, holdsGround, standsFirm } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, GROUND_GIVEN, holdsGround, standsFirm } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { shown } from "./BossStrength";
@@ -330,20 +330,23 @@ function landing(unit: Unit, from: Vec2, far: number, top = LEAP_TOP): Vec2 | nu
 }
 
 /** Blow `unit` off its feet, to land `far` from `from`. It can do nothing on the way. */
-export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
+export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: number, ticks = THROW_TICKS): void {
   const to = unstoppable(unit) ? null : landing(unit, from, far, top);
   if (!to) return;
-  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
+  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks, high };
   unit.heldBy = undefined;
   unit.runTo = undefined;
   unit.chargeTicks = 0;
   unit.chargeTargetUid = null;
 }
 
-/** A blow that throws back whoever it hits: a knight takes it standing (`holdsGround`). Not for letting go of
- *  somebody who was held: him one has to put down somewhere (`throwClear`). */
+/** A blow that throws back whoever it hits: a knight who holds his ground flies only a part of the way, and is
+ *  back on his feet the sooner for it (`GROUND_GIVEN`). Not for letting go of somebody who was held: him one has to
+ *  put down somewhere (`throwClear`). */
 export function pushBack(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
-  if (!holdsGround(unit)) throwClear(unit, from, far, high, top);
+  if (!holdsGround(unit)) return throwClear(unit, from, far, high, top);
+  const near = dist(unit.pos, from);
+  throwClear(unit, from, near + (far - near) * GROUND_GIVEN, high * GROUND_GIVEN, top, Math.max(1, Math.round(THROW_TICKS * Math.sqrt(GROUND_GIVEN))));
 }
 
 /** One tick of its flight, or a part of one. */

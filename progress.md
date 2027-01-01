@@ -749,6 +749,8 @@ and a timer. Lightning runs round him all the time, whatever he does, on the fie
 (`<unit>_epic`, `<unit>_legendary`), with their ten moves (`fiveMoves.test.ts`), sounds and timers. Sixteen units can go up to Legendary now.
 **The Trickster's and the Holy Knight's, 2026-12-31, in PR #88, not merged yet.** The Nightmare and the Vigil (`<unit>_epic`, `<unit>_legendary`), with Decoy (a shadow demon that taunts) and Shadow Clones,
 Cleansing and Holy Ground (`shadowAndLight.test.ts`), sounds and timers. Eighteen units can go up to Legendary now.
+**Stand Your Ground is half a push, 2027-01-01, on the branch of PR #88, not merged yet** ("less push back not no push back at all"): what is said below about no push at all is now half of it (`GROUND_GIVEN`, NOTES §8b).
+
 **Stand Your Ground, 2026-12-31, in PR #88, not merged yet.** The knights (Knight, Holy Knight, Aegis Knight, Slime Knight, and the Mage's ghost of a Knight) cannot be pushed back by enemies while they stand or
 strike; on the move they give way like anybody (`standYourGround.test.ts`, NOTES §8b). The Knight has 230 health for it instead of 200 (the user's yes).
 
@@ -778,7 +780,7 @@ don't tap", then "yes both"). Own numbers for each of the nine bosses and nine r
 have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
 Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
 
-**Built 2027-01-01, local, not committed: Endless is one climb through the whole game** ("rebalance endless … with normal elite hard etc even +keys"; "one mode that can
+**Built 2027-01-01, in PR #88 (not merged yet): Endless is one climb through the whole game** ("rebalance endless … with normal elite hard etc even +keys"; "one mode that can
 be won with good boon picks"). Waves 1-20 Normal, 21-40 Hard, 41-60 Elite, then the keys from +1 to +8, the same for everybody; a boon only after every rare and every boss;
 the boon list rebuilt (45: five gone, nine new, finishing one pays most); the Burning Rift at 56-60, 76-80 and 96-100 with the Prince, the King's Hand and the Fallen King (no
 Chained Giant, the user's wish) and his demons among the hordes from 61. Wolves start beside the warband, turrets drop in and roll along, whoever is raised runs back to its
@@ -787,14 +789,14 @@ right on the way: the clock ended runs that were winning against the Eclipse War
 On a computer a box at the right adds up what all the boons give ("combined stats of boons on the side screen").
 Awaiting the verdict. Possible next, not started: every cycle in its own dungeon's room.
 
-**Built 2027-01-01, local, not committed: three places for each summoner** ("allow each unit to have a maximum of three units at a time everywhere"): its own three instead
+**Built 2027-01-01, in PR #88 (not merged yet): three places for each summoner** ("allow each unit to have a maximum of three units at a time everywhere"): its own three instead
 of three for the whole side, ghosts, demons and shadows counted too; boon companions of Endless on top (NOTES §4). Then a quarter less health for everybody called, but for the
 Warlock's demons of the rift ("make them more fragile").
 
-**Built 2027-01-01, local, not committed: bigger hordes in Endless** ("the amount of monsters coming per wave isn't enough", "I want more on screen as well"): in groups instead of one by
+**Built 2027-01-01, in PR #88 (not merged yet): bigger hordes in Endless** ("the amount of monsters coming per wave isn't enough", "I want more on screen as well"): in groups instead of one by
 one, 12 to 20 at once instead of 3 to 7, almost twice as many in all, each a bit weaker; runs end where they did (NOTES 4r).
 
-**Built 2027-01-01, local, not committed: Endless opens only once the Normal story is beaten** ("also want endless to only activate after beating the normal story").
+**Built 2027-01-01, in PR #88 (not merged yet): Endless opens only once the Normal story is beaten** ("also want endless to only activate after beating the normal story").
 With the last boss of Normal, together with Hard (one rule, `storyBeaten`); it was the boss of the Depths. The sign says "Beat the last boss", the Archivist speaks of it
 when it opens, Endless quests wait for it, and the monthly saga's Endless stage counts a dungeon floor as three waves until then, so nobody is stuck. Also puts audit
 finding 12 right (the sign named floor 5, which did not open it). Words and the three waves are Claude's. Awaiting the verdict.

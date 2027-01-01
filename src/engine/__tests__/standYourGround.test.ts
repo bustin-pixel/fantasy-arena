@@ -1,9 +1,10 @@
 // Stand Your Ground (the user, 2026-12-31: "Can't be pushed back by enemies", and then: "just when he's
-// attacking and standing still"): what every knight is by nature. It still takes the blow, can be seized and
-// pulled, makes way for the body of a boss, and on the move it gives way like anybody.
+// attacking and standing still"; 2027-01-01: "less push back not no push back at all"): what every knight is by
+// nature. It goes half as far as anybody else, can be seized and pulled, makes way for the body of a boss, and on
+// the move it gives way like anybody.
 import { beforeEach, describe, expect, it } from "vitest";
 import { NATURES } from "@/data/tendencies";
-import { DECKABLE_UNIT_IDS, getUnitDef, holdsGround } from "@/data/units";
+import { DECKABLE_UNIT_IDS, getUnitDef, GROUND_GIVEN, holdsGround } from "@/data/units";
 import { pushBack, throwClear } from "@/engine/BossMoves";
 import { stepSimulation } from "@/engine/CombatSystem";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
@@ -19,7 +20,7 @@ describe("who stands his ground", () => {
   it("the four knights, and the ghost of one; nobody else", () => {
     expect(DECKABLE_UNIT_IDS.filter((id) => holdsGround({ defId: id })).sort()).toEqual([...KNIGHTS].sort());
     expect(holdsGround({ defId: "visage_knight" })).toBe(true);
-    expect(getUnitDef("knight").nature).toMatchObject({ name: "Stand Your Ground", text: "Can't be pushed back by enemies while attacking or standing still." });
+    expect(getUnitDef("knight").nature).toMatchObject({ name: "Stand Your Ground", text: "Enemies push it back only half as far while it attacks or stands still." });
   });
   it("the Book of Tendencies has a page for every nature there is", () => {
     expect(Object.keys(NATURES).sort()).toEqual([...new Set(DECKABLE_UNIT_IDS.flatMap((id) => getUnitDef(id).nature?.name ?? []))].sort());
@@ -29,13 +30,30 @@ describe("who stands his ground", () => {
 describe.each(KNIGHTS)("Stand Your Ground: %s", (id) => {
   beforeEach(() => resetMotion());
 
-  it("does not budge in a crowd of enemies, and the crowd gives way", () => {
-    const s = battleState(4);
-    const knight = makeDummy(place(s, id, "player", 240, 300));
-    const crowd = [[240, 284], [228, 288], [252, 288], [240, 300]].map(([x, y]) => makeDummy(place(s, "skeleton", "enemy", x, y)));
-    for (let i = 0; i < 40; i++) stepSimulation(s);
-    expect(at(knight)).toEqual({ x: 240, y: 300 });
-    for (const u of crowd) expect(bodyDist(u, knight)).toBeGreaterThan(u.radius + knight.radius - 6);
+  it("one enemy in the way moves it half as far as it moves anybody else, and gives way for the rest", () => {
+    const pushed = (who: string): number[] => {
+      const s = battleState(4);
+      const [u, foe] = [makeDummy(place(s, who, "player", 240, 300)), makeDummy(place(s, "skeleton", "enemy", 240, 280))];
+      u.radius = 18;
+      stepSimulation(s);
+      return [u.pos.y - 300, 280 - foe.pos.y];
+    };
+    const [[knight, foe], [warrior, other]] = [pushed(id), pushed("warrior")];
+    expect(warrior).toBeGreaterThan(2);
+    expect(knight).toBeCloseTo(warrior * GROUND_GIVEN, 5);
+    expect(knight + foe).toBeCloseTo(warrior + other, 5);
+  });
+  it("a crowd of enemies shoves it less far than anybody else, and ends up round it", () => {
+    const shoved = (who: string): number => {
+      const s = battleState(4);
+      const u = makeDummy(place(s, who, "player", 240, 300));
+      const crowd = [[240, 284], [228, 288], [252, 288], [236, 276]].map(([x, y]) => makeDummy(place(s, "skeleton", "enemy", x, y)));
+      for (let i = 0; i < 40; i++) stepSimulation(s);
+      for (const foe of crowd) expect(bodyDist(foe, u)).toBeGreaterThan(foe.radius + u.radius - 6);
+      return Math.hypot(u.pos.x - 240, u.pos.y - 300);
+    };
+    const [knight, warrior] = [shoved(id), shoved("warrior")];
+    expect(knight).toBeLessThan(warrior * 0.75);
   });
 
   it("gives its own side room, as ever", () => {
@@ -47,13 +65,16 @@ describe.each(KNIGHTS)("Stand Your Ground: %s", (id) => {
     expect(knight.pos.x).toBeLessThan(240);
   });
 
-  it("a move that throws everybody back leaves it standing; what held it still puts it down somewhere", () => {
+  it("a move that throws everybody back takes it half the way, and what held it puts it down as far off as anybody", () => {
     const s = battleState(6);
     const [knight, warrior] = [place(s, id, "player", 240, 300), place(s, "warrior", "player", 300, 300)];
-    for (const u of [knight, warrior]) pushBack(u, { x: 260, y: 260 }, 150);
-    expect([!!knight.thrown, !!warrior.thrown]).toEqual([false, true]);
-    throwClear(knight, { x: 260, y: 260 }, 150);
-    expect(!!knight.thrown).toBe(true);
+    const from = { x: 270, y: 250 };
+    const way = (u: typeof knight): number => Math.hypot(u.thrown!.to.x - u.pos.x, u.thrown!.to.y - u.pos.y);
+    for (const u of [knight, warrior]) pushBack(u, from, 150);
+    expect(way(knight)).toBeCloseTo(way(warrior) * GROUND_GIVEN, 5);
+    expect(knight.thrown!.ticks).toBeLessThan(warrior.thrown!.ticks);
+    throwClear(knight, from, 150);
+    expect([way(knight), knight.thrown!.ticks]).toEqual([expect.closeTo(way(warrior), 5), warrior.thrown!.ticks]);
   });
 
   it("makes way for a boss, a little at a time, and the boss stays put", () => {
@@ -72,21 +93,25 @@ describe.each(KNIGHTS)("Stand Your Ground: %s", (id) => {
     expect(bodyDist(knight, boss)).toBeGreaterThan(knight.radius + boss.radius - 6);
   });
 
-  it("a hit flashes it and does not rock it back; only the last one takes it off its feet", () => {
+  it("a hit rocks it back half as far as anybody else; only the last one takes it off its feet", () => {
     const s = battleState(8);
-    const knight = place(s, id, "player", 240, 300);
+    const [knight, warrior] = [place(s, id, "player", 240, 300), place(s, "warrior", "player", 240, 380)];
     const orc = place(s, "orc", "enemy", 240, 340);
     const look = (tick: number, now: number) => observeMotion({ ...s, tick, waveBanner: null, clockTicks: 0 }, now);
     look(1, 100);
     look(1, 101);
-    knight.hitFlash = HIT_FLASH_TICKS;
-    knight.attackedByUid = orc.uid;
+    for (const u of [knight, warrior]) [u.hitFlash, u.attackedByUid] = [HIT_FLASH_TICKS, orc.uid];
     look(2, 102);
     expect(unitMotion(knight, 0, 0, 102).white).toBeGreaterThan(0.5);
+    let most = 0;
     for (let t = 102; t < 102.7; t += 0.03) {
+      // (What `unitMotion` gives back is one and the same object.)
+      const { dy, lift } = unitMotion(warrior, 0, 0, t);
       const m = unitMotion(knight, 0, 0, t);
-      expect([Math.abs(m.dx), Math.abs(m.dy), m.lift]).toEqual([0, 0, 0]);
+      expect([-m.dy, m.lift]).toEqual([expect.closeTo(dy * GROUND_GIVEN, 5), expect.closeTo(lift * GROUND_GIVEN, 5)]);
+      most = Math.max(most, dy);
     }
+    expect(most).toBeGreaterThan(3);
     knight.state = "dead";
     look(3, 102.8);
     expect(Math.abs(unitMotion(knight, 0, 0, 103.2).dy), "the last blow").toBeGreaterThan(0);
@@ -111,7 +136,8 @@ describe("in a fight", () => {
     pushBack(walks.u, { x: 240, y: 300 }, 200);
     expect(!!walks.u.thrown).toBe(true);
     const stands = shared("knight", { x: 0, y: 0 });
-    expect([stands.pushed, holdsGround(stands.u)]).toEqual([0, true]);
+    expect(stands.pushed).toBeLessThan(walks.pushed);
+    expect(holdsGround(stands.u)).toBe(true);
   });
 
   // (A queue of them used to shove him before it like a train, from the middle of the field to the wall at the bottom.)
@@ -124,7 +150,8 @@ describe("in a fight", () => {
       for (const u of row) u.hp = u.maxHp = 9999;
       stepSimulation(s);
     }
-    expect(at(knight)).toEqual({ x: 240, y: 320 });
+    // (Anybody else ends up at the wall, 368 further down.)
+    expect(Math.hypot(knight.pos.x - 240, knight.pos.y - 320)).toBeLessThan(25);
     for (const u of row) expect([u.state, bodyDist(u, knight) < 84]).toEqual(["attacking", true]);
   });
 
