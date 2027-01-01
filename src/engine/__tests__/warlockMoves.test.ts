@@ -11,7 +11,7 @@ import { PartyWatch, petsOf, timersOf } from "@/components/battle/party";
 import { broughtBy, lookOf, mirrorQualities, stepOpen } from "@/data/promotions";
 import { tipOf } from "@/assets/shotTips";
 import { dir8Index } from "@/assets/imageSprites";
-import { CALLED_DEMONS, CALLED_STRENGTH, EXTRA_IDS, UNITS, VISAGE_IDS } from "@/data/units";
+import { CALLED_DEMONS, CALLED_STRENGTH, UNITS, VISAGE_IDS } from "@/data/units";
 import type { Quality, Unit } from "@/types";
 import { battleState, digest, makeDummy, place, raise, runMatch } from "./helpers";
 
@@ -239,9 +239,8 @@ describe("Call of the Rift (Legendary)", () => {
     expect(n).toBeLessThan(70);
   });
 
-  it("takes no place from the other summoners, wears the rift's pictures and is no ghost", () => {
+  it("wears the rift's pictures and is no ghost", () => {
     for (const [id, of] of Object.entries(CALLED_DEMONS)) {
-      expect(EXTRA_IDS.has(id)).toBe(true);
       expect(VISAGE_IDS.has(id)).toBe(false);
       expect(bodyOf({ defId: id } as Unit)).toBe(of);
       expect(broughtBy("warlock", "legendary")).toContain(of);

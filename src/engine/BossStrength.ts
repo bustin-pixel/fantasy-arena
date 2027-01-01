@@ -11,7 +11,7 @@
 // level; `missed` once more on top, on what a tap would have kept off somebody. They were
 // tuned by win tests with the warband a player really has by then (2027-01-01, NOTES 4m): a
 // boss lives about 90 seconds, a rare about 60; with nobody tapping 85 / 60 / 35 % are won.
-// Only the WaveController calls `strengthen`: a boss in Endless has none of it.
+// The WaveController calls `strengthen`, and the EndlessController with the numbers of IN_ENDLESS.
 //
 // What he raises, mends or has to lose is measured in parts of `whole(unit)`: his life
 // as it was before `life` made more of it. So his cage does not get harder to cut
@@ -79,10 +79,41 @@ const RARE_LAST = 0.25;
 /** So long he stands at a mark, whatever else he does there, without a chance to make the move. */
 const STANDS = secToTicks(4);
 
+/** In Endless every one of them can come at any wave, and the wave's own curve is the rest of his strength,
+ *  so there they are weighed against each other: about 45 seconds for a boss and 30 for a rare. What is not
+ *  here is as above. Measured 2027-01-01 (NOTES 4r). */
+export const IN_ENDLESS: Record<string, Partial<Pick<Strength, "life" | "blow" | "missed">>> = {
+  // The bosses.
+  bloater: { life: [1.83, 3.29, 13.75], blow: [4.11, 2.09, 1.05] },
+  abomination: { life: [2.49, 4.2, 6.22], blow: [2.18, 1.04, 1.12] },
+  dire_alpha: { life: [1.88, 2.03, 2.54], blow: [2.52, 2.19, 1.14] },
+  elder_treant: { life: [1.35, 1.65, 12.99], blow: [3.4, 3.77, 2.59] },
+  rune_golem: { life: [1.63, 1.28, 9.4], blow: [5.52, 3.52, 1] },
+  forge_golem: { life: [2.24, 2.59, 5.47], blow: [2.57, 1.38, 0.8] },
+  eclipse_warden: { life: [3.41, 4.61, 16.54], blow: [0.91, 0.75, 0.45] },
+  fallen_seraph: { life: [2.75, 2.55, 8.62], blow: [3.73, 3.35, 2.54] },
+  bandit_king: { life: [1.94, 1.71, 6.85], blow: [2.38, 2, 2.02] },
+  // The rares.
+  slime: { life: [1.53, 1.34, 3.76], blow: [5.83, 1.99, 2.6] },
+  lich: { life: [1.29, 1.38, 4.21], blow: [5.04, 2.11, 1.45] },
+  apex_beast: { life: [1.45, 1.61, 2.68], blow: [4.61, 3.19, 1.94] },
+  wildheart: { life: [0.54, 0.82, 6.96], blow: [9.86, 4.8, 1.89] },
+  archmage: { life: [0.84, 0.7, 1.84], blow: [3.27, 2.17, 1.85] },
+  ancient_automaton: { life: [1.15, 1.16, 2.58], blow: [4.59, 2.5, 1.97] },
+  eclipse_herald: { life: [1.68, 1.85, 2.76], blow: [2.59, 1.35, 0.88] },
+  penitent: { life: [0.92, 0.96, 3.26], blow: [5.53, 3.11, 2.66] },
+  silencer: { life: [0.65, 0.63, 1.15], blow: [2.96, 1.79, 1.77] },
+  // The rift's, who are met there from Elite on only.
+  demon_king: { life: [13, 13, 13], blow: [0.48, 0.48, 0.48] },
+  demon_prince: { life: [2.65, 2.65, 2.65], blow: [2.54, 2.54, 2.54] },
+  kings_hand: { life: [17.27, 17.27, 17.27], blow: [0.94, 0.94, 0.94] },
+};
+
 /** Before anything else is done to him: a rare remembers how hard it struck as it came. */
 export function strengthen(unit: Unit, mode: Mode): void {
-  const row = STRENGTH[unit.defId];
-  if (!row) return;
+  const own = STRENGTH[unit.defId];
+  if (!own) return;
+  const row = unit.horde ? { ...own, ...IN_ENDLESS[unit.defId] } : own;
   const i = COLUMN[mode];
   unit.tough = row.life[i];
   unit.maxHp = unit.hp = Math.round(unit.maxHp * row.life[i]);

@@ -17,6 +17,7 @@ import { FIELD_HEIGHT, FIELD_WIDTH, MATCH_TIME_SEC, secToTicks } from "@/utils/c
 import { clamp, dir, dist } from "@/utils/math";
 import { along } from "@/engine/Reach";
 import { applyEffect, isStealthed, isWarded, makeEffect } from "../StatusEffectSystem";
+import { hasPlace } from "../Called";
 import { rollDodge } from "./slippery";
 import { knows, learned } from "@/data/promotions";
 import { grownHit, rankedTicks } from "../Growth";
@@ -35,7 +36,6 @@ export const CLONE = "shadow_clone";
 export const DEMON_SEC = 3;
 /** The last of that it falls in on itself. */
 export const DEMON_FALL_SEC = 0.5;
-export const MOST_CLONES = 3;
 
 /** The Trickster's shadow, stood up: it roars at them till its time is up or it is hacked to pieces, and nothing is left of it. */
 export const shadowDemonKit: UnitKit = {
@@ -58,11 +58,17 @@ export const shadowDemonKit: UnitKit = {
   },
 };
 
+const clonesOf = (unit: Unit, ctx: KitCtx): Unit[] => ctx.allies.filter((a) => a.defId === CLONE && a.spawnedBy === unit.uid && a.state !== "dead");
+/** Three at a time is all it has (engine/Called): where there are three clones, the weakest of them falls apart for the demon. */
 function leaveDemon(unit: Unit, ctx: KitCtx): void {
+  if (!hasPlace(unit, ctx.allies)) {
+    const weak = clonesOf(unit, ctx).sort((a, b) => a.hp - b.hp || (a.uid < b.uid ? -1 : 1))[0];
+    if (weak) { weak.hp = 0; weak.state = "dead"; }
+  }
   ctx.spawnUnit(DEMON, unit.team, { ...unit.pos }, (d) => (d.recloakTimer = secToTicks(DEMON_SEC)), true);
 }
 function leaveClone(unit: Unit, ctx: KitCtx): void {
-  if (ctx.allies.filter((a) => a.defId === CLONE && a.spawnedBy === unit.uid && a.state !== "dead").length >= MOST_CLONES) return;
+  if (!hasPlace(unit, ctx.allies)) return;
   const side = unit.attackCount % 2 ? 1 : -1;
   ctx.spawnUnit(CLONE, unit.team, { x: clamp(unit.pos.x + side * 34, unit.radius, FIELD_WIDTH - unit.radius), y: clamp(unit.pos.y + (unit.team === "player" ? 14 : -14), unit.radius, FIELD_HEIGHT - unit.radius) }, undefined, true);
 }

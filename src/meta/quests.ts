@@ -11,6 +11,7 @@
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import { getUnitDef, UNITS } from "@/data/units";
 import { dungeonsWithMonster } from "@/data/dungeons";
+import { storyBeaten } from "@/data/rift";
 import { RNG } from "@/utils/rng";
 import {
   foldChestContents,
@@ -124,16 +125,13 @@ export const SLAY_CANDIDATES: readonly string[] = [
  *  a brand-new player's bounty is reachable. */
 export const SLAY_FALLBACK: readonly string[] = ["giant_rat", "zombie_shambler"];
 
-/** Endless quests only roll once the mode itself is unlocked (clear Depths
- *  floor 5 — HomeScreen's ENDLESS_GATE_FLOOR twin; keep in sync). */
-const ENDLESS_GATE_FLOOR = 5;
-
 /** What the board roll needs to know about the player, so every notice is
  *  achievable. Derive via boardCtx() from a save slice. */
 export interface QuestBoardCtx {
   unlockedUnits: readonly string[];
   /** defIds the player has ENCOUNTERED (bestiary keys with encountered). */
   seenEnemies: readonly string[];
+  /** Endless quests only roll once the mode itself is open. */
   endlessUnlocked: boolean;
 }
 
@@ -157,8 +155,7 @@ export function boardCtx(save: QuestSaveSlice): QuestBoardCtx {
     seenEnemies: Object.keys(save.bestiary).filter(
       (id) => save.bestiary[id]?.encountered && id in UNITS
     ),
-    endlessUnlocked:
-      (save.dungeons["depths"]?.highestClearedFloor ?? 0) >= ENDLESS_GATE_FLOOR,
+    endlessUnlocked: storyBeaten(save.dungeons),
   };
 }
 

@@ -272,7 +272,10 @@ describe("introductions on Home", () => {
     expect(nextIntro(s)?.id).toBe("i-arena");
     s = withBattlePlayed(withGuidesSeen(s, ["i-arena"]));
     expect(nextIntro(s)).toBeNull();
-    s = { ...s, dungeons: { ...s.dungeons, depths: { highestClearedFloor: 5 } } };
+    // The pit opens with the last boss of Normal (data/rift storyBeaten).
+    s = { ...s, dungeons: { ...s.dungeons, depths: { highestClearedFloor: 9 } } };
+    expect(nextIntro(s)).toBeNull();
+    s = { ...s, dungeons: { ...s.dungeons, rift: { highestClearedFloor: 5 } } };
     expect(nextIntro(s)?.id).toBe("i-endless");
   });
 

@@ -1,9 +1,10 @@
 // Warlock behavior: its one mechanic — Summon Imp, a 0.5s cast on a 10s cooldown
-// that calls void imps ONE AT A TIME — and the summon cap that bounds it. Dummies are
+// that calls void imps ONE AT A TIME — and the three he may have (engine/Called). Dummies are
 // stationary/harmless skeletons (per helpers.ts: the Knight's shield and the Ogre's
 // slam would both distort the board), so nothing kills the imps mid-count.
 import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
+import { CALLED_MAX } from "@/engine/Called";
 import { battleState, place, makeDummy } from "./helpers";
 
 const CAST_TICKS = 10; // 0.5s wind-up @ 20 ticks/s
@@ -50,19 +51,13 @@ describe("Warlock — Summon Imp", () => {
     expect(Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y)).toBeGreaterThan(20);
   });
 
-  it("is bounded by the summon cap, and refills losses once capped", () => {
+  it("has three at a time, and refills losses", () => {
     const s = battleState(3);
     place(s, "warlock", "player", 240, 600);
     makeDummy(place(s, "skeleton", "enemy", 240, 450));
 
-    // Arena cap: activeCaps.player (2) + 3 = 5 living units per side. The Warlock
-    // itself takes one slot, so the pact tops out at 4 imps however long it casts.
     step(s, 900); // ~45s — five casts' worth
-    const living = s.units.filter(
-      (u) => u.team === "player" && u.state !== "dead"
-    ).length;
-    expect(living).toBe(5);
-    expect(imps(s)).toBe(4);
+    expect(imps(s)).toBe(CALLED_MAX);
 
     // Kill an imp: the next cast refills the freed slot rather than overflowing.
     const victim = s.units.find(
@@ -71,6 +66,6 @@ describe("Warlock — Summon Imp", () => {
     victim.hp = 0;
     victim.state = "dead";
     step(s, COOLDOWN_TICKS + CAST_TICKS + 6);
-    expect(imps(s)).toBe(4); // back to full, never past it
+    expect(imps(s)).toBe(CALLED_MAX); // back to full, never past it
   });
 });

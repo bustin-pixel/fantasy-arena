@@ -119,7 +119,7 @@ export const necromancerKit: UnitKit = {
   // Raise Dead: every 5s, raise one of each beside the Necromancer, synced to the
   // GLOBAL tick (not a per-unit timer) so every Necromancer raises in lockstep.
   // Suppressed while incapacitated — a stunned/feared/sheeped Necromancer stops
-  // raising. The summon cap still gates the flush: where there is room for one only,
+  // raising. He may have three (engine/Called): where there is room for one only,
   // it is the sort it has fewer of (whoever is asked for first gets the place).
   onTick(unit, ctx) {
     if (!raisesNow(unit, ctx)) return;

@@ -24,6 +24,12 @@ export const kingRise = (timesBeaten: number, tier: TierId): number => (tier ===
 /** All he has to say about it. */
 export const KING_ON_HIS_SON = "My son's crown? He broke everything I gave him.";
 
+/** Whether the story is told once: the last boss is dead on Normal (or Hard stood open in an older
+ *  save). Hard opens with it (state/persistence tierOpen), and so does Endless (the user, 2027-01-01:
+ *  "endless to only activate after beating the normal story"). The one place that says so. */
+export const storyBeaten = (dungeons: Record<string, { highestClearedFloor: number; open?: string } | undefined>): boolean =>
+  (dungeons[RIFT.id]?.highestClearedFloor ?? 0) > 0 || Object.values(dungeons).some((d) => d?.open !== undefined);
+
 /** The room that is his son's, and how often he is at home. */
 const PRINCES_HALL = 4;
 const PRINCE_AT_HOME = 0.15;

@@ -2,11 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { applyEffect, hasEffect, isStealthed, makeEffect } from "@/engine/StatusEffectSystem";
-import { CLONE, DEMON, DEMON_SEC, MOST_CLONES } from "@/engine/kits/trickster";
+import { CALLED_MAX } from "@/engine/Called";
+import { CLONE, DEMON, DEMON_SEC } from "@/engine/kits/trickster";
 import { petsOf, timersOf } from "@/components/battle/party";
 import { bodyOf } from "@/assets/bodies";
 import { broughtBy, lookOf, mirrorQualities, RAISED_BODIES, stepOpen } from "@/data/promotions";
-import { DECKABLE_UNIT_IDS, EXTRA_IDS, SUMMONED_UNIT_IDS } from "@/data/units";
+import { DECKABLE_UNIT_IDS, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { Quality, Unit } from "@/types";
 import { secToTicks } from "@/utils/constants";
 import { battleState, digest, makeDummy, place, raise } from "./helpers";
@@ -76,7 +77,7 @@ describe("Trickster", () => {
       unit.attackSpeed = 2.4;
       most = Math.max(most, s.units.filter((u) => u.defId === CLONE && u.state !== "dead").length);
     });
-    expect(most).toBe(MOST_CLONES);
+    expect(most).toBe(CALLED_MAX);
     const clone = s.units.find((u) => u.defId === CLONE)!;
     expect(clone.maxHp).toBeLessThan(unit.maxHp / 3);
     expect(clone.attackCount).toBeGreaterThan(0);
@@ -154,10 +155,9 @@ describe("both of them", () => {
     expect(timersOf("holy_knight", "epic").map((t) => t.name)).toEqual(["Blessing"]);
     expect(timersOf("holy_knight", "legendary").map((t) => t.name)).toEqual(["Blessing", "Holy Ground"]);
   });
-  it("the demon and the clones are helpers, nobody's card, and in nobody's way", () => {
+  it("the demon and the clones are helpers, nobody's card", () => {
     for (const id of [DEMON, CLONE]) {
       expect(SUMMONED_UNIT_IDS.has(id), id).toBe(true);
-      expect(EXTRA_IDS.has(id), id).toBe(true);
       expect(DECKABLE_UNIT_IDS).not.toContain(id);
     }
     expect(broughtBy("trickster", "epic")).toEqual([DEMON]);

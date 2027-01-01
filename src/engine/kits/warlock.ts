@@ -21,6 +21,7 @@ import { learned } from "@/data/promotions";
 import { abilityCastTimeTicks } from "../AbilitySystem";
 import { ABREAST, APART_TICKS, CALLS, climbTicks, comesOut, nearestTo, riftFor } from "./calledBeats";
 import { bearersTake, GUARDS } from "./calledDemons";
+import { CALLED_MAX, calledBy, hasPlace } from "../Called";
 import { rankedTicks } from "../Growth";
 import { isSilenced, isStunned } from "../StatusEffectSystem";
 
@@ -32,6 +33,7 @@ const RIFT_OFFSET_Y = 22;
 /** Soul Link: a blow smaller than this goes over without being seen. */
 const SHOWN_FROM = 5;
 
+const impsOf = (unit: Unit, allies: readonly Unit[]): number => allies.filter((a) => a.defId === "void_imp" && a.spawnedBy === unit.uid && a.state !== "dead").length;
 /** The imp of his that has most left, for the next blow; or least. */
 function impOf(unit: Unit, allies: readonly Unit[], most: boolean): Unit | null {
   let best: Unit | null = null;
@@ -53,9 +55,11 @@ function foeOf(who: string, unit: Unit, at: Vec2, ctx: KitCtx): Unit | undefined
   const after = who === "pact_bearer" ? ctx.enemies.filter((e) => e.targetUid === unit.uid && dist(e.pos, unit.pos) < GUARDS) : [];
   return nearestTo(at, after.length ? after : ctx.enemies);
 }
-/** Any of them, but not whom he had the last time. */
+/** Any of them there is room for beside his imps, but not whom he had the last time. */
 function calls(unit: Unit, at: Vec2, ctx: KitCtx): void {
-  const who = ctx.rng.pick(Object.keys(CALLS).filter((id) => id !== unit.raised!.called));
+  const room = CALLED_MAX - calledBy(unit.uid, ctx.allies);
+  const who = ctx.rng.pick(Object.keys(CALLS).filter((id) => id !== unit.raised!.called && CALLS[id] <= room));
+  if (!who) return;
   unit.raised!.called = who;
   const foe = foeOf(who, unit, at, ctx);
   ABREAST[CALLS[who]].forEach((side, i) => {
@@ -134,11 +138,15 @@ export const warlockKit: UnitKit = {
     return true;
   },
 
+  // (Three at a time is all he has, engine/Called: once he can open the rift he keeps one place for
+  // whoever comes out of it.)
+  wantsToCast: ({ unit, allies }) => hasPlace(unit, allies) && (!learned(unit, "rift_call") || impsOf(unit, allies) < CALLED_MAX - 1),
+
   // Fires on cast completion (the engine drives the wind-up + the cooldown from
   // ABILITIES).
   fireAbility(ctx) {
     const { unit } = ctx;
-    const has = ctx.allies.filter((a) => a.defId === "void_imp" && a.spawnedBy === unit.uid).length;
+    const has = impsOf(unit, ctx.allies);
     const pos = {
       x: clamp(unit.pos.x + (unit.facing >= 0 ? RIFT_OFFSET_X : -RIFT_OFFSET_X), 40, FIELD_WIDTH - 40),
       y: clamp(unit.pos.y + (has % 2 ? RIFT_OFFSET_Y : -RIFT_OFFSET_Y), 40, FIELD_HEIGHT - 40),

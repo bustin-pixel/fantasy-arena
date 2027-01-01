@@ -289,7 +289,8 @@ export function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   const home = u.comesHome && u.defId === "pact_bat" ? posByUid.get(u.comesHome) : undefined;
   if (home) return dir8Index(home.x - u.pos.x, home.y - u.pos.y);
   if (u.limb && u.homeAnchor) return dir8Index(u.homeAnchor.x - u.pos.x, u.homeAnchor.y - u.pos.y);
-  if (u.runTo && u.animState === "moving") return dir8Index(u.runTo.x - u.pos.x, u.runTo.y - u.pos.y);
+  const goes = u.runTo ?? (u.runsBack ? u.post : undefined);
+  if (goes && u.animState === "moving") return dir8Index(goes.x - u.pos.x, goes.y - u.pos.y);
   // In fear it turns its back on what scares it and gets away.
   const scare = u.animState === "moving" ? u.effects.find((e) => e.type === "fear") : undefined;
   const from = scare && posByUid.get(scare.source);

@@ -98,12 +98,13 @@ export function tappable(units: readonly Unit[]): Tappable[] {
 export const tapFight = (units: readonly Unit[]): boolean => units.some((u) => u.team === "enemy" && u.state !== "dead" && hasMoves(u) && !called(u));
 
 /** The taps since the last tick, in the order they came. */
-export function takeTaps(uids: readonly string[], units: readonly Unit[], byUid: Map<string, Unit>, ctxOf: (u: Unit) => KitCtx, need = TAPS_TO_FREE): void {
+export function takeTaps(uids: readonly string[], units: readonly Unit[], byUid: Map<string, Unit>, ctxOf: (u: Unit) => KitCtx, need = TAPS_TO_FREE, saved: (u: Unit) => void = () => {}): void {
   for (const uid of uids) {
     const unit = byUid.get(uid);
     if (!unit) continue;
     const marks = marksOf(units);
     const use = tapUse(unit, marks, byUid);
+    if (use === "leap" || use === "block") saved(unit);
     if (use === "leap" && unit.branded) carryClear(unit, units, marks);
     else if (use === "leap") leapClear(unit, threatTo(unit, marks, true)!, marks, units);
     if (use === "block") {
@@ -121,6 +122,7 @@ export function takeTaps(uids: readonly string[], units: readonly Unit[], byUid:
     const grip = gripOn(unit, byUid)!;
     const by = grip.kind === "held" || grip.kind === "tied" ? grip.by : unit;
     ctxOf(by).spawnFloatingText(unit, "Free!", "heal");
+    saved(unit);
     if (by !== unit) getKit(by.defId)!.tornFree!(by, unit, ctxOf(by));
     unit.tiedTo = undefined;
     if (unit.turned) {

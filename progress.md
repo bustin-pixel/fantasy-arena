@@ -778,6 +778,27 @@ don't tap", then "yes both"). Own numbers for each of the nine bosses and nine r
 have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
 Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
 
+**Built 2027-01-01, local, not committed: Endless is one climb through the whole game** ("rebalance endless … with normal elite hard etc even +keys"; "one mode that can
+be won with good boon picks"). Waves 1-20 Normal, 21-40 Hard, 41-60 Elite, then the keys from +1 to +8, the same for everybody; a boon only after every rare and every boss;
+the boon list rebuilt (45: five gone, nine new, finishing one pays most); the Burning Rift at 56-60, 76-80 and 96-100 with the Prince, the King's Hand and the Fallen King (no
+Chained Giant, the user's wish) and his demons among the hordes from 61. Wolves start beside the warband, turrets drop in and roll along, whoever is raised runs back to its
+place first. Measured with good picks: 24 of 48 runs won by the strongest warbands, 14 of 48 by those who have just finished Elite, random picks 1 of 96. Two faults put
+right on the way: the clock ended runs that were winning against the Eclipse Warden, and blows still on their way went on hurting after the last enemy fell. NOTES §4r.
+On a computer a box at the right adds up what all the boons give ("combined stats of boons on the side screen").
+Awaiting the verdict. Possible next, not started: every cycle in its own dungeon's room.
+
+**Built 2027-01-01, local, not committed: three places for each summoner** ("allow each unit to have a maximum of three units at a time everywhere"): its own three instead
+of three for the whole side, ghosts, demons and shadows counted too; boon companions of Endless on top (NOTES §4). Then a quarter less health for everybody called, but for the
+Warlock's demons of the rift ("make them more fragile").
+
+**Built 2027-01-01, local, not committed: bigger hordes in Endless** ("the amount of monsters coming per wave isn't enough", "I want more on screen as well"): in groups instead of one by
+one, 12 to 20 at once instead of 3 to 7, almost twice as many in all, each a bit weaker; runs end where they did (NOTES 4r).
+
+**Built 2027-01-01, local, not committed: Endless opens only once the Normal story is beaten** ("also want endless to only activate after beating the normal story").
+With the last boss of Normal, together with Hard (one rule, `storyBeaten`); it was the boss of the Depths. The sign says "Beat the last boss", the Archivist speaks of it
+when it opens, Endless quests wait for it, and the monthly saga's Endless stage counts a dungeon floor as three waves until then, so nobody is stuck. Also puts audit
+finding 12 right (the sign named floor 5, which did not open it). Words and the three waves are Claude's. Awaiting the verdict.
+
 **Built 2027-01-01, in PR #88, not merged: everybody starts afresh once** ("is there a way to reset progress on everyone's save?", "everything"). It happens by itself the
 first time each player opens the new version, so for the live game when PR #88 is merged: units, gear, gold, levels, dungeons and the name go, the settings stay, and a plate on
 Home says why. The old save stays on the device, unread; backup codes from before are refused. Save v32, NOTES ("The fresh start"). The words are Claude's. It also puts audit

@@ -33,6 +33,7 @@ import {
 import { promotable, type PromotionSlice } from "./promotion";
 import { deskCalls, knocking, lampWaits, roundOver, strangerWaits, type SealSave, type SealSlice } from "./seals";
 import { smithPoints, smithPointsSpent, type SmithSave } from "./smith";
+import { storyBeaten } from "@/data/rift";
 import { getUnitDef } from "@/data/units";
 
 // ---------------------------------------------------------------------------
@@ -82,10 +83,6 @@ export interface GuideSaveSlice {
   hearts?: PromotionSlice["hearts"];
   unitQuality?: PromotionSlice["unitQuality"];
 }
-
-/** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
- *  meta/ cannot import screens/; keep in sync). */
-const ENDLESS_GATE_FLOOR = 5;
 
 // ---------------------------------------------------------------------------
 // The welcome quest (the quest board's gift)
@@ -514,7 +511,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Boons belong to <b>Endless</b>. After each wave you're offered three. Keep one for the rest of the run.",
+        text: "Boons belong to <b>Endless</b>. Beat a rare or a boss there and you're offered three. Keep one for the rest of the run.",
         anchor: ".book-page .book-page-note",
       },
       {
@@ -1062,9 +1059,8 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-endless",
     anchor: ".gatehouse-hit.endless",
     text: () =>
-      "The seal is broken. The <b>Endless</b> pit goes down as far as you can last. I never found the bottom.",
-    ready: (s) =>
-      (s.dungeons["depths"]?.highestClearedFloor ?? 0) >= ENDLESS_GATE_FLOOR,
+      "The King fell, and the lock on the <b>Endless</b> pit broke. How deep can you go? I never found the bottom.",
+    ready: (s) => storyBeaten(s.dungeons),
   },
 ];
 

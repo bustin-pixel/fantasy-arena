@@ -336,6 +336,13 @@ export interface Patch {
   all: number;
 }
 
+/** So many times the life on its bar, its blow, and what of a hit gets through to it. */
+export interface Horde {
+  hp: number;
+  dmg: number;
+  taken: number;
+}
+
 /** A live combatant in the simulation. */
 export interface Unit {
   /** Stable runtime id (deterministic, assigned at deploy). */
@@ -407,6 +414,8 @@ export interface Unit {
   carryDamage: boolean;
   /** The fraction currently carried (only meaningful when carryDamage). */
   dmgCarry: number;
+  /** One of an Endless wave, or called up by one: what the wave made of it (engine/Horde). */
+  horde?: Horde;
   /** Number of split-clones the slime has already spawned (caps splitting). */
   splitsSpawned: number;
   /** Slime Knight rebirth counter: 0 for a fresh knight, +1 each reincarnation.
@@ -528,6 +537,9 @@ export interface Unit {
   /** One of his guards (uid of him), and where it has to stand just now. */
   guards?: string;
   post?: Vec2;
+  /** Risen from the dead in Endless, it runs back to where it took its stand (`post`) before it fights on;
+   *  it gives up at this tick, if they do not let it through. */
+  runsBack?: number;
   /** One of the two who came for the gold (uid of him). */
   hunter?: string;
   /** uid of the one with a price on its head: no other will do. */
@@ -1197,6 +1209,8 @@ export interface WaveBanner {
   quiet?: true;
   /** Further down the screen: what is to be seen up there is worth seeing. */
   low?: true;
+  /** Endless: what begins with this wave, in place of the usual line ("Hard from here on"). */
+  news?: string;
   /** What he says to the warband. */
   says?: string;
 }

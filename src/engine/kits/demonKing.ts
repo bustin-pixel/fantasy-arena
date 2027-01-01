@@ -201,7 +201,8 @@ export const demonKingKit: UnitKit = {
     // In his own room the floor breaks, and he falls…
     if (!unit.bossTier || !unit.demon) return;
     unit.demon.opens = true;
-    if (unit.bossTier === "normal") {
+    // (On Normal that is the end of him, and in Endless: no Giant there, the user, 2027-01-01.)
+    if (unit.bossTier === "normal" || unit.horde) {
       unit.demon.gone = ctx.tick + SINKS;
       return;
     }

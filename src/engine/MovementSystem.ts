@@ -222,6 +222,9 @@ function itemMoveMult(unit: Unit): number {
   return unit.itemMods?.moveSpeedMult ?? 1;
 }
 
+/** Whoever has risen runs back to its place this much faster than it walks. */
+const RUNS_BACK = 1.6;
+
 /**
  * Advance movement for one tick. A unit moves only if it is in the `moving`
  * state (the CombatSystem decides state each tick before this runs).
@@ -299,7 +302,7 @@ export function stepMovement(ctx: MovementContext): void {
 
     // --- To its post, and back to it when it is pushed off -----------------
     if (unit.post) {
-      const step = Math.min(dist(unit.pos, unit.post), speed);
+      const step = Math.min(dist(unit.pos, unit.post), speed * (unit.runsBack ? RUNS_BACK : 1));
       const v = dir(unit.pos, unit.post);
       unit.pos.x += v.x * step;
       unit.pos.y += v.y * step;

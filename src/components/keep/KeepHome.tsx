@@ -155,7 +155,7 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
   const label = LABELS[s.key];
   const shut = s.blocked;
   const isEndless = s.key === "endless";
-  const under = !isEndless ? "" : !endless.open ? "Clear floor 5" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
+  const under = !isEndless ? "" : !endless.open ? "Beat the last boss" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
   // The label may hang a little outside what is tapped.
   const draw = (g: Ctx) => {
     if (!label && s.alert && pin) stud(g, pin[0] - bx + 8, pin[1] - by + 8, s.alert);

@@ -481,6 +481,13 @@ body.modal-open .pager-nav {
 .war.war .war-side {
   z-index: 9;
 }
+/* What the boons come to, in full light while the next one is picked. */
+.war.war .war-sums {
+  pointer-events: none;
+}
+.war.war .war-sums.over {
+  z-index: 31;
+}
 /* At the fire a unit's box opens its Info (WarParty): a gold line under the mouse. */
 .war.war .war-unit > .px-canvas {
   opacity: 0;

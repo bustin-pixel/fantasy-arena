@@ -47,6 +47,7 @@ import {
 import { getKit } from "./kits/UnitKit";
 import { letOut, type GuestFate } from "./RoomGuests";
 import { WaveController } from "./WaveController";
+import type { BoonSum } from "./BoonSums";
 import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
@@ -65,6 +66,7 @@ import type {
 } from "@/meta/commander";
 import {
   ENDLESS_ENEMY_ACTIVE,
+  ENDLESS_ENEMY_ACTIVE_DEEP,
   ENDLESS_PLAYER_ACTIVE,
   ENDLESS_WAVE_TIME_SEC,
 } from "@/data/endless";
@@ -404,13 +406,14 @@ export class MatchController {
         }
       }
     } else if (this.mode === "endless") {
-      // Whole warband down, but a SMALLER horde cap than Depths — no reserves
-      // means the swarm has to stay a fair fight.
+      // The whole warband down at once; how many foes there is room for grows with the waves
+      // (endlessEnemyActive). Nobody is called in past the most there ever is (for phones' sake).
       this.state.activeCaps = {
         player: ENDLESS_PLAYER_ACTIVE,
         enemy: ENDLESS_ENEMY_ACTIVE,
+        most: ENDLESS_ENEMY_ACTIVE_DEEP,
       };
-      this.endless = new EndlessController(seed, this.commanderSpell != null, averageDeckLevel(playerDeck, this.unitLevels));
+      this.endless = new EndlessController(seed, this.commanderSpell != null);
     }
   }
 
@@ -907,6 +910,7 @@ export class MatchController {
         if (!t) continue;
         u.pos.x = t.x;
         u.pos.y = t.y;
+        if (u.runsBack) u.post = u.runsBack = undefined;
         u.facing = u.pos.x < FIELD_WIDTH / 2 ? 1 : -1;
         u.state = "idle";
         u.animState = "idle";
@@ -1159,6 +1163,10 @@ export class MatchController {
    *  tally), or null outside endless. */
   endlessStatus(): EndlessStatus | null {
     return this.endless ? this.endless.status() : null;
+  }
+  /** What the boons of an Endless run come to, all together. */
+  boonSums(): BoonSum[] {
+    return this.endless?.sums(this.state) ?? [];
   }
 
   /** Waves fully cleared this run (the endless score), 0 outside endless. */

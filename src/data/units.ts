@@ -414,7 +414,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Raise Dead",
         description:
-          "Raises two skeletons at once every 5s, one that fights up close and one with a bow, up to the battlefield's summon cap.",
+          "Raises two skeletons at once every 5s, one that fights up close and one with a bow. Up to three at a time.",
       },
     ],
   },
@@ -452,7 +452,8 @@ export const UNITS: Record<string, UnitDef> = {
     accent: "#f97316", // imp is blue; orange coal-flame in its hand
   },
   // The Mage's helper from Rare on (kits/mage): a ghost of our own Ranger, drawn from
-  // his strips in the Mage's violet. Half his health and half his blow.
+  // his strips in the Mage's violet. Half his health and half his blow, of which
+  // it keeps CALLED_LIFE of the health like everybody who is called (engine/Called).
   visage_ranger: {
     id: "visage_ranger",
     name: "Visage of a Ranger",
@@ -750,7 +751,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Turret",
         description:
-          "Its turrets are stationary ranged constructs ({h70} HP) that hold ground until destroyed. Bounded by the summon cap.",
+          "Its turrets are stationary ranged constructs ({h53} HP) that hold ground until destroyed. Up to three at a time.",
       },
     ],
   },
@@ -2739,9 +2740,6 @@ export const VISAGE_OF: Readonly<Record<string, string>> = { visage_ranger: "ran
 export const VISAGE_IDS: ReadonlySet<string> = new Set(Object.keys(VISAGE_OF));
 /** Whoever is drawn as somebody else is. (Only a Legendary Trickster leaves a shadow of itself.) */
 export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary", raised_archer: "skeleton_archer" };
-/** Called by a promoted unit, one call at a time: they leave the other summoners of the warband all
- *  their room (engine/CombatSystem flushSpawns). */
-export const EXTRA_IDS: ReadonlySet<string> = new Set([...Object.keys(VISAGE_OF), ...Object.keys(CALLED_DEMONS), "shadow_clone", "shadow_demon"]);
 
 /** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
  *  page in the Compendium and are not counted there. */

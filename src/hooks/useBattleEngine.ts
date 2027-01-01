@@ -26,6 +26,7 @@ import type {
 } from "@/types";
 import { battleDeeds, type BattleEnd, type DeedLog } from "@/engine/Deeds";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
+import type { BoonSum } from "@/engine/BoonSums";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
 import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
@@ -58,6 +59,7 @@ import { preloadMimic } from "@/engine/rareFx/mimic";
 import { POP_AT } from "@/engine/kits/rares/beats";
 import { fetchFirst } from "@/assets/imageSprites";
 import { allInSight, FirstSight } from "@/hooks/firstSight";
+import { EndlessRooms, endlessRoom } from "@/hooks/endlessRooms";
 import { ArenaStage } from "@/engine/ArenaStage";
 import { isGiant, onHim } from "@/engine/Rift";
 import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
@@ -146,9 +148,11 @@ export interface BattleUiState {
   /** Endless: the current wave number, or null outside endless. */
   waveNumber: number | null;
   /** Endless: the live between-wave boon pick, or null when a wave is running. */
-  intermission: { wave: number; grown: number; offers: BoonOffer[] } | null;
+  intermission: { wave: number; offers: BoonOffer[]; ahead: string[] } | null;
   /** Endless: the boons picked so far this run (for the "your boons" strip). */
   boonsPicked: BoonTally[];
+  /** Endless: what they come to, all together (the box at a computer's side). */
+  boonSums: BoonSum[];
   /** Endless: Momentum stacks banked, or null when the boon isn't owned. */
   momentumStacks: number | null;
   /** Endless: Berserker's Rhythm's live attack-speed bonus, or null if unowned. */
@@ -379,6 +383,8 @@ export function useBattleEngine(
   // The arena of this match, and the monsters' entrances into it.
   const stageRef = useRef<ArenaStage | null>(null);
   const entrancesRef = useRef<EntranceFx | null>(null);
+  /** Endless goes from room to room. */
+  const roomsRef = useRef<EndlessRooms | null>(null);
   // Turns snapshot diffs into unit sound effects (presentation-only).
   const sfxRef = useRef<SfxObserver>(new SfxObserver());
   const scoreRef = useRef<RiftScore>(new RiftScore());
@@ -443,6 +449,7 @@ export function useBattleEngine(
       waveNumber: mode === "endless" ? 1 : null,
       intermission: null,
       boonsPicked: [],
+      boonSums: [],
       momentumStacks: null,
       rhythmBonus: null,
       rerollsLeft: ENDLESS_REROLLS_START,
@@ -517,12 +524,12 @@ export function useBattleEngine(
       : mode === "depths" ? getDungeon(dungeonId).theme
       : mode === "endless" ? "dungeon"
       : "grassField";
-    // The dungeon's rooms have ways in and out; Endless stays in the Depths'
-    // first one. Solo battles are fought in the same places without any.
+    // The dungeon's rooms have ways in and out; Endless begins in the Depths'
+    // first one (hooks/endlessRooms). Solo battles are fought in the same places without any.
     const theme = themeRef.current;
     const room =
       mode === "depths" ? (encounter === "hideout" ? HIDEOUT : dungeonRoom(theme, floor, !!isBoss, roomTurn))
-      : mode === "endless" ? dungeonRoom(theme, 1, false, 0)
+      : mode === "endless" ? endlessRoom(1)
       : soloRoom(theme);
     stageRef.current = room ? new ArenaStage(room) : null;
     if (stageRef.current && mode === "depths" && !isBoss && encounter !== "hideout") stageRef.current.boss = bossNear;
@@ -547,6 +554,17 @@ export function useBattleEngine(
     sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
     sfxRef.current = new SfxObserver();
     scoreRef.current = new RiftScore();
+    roomsRef.current =
+      mode !== "endless" ? null
+      : new EndlessRooms(
+          (next) => canvasRef.current && ArenaStage.preload(next, canvasRef.current.width, canvasRef.current.height),
+          (next, cast) => {
+            stageRef.current = new ArenaStage(next);
+            entrancesRef.current = new EntranceFx(stageRef.current);
+            scoreRef.current = new RiftScore();
+            sightRef.current = new FirstSight(() => allInSight({ stage: stageRef.current, band: [], foes: cast, entrances: true }));
+          }
+        );
     heardRef.current = false;
     hungRef.current = 0;
     hushedRef.current.clear();
@@ -599,6 +617,8 @@ export function useBattleEngine(
       if (!c) return;
       const real = Math.min(250, now - lastRef.current);
       lastRef.current = now;
+      const run = c.endlessStatus();
+      if (run) roomsRef.current?.look(run.wave, !!run.intermission);
       // Nothing moves until there is something to see.
       const dt = sightRef.current?.holds(real) ? 0 : real;
       // (The goblin is chased in his own time: at three times the speed there would be
@@ -736,6 +756,7 @@ export function useBattleEngine(
           waveNumber: est ? est.wave : null,
           intermission: est?.intermission ?? null,
           boonsPicked: est?.boonsPicked ?? [],
+          boonSums: c.boonSums(),
           momentumStacks: est?.momentumStacks ?? null,
           rhythmBonus: est?.rhythmBonus ?? null,
           rerollsLeft: est?.rerollsLeft ?? 0,
@@ -757,6 +778,7 @@ export function useBattleEngine(
 
     rafRef.current = requestAnimationFrame(loop);
     return () => {
+      roomsRef.current?.leave();
       cancelAnimationFrame(rafRef.current);
       standStill(false);
       kingHushed();
@@ -926,6 +948,7 @@ export function useBattleEngine(
       waveNumber: est ? est.wave : prev.waveNumber,
       intermission: est?.intermission ?? null,
       boonsPicked: est?.boonsPicked ?? prev.boonsPicked,
+      boonSums: c.boonSums(),
       rerollsLeft: est?.rerollsLeft ?? prev.rerollsLeft,
       endlessCompleted: est?.completedFinalWave ?? prev.endlessCompleted,
       atFinalWaveChoice: est?.atFinalWaveChoice ?? false,

@@ -41,9 +41,10 @@ import {
   secToTicks,
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { CALLED_DEMONS, EXTRA_IDS, getUnitDef } from "@/data/units";
+import { CALLED_DEMONS, DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
+import { CALLED_MAX, calledBy, calledLife } from "./Called";
 import { knows, PROMOTIONS, raisedTo, STEPS } from "@/data/promotions";
-import { EXECUTE_THRESHOLD } from "@/data/boons";
+import { EXECUTE_BELOW, LAST_STAND_BELOW, SWEEP_EVERY } from "@/data/boons";
 import { BOUNTY_TOTAL_CAP_FRAC } from "@/data/endless";
 import { createUnit, type ItemCarry } from "@/entities/createUnit";
 import {
@@ -54,6 +55,7 @@ import {
   type AbilityContext,
   ownLifesteal,
 } from "./AbilitySystem";
+import { joins } from "./Horde";
 import { calledPct, grownHit, grownRider, levelHeal, levelHit, rankWait } from "./Growth";
 import { CALLED_FIRE } from "./kits/calledBeats";
 import { getKit, type KitCtx } from "./kits/UnitKit";
@@ -112,6 +114,10 @@ export interface TeamRider {
   magnitude?: number;
   damagePerTick?: number;
   tickIntervalSec?: number;
+  /** What it does a second, as a part of the blow that plants it. */
+  ofBlow?: number;
+  /** Whoever it cannot hold is struck again instead. */
+  elseAgain?: true;
 }
 
 export interface TeamMods {
@@ -126,7 +132,7 @@ export interface TeamMods {
   /** Additive lifesteal fraction on top of a unit's own (melee). */
   lifestealBonus: number;
   // --- proc / mechanic mods (Endless slice-2 boons; all identity by default) ---
-  /** Executioner: +frac damage vs enemies below EXECUTE_THRESHOLD. */
+  /** A commander's talent: +frac damage vs enemies below EXECUTE_THRESHOLD. */
   executeBonus: number;
   /** Thornmail: reflect this fraction of incoming damage at the attacker. */
   thornsFrac: number;
@@ -157,6 +163,31 @@ export interface TeamMods {
    *  HP. Unlike every other damage mod this is enemy-relative, so it does not
    *  decay against a growing horde. 0 = off. */
   maxHpRend: number;
+  // (The rest of Endless' boons, data/boons. All 0 without them.)
+  /** Vampirism and its like: what every attack of a melee and of a ranged unit gives it back of its max HP. */
+  hitHeal: number;
+  shotHeal: number;
+  /** Marksman's Focus: more damage of ranged units. */
+  shotDmg: number;
+  /** Executioner: more damage to whoever is below EXECUTE_BELOW. */
+  execute: number;
+  /** Trophy Hunter: to and from a boss or a rare. */
+  bossDmg: number;
+  bossGuard: number;
+  /** Festering Wounds: to whoever is poisoned. */
+  festering: number;
+  /** Shield Wall: by whoever has a shield. */
+  shieldFury: number;
+  /** Last Stand: taken off what hits somebody who is low. */
+  lastStand: number;
+  /** Sweeping Blows: what everybody close to the target gets of every SWEEP_EVERY-th blow. */
+  sweep: number;
+  /** Steady Hands: a shield of this much of max HP for everybody when somebody is tapped out of danger. */
+  tapShield: number;
+  /** Bloodfeast: each kill heals everybody by this much of their max HP. */
+  killHealPct: number;
+  /** Last Breath leaves them at this much of it (0: at 1 HP). */
+  lastBreathAt: number;
   /** Thunderclap / Venom Coating on-hit riders. */
   onHitRiders: TeamRider[];
   /** Compendium slayer bonus: outgoing damage multiplier vs a specific enemy
@@ -200,6 +231,7 @@ export function identityTeamMods(): TeamMods {
     siegeBonus: 0,
     killStackBonus: 0,
     maxHpRend: 0,
+    hitHeal: 0, shotHeal: 0, shotDmg: 0, execute: 0, bossDmg: 0, bossGuard: 0, festering: 0, shieldFury: 0, lastStand: 0, sweep: 0, tapShield: 0, killHealPct: 0, lastBreathAt: 0,
     onHitRiders: [],
     slayerVs: {},
     deployShieldFrac: 0,
@@ -220,6 +252,8 @@ export interface SimState {
   vfx: Vfx[];
   traps: Trap[];
   clockTicks: number;
+  /** Endless: the last enemy of the wave is down. What was still on its way hurts nobody any more. */
+  waveWon?: boolean;
   rng: RNG;
   idCounter: number;
   /** Reserve cards still deployable per side. Set by MatchController each tick.
@@ -330,6 +364,8 @@ function nextId(state: SimState, prefix: string): string {
 
 /** Items' execute threshold (Soldier's Blade legendary): below 25% HP. */
 const ITEM_EXECUTE_THRESHOLD = 0.25;
+/** …and the commander's. */
+export const EXECUTE_THRESHOLD = 0.25;
 
 function findItemEffect<K extends ItemEffect["kind"]>(
   unit: Unit,
@@ -409,7 +445,9 @@ export const BOUNTY_WAVE_CAP_FRAC = 0.25;
 
 /** Worldbreaker's rend may add at most this multiple of the hit it rides on.
  *  See the note at its use site — without a cap it defeats the whole HP curve. */
-export const MAX_HP_REND_CAP_MULT = 2;
+export const MAX_HP_REND_CAP_MULT = 5;
+/** Sweeping Blows reach this far round the target. */
+const SWEEP_R = 60;
 
 function makeDamageDealer(
   state: SimState,
@@ -441,7 +479,7 @@ function makeDamageDealer(
   }
 
   function resolveDamage(target: Unit, amount: number, source: Unit, sure: boolean): void {
-    if (target.state === "dead") return;
+    if (target.state === "dead" || (state.waveWon && target.team === "player")) return;
     if (turnsAside(state, target, () => spawnFloatingText(state, target, "Shielded!", "crit"))) return;
 
     const kit = getKit(target.defId);
@@ -481,7 +519,7 @@ function makeDamageDealer(
     // incoming multiplier fold in alongside the unit's own damageTakenMult.
     // Identity (×1) in Arena/Depths, so those runs stay byte-identical.
     const srcMods = state.teamMods[source.team];
-    // Executioner: bonus damage vs a target already below the execute threshold.
+    // Commander: bonus damage vs a target already below the execute threshold.
     const execMult =
       srcMods.executeBonus > 0 &&
       target.maxHp > 0 &&
@@ -539,7 +577,7 @@ function makeDamageDealer(
     // Soul Harvest with how many have died in it. Both turn "this wave is
     // dragging" into "this wave is getting easier", which is what stops a deep
     // wave becoming an unwinnable slog. Identity (×1) when both are 0.
-    const rampMult = 1 + srcMods.siegeBonus + srcMods.killStackBonus;
+    const rampMult = (1 + srcMods.siegeBonus + srcMods.killStackBonus) * boonsIn(srcMods, source, state.teamMods[target.team], target);
     const scaled =
       effAmount *
       srcMods.dmgMult *
@@ -672,7 +710,7 @@ function makeDamageDealer(
       // 1 HP. Consumes the per-wave charge the controller refreshes.
       if (state.teamMods[target.team].lastBreath && target.cheatDeathReady) {
         target.cheatDeathReady = false;
-        target.hp = 1;
+        target.hp = Math.max(1, Math.round(target.maxHp * state.teamMods[target.team].lastBreathAt));
         spawnFloatingText(state, target, "Last Breath!", "heal");
         return;
       }
@@ -727,6 +765,11 @@ function makeDamageDealer(
               source.bountyRunGain += gain;
               source.maxHp += gain;
               source.hp += gain; // grow into the new max
+            }
+          }
+          if (km.killHealPct > 0) {
+            for (const ally of state.units) {
+              if (ally.team === source.team && ally.state !== "dead") heal(ally, Math.max(1, Math.round(ally.maxHp * km.killHealPct)));
             }
           }
           if (km.killHeal > 0) {
@@ -892,6 +935,31 @@ function makeHealer(
     // (Gear and levels can leave somebody with a fraction of a point at the brim.)
     if (gained >= 0.5) spawnFloatingText(state, target, `+${Math.round(gained)}`, "heal", tick);
   };
+}
+
+/** Steady Hands: the player has tapped `unit` out of danger. */
+function savedByHand(state: SimState, unit: Unit): void {
+  for (const u of state.units) {
+    if (u.team !== unit.team || u.state === "dead") continue;
+    const shield = Math.round(u.maxHp * state.teamMods[u.team].tapShield);
+    if (shield <= u.shieldHp) continue;
+    u.shieldHp = shield;
+    u.shieldHpMax = Math.max(u.shieldHpMax, shield);
+  }
+}
+
+/** What Endless' boons make of a blow from `source` to `target`; 1 without them. */
+function boonsIn(by: TeamMods, source: Unit, on: TeamMods, target: Unit): number {
+  let m = 1;
+  if (by.shotDmg > 0 && source.range > 80) m *= 1 + by.shotDmg;
+  if (by.execute > 0 && target.hp < target.maxHp * EXECUTE_BELOW) m *= 1 + by.execute;
+  // (Only a boss and a rare have a `fierce`: engine/BossStrength.)
+  if (by.bossDmg > 0 && target.fierce !== undefined) m *= 1 + by.bossDmg;
+  if (by.festering > 0 && hasEffect(target, "poison")) m *= 1 + by.festering;
+  if (by.shieldFury > 0 && source.shieldHp > 0) m *= 1 + by.shieldFury;
+  if (on.bossGuard > 0 && source.fierce !== undefined) m *= 1 - on.bossGuard;
+  if (on.lastStand > 0 && target.hp < target.maxHp * LAST_STAND_BELOW) m *= 1 - on.lastStand;
+  return m;
 }
 
 /** Out-of-combat heal used by the EndlessController between waves. Clamps to
@@ -1185,14 +1253,12 @@ function hurry(unit: Unit): void {
   if (unit.castTicks > 1 && !unit.bossMove) unit.castTicks--;
 }
 
-// Create queued summons into the live unit list, respecting a hard per-team cap so a
-// summoner (or a splitting slime) can't flood the board past the perf ceiling. Summon
-// headroom rides on the side's concurrent cap: Arena (cap 2) keeps its proven 5/7
-// ceiling; The Depths' bigger caps scale it up. Called after the AI loop AND again
+// Create queued summons into the live unit list. A unit has three places of its own for whoever it
+// calls (engine/Called). A horde's monsters share what room their side has, so that a caller or a
+// splitting slime can't flood the board past the perf ceiling: three over its concurrent cap. Called after the AI loop AND again
 // after projectiles, so a unit finished off by a ranged blow still lands its onDeath
-// summons (the Slime Knight's blobs) before the win/loss check runs. What an Endless
-// boon sends along does not count: it would leave the summoners no room of their own. Nor
-// do those a promoted unit has with it (data/units EXTRA_IDS), who always find a place themselves.
+// summons (the Slime Knight's blobs) before the win/loss check runs.
+const OWN_UNITS = new Set(DECKABLE_UNIT_IDS);
 const BOSS_PARTS = new Set(["sewn_limb", "root_cage", "sapling", "rune_plate", "dusk_warden", "choir_singer"]);
 function flushSpawns(
   state: SimState,
@@ -1200,18 +1266,17 @@ function flushSpawns(
   spawns: SimState["damageSpawns"]
 ): void {
   for (const spawn of spawns) {
-    const isClone =
-      spawn.defId === "slime_clone" ||
-      spawn.defId === "bloatling" ||
-      spawn.defId === "slime_squire";
+    const isClone = spawn.defId === "slime_clone" || spawn.defId === "bloatling";
     const cap = state.activeCaps[spawn.team] + (isClone ? 5 : 3);
     const { most } = state.activeCaps;
     const crowded = most !== undefined && spawn.team === "enemy" && state.arrivals.length + state.units.filter((u) => u.team === "enemy" && u.state !== "dead").length >= most;
-    const teamCount = state.units.filter(
-      (u) => u.team === spawn.team && u.state !== "dead" && !u.boonPet && !EXTRA_IDS.has(u.defId)
-    ).length;
-    // (A boss that falls to pieces falls to all of them, and what one grows it grows.)
-    if ((teamCount >= cap || crowded) && !spawn.sure && !BOSS_PARTS.has(spawn.defId)) continue;
+    const teamCount = state.units.filter((u) => u.team === spawn.team && u.state !== "dead").length;
+    // A warband's unit, ours or the arena's other one.
+    const own = spawn.from !== undefined && (spawn.team === "player" || OWN_UNITS.has(byUid.get(spawn.from)?.defId ?? ""));
+    const full = own ? calledBy(spawn.from!, state.units) >= CALLED_MAX : teamCount >= cap || crowded;
+    // (Who comes back is not called: the Slime Knight. A boss that falls to pieces falls to all of
+    // them, and what one grows it grows.)
+    if (full && !spawn.sure && !OWN_UNITS.has(spawn.defId) && !BOSS_PARTS.has(spawn.defId)) continue;
     // Summons inherit their creator's level (spawn.level) — a leveled
     // summoner's skeletons/turrets/blobs must not under-scale the rest of
     // the warband. Level bakes into hp/maxHp BEFORE init runs, so inits that
@@ -1237,6 +1302,8 @@ function flushSpawns(
       summoned.maxHp = summoned.hp;
       summoned.damage = Math.round(summoned.damage * (1 + summonPct));
     }
+    if (own) summoned.hp = summoned.maxHp = Math.max(1, Math.round(summoned.maxHp * calledLife(spawn.defId)));
+    if (spawn.from) joins(summoned, byUid.get(spawn.from));
     spawn.init?.(summoned); // stamp deterministic starting state (blob anchor / rebirth HP)
     // Who made it — read only by the Renderer's summon entrances (SummonFx).
     if (spawn.from) summoned.spawnedBy = spawn.from;
@@ -1281,6 +1348,7 @@ export function stepSimulation(state: SimState): void {
     (caller: Unit): KitCtx["callIn"] =>
     (defId, who, ticks, init, at) => {
       const u = createUnit(defId, caller.team, { x: 0, y: 0 }, caller.level);
+      joins(u, caller);
       init(u);
       callIn(state, u, who, ticks, at);
     };
@@ -1385,7 +1453,7 @@ export function stepSimulation(state: SimState): void {
   }
 
   // And the player's taps on whoever is held, or stands in the wrong place.
-  if (state.pendingTaps.length > 0) takeTaps(state.pendingTaps.splice(0), state.units, byUid, makeKitCtx, tapsToFree(state));
+  if (state.pendingTaps.length > 0) takeTaps(state.pendingTaps.splice(0), state.units, byUid, makeKitCtx, tapsToFree(state), (u) => savedByHand(state, u));
 
   // 1. Status effect timers + DoT / HoT.
   const { dots, hots } = tickEffects(living);
@@ -1943,7 +2011,7 @@ function performBasicAttack(
   target: Unit,
   _byUid: Map<string, Unit>,
   dealDamage: (t: Unit, amt: number, s: Unit) => void,
-  heal: (t: Unit, amt: number) => void,
+  heal: (t: Unit, amt: number, tick?: boolean) => void,
   ctx: KitCtx
 ): void {
   const def = getUnitDef(unit.defId);
@@ -1984,17 +2052,31 @@ function performBasicAttack(
   const tmods = state.teamMods[unit.team];
   for (const r of tmods.onHitRiders) {
     if (unit.attackCount % r.everyNth === 0) {
+      if (r.elseAgain && isWarded(target, r.effectType)) {
+        dealDamage(target, unit.damage, unit);
+        continue;
+      }
+      // (A poison that is begun anew before it has bitten never bites.)
+      if (r.ofBlow !== undefined && hasEffect(target, r.effectType)) continue;
       applyEffect(
         target,
         makeEffect(r.effectType, {
           source: unit.uid,
           durationSec: r.durationSec,
           magnitude: r.magnitude,
-          damagePerTick: r.damagePerTick,
-          tickIntervalSec: r.tickIntervalSec,
+          damagePerTick: r.ofBlow === undefined ? r.damagePerTick : Math.max(1, Math.round(unit.damage * r.ofBlow)),
+          tickIntervalSec: r.ofBlow === undefined ? r.tickIntervalSec : 1,
         })
       );
     }
+  }
+  const back = ranged ? tmods.shotHeal : tmods.hitHeal;
+  if (back > 0) heal(unit, Math.max(1, Math.round(unit.maxHp * back)), true);
+  // Sweeping Blows: whoever stands close to the one it strikes gets a part of the blow too.
+  if (tmods.sweep > 0 && unit.attackCount % SWEEP_EVERY === 0) {
+    const near = state.units.filter((u) => u !== target && u.team === target.team && u.state !== "dead" && dist(u.pos, target.pos) <= SWEEP_R + u.radius);
+    for (const u of near) dealDamage(u, Math.max(1, Math.round(unit.damage * tmods.sweep)), unit);
+    if (near.length > 0) spawnVfx(state, { kind: "slam", pos: { ...target.pos }, life: secToTicks(0.3), maxLife: secToTicks(0.3), color: def.accent });
   }
   // Crit: team Overkill or the item's own crit cadence (Forgemaster's Hammer)
   // — either firing doubles the default swing.

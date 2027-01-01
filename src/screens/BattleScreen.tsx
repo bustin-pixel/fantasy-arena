@@ -1239,8 +1239,8 @@ export function BattleScreen({
       {mode === "endless" && ui.phase === "battle" && ui.intermission && (
         <WarBoons
           wave={ui.intermission.wave}
-          grown={ui.intermission.grown}
           offers={ui.intermission.offers}
+          ahead={ui.intermission.ahead}
           boonsPicked={ui.boonsPicked}
           onPick={(i) => { playSfx("boonPick"); pickBoon(i); }}
           rerollsLeft={ui.rerollsLeft}

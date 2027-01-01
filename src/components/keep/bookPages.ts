@@ -8,7 +8,7 @@
 import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/components/compendium/books";
 import { piece, veiledPiece } from "@/components/forge/art";
 import { clipped, darkFrame, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
-import { BOONS, boonMaxStacks } from "@/data/boons";
+import { BOONS, boonMaxStacks, type BandTraits } from "@/data/boons";
 import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
 import { getUnitDef, SLAYER_MONSTER_IDS } from "@/data/units";
 import { bestFound } from "@/meta/inventory";
@@ -229,6 +229,9 @@ function itemRow(save: PlayerSave, ids: string[], { cols, w: cell, gap, x0 }: Gr
 
 // --- boons ----------------------------------------------------------------------------
 
+/** Who has to be in the warband for it. */
+const NEEDS: Record<keyof BandTraits, string> = { spell: "a battle spell", magic: "a caster", melee: "a melee unit", ranged: "a ranged unit", helpers: "someone who calls helpers" };
+
 export function boonTags(id: string): string {
   const b = BOONS[id];
   const deep = b.rarity === "legendary" || b.rarity === "mythic";
@@ -237,7 +240,8 @@ export function boonTags(id: string): string {
     // Taking one legendary shuts the whole tier for the run: that says it all.
     deep ? `one ${b.rarity} per run` : most === 1 ? "once per run" : `${most} ranks`,
     b.offerIf === "allyDead" && "offered when an ally has fallen",
-    b.offerIf === "hasSpell" && "needs a battle spell",
+    b.offerIf && b.offerIf !== "allyDead" && `needs ${NEEDS[b.offerIf]}`,
+    b.needs && `once you own ${BOONS[b.needs].name}`,
     b.minWave != null && `from wave ${b.minWave}`,
   ].filter(Boolean).join(" \u00b7 ");
 }

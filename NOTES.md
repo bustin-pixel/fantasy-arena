@@ -110,9 +110,8 @@ Formerly gated by `defId` string literals in `CombatSystem.ts` (all now migrated
   that lets `onActTick` serve both an instant act (Druid) and a full custom pipeline.
   Added `ctx.tick` to the AbilityContext (Raise Dead is synced to the global tick).
   Since 2027-01-01 he raises TWO at once: a `skeleton` in front and a `raised_archer` beside him, its own
-  summon def in the Bonefields archer's pictures (`DRAWN_AS`; the monster `skeleton_archer` is untouched). It counts
-  towards the summon cap (so it is NOT in `EXTRA_IDS`, which no longer takes all of `DRAWN_AS`); with room for one
-  only he raises the sort he has fewer of. The Lich keeps raising one (`lichKit`), the Bonecaller too.
+  summon def in the Bonefields archer's pictures (`DRAWN_AS`; the monster `skeleton_archer` is untouched). With room for one
+  only (he may have three, §4) he raises the sort he has fewer of. The Lich keeps raising one (`lichKit`), the Bonecaller too.
 - ~~`"rogue"`~~ — **migrated** to `kits/rogue.ts` (onSpawn stealth + onBeforeAttack
   reveal + onAfterAttack Venom).
 - ~~`"trickster"` → opening stealth + reveal-on-strike + re-cloak + Shadow Step~~ —
@@ -207,19 +206,29 @@ Compendium's lore page shows — and giving a unit the lifesteal slot without
 `def.lifesteal` means it displays no ability at all (correct for monsters,
 a bug for a deckable hero).
 
-### 4. Summon caps protect the frame-budget ceiling
-`CombatSystem` enforces a per-team live-unit cap when flushing spawns, derived
-from `state.activeCaps` (the per-side concurrent caps): `activeCaps[team] + 3`,
-or `+ 5` for slime clones. Arena (caps 2/2) keeps its proven 5/7 ceiling; The
-Depths (player 4 / enemy 12, set by MatchController in `"depths"` mode) scales
-to 7/15. The enemy cap was raised 8 → 12 in the floor rebalance — desktop
-preview profiled ~357fps with the horde active; re-profile on real mobile
-hardware if frame drops get reported, and drop toward 10 if needed.
-
-The pets of the Endless boons (Kennel Master, War Machine; `Unit.boonPet`) are not counted: up to four of them on top of
-the four of the warband went past the cap, and a summoner could call up nothing at all (fixed 2026-12-27). Measured over 160
-runs a warband, those with both boons: Druid + Warlock wave 18.6 → 20.9, Necromancer 19.3 → 21.1, Hunter 23.3 → 24.4,
-Engineer 18.7 → 19.4, no summoner 17.4 as before. At most 12 of the player's own were alive at once (10 before).
+### 4. Three places for each unit that calls somebody (`engine/Called.ts`, since 2027-01-01)
+Asked for: "allow each unit to have a maximum of three units at a time everywhere". A unit of a warband, ours or the arena's
+other one, has three places of its own; until then the whole side shared three (`activeCaps[team] + 3`) and a second summoner
+called into the void. `flushSpawns` counts by `spawnedBy`, and **everything a unit calls counts**: wolves and turrets, but the
+Mage's ghosts, the Warlock's demons and the Trickster's shadows too. What a boon of Endless sends along (`Unit.boonPet`) is
+nobody's and is not counted.
+- **Nobody calls in vain**: with three up the Druid, the Engineer and the Warlock do not begin the cast (`hasPlace`), they fight on.
+- **Warlock**: once he has the Call of the Rift he keeps one place for it (two imps at the most) and picks among the demons there
+  is room for. **Trickster**: three clones up and its demon due, the weakest clone falls apart for it.
+- **The Slime Knight** coming back is not called by anybody, so a full field no longer keeps it away.
+- **A horde's monsters are not meant**: what they call in shares the room of their side, as before: three over its concurrent cap
+  (dungeons 7, so 10; slimes and bloatlings five over), `most` with a key (9) and in Endless (20).
+- Measured (Hard and Elite, three dungeons, rooms and bosses; arena; Endless), before and after: one summoner the same; Necromancer +
+  Druid + Engineer on Elite bosses 50 → 92 %, in the arena 50 → 75 %, Endless wave 54 → 73; four of them 41 → 74. Warbands of as many
+  Legendary heroes without a summoner: 92 %, 63 %, 69; so they have caught up, not run ahead.
+- **Three quarters of the life in its row** (`CALLED_LIFE`, the same day: "scale down summons a bit make them more fragile except for the
+  warlocks legendary rift summons"): everybody a warband's unit calls, blows untouched; not the rift's demons, not the Slime Knight's blobs.
+  It is taken in `flushSpawns`, not in the rows: the Ancient Automaton builds the same turret, the rare Archmage splits into the same image, the
+  Lich raises the same bones. The wolves and turrets of the boons (`PET`) a quarter less too. Words that name a helper's health count it in
+  (the turret's 53, the Mage's ghosts). Measured, 18 fights a cell, before and after: Necromancer + Druid rooms 94 → 78 % on Hard and
+  94 → 83 % on Elite, arena 90 → 83 %; three summoners Elite bosses 89 → 83 %; the rest within chance, a few points of health less at the end.
+- Speed at its worst (four Legendary summoners, both companion boons, 16 foes, phone size, the processor slowed down six times): 32
+  frames a second; 55 with the starters.
 
 ### 4b. Depths floor rebalance (2026-07-05) — how the difficulty is tuned
 Two dials in `data/depths.ts`: `waveBudget` (25 + 3×floor — LENGTH) and
@@ -376,6 +385,8 @@ knowing:
   pre-existing casualty of this — unrelated to the revamp.
 
 ### 4g. Endless deep retune (2026-07-28) — the sweep baseline
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 A playtester reported a hard wall at wave ~40 with "no ramp up after that".
 Confirmed, measured, and now reproducible: **`src/engine/__tests__/endlessSweep.test.ts`**
 (SWEEP-gated, sibling of `winrateSweep`). The 2026-07-11 retune's 320-run sweep
@@ -429,6 +440,8 @@ the median says.
   seed count.
 
 ### 4h. Endless deep retune (2026-07-28) — what shipped and how it's tuned
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 Five changes, in the order they were made and swept (each re-swept on its own so
 every movement is attributable):
 
@@ -521,6 +534,8 @@ the stall detector correctly ends the run. The capstone specs fell every monster
 on spawn; they test the plumbing, not combat.
 
 ### 4j. Mythic boons (2026-07-28) — the first tier tuned to a MEASURED target
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 The old top boon tier was renamed **mythic → legendary** (so the word matches
 units, items and chests), and a genuinely rarer **mythic** tier sits above it.
 Ladder: common → rare → epic → legendary → mythic.
@@ -556,6 +571,8 @@ scales, not the enemy.** A fixed-rate player buff always loses to the
 accelerating surge; an enemy-relative one does not.
 
 ### 4k. Sweep policies — the archetypes were a strawman (2026-07-28)
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 The sweep's drafting policies scored `rarityScore` (0–4) **plus +10 for matching
 the build's preferred axis**. Fit therefore outranked rarity by miles: `bruiser`
 would take a **common** damage boon over a **mythic** Apotheosis. No player
@@ -596,6 +613,8 @@ model of a player.** A balance number is only as honest as the behaviour it
 assumes.
 
 ### 4l. Endless audit 2 (2026-07-28) — a bounded economy, and toughness that isn't HP
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 
 The report: *"too easy from wave 1–88, then the scaling got to insane numbers."*
 Both halves were the same defect — the curve's growth RATE climbed linearly and
@@ -648,8 +667,8 @@ means making damage fractional first. Known side effect: lifesteal and thorns ar
 percentages of damage *dealt*, and dealt damage is now the mitigated number, so
 both are worth less deep. The sweep is tuned with that in place.
 
-**3. More monsters, not bigger ones — but it saturates.** The horde thickens with
-depth (8 → 14 concurrent, budget cap 40 → 120). Concurrency is the pressure dial,
+**3. More monsters, not bigger ones — but it saturates.** (Numbers superseded by 4r: 12 → 20, budget cap 180.)
+The horde thickens with depth (8 → 14 concurrent, budget cap 40 → 120). Concurrency is the pressure dial,
 but it only bites once the budget can field that many bodies: with 40 points in
 the queue there were never 14 monsters to have on the field, and raising one
 without the other did *nothing*. It also saturates around 14 regardless —
@@ -1294,6 +1313,50 @@ Picks and what nobody wants: `docs/road-to-legendary-plan.md`. Rules: `meta/seal
   `?boss=yard&tier=elite&seals=8`, `?boss=rift&tier=hard`, `?map=rift&tier=normal`, `?seals=king&read=all&book` (the gift). `&round=normal|hard|elite` picks the round.
 - **Measured** (his fight, epic gear with three stars, two levels above him, 8 fights a band): 83 % with a starting unit in front and good taps, 45 % with any other mix, 0 to 3 % without taps.
 
+### 4r. Endless as one climb (2027-01-01)
+
+Asked for: "rebalance endless based on our new warband skews and boss mechanics with normal elite hard etc even +keys"; not scaled to what is
+unlocked, "one mode that can be won with good boon picks"; the rift's demons and bosses in the high waves; picks further apart; the boon list
+rebuilt; turrets and wolves that come along; the raised run back; no Chained Giant.
+
+- **Stages** (`endlessStage`, data/endless): waves 1-20 Normal, 21-40 Hard, 41-60 Elite (the moves of bosses and rares by `bossTier` / `sendAsRare`),
+  from 61 the keys with their twists, +1 and one more every cycle, +8 before the capstone. The same for everybody: nothing reads the save.
+- **Climb** (`ENDLESS_CLIMB`): growth a wave in logs, .037 / .065 / .068; bosses and rares .01 more from wave 50 (`endlessBigOneMult`), because the
+  hordes also get more numerous. Every boss and rare has its own row in `IN_ENDLESS` (BossStrength), measured so that it is as hard as the hordes
+  around it. *Retuning them after changing the climb only cancels the change out:* set the rows at one climb, then leave them.
+- **The hordes** (asked for the same day: "the amount of monsters coming per wave isn't enough", "I want more on screen as well"): they came one
+  by one every half second and were cut down as they came, 3 to 7 ever there. Now in groups (`endlessGroup`, half of what there is room for; the next
+  once all of it fits), room for 12, later 20 (`endlessEnemyActive`), budget 9 + 3 a wave up to 180. Counted in whole runs with those on their way in:
+  12 at once from wave 6, 16-20 from wave 40; in all 7 in wave 1, 22 in wave 12, 52 in wave 32, 85 in wave 52. Each is weaker for it
+  (`ENDLESS_EACH`, .75 of the life and .9 of the blow; rares and bosses not), set so that runs end where they did. *The blow is the dial:* between .4
+  and 1 the median of a warband fresh from Normal goes from wave 54 to 35. What pays by the kill pays less, there are almost twice as many: Bloodfeast
+  2.5 %, Bounty Hunter .4 %, Soul Harvest 5 %. Nobody is called in past 20 (`most`). Speed: 16 up at phone size, the processor slowed down six
+  times, 55 frames a second. On a phone "Enemy 19" and "Wave 54" share the bar without their dot (`tagsOf` in WarBar).
+- **Picks** only after the rare (3rd wave) and the boss (5th) of a cycle (`endlessPauses`): 40 in 100 waves, far fewer than there are boons. The
+  other waves follow on each other; between them nobody is healed or raised except by boons.
+- **The rift** (`endlessRiftFloor`): cycles 12, 16 and 20 = waves 56-60, 76-80, 96-100, through its five rooms; the Prince, every other time the
+  King's Hand; the Fallen King. In Endless he falls for good (`unit.horde` in kits/demonKing), as on Normal. From 61 a third of every horde is demons.
+- **Boons**: rank shares 20/50/100 % (three ranks) and 35/100 % (two), so finishing one pays most; the first card always goes on with a boon already
+  begun. Gone: Fleetfoot, Overheal Ward, Field Medicine, Deep Cuts, Unbowed. New: Second Nature, Trophy Hunter, Steady Hands, Arcane Flood, Pack
+  Leader, Sweeping Blows, Last Stand, Festering Wounds (with Venom), Shield Wall (with Bulwark). Worth in logs, finished: commons .11-.22, rares
+  .2-.33, epics .3-.45, Undying Legion .75.
+- **Wolves and turrets** (`spawnPets`): whoever still stands goes on, mended and re-sized; only the fallen are replaced. Wolves come in beside the
+  starting places, turrets drop in an Engineer's crate beside a unit and roll along (his own stay where they fall).
+- **The raised** (Phoenix Pact, Undying Legion, Second Chance, a Seraph) run back to their starting place before they fight on (`sentBack`:
+  `post` + `runsBack`, given up after 7 s). Endless only.
+- **Won is won** (`state.waveWon`): once the last enemy of a wave is down nothing hurts the warband. Before, arrows in the air and the called
+  fiend's landing went on hitting, and killed, while the King sank. His whole fall is seen (`lastOneDown`).
+- **The clock** (`foesSeen`): whenever somebody new appears, progress counts from there. The Eclipse Warden who becomes two is whole again, and the
+  clock ended runs that were winning. Mending Aura now lasts as long as a wave can (it stopped after 120 s).
+- **Whole runs, human-speed taps, the six warbands of `REAL`**: good picks win (wave 100 beaten) 24 of 48 for the strongest (three Legendary heroes, level 99, Legendary gear; median past 100, 39 min),
+  14 of 48 for a warband that has just finished Elite (median 93), 0 of 24 fresh from Hard (69) and 0 of 24 fresh from Normal (37). Random picks:
+  1 of 48 (76) and 0 of 48 (59). Bosses last 16-42 s and are beaten 94-100 % of the time there. The gap between good and random picks grows with the depth.
+- **Your boons** (`engine/BoonSums.ts`, `BoonBox` in WarSides; computer only): what all the boons come to, at the right side during the fight, in full light
+  beside the cards while the next is picked. Read off the live `teamMods` against what they were before the first boon, so Momentum, Siege Train, Soul
+  Harvest and Rhythm climb there too, and ranks that multiply show their true product (Arcane Flood finished: +348 %, not the card's +200 %). A new kind of
+  boon needs a line there: a test picks every boon and wants at least one.
+- **Tests that start at level 1 die in wave 2**: `RUN` in endless.test.ts has level 50, `runTo(wave)` goes straight to a wave.
+
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
 directly — no deck bookkeeping, no deployment records (waves rebuild
@@ -1504,10 +1567,8 @@ Rules that keep the system sound:
 - The per-floor multiplier and might stay a SEPARATE post-bake on top of the level
   (nested rounding: `round(round(def × level) × floor × might)`; tests asserting exact
   stats must nest, not flatten).
-- **Endless monsters stay level 1** (its own wave curve is the difficulty), but past a
-  warband's 30th level they, the boons' flat numbers and the pets grow by the same 2 %
-  (`EndlessController.grown`), so wave 20 means the same at 30 and at 99. Measured:
-  median best waves 19–20 at 30, 17–23 at 60, 19–25 at 99. The **arena mirror** is
+- **Endless looks at nobody's level** (since 2027-01-01, 4r): its monsters stay level 1 and its one climb is the
+  same for every warband. (Until then they grew with a warband past its 30th level, `EndlessController.grown`, gone.) The **arena mirror** is
   unchanged: the enemy deck is at the player's average level (`MatchController.enemyLevel`).
 - **The difficulty TIER is the third frozen match input** (save v14): picked on
   the dungeon card (`LandCard` pills), stamped into `DungeonRun.tier`, and
@@ -1518,8 +1579,10 @@ Rules that keep the system sound:
   +1/+2, per-tier boss first-clear shards). The per-dungeon ladder (clear
   on Normal, Hard, Elite) persists as `DungeonProgress.clearedTiers`
   monotonic flags (`isTierCleared`/`highestUnlockedTier`); Normal's cleared
-  signal stays `highestClearedFloor` — the gate chain, world map, and endless
-  gate never read tiers. Milestone gifts grant on the NORMAL fold branch only;
+  signal stays `highestClearedFloor` — the gate chain and the world map never read
+  tiers. **Endless opens with the last boss of Normal** (the user, 2027-01-01: "endless to only
+  activate after beating the normal story"), together with Hard: one rule, `storyBeaten` in
+  `data/rift.ts`, for the pit on Home, the Archivist's word, and the daily, weekly and monthly quests. Milestone gifts grant on the NORMAL fold branch only;
   `replayGoldFor` keeps reading the NORMAL level (the tier's goldMult
   layers on top — feeding the tier's level would double-dip). `ReplayData` is
   deliberately NOT extended with tier: depths runs already aren't
@@ -1563,7 +1626,7 @@ Rules that keep the system sound:
 - **A turn nothing can take away**: `ownTurn(unit, ctx, clear, safe)` in a kit runs before stuns, targets and blows; true = that was its turn. The Warrior's Bladestorm
   (`raised.storm`) and a called demon that is still climbing out (`unit.climbs`) use it. Whoever has no target in such a turn is turned to a side of its own (`facingOf`), so the storm calls `updateTarget`, and a called demon gets its target when it is called. In the storm `unstoppable(unit)` is true: no stun, slow, fear, sheep, silence or snare, no
   grip, pull or throw. A spin in the storm can be his last (thorns), and `onDeath` ends the storm: look again before going on with it. **Whoever writes a new grip or push asks `unmoved(unit)`** (engine/StatusEffectSystem), never `getUnitDef(id).immovable`.
-- **Called by a promoted unit, one at a time** (`EXTRA_IDS`: the Mage's ghosts, the Warlock's demons): outside the cap in `flushSpawns`. `DRAWN_AS` says whose pictures
+- **Called by a promoted unit, one at a time** (the Mage's ghosts, the Warlock's demons): they count toward its three places like anybody it calls (§4). `DRAWN_AS` says whose pictures
   it wears; only the ghosts are painted violet (`VISAGE_IDS`). 
   The Warlock's eleven are `CALLED_DEMONS` in data/units (`pact_hound` and so on, made from the rift's rows at `CALLED_STRENGTH`); ask `demonOf(id)` wherever something goes by the rift's own id.
   Packs and climbing times are in `kits/calledBeats.ts`, what is different on our side in `kits/calledDemons.ts`. A new demon of the rift needs a line in each, a `Way` in GateFx, a beat in sfx and its
@@ -1781,7 +1844,9 @@ three deliberate departures worth knowing before you touch it:
   visiting the board. `BattleGrantCtx.cycles` is REQUIRED for the same reason —
   an optional field that a caller forgets is exactly this bug.
 - **`endless_waves` is CUMULATIVE**, unlike the daily `endless_wave` kind's
-  single-run high-water mark. Two kinds, two semantics, one letter apart.
+  single-run high-water mark. Two kinds, two semantics, one letter apart. The saga deals its Endless
+  stage to everybody, so until Endless is open a dungeon floor won counts as three waves there
+  (`ROOM_IN_WAVES`); otherwise a player would be stuck on it for the month.
 
 Claim gates are re-derived from the normalized state, never trusted from the
 UI: a board left open across midnight Monday would otherwise show a live sweep

@@ -51,7 +51,7 @@ export function gaitOf(u: Unit, foe: Vec2 | undefined, tick: number, last?: Gait
 }
 
 function wantsToRun(u: Unit, foe: Vec2 | undefined, was: boolean): boolean {
-  if (u.runTo) return true;
+  if (u.runTo || u.runsBack) return true;
   if (u.effects.some((e) => e.type === "slow")) return false;
   if (isFeared(u)) return true;
   if (!foe) return false;

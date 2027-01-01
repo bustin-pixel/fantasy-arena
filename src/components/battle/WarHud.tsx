@@ -123,11 +123,11 @@ const BAND = {
   rare: { edge: "H", line: "h", metal: GOLD },
   wave: { edge: "d", line: "b", metal: GOLD },
 } as const;
-function Banner({ kind, name, says, view, y }: { kind: "boss" | "rare" | "wave"; name: string; says?: string; view: number; y: number }) {
+function Banner({ kind, name, says, news, view, y }: { kind: "boss" | "rare" | "wave"; name: string; says?: string; news?: string; view: number; y: number }) {
   const { edge, line, metal } = BAND[kind];
   const w = Math.min(view, 300);
   const big = kind === "boss" ? "BOSS INCOMING" : name;
-  const small = kind === "boss" ? name : kind === "wave" ? "The horde advances" : "A rare foe stirs";
+  const small = kind === "boss" ? name : kind === "wave" ? news ?? "The horde advances" : "A rare foe stirs";
   // Great letters if they fit, else the plain bold ones.
   const times = greatWidth(big, 1) <= w - 24 ? 1 : 0;
   const bw = greatWidth(big, times);

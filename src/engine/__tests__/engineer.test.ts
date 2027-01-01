@@ -5,6 +5,7 @@ import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { createUnit } from "@/entities/createUnit";
+import { CALLED_LIFE } from "@/engine/Called";
 import { battleState, place, makeDummy } from "./helpers";
 
 const turretCount = (s: SimState) =>
@@ -24,7 +25,7 @@ describe("Engineer", () => {
     // It looks like the Deep Forge's, and is what it always was.
     expect(turret!.forged).toBe(true);
     const plain = createUnit("turret", "player", { x: 0, y: 0 }, eng.level);
-    expect([turret!.maxHp, turret!.damage, turret!.range]).toEqual([plain.maxHp, plain.damage, plain.range]);
+    expect([turret!.maxHp, turret!.damage, turret!.range]).toEqual([Math.round(plain.maxHp * CALLED_LIFE), plain.damage, plain.range]);
     expect(
       Math.hypot(turret!.pos.x - eng.pos.x, turret!.pos.y - eng.pos.y)
     ).toBeLessThan(70); // built right beside the engineer

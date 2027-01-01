@@ -8,11 +8,13 @@
 // A run is an unbounded sequence of waves grouped into 5-wave CYCLES:
 //   slot 1,2 — fodder    slot 3 — rare miniboss    slot 4 — fodder    slot 5 — boss
 // Each cycle borrows one dungeon's fodder pool + boss (rotation shuffled per run
-// seed), so the horde's flavor rotates as you descend. Between waves the run
-// pauses for a warband boon pick (see data/boons.ts).
+// seed), so the horde's flavor rotates as you descend. After the rare and
+// after the boss the run pauses for a warband boon pick (see data/boons.ts).
 // ============================================================================
 
-import { DUNGEON_IDS, getDungeon, type Dungeon } from "./dungeons";
+import { DUNGEON_IDS, getDungeon, tierForFloorIn, type Dungeon } from "./dungeons";
+import { RIFT } from "./rift";
+import { TIER_IDS, TIER_LABEL, type TierId } from "./tiers";
 
 export const ENDLESS_CYCLE_LEN = 5;
 
@@ -21,8 +23,8 @@ export const ENDLESS_CYCLE_LEN = 5;
  *  or press on: nothing stops the waves continuing past here and the curve keeps
  *  climbing, so "endless" stays honest for anyone who wants it.
  *
- *  Meant to be rare — measured at ~3.5% of runs even at max power with ideal
- *  drafting (NOTES 4h). A trophy, not a checkpoint. */
+ *  Won by good boon picks, and hardly ever without (the user, 2027-01-01; the measured
+ *  shares are in NOTES 4r). */
 export const ENDLESS_FINAL_WAVE = 100;
 
 /** The whole warband is fielded at once (like Depths). */
@@ -32,7 +34,7 @@ export const ENDLESS_PLAYER_ACTIVE = 4;
  *  Endless gives the player no reserves (dead is dead), so the early swarm must
  *  stay a fair 4-vs-N fight rather than a 4-vs-12 grind. The wave budget below is
  *  the length dial; this is the PRESSURE dial. */
-export const ENDLESS_ENEMY_ACTIVE = 8;
+export const ENDLESS_ENEMY_ACTIVE = 12;
 
 /** …and what it grows to, deep in a run. THE OTHER HALF OF THE DIFFICULTY, and
  *  the reason the stat curve gets to stay gentle.
@@ -48,7 +50,7 @@ export const ENDLESS_ENEMY_ACTIVE = 8;
  *  This is the honest way to make deep waves lethal while keeping every number on
  *  screen readable: send more of them, not bigger ones. Raising this is also far
  *  cheaper for the player to READ than another zero on an HP bar. */
-export const ENDLESS_ENEMY_ACTIVE_DEEP = 14;
+export const ENDLESS_ENEMY_ACTIVE_DEEP = 20;
 
 /** Waves over which the concurrent cap ramps from ENDLESS_ENEMY_ACTIVE to
  *  ENDLESS_ENEMY_ACTIVE_DEEP. Starts after the warm-up so the opening waves are
@@ -96,8 +98,7 @@ export const ENDLESS_STALL_TIME_SEC = 45;
  *  eight minutes on one wave. */
 export const ENDLESS_WAVE_HARD_CAP_SEC = 480;
 
-/** Baseline fraction of MISSING hp healed at each intermission (before the
- *  Field Medicine boon raises it). */
+/** Fraction of MISSING hp healed at each intermission. */
 export const ENDLESS_INTERMISSION_HEAL = 0.3;
 
 /** Berserker's Rhythm: attack-speed bonus gained per second in a wave, and the
@@ -105,8 +106,9 @@ export const ENDLESS_INTERMISSION_HEAL = 0.3;
 export const ENDLESS_RHYTHM_PER_SEC = 0.04;
 export const ENDLESS_RHYTHM_MAX = 0.6;
 
-/** Momentum: damage multiplier gained per wave cleared without a warband death. */
+/** Momentum: damage gained per wave cleared without a warband death, and the most of it. */
 export const ENDLESS_MOMENTUM_PER_WAVE = 0.05;
+export const ENDLESS_MOMENTUM_MAX = 1.5;
 
 /** Boon rerolls a run starts with, and how often it earns another. Per-run, no
  *  regeneration — a resource to spend, not a slot machine. */
@@ -119,15 +121,14 @@ export const ENDLESS_REROLL_EVERY_WAVES = 10;
  *  0.9 clamp with the intermission heal. */
 export const ENDLESS_SKIP_HEAL_PCT = 0.25;
 
-/** The approved themed-dungeon rare minibosses (wave 3 of each cycle). */
-export const ENDLESS_RARE_POOL: readonly string[] = [
-  "lich",
-  "apex_beast",
-  "archmage",
-  "wildheart",
-  "eclipse_herald",
-  "ancient_automaton",
-];
+/** The rares (wave 3 of each cycle): every dungeon's own. */
+export const ENDLESS_RARE_POOL: readonly string[] = DUNGEON_IDS.flatMap((id) => getDungeon(id).quest?.spawnId ?? []);
+
+/** A boon is the reward for a rare and for a boss: after waves 3 and 5 of every cycle the fight stops
+ *  and the player picks. The other waves follow one on the other. (The user, 2027-01-01: "maybe we can
+ *  make it so you can only ever pick a book every 3 waves or something"; after every wave, as it was,
+ *  every run ended with every boon there is, and no pick mattered.) */
+export const endlessPauses = (wave: number): boolean => endlessWaveKind(wave) !== "fodder";
 
 export type EndlessWaveKind = "fodder" | "rare" | "boss";
 
@@ -149,6 +150,59 @@ export function endlessWaveKind(wave: number): EndlessWaveKind {
   return "fodder";
 }
 
+// -- The difficulties on the way down ----------------------------------------
+// Endless is one climb through the whole game (the user, 2027-01-01: "rebalance endless based
+// on our new warband skews and boss mechanics with normal elite hard etc even +keys"):
+//
+//   waves  1-20  Normal     bosses and rares make the moves they make on Normal
+//   waves 21-40  Hard       …the ones of Hard
+//   waves 41-60  Elite      …all of them
+//   waves 61-    the keys   Elite's moves and a key's twists (data/keys): +1 at 61, one more
+//                           every cycle, +8 in the last cycle before the capstone
+//
+// The same for everybody: nothing here looks at the warband or at what has been beaten, and it
+// is the boons that win it (the user, the same day: "one mode that can be won with good boon picks").
+
+/** Waves a difficulty lasts. */
+export const ENDLESS_TIER_WAVES = 20;
+
+export interface EndlessStage {
+  tier: TierId;
+  /** 0: no key. */
+  key: number;
+}
+export function endlessStage(wave: number): EndlessStage {
+  const passed = Math.floor((wave - 1) / ENDLESS_TIER_WAVES);
+  if (passed < TIER_IDS.length) return { tier: TIER_IDS[passed], key: 0 };
+  return { tier: "elite", key: endlessCycle(wave) - (TIER_IDS.length * ENDLESS_TIER_WAVES) / ENDLESS_CYCLE_LEN };
+}
+
+/** What the waves from this one on are called, if they are harder than the last: "Hard", "Elite +2". */
+export function endlessStep(wave: number): string | null {
+  const [now, was] = [endlessStage(wave), endlessStage(Math.max(1, wave - 1))];
+  if (now.tier === was.tier && now.key === was.key) return null;
+  return now.key ? `${TIER_LABEL[now.tier]} +${now.key}` : TIER_LABEL[now.tier];
+}
+
+// -- Down to the Fallen King --------------------------------------------------
+// From the end of Elite on every fourth cycle leads through the Burning Rift (data/rift): waves
+// 56-60, 76-80 and 96-100. So the capstone is the Fallen King, and what he becomes. And among the
+// hordes of the keys there are always some of his demons. (The user, 2027-01-01: "for high end
+// waves add the rift demons and bosses as well".)
+
+const RIFT_EVERY = ENDLESS_TIER_WAVES / ENDLESS_CYCLE_LEN;
+const RIFT_FIRST = TIER_IDS.length * RIFT_EVERY;
+const throughRift = (cycle: number): boolean => cycle >= RIFT_FIRST && cycle % RIFT_EVERY === 0;
+/** Its rooms as five waves go through them: the Prince is at home in his hall, the King on his throne. */
+const RIFT_FLOORS = [1, 2, 4, 3, RIFT.floors] as const;
+/** The room of the rift this wave is fought in; 0 for none. */
+export const endlessRiftFloor = (wave: number): number => (throughRift(endlessCycle(wave)) ? RIFT_FLOORS[endlessWaveInCycle(wave) - 1] : 0);
+
+/** The demons among everybody else's hordes: from this wave on, this much of its budget. */
+export const ENDLESS_DEMONS_FROM = TIER_IDS.length * ENDLESS_TIER_WAVES + 1;
+export const ENDLESS_DEMONS_SHARE = 1 / 3;
+export const ENDLESS_DEMONS: Record<string, number> = Object.assign({}, ...RIFT.tiers.map((t) => t.monsters));
+
 // -- The wave curve -----------------------------------------------------------
 // READ THIS BEFORE RETUNING. What decides how endless FEELS is not the SIZE of
 // the multiplier at wave N, it is its local SLOPE there. Writing
@@ -156,98 +210,40 @@ export function endlessWaveKind(wave: number): EndlessWaveKind {
 // a run ends when L crosses the warband's standing advantage, so the extra waves
 // a 2× stronger warband buys is
 //     Δwaves ≈ ln2 / L′(w_end)
-// — governed entirely by the growth RATE at the death point. Get that wrong and
-// no amount of levelling, gear or good boon picks moves the ending wave, which
-// is exactly the "I hit a wall at 40 and nothing helps" report that prompted the
-// first retune.
+// — governed entirely by the growth RATE at the death point.
 //
-// WHY THIS IS NOW A RATE CURVE, NOT A CLOSER. Every previous version of this file
-// ended with an accelerating "closer" whose growth rate climbed without limit,
-// and the justification was always the same: a boon arrives every wave, so
-// against any FIXED rate a stacked build eventually wins outright and the run
-// never ends. That was TRUE — of an unbounded boon economy. It is no longer the
-// economy we have. Every boon completes at a hard rank cap, the two rate boons
-// have `capPct`, Bounty Hunter has BOUNTY_TOTAL_CAP_FRAC, and one legendary plus
-// one mythic is the entire deep allowance (see boons.ts). Total player power is
-// therefore BOUNDED: a finished warband stops growing, and any positive enemy
-// rate then ends the run on its own.
-//
-// That is what buys the readable numbers. The old accelerating closer reached
-// ×7.8e13 by wave 88 — past the point where enemy HP is even an exact integer —
-// purely to out-run a player who could grow forever. Against a bounded player a
-// gentle rate suffices, and wave 100 lands around ×30 instead: a boss with tens
-// of thousands of HP, a number you can read off the bar.
-//
-// THE INVARIANT THAT REPLACES IT: player power must stay bounded. Any new boon
-// (or item, or kit) that grants SUSTAINED per-wave growth with no ceiling breaks
-// the termination argument outright and the immortal-run hole re-opens — this
-// mode has fallen into it twice. Cap it at the source; do not answer it here by
-// steepening the curve. See NOTES 4l.
+// THE INVARIANT: player power must stay bounded. Every boon completes at a hard rank cap, the
+// two rate boons have `capPct`, Bounty Hunter has BOUNTY_TOTAL_CAP_FRAC, and one legendary plus
+// one mythic is the entire deep allowance (see boons.ts). A finished warband stops growing, and
+// any positive enemy rate then ends the run on its own. Any new boon (or item, or kit) that grants
+// SUSTAINED per-wave growth with no ceiling breaks that and the immortal-run hole re-opens: this
+// mode has fallen into it twice. Cap it at the source; do not answer it here. See NOTES 4l.
 
-/** Per-wave growth rate of the warm-up, waves 1..ENDLESS_RAMP_START. Waves this
- *  early are a warm-up on purpose: endless unlocks mid-progression and a fresh,
- *  ungeared warband has to be able to find its feet. Deliberately left at the
- *  previous curve's opening rate so the first ten waves are unchanged. */
-export const ENDLESS_RATE_EARLY = 0.035;
+/** Growth a wave, in logs, on life and on blow alike: until wave `to` by `rate`. One climb for
+ *  everybody, measured with the warbands players have from the end of the Normal story on and with
+ *  good boon picks (NOTES 4r). HP and damage
+ *  move together: their SPLIT sets how runs end, their PRODUCT how deep they go. */
+export const ENDLESS_CLIMB: { to: number; rate: number }[] = [
+  { to: 20, rate: 0.037 },
+  { to: 40, rate: 0.065 },
+  { to: Infinity, rate: 0.068 },
+];
 
-/** The hardest the curve ever climbs, reached at ENDLESS_PEAK_WAVE — THE KNOB
- *  THAT SETS THE MEDIAN. This is the mid-game squeeze that the last curve did not
- *  have: it cruised flat to wave 22 and then fell off a cliff, so a strong run
- *  felt like nothing was happening right up until everything did. */
-export const ENDLESS_RATE_PEAK = 0.114;
+/** Per-axis log growth rate for the step INTO `wave`. */
+export const endlessWaveGrowthRate = (wave: number): number => ENDLESS_CLIMB.find((c) => wave <= c.to)!.rate;
 
-/** The rate the curve settles to past ENDLESS_TAPER_END and keeps forever — THE
- *  KNOB THAT SETS THE TAIL, and with it the odds of reaching the capstone. It is
- *  also what guarantees termination, so it must stay strictly positive and
- *  comfortably above zero: a bounded warband loses to any constant drain, but the
- *  smaller this is the longer that takes. At 0.026 per axis a completed build
- *  buys roughly 13 waves per doubling of banked surplus. */
-export const ENDLESS_RATE_SUSTAIN = 0.155;
-
-/** Where the ramp out of the warm-up begins, where it peaks, and where it has
- *  finished tapering to the sustain rate. Moving these shifts WHEN the mid-game
- *  squeeze is felt without changing how hard it squeezes. */
-export const ENDLESS_RAMP_START = 10;
-export const ENDLESS_PEAK_WAVE = 32;
-export const ENDLESS_TAPER_END = 55;
-
-/** Per-axis log growth rate for the step INTO `wave` — a warm-up plateau, a
- *  linear ramp to the peak, a linear taper, then flat forever. Piecewise-linear
- *  on purpose: the rate itself is what the player feels, so it is the thing that
- *  should be smooth and legible, not the multiplier it integrates to. */
-export function endlessWaveGrowthRate(wave: number): number {
-  if (wave <= ENDLESS_RAMP_START) return ENDLESS_RATE_EARLY;
-  if (wave <= ENDLESS_PEAK_WAVE) {
-    const t = (wave - ENDLESS_RAMP_START) / (ENDLESS_PEAK_WAVE - ENDLESS_RAMP_START);
-    return ENDLESS_RATE_EARLY + (ENDLESS_RATE_PEAK - ENDLESS_RATE_EARLY) * t;
-  }
-  if (wave <= ENDLESS_TAPER_END) {
-    const t = (wave - ENDLESS_PEAK_WAVE) / (ENDLESS_TAPER_END - ENDLESS_PEAK_WAVE);
-    return ENDLESS_RATE_PEAK + (ENDLESS_RATE_SUSTAIN - ENDLESS_RATE_PEAK) * t;
-  }
-  return ENDLESS_RATE_SUSTAIN;
-}
-
-/** Per-wave stat multipliers for spawned enemies, applied at spawn exactly like
- *  the Depths per-floor multipliers.
- *
- *  HP and damage move together, deliberately. The SPLIT between them sets how
- *  runs end (they were 1.045/1.031, which left the horde four times harder to
- *  kill than to survive, so deep runs died on the stall clock rather than being
- *  overrun); the PRODUCT sets how deep runs go. Keep them equal and move the
- *  rates above if you want to move the depth.
- *
- *  There is also deliberately no per-cycle `step` term: a constant exponential
- *  already makes each cycle harder, and the old step put a visible sawtooth into
- *  the difficulty. A cycle boundary is marked by its boss wave, not a stat jump. */
+/** Per-wave stat multipliers for spawned enemies, applied at spawn. */
 export function endlessWaveStatMultipliers(wave: number): { hp: number; dmg: number } {
-  // Summed rather than closed-form: the rate is piecewise-linear over INTEGER
-  // waves, so this is the exact integral, and 100 additions per spawn is free.
   let exponent = 0;
   for (let w = 2; w <= wave; w++) exponent += endlessWaveGrowthRate(w);
   const mult = Math.exp(exponent);
   return { hp: mult, dmg: mult };
 }
+
+/** The deep hordes come in greater numbers as well, and a boss is always alone: so that he does not
+ *  fall behind them he grows this much faster from here on, a rare likewise. */
+const BIG_ONES_FROM = 50, BIG_ONES_RATE = 0.01;
+export const endlessBigOneMult = (wave: number): number => Math.exp(Math.max(0, wave - BIG_ONES_FROM) * BIG_ONES_RATE);
 
 // -- How toughness is SPLIT between HP and mitigation -------------------------
 // The curve above says how tough a wave-N monster must be. It does NOT say that
@@ -299,47 +295,6 @@ export function endlessWaveToughness(wave: number): {
   return { shownHpMult: total * damageTakenMult, damageTakenMult };
 }
 
-// -- Boon value scaling -------------------------------------------------------
-// Some boons are denominated in ABSOLUTE hp/damage (Bulwark's 60 HP shield,
-// Mending Aura's 3 HP/sec, Bloodfeast's 12 HP/kill, Venom Coating's 6 dmg/sec).
-// Left flat they are four skeleton-hits at wave 1 and a rounding error at wave
-// 50 — dead cards clogging roughly a third of every deep offer. Scaling them by
-// the horde's own curve keeps their value CONSTANT in the currency that actually
-// matters: hits absorbed, or fraction of an enemy killed.
-//
-// Two anchors because the two kinds of flat value keep pace with different
-// things. The absolute numbers look absurd deep (Bulwark 60 → ~246 at wave 40)
-// but that is exactly right: it absorbs the same number of hits from enemies who
-// hit 3.7× harder.
-
-/** How closely an anchored boon FOLLOWS the curve, as an exponent on the wave
- *  multiplier. This is not a cosmetic dial — it decides whether runs end at all.
- *
- *  At 1.0 an anchored boon is exactly curve-NEUTRAL: a Bulwark shield always
- *  soaks the same number of enemy hits, at wave 5 and at wave 500, because both
- *  sides of the comparison are the identical multiplier. A warband whose defence
- *  is mostly anchored therefore cannot be out-scaled by ANY curve, however steep
- *  or gentle — and the sweep proved it, with every seed at every power tier and
- *  even the WORST drafting policy running to the harness cap and never dying.
- *  Bounded multipliers were not enough on their own; this was the leak.
- *
- *  At 0.88 an anchored boon keeps almost all of its value (it still grows ~×12
- *  by wave 100, versus ×30 for the horde) but gives up a little ground every
- *  wave. That slow erosion is what turns "strong forever" into "strong for a
- *  long time", and it is the pressure that actually ends a completed build's run.
- *  Below ~0.8 the old "don't pick the flat ones late" trap comes back. */
-export const ENDLESS_ANCHOR_FOLLOW = 0.88;
-
-/** For values that SOAK incoming damage — shields, regen, heal-per-kill. */
-export function endlessBoonDefenseScale(wave: number): number {
-  return Math.pow(endlessWaveStatMultipliers(wave).dmg, ENDLESS_ANCHOR_FOLLOW);
-}
-
-/** For values that must CHEW THROUGH enemy HP — poison and other flat damage. */
-export function endlessBoonOffenseScale(wave: number): number {
-  return Math.pow(endlessWaveStatMultipliers(wave).hp, ENDLESS_ANCHOR_FOLLOW);
-}
-
 /** Bounty Hunter's RUN-TOTAL ceiling: the most max HP a single unit may ever gain
  *  from bounties, as a fraction of its max HP at the run's first wave.
  *
@@ -355,7 +310,7 @@ export const BOUNTY_TOTAL_CAP_FRAC = 1.0;
  *  reserve-less units clear, heal from, then face a slightly bigger one. Rare and
  *  boss waves ignore this; their single unit spawns alone. */
 export function endlessWaveBudget(wave: number): number {
-  return Math.min(ENDLESS_BUDGET_MAX, 5 + 2 * wave);
+  return Math.min(ENDLESS_BUDGET_MAX, 9 + 3 * wave);
 }
 
 /** The most a single fodder wave may ever be worth. Was 40, which saturated at
@@ -367,21 +322,36 @@ export function endlessWaveBudget(wave: number): number {
  *  Now it keeps climbing to wave ~68. Together with endlessEnemyActive this makes
  *  a deep wave genuinely a HORDE rather than the same eight monsters wearing
  *  bigger numbers, and it is what lets the stat curve stay readable. */
-export const ENDLESS_BUDGET_MAX = 120;
+export const ENDLESS_BUDGET_MAX = 180;
+
+// -- In groups ----------------------------------------------------------------
+// One by one, every half second, the warband cut them down as they came: of the eight to fourteen
+// there is room for, three to six were ever there. (The user, 2027-01-01: "the amount of monsters
+// coming per wave isn't enough".) So they come as a group, one close behind the other, and the next
+// group as soon as there is room for all of it; there are half as many again, and each is weaker.
+
+/** How many come together in this wave. */
+export const endlessGroup = (wave: number): number => Math.round(endlessEnemyActive(wave) / 2);
+/** Seconds from one of a group to the next. */
+export const ENDLESS_GROUP_GAP_SEC = 0.1;
+/** What one of a horde has of the life and the blow its wave is worth: measured so that runs end where
+ *  they did when they came one by one (NOTES 4r). Not for bosses and rares, they come alone. */
+export const ENDLESS_EACH = { hp: 0.75, dmg: 0.9 };
 
 /** The dungeon a cycle draws its fodder pool + boss from. `rotation` is the
  *  per-run-shuffled DUNGEON_IDS; cycle c uses rotation[(c-1) % len]. */
 export function dungeonForCycle(rotation: readonly string[], cycle: number): Dungeon {
+  if (throughRift(cycle)) return RIFT;
   return getDungeon(rotation[(cycle - 1) % rotation.length]);
 }
 
-/** A dungeon's themed rare, if its quest rare is a valid miniboss; null means
- *  "draw from ENDLESS_RARE_POOL instead" (e.g. the Depths, whose quest rare is the
- *  too-weak Slime). */
-export function themedRareFor(dungeon: Dungeon): string | null {
-  const spawn = dungeon.quest?.spawnId;
-  return spawn && ENDLESS_RARE_POOL.includes(spawn) ? spawn : null;
-}
+/** Who comes in a fodder wave, and what each costs. */
+export const endlessFodder = (dungeon: Dungeon, wave: number): Record<string, number> => tierForFloorIn(dungeon, Math.max(1, endlessRiftFloor(wave))).monsters;
+
+/** A cycle's rare: the dungeon's own; in the rift the Prince, and every other time the King's Hand.
+ *  Null means "draw from ENDLESS_RARE_POOL instead" (a dungeon without one). */
+export const themedRareFor = (dungeon: Dungeon, cycle = 1): string | null =>
+  dungeon.id === RIFT.id && (cycle / RIFT_EVERY) % 2 === 0 ? "kings_hand" : dungeon.quest?.spawnId ?? null;
 
 /** The full rotation is just every dungeon; the controller shuffles it per run. */
 export const ENDLESS_ROTATION_BASE: readonly string[] = DUNGEON_IDS;

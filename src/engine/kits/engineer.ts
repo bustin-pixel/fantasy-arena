@@ -12,6 +12,7 @@ import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { isIncapacitated } from "../StatusEffectSystem";
+import { hasPlace } from "../Called";
 import { grownHeal } from "../Growth";
 
 const REPAIR = 8;
@@ -37,6 +38,7 @@ export const engineerKit: UnitKit = {
   // Deploy Turret (instant): build a turret just ahead, clamped to the field.
   fireAbility(ctx) {
     const { unit } = ctx;
+    if (!hasPlace(unit, ctx.allies)) return false;
     const offsetX = unit.facing >= 0 ? 40 : -40;
     const x = clamp(unit.pos.x + offsetX, 40, FIELD_WIDTH - 40);
     ctx.spawnUnit("turret", unit.team, {

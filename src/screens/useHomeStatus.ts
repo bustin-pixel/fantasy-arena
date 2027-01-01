@@ -5,14 +5,11 @@
 
 import { useGameState } from "@/state/GameStateContext";
 import { commanderLevelFromXp, freeTalentPoints } from "@/meta/commander";
-import { endlessBestWave, highestClearedFloorOf } from "@/state/persistence";
+import { storyBeaten } from "@/data/rift";
+import { endlessBestWave } from "@/state/persistence";
 import { dayIndexLocal, monthIndexLocal, weekIndexLocal } from "@/meta/shop";
 import { sagaStageClaimable, sweepEarned, weeklyClaimable } from "@/meta/questCycles";
 import { forgeableStackCount } from "@/meta/blacksmith";
-
-/** Endless unlocks once the player has cleared the fifth Depths floor — the same
- *  gate the themed legendary dungeons use. */
-export const ENDLESS_GATE_FLOOR = 5;
 
 export interface HomeStatus {
   /** Stacks the smith can merge right now (the Forge count). */
@@ -54,7 +51,7 @@ export function useHomeStatus(): HomeStatus {
   // A single unit is enough to battle — the engine fields whatever you bring
   // (readiness is min(deckSize, activeCap)); an empty deck is the only block.
   const ready = save.deck.length >= 1;
-  const endlessUnlocked = highestClearedFloorOf(save, "depths") >= ENDLESS_GATE_FLOOR;
+  const endlessUnlocked = storyBeaten(save.dungeons);
   const bestWave = endlessBestWave(save);
   const commanderLevel = commanderLevelFromXp(save.commanderXp);
   const freePoints = freeTalentPoints(save);

@@ -58,16 +58,17 @@ describe("Necromancer — Raise Dead (passive summon)", () => {
     place(s, "necromancer", "player", 240, 600).curseCooldown = 9999;
     makeDummy(place(s, "ogre", "enemy", 240, 80));
     const run = (n: number) => { for (let i = 0; i < n; i++) stepSimulation(s); };
-    for (let i = 0; i < 12 && playerSkeletons(s) < 4; i++) run(100); // as many as there is room for
-    expect([mine(s, "skeleton").length, mine(s, "raised_archer").length]).toEqual([2, 2]);
-    run(100);
-    expect(playerSkeletons(s)).toBe(4);
-    for (const gone of ["raised_archer", "skeleton", "raised_archer"]) {
+    for (let i = 0; i < 12 && playerSkeletons(s) < 3; i++) run(100); // as many as he may have
+    expect([mine(s, "skeleton").length, mine(s, "raised_archer").length]).toEqual([2, 1]);
+    run(200);
+    expect(playerSkeletons(s)).toBe(3);
+    // (Who is raised is the one he lacks, so there is always one of each.)
+    for (const [gone, left] of [["raised_archer", [2, 1]], ["skeleton", [2, 1]], ["raised_archer", [2, 1]]] as const) {
       const u = mine(s, gone)[0];
       u.hp = 0;
       u.state = "dead";
       run(100);
-      expect([gone, mine(s, "skeleton").length, mine(s, "raised_archer").length]).toEqual([gone, 2, 2]);
+      expect([gone, mine(s, "skeleton").length, mine(s, "raised_archer").length]).toEqual([gone, ...left]);
     }
   });
 

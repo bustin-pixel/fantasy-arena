@@ -96,7 +96,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   summon_wolves: {
     id: "summon_wolves",
     name: "Summon Wolves",
-    description: "Calls a spirit wolf to fight alongside it.",
+    description: "Calls a spirit wolf to fight alongside it. Up to three at a time.",
     cooldown: 10,
     castTimeSec: 0.5,
   },
@@ -104,7 +104,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "summon_imps",
     name: "Summon Imp",
     description:
-      "Tears open a rift and calls a void imp, a ranged minion that fights until it falls. Limited by the battlefield's summon cap.",
+      "Tears open a rift and calls a void imp, a ranged minion that fights until it falls. Up to three at a time.",
     cooldown: 10,
     castTimeSec: 0.5,
   },
@@ -274,7 +274,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   deploy_turret: {
     id: "deploy_turret",
     name: "Deploy Turret",
-    description: "Builds a stationary turret beside it that holds ground until destroyed.",
+    description: "Builds a stationary turret beside it that holds ground until destroyed. Up to three at a time.",
     cooldown: 9,
   },
   chain_lightning: {
@@ -488,14 +488,14 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "visage_ranger",
     name: "Visage of a Ranger",
     description:
-      "A ghostly Ranger shoots beside the Mage, every second time three arrows at once. It has half a Ranger's health and damage. When it falls, it comes back after a while.",
+      "A ghostly Ranger shoots beside the Mage, every second time three arrows. It has half a Ranger's damage and a third of his health. When it falls, it comes back after a while.",
     cooldown: 12,
   },
   visage_knight: {
     id: "visage_knight",
     name: "Visage of a Knight",
     description:
-      "A ghostly Knight joins them: it fights at the front, and its roar makes foes attack it. It has a third of a Knight's health and damage. When it falls, it comes back after a while.",
+      "A ghostly Knight joins them: it fights at the front, and its roar makes foes attack it. It has a third of a Knight's damage and a quarter of his health. When it falls, it comes back after a while.",
     cooldown: 20,
   },
   visage_cleric: {

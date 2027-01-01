@@ -21,6 +21,7 @@ import { bodyguardOf, floorStatMultipliersIn, monsterLevelFor, type Dungeon } fr
 import { createUnit } from "@/entities/createUnit";
 import { secToTicks } from "@/utils/constants";
 import { callIn } from "./Arrivals";
+import { joins } from "./Horde";
 import { AT_ONCE, inMark, isAirborne } from "./BossMoves";
 import type { SimState } from "./CombatSystem";
 import type { KitCtx } from "./kits/UnitKit";
@@ -53,12 +54,27 @@ const GUARD = { life: 0.08, blow: 1.4, size: 1.5 } as const;
 
 /** The two of them, on their way in; they arrive when he does. */
 export function sendGuards(state: SimState, boss: Unit, dungeon: Dungeon, floor: number, key: number): void {
-  const ticks = state.arrivals.find((a) => a.unit === boss)?.ticks ?? secToTicks(1.2);
   const { dmg } = floorStatMultipliersIn(dungeon, floor);
-  const by = (["guard_west", "guard_east"] as const).map((who) => {
+  guard(state, boss, () => {
     const u = createUnit(bodyguardOf(dungeon), boss.team, { x: 0, y: 0 }, monsterLevelFor(dungeon, "fodder", "elite", key));
-    u.maxHp = u.hp = Math.round(boss.maxHp * GUARD.life);
     u.damage = Math.round(u.damage * dmg * dungeon.might.elite * GUARD.blow);
+    return u;
+  });
+}
+/** …in Endless: as strong as the wave. */
+export function sendEndlessGuards(state: SimState, boss: Unit, dungeon: Dungeon): void {
+  guard(state, boss, () => {
+    const u = createUnit(bodyguardOf(dungeon), boss.team, { x: 0, y: 0 });
+    joins(u, boss);
+    u.damage = Math.round(u.damage * GUARD.blow);
+    return u;
+  });
+}
+function guard(state: SimState, boss: Unit, make: () => Unit): void {
+  const ticks = state.arrivals.find((a) => a.unit === boss)?.ticks ?? secToTicks(1.2);
+  const by = (["guard_west", "guard_east"] as const).map((who) => {
+    const u = make();
+    u.maxHp = u.hp = Math.round(boss.maxHp * GUARD.life);
     u.shields = boss.uid;
     u.bulk = GUARD.size;
     callIn(state, u, who, ticks);

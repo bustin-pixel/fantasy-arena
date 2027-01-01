@@ -366,7 +366,7 @@ function boonsBook(): BookDef {
       entries: [],
       art: "boons",
       note:
-        "Every wave survived in the Endless deep, the horde pauses and three boons are offered — take one, and it blesses the whole warband for the rest of the run. Boons stack, and the deeper you descend the rarer the offers: the legendary and mythic blessings will not show themselves at all until the horde has taken your measure. Spend a reroll if the offer displeases you, or decline it entirely and let your warband bind its wounds instead. Marked boons come only once; a fallen ally calls forth a Second Chance.",
+        "Whenever a rare or a boss falls in the Endless deep, the horde pauses and three boons are offered — take one, and it blesses the whole warband for the rest of the run. Choose with care: there are far more than you can ever take, and one made complete is worth more than three begun. The deeper you descend the rarer the offers: the legendary and mythic blessings will not show themselves at all until the horde has taken your measure. Spend a reroll if the offer displeases you, or decline it entirely and let your warband bind its wounds instead. Marked boons come only once; a fallen ally calls forth a Second Chance.",
     },
   ];
   // Derived from BOON_CHAPTER, NOT a literal list. This loop used to be

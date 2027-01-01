@@ -8,6 +8,7 @@ import { bodyOf } from "@/assets/bodies";
 import { ABILITIES } from "@/data/abilities";
 import { PROMOTIONS } from "@/data/promotions";
 import { UNITS, VISAGE_IDS } from "@/data/units";
+import { CALLED_LIFE } from "@/engine/Called";
 import type { Deeds, Quality, Unit } from "@/types";
 import { secToTicks } from "@/utils/constants";
 import { battleState, digest, makeDummy, place, raise, runMatch } from "./helpers";
@@ -101,7 +102,7 @@ describe("Visage of a Ranger (the Mage)", () => {
     expect(more).toEqual([]);
     expect(ghost).toMatchObject({ team: "player", spawnedBy: unit.uid, level: unit.level });
     expect(Math.hypot(ghost.pos.x - unit.pos.x, ghost.pos.y - unit.pos.y)).toBeLessThan(70);
-    expect([ghost.maxHp, ghost.damage]).toEqual([UNITS.visage_ranger.hp, UNITS.visage_ranger.damage]);
+    expect([ghost.maxHp, ghost.damage]).toEqual([Math.round(UNITS.visage_ranger.hp * CALLED_LIFE), UNITS.visage_ranger.damage]);
     expect(UNITS.visage_ranger.hp * 2).toBeLessThanOrEqual(UNITS.ranger.hp + 1);
     expect(bodyOf(ghost)).toBe("ranger");
     steps(s, 40);

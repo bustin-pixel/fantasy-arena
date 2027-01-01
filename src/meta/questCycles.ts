@@ -22,7 +22,7 @@
 
 import { getUnitDef, UNITS } from "@/data/units";
 import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
-import { RIFT } from "@/data/rift";
+import { storyBeaten } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { RNG } from "@/utils/rng";
 import {
@@ -147,17 +147,12 @@ export interface WeeklyBoardCtx extends QuestBoardCtx {
   tiersUnlocked: boolean;
 }
 
-const hardOpen = (dungeons: QuestSaveSlice["dungeons"]): boolean =>
-  (dungeons[RIFT.id]?.highestClearedFloor ?? 0) > 0 || Object.values(dungeons).some((d) => d?.open !== undefined);
-
-/** Weekly roll context from a save slice. Reuses the daily board's ctx wholesale
- *  so the Endless gate has exactly one definition (never a third copy of
- *  ENDLESS_GATE_FLOOR). */
+/** Weekly roll context from a save slice. Reuses the daily board's ctx wholesale. */
 export function weeklyCtx(save: QuestSaveSlice): WeeklyBoardCtx {
   const base = boardCtx(save);
   return {
     ...base,
-    tiersUnlocked: hardOpen(save.dungeons),
+    tiersUnlocked: storyBeaten(save.dungeons),
   };
 }
 
@@ -224,6 +219,10 @@ export function normalizeWeekly(
 // ---------------------------------------------------------------------------
 // Monthly saga
 // ---------------------------------------------------------------------------
+
+/** A dungeon room's worth in Endless waves, for whoever Endless is not open to yet: the saga deals
+ *  the same stages to everybody, and nobody may be stuck on one (the user's gate of 2027-01-01). */
+export const ROOM_IN_WAVES = 3;
 
 export interface SagaStageDef {
   kind: CycleKind;
@@ -315,7 +314,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
       {
         kind: "endless_waves",
         goal: 60,
-        desc: "Survive 60 Endless waves in total",
+        desc: `Survive 60 Endless waves. Until Endless is open, a dungeon floor won counts as ${ROOM_IN_WAVES}`,
         gold: 500,
         shards: 15,
       },
@@ -419,6 +418,8 @@ function battleDelta(
       // CUMULATIVE across runs — deliberately NOT the daily endless_wave kind's
       // single-run high-water. "Survive 40 waves this week" is a grind; "reach
       // wave 40 in one run" would be a different (and much harder) ask.
+      // (Endless opens together with Hard, data/rift storyBeaten.)
+      if (!facts.tiersUnlocked) return facts.mode === "depths" && facts.outcome === "victory" ? ROOM_IN_WAVES : 0;
       return facts.mode === "endless" ? facts.wavesSurvived : 0;
     case "tier_wins":
       return facts.mode === "depths" &&

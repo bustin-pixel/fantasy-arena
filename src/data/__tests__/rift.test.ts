@@ -7,7 +7,7 @@ import { dungeonRoom, dungeonRooms } from "@/assets/arenaArt";
 import { pendingUnlocks } from "@/components/atlas/atlasSeen";
 import { DUNGEON_IDS, DUNGEONS, getDungeon } from "@/data/dungeons";
 import { goDeeper, isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
-import { RIFT, riftWay } from "@/data/rift";
+import { RIFT, riftWay, storyBeaten } from "@/data/rift";
 import { RIFT_IDS, UNITS } from "@/data/units";
 import { MatchController } from "@/engine/MatchController";
 import { applyBattleGrant } from "@/meta/battleGrant";
@@ -28,6 +28,20 @@ const first = (broken: readonly string[]): PlayerSave => ({
 });
 const grant = (s: PlayerSave) =>
   applyBattleGrant(s, { gold: 0, xp: 0, chest: null, shards: 0, firstClear: true }, { mode: "depths", floor: 5, dungeonId: "rift", tier: "elite", outcome: "victory", cycles: { week: 2900, month: 24318 } });
+
+describe("the story told once", () => {
+  it("is over with the last boss of Normal: then Endless opens, with Hard, and not one step sooner", () => {
+    expect(storyBeaten(DEFAULT_SAVE.dungeons)).toBe(false);
+    // All nine dungeons, all nine seals, the stranger too.
+    const before = first(DUNGEON_IDS);
+    expect([storyBeaten(before.dungeons), riftOpen(before), tierOpen(before, "depths", "hard")]).toEqual([false, true, false]);
+    const win = (outcome: "victory" | "defeat") =>
+      applyBattleGrant(before, { gold: 0, xp: 0, chest: null, shards: 0, firstClear: outcome === "victory" }, { mode: "depths", floor: 5, boss: true, dungeonId: "rift", tier: "normal", outcome, cycles: { week: 2900, month: 660 } });
+    expect(storyBeaten(win("defeat").dungeons)).toBe(false);
+    const after = win("victory");
+    expect([storyBeaten(after.dungeons), tierOpen(after, "depths", "hard")]).toEqual([true, true]);
+  });
+});
 
 describe("when the mountain opens", () => {
   it("is after all nine seals have been broken, and not one sooner", () => {

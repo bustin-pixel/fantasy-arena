@@ -124,14 +124,14 @@ export function HomeScreen({
     {
       key: "endless",
       label: !st.endlessUnlocked
-        ? "Endless: clear Depths floor 5 to unlock"
+        ? "Endless: beat the last boss to open it"
         : st.bestWave > 0
           ? `Endless: best wave ${st.bestWave}`
           : "Endless: survive the endless horde",
       blocked: !st.ready
         ? NEED_WARBAND
         : !st.endlessUnlocked
-          ? "Clear Depths floor 5 to unlock Endless"
+          ? "Beat the last boss to open Endless"
           : undefined,
       go: () => {
         playSfx("uiConfirm");
