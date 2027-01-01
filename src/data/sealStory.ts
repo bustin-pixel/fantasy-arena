@@ -236,15 +236,18 @@ export const SEAL_SOLD = "The lock is empty. He has sold the seal to a man with 
 /** What the Archivist says of his oldest book before there is a reason to open it. */
 export const BOOK_SHUT = "Nobody has opened that one in a hundred years. Hands off.";
 
-/** The last boss of a difficulty is dead, and he gives away a piece of his own (meta/seals takeGift). */
-export const GIFT: Readonly<Record<TierId, string>> = {
-  normal: "You came back. Nobody ever comes back. Behind my books lies what the others left here. Take one piece, any one you like.",
-  hard: "Twice. I had already written the letter to your people. Take another piece. You know where they hang.",
-  elite: "So it is over. I own ten thousand books, and I cannot find a word for it. Take whatever you want.",
+/** The last boss of a difficulty is dead, and the Archivist has the last word (meta/seals endRound). */
+export const LAST_WORD: Readonly<Record<TierId, string>> = {
+  normal: "You came back. Nobody ever comes back. Hard stands open now, in every dungeon. But be quiet for a moment. Do you hear that?",
+  hard: "Twice. I had already written the letter to your people. Elite stands open now, in every dungeon. And something down there is pulling.",
+  elite: "So it is over. I own ten thousand books, and I cannot find a word for it. Go and sleep. You have earned it.",
 };
-/** …and what stands open now. */
-export const GIFT_TAKEN: Readonly<Record<TierId, string>> = {
-  normal: "It is yours. Hard stands open now, in every dungeon. But be quiet for a moment. Do you hear that?",
-  hard: "It is yours. Elite stands open now, in every dungeon. And something down there is pulling.",
-  elite: "It is yours. Go and sleep. You have earned it.",
+
+/** The card on the chest of the King's Hand: what he took from everybody who came for the ninth seal
+ *  before (the user, 2027-01-01), and one piece of it is the player's. */
+export const LOOT: Readonly<Record<TierId, string>> = {
+  normal: "Many warbands came for the ninth seal before you. None of them got it, and he kept what they carried. Take one piece.",
+  hard: "More warbands have come for the ninth seal since the last time. He robbed every one of them. Take one piece.",
+  elite: "This is all that is left of the last warbands who came for the ninth seal. Take one piece. He will not need it.",
 };
+export const LOOT_TAKEN = "It is yours. You will find it in the Collection.";

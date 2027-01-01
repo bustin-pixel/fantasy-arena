@@ -36,7 +36,7 @@ import {
   type QuestSaveState,
 } from "./quests";
 import { promotable, type PromotionSlice } from "./promotion";
-import { deskCalls, giftOwed, knocking, lampWaits, strangerWaits, type SealSave, type SealSlice } from "./seals";
+import { deskCalls, knocking, lampWaits, roundOver, strangerWaits, type SealSave, type SealSlice } from "./seals";
 import { smithPoints, smithPointsSpent, type SmithSave } from "./smith";
 import { getUnitDef } from "@/data/units";
 
@@ -975,10 +975,10 @@ export const INTROS: readonly IntroDef[] = [
     ready: (s) => !!s.seals && s.seals.round === "normal" && !s.seals.hero && lampWaits({ seals: s.seals, dungeons: s.dungeons }),
   },
   {
-    id: "i-gift",
+    id: "i-back",
     anchor: ".pager-tab:nth-child(3)",
-    text: () => "You came back up! Come to my desk in the <b>Compendium</b>. I have something for you.",
-    ready: (s) => !!s.seals && s.seals.round === "normal" && giftOwed(s.seals),
+    text: () => "You came back up! Come to my desk in the <b>Compendium</b>. I want to hear all of it.",
+    ready: (s) => !!s.seals && s.seals.round === "normal" && roundOver(s.seals),
   },
   {
     id: "i-knock-again",
@@ -1159,7 +1159,7 @@ const DELVE_IDS: readonly string[] = [
 ];
 
 /** What belongs to the story: nobody has had it before it happens to them. */
-const STORY_IDS: readonly string[] = ["i-knock", "i-lamp", "lamp", "i-gift", "i-knock-again", "i-stranger"];
+const STORY_IDS: readonly string[] = ["i-knock", "i-lamp", "lamp", "i-back", "i-knock-again", "i-stranger"];
 
 /** Every id the save may hold. */
 export const ALL_GUIDE_IDS: readonly string[] = [

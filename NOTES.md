@@ -1217,8 +1217,12 @@ Picks and what nobody wants: `docs/road-to-legendary-plan.md`. Rules: `meta/seal
   keeps what a save from before v30 had open. Each round makes another starter Legendary (`before` = who has been; `canCarry`). `sealNews` looks at the round's difficulty only (a key counts as Elite).
   Normal: the King falls and is gone (`demon.gone`, `kits/demonKing`). Hard: he climbs back as the Giant with four moves (`ON_HARD` in `kits/demonGiant`). Elite: the whole fight, and only there
   is he two levels stronger after each win.
-- **The Archivist's gift** ends a round: when `kingFell` and not `given` (`giftOwed`), he calls ("!" on him and on the tab, a bubble), and `KeepGift.tsx` lets the player pick any one Legendary piece with
-  one star; `takeGift` starts the next round. The story's last pages come first (`giftWaits`). Nothing closes the door: LATER, and he calls again.
+- **The chest of the King's Hand** (the user, 2027-01-01: "can we make the demon rogue drop a legendary item of your choosing instead of the archivist giving you it?", on "a card that says hes gathered loot from previous
+  warbands trying to break the 9th seal"): with the ninth seal one piece is owed (`lootOwed`: finished rounds + this one's ninth seal > `taken`), and `takeLoot` adds any one Legendary piece with one star. In the yard the floor
+  chest wears the Legendary look; what is in it floats up first, then the card (`keep/KeepKept.tsx`, words `LOOT`). With LATER it stays on the result card ("See What He Kept") and then stands on Home where he leaned
+  (`loot` in `KeepHome`), through the next round if need be. Whoever paid him finds it there too. `sanitizeSeals` reads the old `given`.
+- **The Archivist's last word** ends a round: when `kingFell` and not `done` (`roundOver`), he calls ("!" on him and on the tab, a bubble); the story's last pages come first (`lastWordWaits`), then
+  `keep/KeepLastWord.tsx`, and `endRound` starts the next one. He gives nothing away any more.
 - **Everything by round:** the stranger's level (35 / 60 / 85), the chapters, the bosses' words, his words. His price is the same in all three.
 
 - **The first seal, and the story** (the user, 2027-01-01: "I don't want it to show you that you get a legendary item or legendary unit I want it to be a surprise"; "only after you find the first seal from the first boss, have the archivist be surprised
@@ -1227,7 +1231,7 @@ Picks and what nobody wants: `docs/road-to-legendary-plan.md`. Rules: `meta/seal
   them (and with that seal in hand a beaten dungeon leads Home, not to the map: `mapFirst` in `AppShell`; the map shows its new road when the gate is next tapped), then the book opens at the King's tale (`TALE`: The King, The Fire, What Came Back, The Chain; Normal only, `plates_tale.py` draws them). Whoever takes the lamp goes **from Uncommon to Rare on the spot** (`sparked`, `RiseOver to=`), never on loading a save.
   The hero breaks a seal from any place in the warband (the user, 2027-01-01: it should not "matter who is in the front of the warband"); nobody is moved about.
   **What is told, and what is not** (the user, same day, after seeing the first version: it "doesn't explain or guide the player to the selection of the lamp, maybe it should explain how the unit can become a legendary hero but nothing about any legendary item"):
-  that all nine seals make the hero Legendary is said where the lamp is given (the page, the guide `lamp`, the page afterwards, the hero's own Milestones page: `Road.carries`), and not before; that the Archivist has a Legendary piece of gear at the end is said **nowhere** before he holds it out. `seals.test` holds the texts to both.
+  that all nine seals make the hero Legendary is said where the lamp is given (the page, the guide `lamp`, the page afterwards, the hero's own Milestones page: `Road.carries`), and not before; that there is a Legendary piece of gear in the stranger's chest is said **nowhere** before it is open. `seals.test` holds the texts to both.
   The way there: the arrow for the next pages is gold and nudges until the lamp's page (`BookDef.leadsTo`), then four cards over the faces, the last one a tap on one of them. Whoever shuts the book without choosing hears about it at the desk (`LAMP_LINES`, `lampWaits`) and on Home after the next battle (`i-lamp`).
 - **The sign over the gate** names the dungeon of the next seal (`nextSeal`) once somebody carries the lamp; "gold & legends" before, after, and while the stranger has the last one.
 - **The hero.** The first boss beaten starts the knocking (`knocking`); on Hard and Elite it starts with the round. The Archivist's black book asks who carries the lamp: one of `HEROES`, for this round and for good;

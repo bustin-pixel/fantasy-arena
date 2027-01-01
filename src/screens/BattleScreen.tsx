@@ -6,7 +6,7 @@ import { GIANT_GONE } from "@/engine/RiftFx";
 import { NINTH_SIGN, sealBeats, sealSec } from "@/engine/SealFx";
 import { BOSS_LINES, STRANGER } from "@/data/sealStory";
 import { getUnitDef } from "@/data/units";
-import { sealAtStake, sealNews, wonOn, type SealNews } from "@/meta/seals";
+import { lootOwed, sealAtStake, sealNews, wonOn, type SealNews } from "@/meta/seals";
 import { KING_ON_HIS_SON, kingRise, RIFT, riftWay } from "@/data/rift";
 import { kingLast, kingSays } from "@/data/kingStory";
 import { YARD } from "@/data/yard";
@@ -20,6 +20,7 @@ import { WAR_MARK } from "@/components/battle/art";
 import { useWarFit, WarScale } from "@/components/battle/parts";
 import { ownsGear, WarBagButton, WarBagSheet } from "@/components/battle/WarBag";
 import { KeepUnit } from "@/components/keep/KeepUnit";
+import { KeepKept } from "@/components/keep/KeepKept";
 import { RiseOver } from "@/components/keep/KeepRise";
 import { amount } from "@/components/pixel/page";
 import { addPieces, filledBy, type HeartSave } from "@/meta/promotion";
@@ -277,6 +278,9 @@ export function BattleScreen({
   /** His hero goes up to Legendary, right here. */
   // The ninth seal has made a Legendary of the hero: not looked at yet, now, or done.
   const [rising, setRising] = useState<"yet" | "now" | "done">("yet");
+  // The King's Hand lies in the yard, and his chest is open: what he took from the warbands before.
+  const [looting, setLooting] = useState(false);
+  const loot = dungeonId === YARD.id && lootOwed(save.seals);
   const [filled, setFilled] = useState<ReturnType<typeof filledBy>>([]);
   const [hearts, setHearts] = useState<HeartSave | null>(null);
   // 2.5x: only where the dungeon has been beaten on this difficulty before.
@@ -436,7 +440,8 @@ export function BattleScreen({
         const start = () => {
           if (!aliveRef.current) return;
           startOutroChest(
-            tier,
+            // (His own is the best there is, whatever else lies in it.)
+            dungeonId === YARD.id && stake ? "legendary" : tier,
             () => {
               /* band gathered at the chest; the tap opens it (handleTap). */
             },
@@ -481,6 +486,11 @@ export function BattleScreen({
     stageRef.current = step.stage;
     setOutroStage(step.stage);
     for (const fx of step.effects) performCeremony(fx);
+  };
+
+  const openLoot = () => {
+    playSfx("itemReveal");
+    setLooting(true);
   };
 
   const continueDeeper = () => {
@@ -1081,7 +1091,8 @@ export function BattleScreen({
         // (After the King's end there is nothing new on it: home, where the book has something to say.)
         [
           ...(rises ? [{ label: "Rise to Legendary", main: true, go: () => { playSfx("uiConfirm"); setRising("now"); } }] : []),
-          { label: "Return Victorious", main: !rises, go: () => (onDungeonCleared && !sealed?.king ? onDungeonCleared(dungeonId) : onExit()) },
+          ...(loot ? [{ label: "See What He Kept", main: !rises, go: openLoot }] : []),
+          { label: "Return Victorious", main: !rises && !loot, go: () => (onDungeonCleared && !sealed?.king ? onDungeonCleared(dungeonId) : onExit()) },
         ]
       : wonFloor && onContinueDeeper
         ? [
@@ -1167,6 +1178,7 @@ export function BattleScreen({
             {...buffer}
             onDismiss={() => {
               setChestRevealed(false);
+              if (loot) return openLoot();
               // The lair ends the run ("Dungeon Cleared!"); an ordinary floor
               // walks on to the campfire. The machine owns which.
               dispatchCeremony({ kind: "revealDismissed" });
@@ -1282,6 +1294,17 @@ export function BattleScreen({
           <RiseOver
             defId={sealed.hero} from={unitQuality[sealed.hero] ?? null} totalXp={save.unitXp[sealed.hero] ?? 0} loadout={save.loadouts[sealed.hero]}
             onClose={() => setRising("done")}
+          />
+        </KeepScale.Provider>
+      )}
+      {looting && (
+        <KeepScale.Provider value={keep}>
+          <KeepKept
+            onClose={() => {
+              setLooting(false);
+              // (Out of the chest on the floor: on to the result card.)
+              if (stageRef.current === "chest") dispatchCeremony({ kind: "revealDismissed" });
+            }}
           />
         </KeepScale.Provider>
       )}

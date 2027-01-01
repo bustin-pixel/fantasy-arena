@@ -160,7 +160,7 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     const s = `${TIER_LABEL[opens]} is open!`;
     f.draw("opens", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
   }
-  if (seal?.king) f.say("gift", opens ? "In every dungeon. And the Archivist has something for you." : "The Archivist has something for you.", "B", { face: "narrow" });
+  if (seal?.king) f.say("over", opens ? "In every dungeon. The Archivist is waiting for you." : "The Archivist is waiting for you.", "B", { face: "narrow" });
   // (The rift and the yard are none of the nine: their first time is the next difficulty, or a seal.)
   if (rewards.firstClear && !(dungeonId && isApart(dungeonId))) {
     const s = mode === "endless" ? "New best!" : tier === "normal" ? "First clear!" : `First ${TIER_LABEL[tier]} clear!`;

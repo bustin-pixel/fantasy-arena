@@ -10,10 +10,11 @@
 //     that hero in the warband, in any place, breaks the one under its boss.
 //   • The ninth has been sold: a stranger beside the gate has it, and he wants a fortune for
 //     it, or a fight. All nine broken, what was in them makes the hero a Legendary there and
-//     then, and the mountain over the cathedral opens on this difficulty (data/rift).
+//     then, and the mountain over the cathedral opens on this difficulty (data/rift). He leaves
+//     a chest behind with what he took from every warband that came for that seal: the player
+//     takes any one piece of gear, Legendary (the user, 2027-01-01; before that the Archivist gave it).
 //   • The last boss dead, the next difficulty stands open everywhere (state/persistence
-//     tierOpen), the Archivist gives the player any Legendary piece there is, and once it is
-//     taken the next round begins.
+//     tierOpen), and once the Archivist has heard of it the next round begins.
 // Pure; the state binds it.
 // ============================================================================
 
@@ -44,16 +45,18 @@ export interface SealSave {
   fought: boolean;
   /** The last boss is dead on this difficulty. */
   kingFell: boolean;
-  /** …and the Archivist has given his piece for it. (Only ever so after the last round: taking
-   *  it begins the next.) */
-  given: boolean;
+  /** …and the Archivist has had the last word. (Only ever so after the last round: in the others
+   *  the next one begins with it.) */
+  done: boolean;
+  /** Pieces taken out of the stranger's chest, one a round: so none is lost, however late. */
+  taken: number;
   /** What the player has seen in the black book: chapters, and seals (by their dungeon) whose
    *  lock has sprung open. */
   read: string[];
   /** Who carried the lamp in the rounds before this one. */
   before: string[];
 }
-export const freshSeals = (): SealSave => ({ round: "normal", hero: null, broken: [], sold: false, ninth: null, fought: false, kingFell: false, given: false, read: [], before: [] });
+export const freshSeals = (): SealSave => ({ round: "normal", hero: null, broken: [], sold: false, ninth: null, fought: false, kingFell: false, done: false, taken: 0, read: [], before: [] });
 
 /** The part of the save the quest reads and writes. */
 export interface SealSlice {
@@ -198,23 +201,28 @@ export function payStranger<S extends SealSlice & { gold: number }>(save: S): S 
   });
 }
 
+/** His chest is the player's: he is dead, or paid and gone. */
+export const lootOwed = ({ broken, before, taken }: SealSave): boolean => before.length + (broken.includes(NINTH) ? 1 : 0) > taken;
+/** One piece out of it: any line there is, Legendary, one star. */
+export function takeLoot<S extends Pick<SealSlice, "seals"> & { items: Record<string, number> }>(save: S, lineId: string): S {
+  const { seals } = save;
+  if (!lootOwed(seals) || !(lineId in ITEM_LINES)) return save;
+  const key = makeItemKey(lineId, "legendary", 1);
+  return { ...save, items: { ...save.items, [key]: (save.items[key] ?? 0) + 1 }, seals: { ...seals, taken: seals.taken + 1 } };
+}
+
 // --- the round is over ----------------------------------------------------------
 
-/** The Archivist owes the player a piece of gear. */
-export const giftOwed = ({ kingFell, given }: SealSave): boolean => kingFell && !given;
-/** …and has it ready, once the end of the story has been read. */
-export const giftWaits = (save: Pick<SealSlice, "seals" | "dungeons">): boolean => giftOwed(save.seals) && newsIn(save).length === 0;
-/** Any line there is, Legendary, one star. Taking it begins the next round, if there is one. */
-export function takeGift<S extends Pick<SealSlice, "seals"> & { items: Record<string, number> }>(save: S, lineId: string): S {
+/** The player has beaten the last boss, and the Archivist has not heard of it yet. */
+export const roundOver = ({ kingFell, done }: SealSave): boolean => kingFell && !done;
+/** …and has read the end of the story. */
+export const lastWordWaits = (save: Pick<SealSlice, "seals" | "dungeons">): boolean => roundOver(save.seals) && newsIn(save).length === 0;
+/** He has had his last word: the next round begins, if there is one. */
+export function endRound<S extends Pick<SealSlice, "seals">>(save: S): S {
   const { seals } = save;
-  if (!giftOwed(seals) || !seals.hero || !(lineId in ITEM_LINES)) return save;
-  const key = makeItemKey(lineId, "legendary", 1);
+  if (!roundOver(seals) || !seals.hero) return save;
   const on = nextTier(seals.round);
-  return {
-    ...save,
-    items: { ...save.items, [key]: (save.items[key] ?? 0) + 1 },
-    seals: on ? { ...freshSeals(), round: on, before: [...seals.before, seals.hero] } : { ...seals, given: true },
-  };
+  return { ...save, seals: on ? { ...freshSeals(), round: on, before: [...seals.before, seals.hero], taken: seals.taken } : { ...seals, done: true } };
 }
 
 // --- the book -----------------------------------------------------------------
@@ -257,8 +265,8 @@ export function nextSeal(seals: SealSave): string | null {
   if (!hero || strangerDeals(seals) || broken.includes(NINTH)) return null;
   return DUNGEON_IDS.find((id) => id !== NINTH && !broken.includes(id)) ?? NINTH;
 }
-/** The Archivist has something for the player: in the book, or in his hands. */
-export const deskCalls = (save: Pick<SealSlice, "seals" | "dungeons">): boolean => bookCalls(save) || giftOwed(save.seals);
+/** The Archivist wants the player: there is something in the book, or he wants to hear how it ended. */
+export const deskCalls = (save: Pick<SealSlice, "seals" | "dungeons">): boolean => bookCalls(save) || roundOver(save.seals);
 export const readBook = <S extends Pick<SealSlice, "seals" | "dungeons">>(save: S): S => {
   const news = newsIn(save);
   return news.length ? { ...save, seals: { ...save.seals, read: [...save.seals.read, ...news] } } : save;
@@ -268,11 +276,15 @@ export const readBook = <S extends Pick<SealSlice, "seals" | "dungeons">>(save: 
 
 export function sanitizeSeals(raw: unknown): SealSave {
   const s = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof SealSave, unknown>>;
+  const old = s as { given?: unknown };
   const round = TIER_IDS.find((t) => t === s.round) ?? "normal";
   const before = listOf(s.before, HEROES).slice(0, TIER_IDS.indexOf(round));
   const hero = typeof s.hero === "string" && heroIsReady(s.hero) && !before.includes(s.hero) ? s.hero : null;
   const read = listOf(s.read, [...Object.keys(CHAPTERS), ...DUNGEON_IDS]);
-  if (!hero) return { ...freshSeals(), round, before, read: read.filter((id) => id in CHAPTERS) };
+  // (Until 2027-01-01 the Archivist gave the piece away as a round ended, and `given` was the last of them.)
+  const most = before.length + (hero && listOf(s.broken, DUNGEON_IDS).length === DUNGEON_IDS.length ? 1 : 0);
+  const taken = typeof s.taken === "number" && Number.isInteger(s.taken) ? Math.max(0, Math.min(most, s.taken)) : before.length + (hero && old.given === true ? 1 : 0);
+  if (!hero) return { ...freshSeals(), round, before, taken, read: read.filter((id) => id in CHAPTERS) };
   const broken = listOf(s.broken, DUNGEON_IDS);
   const whole = broken.length === DUNGEON_IDS.length;
   const has9 = broken.includes(NINTH);
@@ -285,7 +297,8 @@ export function sanitizeSeals(raw: unknown): SealSave {
     ninth: whole ? (s.ninth === "won" ? "won" : "paid") : null,
     fought: s.fought === true,
     kingFell: whole && s.kingFell === true,
-    given: whole && s.kingFell === true && s.given === true && !nextTier(round),
+    done: whole && s.kingFell === true && (s.done === true || old.given === true) && !nextTier(round),
+    taken,
     read,
     before,
   };

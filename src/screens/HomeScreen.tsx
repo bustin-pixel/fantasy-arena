@@ -7,8 +7,9 @@ import { useHomeStatus } from "@/screens/useHomeStatus";
 import { KeepCommander } from "@/components/keep/KeepCommander";
 import { KeepHome, type HotKey } from "@/components/keep/KeepHome";
 import { KeepProfile } from "@/components/keep/KeepProfile";
+import { KeepKept } from "@/components/keep/KeepKept";
 import { KeepStranger } from "@/components/keep/KeepStranger";
-import { nextSeal, strangerDeals, strangerWaits } from "@/meta/seals";
+import { lootOwed, nextSeal, strangerDeals, strangerWaits } from "@/meta/seals";
 import { getDungeon } from "@/data/dungeons";
 
 interface Props {
@@ -60,6 +61,7 @@ export function HomeScreen({
   const [editingProfile, setEditingProfile] = useState(false);
   const [showCommander, setShowCommander] = useState(false);
   const [talking, setTalking] = useState(false);
+  const [looting, setLooting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -147,6 +149,16 @@ export function HomeScreen({
         setTalking(true);
       },
     });
+  } else if (lootOwed(save.seals)) {
+    // Nobody leans there any more: his chest stands there until something is taken out of it.
+    spots.push({
+      key: "loot",
+      label: "Open the chest beside the gate",
+      go: () => {
+        playSfx("chestOpen");
+        setLooting(true);
+      },
+    });
   }
 
   const tap = (spot: Spot) => {
@@ -177,9 +189,15 @@ export function HomeScreen({
             setTalking(false);
             onOpenAtlas();
           }}
+          onLoot={() => {
+            playSfx("chestOpen");
+            setTalking(false);
+            setLooting(true);
+          }}
           onClose={() => setTalking(false)}
         />
       )}
+      {looting && <KeepKept onClose={() => setLooting(false)} />}
     </>
   );
 
@@ -188,6 +206,7 @@ export function HomeScreen({
     shop: st.newStock ? "!" : undefined,
     forge: st.forgeable > 0 ? String(st.forgeable) : undefined,
     stranger: strangerDeals(save.seals) ? "!" : undefined,
+    loot: "!",
   };
   const title = titleLabel(save.title);
   return (

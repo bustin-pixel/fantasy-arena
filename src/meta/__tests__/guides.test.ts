@@ -701,7 +701,7 @@ describe("the save", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
     expect(s.version).toBe(30);
     // (All but the story, which has yet to happen to anybody.)
-    expect([...s.guides.seen, "i-gift", "i-knock", "i-lamp", "lamp", "i-knock-again", "i-stranger"].sort()).toEqual([...ALL_GUIDE_IDS].sort());
+    expect([...s.guides.seen, "i-back", "i-knock", "i-lamp", "lamp", "i-knock-again", "i-stranger"].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);
     expect(s.guides).toEqual(veteranGuides(15));

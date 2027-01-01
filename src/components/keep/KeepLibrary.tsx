@@ -28,9 +28,9 @@ interface Props {
   calls: boolean;
   /** …and that is the lamp, which nobody has taken yet. */
   lamp: boolean;
-  /** He has a piece of gear for the player (meta/seals). */
-  gift: boolean;
-  onGift: () => void;
+  /** The last boss is dead, and he wants to hear it (meta/seals roundOver). */
+  over: boolean;
+  onOver: () => void;
   onOpen: (book: BookDef) => void;
   /** A chained one was tapped. */
   onRattle: (book: BookDef, el: HTMLElement) => void;
@@ -52,7 +52,7 @@ const SHORT: Record<Pinned, string[]> = {
 const SHORT_AT = 191;
 const DESK_ROWS = 209;
 
-export function KeepLibrary({ books, black, calls, lamp, gift, onGift, onOpen, onRattle, notice, onArrive }: Props) {
+export function KeepLibrary({ books, black, calls, lamp, over, onOver, onOpen, onRattle, notice, onArrive }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const page = usePage(rootRef);
   const { cols, view, tall, mid } = page;
@@ -72,12 +72,12 @@ export function KeepLibrary({ books, black, calls, lamp, gift, onGift, onOpen, o
       <div className="keep-wall"><Box className="athenaeum px-label" x={0} y={0} w={cols} h={tall} /></div>
 
       <section className={`keep-stage${at.pinned ? " pinned" : ""}`} style={{ height: `calc(${at.desk} * var(--u))` }} aria-label="Reference books">
-        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} says={gift ? GIFT_LINES : lamp ? LAMP_LINES : talking ? LINES : null} gift={gift} nine={calls ? "calls" : black.locked ? "shut" : "open"} locks={black.locks} />
+        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} says={over ? OVER_LINES : lamp ? LAMP_LINES : talking ? LINES : null} wants={over} nine={calls ? "calls" : black.locked ? "shut" : "open"} locks={black.locks} />
         <Box className="px-label" x={0} y={at.desk} w={cols} h={5}>
           <PixelCanvas w={cols} h={5} deps={[]} draw={(g) => { dither(g, 0, 0, cols, 5, "K", 2); rect(g, 0, 0, cols, 2, "K"); }} />
         </Box>
-        <Box className="athenaeum-hint px-label" x={mid + BUBBLE_X} y={bubbleY(at.crop) - at.crop} w={W - BUBBLE_X} h={70}><p className="px-sr">{gift ? GIFT_LINES.join(" ") : lamp ? LAMP_LINES.join(" ") : WORDS}</p></Box>
-        {gift && <Tap className="athenaeum-gift keep-act" x={mid + ARCHIVIST.x + 8} y={ARCHIVIST.y - at.crop} w={W - ARCHIVIST.x - 10} h={66} label="The Archivist has something for you" onTap={onGift}>{null}</Tap>}
+        <Box className="athenaeum-hint px-label" x={mid + BUBBLE_X} y={bubbleY(at.crop) - at.crop} w={W - BUBBLE_X} h={70}><p className="px-sr">{over ? OVER_LINES.join(" ") : lamp ? LAMP_LINES.join(" ") : WORDS}</p></Box>
+        {over && <Tap className="athenaeum-over keep-act" x={mid + ARCHIVIST.x + 8} y={ARCHIVIST.y - at.crop} w={W - ARCHIVIST.x - 10} h={66} label="Tell the Archivist" onTap={onOver}>{null}</Tap>}
         <div className="athenaeum-row">
           {pinned.map((book) => {
             const id = book.id as Pinned;
@@ -120,7 +120,7 @@ const SPAN = { vault3: [4, 188], vault5: [-60, 316], vault9: [-190, 576] } as co
 
 /** Everything on the desk is painted into this one picture, the words too: laid
  *  over it as canvases of their own, iPhones left them out (seen 2026-12-26). */
-function Desk({ cols, mid, crop, rows, books, says, gift, nine, locks = [] }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; says: string[] | null; gift: boolean; nine: "shut" | "calls" | "open"; locks?: readonly boolean[] }) {
+function Desk({ cols, mid, crop, rows, books, says, wants, nine, locks = [] }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; says: string[] | null; wants: boolean; nine: "shut" | "calls" | "open"; locks?: readonly boolean[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const told = books.map((b) => `${b.id} ${countOf(b)}`).join();
   const words = useMemo(() => {
@@ -154,9 +154,9 @@ function Desk({ cols, mid, crop, rows, books, says, gift, nine, locks = [] }: { 
       NINE_DESK.locks.forEach(([lx, ly], i) => locks[i] && g.drawImage(black, lx, sheet + states.broken.row * nh + ly, lw, lh, mid + nx + lx, ny - crop + ly, lw, lh));
       if (nine === "calls") stud(g, mid + cover[2] - 5, cover[1] - 5 - crop, "!");
       if (says) bubble(g, mid + BUBBLE_X, bubbleY(crop) - crop, says);
-      if (gift) stud(g, mid + ARCHIVIST.x + ARCHIVIST.w - 22, ARCHIVIST.y + 6 - crop, "!");
+      if (wants) stud(g, mid + ARCHIVIST.x + ARCHIVIST.w - 22, ARCHIVIST.y + 6 - crop, "!");
     },
-    [art, him, black, nine, locks.join(), cols, rows, mid, crop, weather, words, says, gift]
+    [art, him, black, nine, locks.join(), cols, rows, mid, crop, weather, words, says, wants]
   );
   return <Box x={0} y={0} w={cols} h={rows}><canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden /></Box>;
 }
@@ -164,7 +164,7 @@ function Desk({ cols, mid, crop, rows, books, says, gift, nine, locks = [] }: { 
 const WORDS = "Face a creature to sight it; slay one to record its lore.";
 const LINES = ["Face a", "creature to", "sight it;", "slay one to", "record its", "lore."];
 /** …until he has something better to say. */
-const GIFT_LINES = ["You did it.", "Come here.", "I have", "something", "for you."];
+const OVER_LINES = ["You did it.", "Come here.", "I want to", "hear all", "of it."];
 /** …or somebody to send. */
 const LAMP_LINES = ["Somebody", "has to take", "the lamp.", "It's in the", "black book."];
 /** How long he speaks when the page comes up. */

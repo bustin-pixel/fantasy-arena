@@ -777,7 +777,7 @@ his chain breaks, and the Giant who climbs out is he himself. Then it is quiet, 
 
 **Built 2026-12-31, local, not committed: three rounds.** The user: "you must defeat the entire 9 and the last boss to unlock the next difficulty to hard and then elite", and the quest again on each, with another starter.
 Normal, Hard, Elite; each round is the nine dungeons, the stranger and the last boss in the Burning Rift, and only his end opens the next difficulty. Normal: the King alone. Hard: he climbs back as the Giant with four moves.
-Elite: as it was, almost unbeatable. After each round the Archivist gives one Legendary piece of the player's choice, with one star. Demon Hearts come in pieces below Elite (1, 2; five make one). Save v30; old saves keep what stood open.
+Elite: as it was, almost unbeatable. The stranger leaves a chest with what he took from earlier warbands: one Legendary piece of the player's choice, with one star (since 2027-01-01; before that the Archivist gave it after the last boss). Demon Hearts come in pieces below Elite (1, 2; five make one). Save v30; old saves keep what stood open.
 Story and bosses' words are new for each round. The stranger has to be fought: he wants 1,000,000 gold, and takes no gear any more (the user, same day). The rift on Normal is level 39 (was 36), for people who grind first. NOTES §4q (with the win rates) and §8b.
 
 **Built 2027-01-01, local, not committed: a new beginning.** The first boss leaves a broken seal nobody can explain; the Archivist is startled, opens the black book and tells how the Fallen King came to be (four new pages with pictures).

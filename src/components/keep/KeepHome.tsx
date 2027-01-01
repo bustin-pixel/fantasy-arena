@@ -19,11 +19,12 @@ import { maskOf, paintMist } from "./mist";
 import { Lane, Purses, usePage } from "./parts";
 import { MIST } from "./sheets";
 import { drawFace } from "./sprites";
+import { CHEST_CELL, CHEST_FOOT, CHEST_X, drawPixelChest } from "@/assets/chestPixels";
 import { AT_THE_GATE, drawStranger, GROUND, leaning, PACE, STANDS } from "./stranger";
 import { ART, caption, fitted, knob, stud, studWidth, tag, tagWidth, wornPlate } from "./ui";
 
 /** What can be tapped on the Home screen. */
-export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless" | "stranger";
+export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless" | "stranger" | "loot";
 
 export interface Place {
   key: HotKey;
@@ -66,6 +67,8 @@ const SPOTS: Record<HotKey, { box: [x: number, y: number, w: number, h: number];
   endless: { box: [55, 330, 86, 60], tag: [97, 367] },
   // (Only while he is there: meta/seals strangerWaits.)
   stranger: { box: [AT_THE_GATE.x - 13, AT_THE_GATE.y - 57, 30, 60], stud: [AT_THE_GATE.x + 11, AT_THE_GATE.y - 62] },
+  // (And once he is gone, what he left: lootOwed.)
+  loot: { box: [AT_THE_GATE.x - 22, AT_THE_GATE.y - 36, 44, 40], stud: [AT_THE_GATE.x - 27, AT_THE_GATE.y - 42] },
 };
 const LABELS: Partial<Record<HotKey, string>> = { quests: "QUESTS", arena: "ARENA", shop: "SHOP", forge: "FORGE", endless: "ENDLESS" };
 
@@ -172,6 +175,7 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
       aria-label={s.label} aria-disabled={shut || undefined} onClick={s.go}
     >
       {s.key === "stranger" && <Stranger x={AT_THE_GATE.x - GROUND.x - bx} y={AT_THE_GATE.y - GROUND.y - by} />}
+      {s.key === "loot" && <HisChest x={AT_THE_GATE.x - CHEST_X - bx} y={AT_THE_GATE.y - CHEST_FOOT - by} />}
       {(label || s.alert) && (
         <Box className="keep-tag" x={-8} y={-8} w={w + 16} h={h + 16}>
           <PixelCanvas w={w + 16} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
@@ -198,6 +202,27 @@ function Stranger({ x, y }: { x: number; y: number }) {
   return (
     <Box className="keep-stranger px-label" x={x} y={y} w={STANDS.w} h={STANDS.h}>
       <canvas ref={ref} width={STANDS.w} height={STANDS.h} className="px-canvas" aria-hidden />
+    </Box>
+  );
+}
+
+/** Shut, where he used to lean. */
+function HisChest({ x, y }: { x: number; y: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const { life } = useMotion();
+  useClock(
+    ref, FPS,
+    (t) => {
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
+      drawPixelChest(g, "legendary", 0, life ? t * 1000 : 0);
+    },
+    [life]
+  );
+  return (
+    <Box className="keep-stranger px-label" x={x} y={y} w={CHEST_CELL} h={CHEST_CELL}>
+      <canvas ref={ref} width={CHEST_CELL} height={CHEST_CELL} className="px-canvas" aria-hidden />
     </Box>
   );
 }

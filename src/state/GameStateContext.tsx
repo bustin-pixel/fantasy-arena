@@ -96,7 +96,7 @@ import {
 } from "@/meta/battleGrant";
 import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
-import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, takeGift as takeGiftFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
+import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, endRound as endRoundFold, takeLoot as takeLootFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
 import { applyStone, buyStone as buyStoneFold } from "@/meta/stones";
 import type { StoneId } from "@/meta/economy";
 import { keyAfterLoss } from "@/data/keys";
@@ -158,7 +158,8 @@ interface GameStateValue {
   payStranger: () => void;
   refuseStranger: () => void;
   /** The Archivist's piece for a difficulty that is done: any line there is, Legendary, one star. */
-  takeGift: (lineId: string) => void;
+  takeLoot: (lineId: string) => void;
+  endRound: () => void;
   readBook: () => void;
   /** The Fallen King has told his story on this difficulty. */
   hearKing: (tier: TierId, what: "kingHeard" | "kingLast") => void;
@@ -315,7 +316,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const chooseHero = (unitId: string) => setSave((s) => chooseHeroFold(s, unitId));
   const payStranger = () => setSave((s) => payStrangerFold(s));
   const refuseStranger = () => setSave(refuseStrangerFold);
-  const takeGift = (lineId: string) => setSave((s) => takeGiftFold(s, lineId));
+  const takeLoot = (lineId: string) => setSave((s) => takeLootFold(s, lineId));
+  const endRound = () => setSave(endRoundFold);
   const readBook = () => setSave(readBookFold);
   const hearKing = (tier: TierId, what: "kingHeard" | "kingLast") => setSave((s) => (s[what].includes(tier) ? s : { ...s, [what]: [...s[what], tier] }));
 
@@ -626,7 +628,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         addHeart: () => setSave((s) => ({ ...s, hearts: { ...s.hearts, held: s.hearts.held + 1 } })),
         breakSeals: (n) => setSave((s) => risen({
           ...s,
-          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false, given: false },
+          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false, done: false, taken: s.seals.before.length },
         })),
         resetSave: () => setSave(() => structuredClone(DEFAULT_SAVE)),
         resetGuides: () =>
@@ -644,7 +646,8 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         chooseHero,
         payStranger,
         refuseStranger,
-        takeGift,
+        takeLoot,
+        endRound,
         readBook,
         hearKing,
         setDeck,

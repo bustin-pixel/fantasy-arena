@@ -1,6 +1,6 @@
 // ============================================================================
 // Pieces of gear to tap one of, in a list that scrolls: what the Archivist gives away
-// (KeepGift).
+// (KeepKept).
 // ============================================================================
 
 import type { ItemKey } from "@/data/items";

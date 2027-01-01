@@ -10,14 +10,14 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useGameState } from "@/state/GameStateContext";
 import { buildBooks, type BookDef } from "@/components/compendium/books";
 import { BLACK_BOOK, blackBook } from "@/components/compendium/blackBook";
-import { bookCalls, chooseHero as chosen, giftOwed, giftWaits, lampWaits, newsIn, taleOwed } from "@/meta/seals";
+import { bookCalls, chooseHero as chosen, lampWaits, lastWordWaits, newsIn, roundOver, taleOwed } from "@/meta/seals";
 import { DUNGEON_IDS } from "@/data/dungeons";
 import type { Quality } from "@/types";
 import { playStinger } from "@/audio/music";
 import { playSfx } from "@/audio/sfx";
 import type { Spot } from "@/components/keep/bookInk";
 import { KeepBook } from "@/components/keep/KeepBook";
-import { KeepGift } from "@/components/keep/KeepGift";
+import { KeepLastWord } from "@/components/keep/KeepLastWord";
 import { KeepLibrary } from "@/components/keep/KeepLibrary";
 import { LampPick, LockPlay } from "@/components/keep/KeepNine";
 import { RiseOver } from "@/components/keep/KeepRise";
@@ -28,8 +28,8 @@ export function CompendiumScreen() {
   const { save, chooseHero, readBook } = useGameState();
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [openUnitId, setOpenUnitId] = useState<string | null>(null);
-  // He gives it away once the end of the story has been read: the next round begins with it.
-  const [giving, setGiving] = useState(false);
+  // He has the last word once the end of the story has been read: the next round begins with it.
+  const [ending, setEnding] = useState(false);
   const [gateToast, setGateToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -78,12 +78,12 @@ export function CompendiumScreen() {
     if (openBookId !== BLACK_BOOK) return;
     setNews(null);
     readBook();
-    if (giftOwed(save.seals)) setGiving(true);
+    if (roundOver(save.seals)) setEnding(true);
   };
-  const handleGift = () => {
-    if (!giftWaits(save)) return handleOpen(black);
+  const handleOver = () => {
+    if (!lastWordWaits(save)) return handleOpen(black);
     playSfx("uiOpen");
-    setGiving(true);
+    setEnding(true);
   };
   const handleRattle = (book: BookDef, el: HTMLElement) => {
     playSfx("chainRattle");
@@ -98,7 +98,7 @@ export function CompendiumScreen() {
 
   return (
     <>
-      <KeepLibrary onArrive={owed && !openBookId ? () => setFound(true) : undefined} books={books} black={black} calls={bookCalls(save)} lamp={lampWaits(save)} gift={giftOwed(save.seals)} onGift={handleGift} onOpen={handleOpen} onRattle={handleRattle} notice={gateToast ?? ""} />
+      <KeepLibrary onArrive={owed && !openBookId ? () => setFound(true) : undefined} books={books} black={black} calls={bookCalls(save)} lamp={lampWaits(save)} over={roundOver(save.seals)} onOver={handleOver} onOpen={handleOpen} onRattle={handleRattle} notice={gateToast ?? ""} />
       {openBook && (
         <KeepBook
           book={openBook}
@@ -120,7 +120,7 @@ export function CompendiumScreen() {
         />
       )}
       {rose && <RiseOver defId={rose.hero} from={rose.from} to={rose.to} totalXp={save.unitXp[rose.hero] ?? 0} loadout={save.loadouts[rose.hero]} onClose={() => setRose(null)} />}
-      {giving && <KeepGift onClose={() => setGiving(false)} />}
+      {ending && <KeepLastWord onClose={() => setEnding(false)} />}
 
       {openUnitId && (
         <KeepUnit

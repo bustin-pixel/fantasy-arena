@@ -7,14 +7,14 @@ import { describe, expect, it } from "vitest";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
 import { ITEM_LINES } from "@/data/items";
 import { RIFT } from "@/data/rift";
-import { BOSS_LINES, CHAPTERS, chapterText, FOUND, FOUND_SAYS, GIFT, GIFT_TAKEN, LAMP, STRANGER, TALE } from "@/data/sealStory";
+import { BOSS_LINES, CHAPTERS, chapterText, FOUND, FOUND_SAYS, LAMP, LAST_WORD, LOOT, LOOT_TAKEN, STRANGER, TALE } from "@/data/sealStory";
 import { nextTier, TIER_IDS, type TierId } from "@/data/tiers";
 import { applyBattleGrant, type BattleGrantCtx } from "@/meta/battleGrant";
 import { GUIDE_BY_ID } from "@/meta/guides";
 import { roadOf } from "@/meta/promotion";
 import {
-  allBroken, bookCalls, canCarry, chaptersOf, chooseHero, deskCalls, freshSeals, giftOwed, giftWaits, HEROES, lampWaits, heroIsReady, knocking, newsIn, nextSeal, NINTH,
-  payStranger, readBook, refuseStranger, sealAtStake, sealNews, STRANGER_PRICE, strangerDeals, strangerFights, strangerWaits, takeGift, taleOwed, type SealFacts, type SealSave,
+  allBroken, bookCalls, canCarry, chaptersOf, chooseHero, deskCalls, endRound, foldSeals, freshSeals, HEROES, lampWaits, lastWordWaits, heroIsReady, knocking, newsIn, nextSeal, NINTH,
+  payStranger, readBook, refuseStranger, sealAtStake, sealNews, STRANGER_PRICE, strangerDeals, strangerFights, strangerWaits, lootOwed, roundOver, takeLoot, taleOwed, type SealFacts, type SealSave,
 } from "@/meta/seals";
 import { DEFAULT_SAVE, migrateSave, riftOpen, tierOpen, type PlayerSave } from "@/state/persistence";
 
@@ -253,30 +253,67 @@ describe("the end of it", () => {
   });
 });
 
-describe("the Archivist's piece", () => {
-  const over = (round: TierId, before: string[] = []) => on({ round, before, broken: [...EIGHT, NINTH], sold: true, ninth: "won", kingFell: true });
+describe("the chest of the King's Hand", () => {
+  const his = (round: TierId, before: string[] = []) => on({ round, before, broken: [...EIGHT, NINTH], sold: true, ninth: "won", taken: before.length });
+
+  it("is the player's as soon as he is beaten, or paid and gone", () => {
+    const last = on({ broken: EIGHT, sold: true });
+    expect(lootOwed(last.seals)).toBe(false);
+    expect(lootOwed(foldSeals(last, sealNews(last, facts({ dungeonId: "yard" }))).seals)).toBe(true);
+    expect(lootOwed(payStranger({ ...last, gold: STRANGER_PRICE }).seals)).toBe(true);
+    expect([lootOwed(DEFAULT_SAVE.seals), lootOwed(won().seals)]).toEqual([false, false]);
+  });
+
+  it("holds any piece there is, Legendary, one star, and one of them is all there is to take", () => {
+    for (const line of Object.keys(ITEM_LINES)) expect(takeLoot(his("normal"), line).items[`${line}:legendary:1`], line).toBe(1);
+    const s = takeLoot(his("normal"), "ember_charm");
+    expect(s.seals).toEqual({ ...his("normal").seals, taken: 1 });
+    expect([lootOwed(s.seals), takeLoot(s, "ember_charm") === s]).toEqual([false, true]);
+    expect(takeLoot(his("normal"), "a_big_hat").items).toEqual({});
+    expect(takeLoot(his("hard", ["mage"]), "ember_charm").seals).toMatchObject({ round: "hard", taken: 2 });
+    expect(back(s).seals).toEqual(s.seals);
+  });
+
+  it("is not lost to whoever leaves it standing until the next round", () => {
+    const late = endRound(readBook({ ...his("normal"), seals: { ...his("normal").seals, kingFell: true } }));
+    expect([late.seals.round, lootOwed(late.seals), lootOwed(back(late).seals)]).toEqual(["hard", true, true]);
+    expect(lootOwed(takeLoot(late, "ember_charm").seals)).toBe(false);
+  });
+
+  it("stands there too for a save from when the Archivist gave it", () => {
+    const old = (seals: object) => migrateSave({ ...structuredClone(DEFAULT_SAVE), seals: { ...freshSeals(), taken: undefined, done: undefined, ...seals } } as never).seals;
+    const nine = { hero: "knight", broken: [...EIGHT, NINTH], sold: true, ninth: "won" };
+    expect(lootOwed(old({ ...nine, given: false }))).toBe(true);
+    // Rounds that were over by then had theirs.
+    expect(lootOwed(old({ round: "hard", before: ["mage"] }))).toBe(false);
+    const all = old({ ...nine, round: "elite", before: ["mage", "archer"], kingFell: true, given: true });
+    expect([lootOwed(all), roundOver(all)]).toEqual([false, false]);
+  });
+});
+
+describe("the Archivist's last word", () => {
+  const over = (round: TierId, before: string[] = []) => on({ round, before, broken: [...EIGHT, NINTH], sold: true, ninth: "won", kingFell: true, taken: before.length + 1 });
 
   it("is there once the last boss is dead and the end of the story read", () => {
     const s = over("normal");
-    expect([giftOwed(s.seals), giftWaits(s), deskCalls(s)]).toEqual([true, false, true]);
-    expect([giftWaits(readBook(s)), deskCalls(readBook(s))]).toEqual([true, true]);
-    expect(giftOwed(on({ broken: [...EIGHT, NINTH], ninth: "won" }).seals)).toBe(false);
+    expect([roundOver(s.seals), lastWordWaits(s), deskCalls(s)]).toEqual([true, false, true]);
+    expect([lastWordWaits(readBook(s)), deskCalls(readBook(s))]).toEqual([true, true]);
+    expect(roundOver(on({ broken: [...EIGHT, NINTH], ninth: "won" }).seals)).toBe(false);
   });
 
-  it("is any piece there is, Legendary, one star, and begins the next round", () => {
-    for (const line of Object.keys(ITEM_LINES)) expect(takeGift(over("normal"), line).items[`${line}:legendary:1`], line).toBe(1);
-    const s = takeGift(over("normal"), "ember_charm");
-    expect(s.seals).toEqual({ ...freshSeals(), round: "hard", before: ["knight"] });
+  it("begins the next round, and gives nothing away", () => {
+    const s = endRound(over("normal"));
+    expect(s.items).toEqual({});
+    expect(s.seals).toEqual({ ...freshSeals(), round: "hard", before: ["knight"], taken: 1 });
     expect([knocking(s), bookCalls(s), chaptersOf(s)]).toEqual([true, true, ["names", "knock"]]);
-    expect(takeGift(s, "ember_charm")).toBe(s);
-    expect(takeGift(over("normal"), "a_big_hat").items).toEqual({});
-    expect(takeGift(over("hard", ["mage"]), "ember_charm").seals).toMatchObject({ round: "elite", before: ["mage", "knight"] });
+    expect(endRound(s)).toBe(s);
+    expect(endRound(over("hard", ["mage"])).seals).toMatchObject({ round: "elite", before: ["mage", "knight"] });
   });
 
   it("is the end of it after Elite", () => {
-    const s = takeGift(readBook(over("elite", ["mage", "archer"])), "ember_charm");
-    expect(s.seals).toMatchObject({ round: "elite", hero: "knight", kingFell: true, given: true });
-    expect([giftOwed(s.seals), deskCalls(s), takeGift(s, "ember_charm") === s]).toEqual([false, false, true]);
+    const s = endRound(readBook(over("elite", ["mage", "archer"])));
+    expect(s.seals).toMatchObject({ round: "elite", hero: "knight", kingFell: true, done: true });
+    expect([roundOver(s.seals), deskCalls(s), endRound(s) === s]).toEqual([false, false, true]);
     expect(back(s).seals).toEqual(s.seals);
   });
 });
@@ -301,12 +338,14 @@ describe("the three rounds, one after another", () => {
       expect(s.unitQuality[HEROES[i]]).toBe("legendary");
       expect(opens(s)[i]).toBe("9+rift");
       if (i < 2) expect(opens(s)[i + 1]).toBe("0");
+      s = back(takeLoot(s, "ember_charm"));
+      expect(s.items["ember_charm:legendary:1"]).toBe(i + 1);
       s = beat(s, RIFT.id, tier);
       const next = nextTier(tier);
       if (next) expect(opens(s)[i + 1]).toBe("9");
       s = back(readBook(s));
-      expect(giftWaits(s)).toBe(true);
-      s = takeGift(s, ["ember_charm", "soldiers_blade", "stoneplate"][i] in ITEM_LINES ? ["ember_charm", "soldiers_blade", "stoneplate"][i] : "ember_charm");
+      expect(lastWordWaits(s)).toBe(true);
+      s = endRound(s);
       expect(s.seals.round).toBe(next ?? "elite");
     }
     expect(Object.keys(s.unitQuality).sort()).toEqual(HEROES.slice(0, 3).sort());
@@ -323,7 +362,7 @@ describe("the three rounds, one after another", () => {
       expect(said[0]).not.toMatch(/\{(last|first)\}/);
     }
     expect(LAMP.ask.normal).not.toMatch(/\{/);
-    for (const t of TIER_IDS) expect([GIFT[t], GIFT_TAKEN[t], ...Object.values(STRANGER[t])].every((s) => s.length > 0), t).toBe(true);
+    for (const t of TIER_IDS) expect([LAST_WORD[t], LOOT[t], LOOT_TAKEN, ...Object.values(STRANGER[t])].every((s) => s.length > 0), t).toBe(true);
   });
 });
 
@@ -367,7 +406,7 @@ describe("in a save", () => {
     expect(odd({ hero: "bloater", broken: ["depths"], kingFell: true })).toEqual(freshSeals());
     expect(odd({ hero: "knight", broken: ["depths", "depths", "rift", NINTH], kingFell: true, read: ["knock", "depths", "yard", 4] })).toEqual({ ...freshSeals(), hero: "knight", broken: ["depths"], read: ["knock", "depths"] });
     // Nobody goes twice, and only so many have gone.
-    expect(odd({ round: "hard", before: ["knight", "mage"], hero: "knight", given: true })).toEqual({ ...freshSeals(), round: "hard", before: ["knight"] });
+    expect(odd({ round: "hard", before: ["knight", "mage"], hero: "knight", given: true })).toEqual({ ...freshSeals(), round: "hard", before: ["knight"], taken: 1 });
   });
 
   it("is not there in an older one, and whoever has won is asked at once", () => {
@@ -401,7 +440,7 @@ describe("in a save", () => {
     const all = Object.fromEntries(DUNGEON_IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: { hard: true, elite: true } }]));
     const old = migrateSave({ version: 29, dungeons: { ...all, [RIFT.id]: { highestClearedFloor: 99, clearedTiers: { elite: true } } }, seals: { hero: "knight", broken: [...EIGHT, NINTH], sold: true, ninth: "paid", kingFell: true } } as never);
     expect(TIER_IDS.map((t) => tierOpen(old, RIFT.id, t))).toEqual([true, true, true]);
-    expect(giftOwed(old.seals)).toBe(true);
-    expect(takeGift(old, "ember_charm").seals).toEqual({ ...freshSeals(), round: "hard", before: ["knight"] });
+    expect([roundOver(old.seals), lootOwed(old.seals)]).toEqual([true, true]);
+    expect(endRound(takeLoot(old, "ember_charm")).seals).toEqual({ ...freshSeals(), round: "hard", before: ["knight"], taken: 1 });
   });
 });

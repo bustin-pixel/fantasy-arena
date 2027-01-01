@@ -48,7 +48,7 @@ interface Choice {
 const CRACKS = 0.7;
 const BREAKS = 1.25;
 
-export function KeepStranger({ onFight, onRift, onClose }: { onFight: () => void; onRift: () => void; onClose: () => void }) {
+export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: () => void; onRift: () => void; onLoot: () => void; onClose: () => void }) {
   const { save, payStranger, refuseStranger } = useGameState();
   // (As he was when he was spoken to: paid, he is gone from the save at once.)
   const [was] = useState(() => ({ deals: strangerDeals(save.seals), fought: save.seals.fought, quality: save.unitQuality[save.seals.hero ?? ""] ?? null }));
@@ -90,7 +90,10 @@ export function KeepStranger({ onFight, onRift, onClose }: { onFight: () => void
     : stage === "refused" ? [first ? says.refused : says.lamp.replace("{hero}", hero), [first ? [back, { key: "fight", label: "FIGHT", kind: "ember", say: "Fight him", go: () => { playSfx("uiConfirm"); refuseStranger(); onFight(); } }] : [{ ...back, label: "BACK", say: "Back" }]]]
     : stage === "paid" ? [says.paid, [[{ key: "take", label: "TAKE THE SEAL", kind: told ? "gold" : "off", off: !told, say: "Take the seal", go: () => { playSfx("uiSelect"); setTold(!life); setStage("broken"); } }]]]
     : stage === "broken" ? [`The ninth seal is broken, and what was in all nine goes into the ${hero}.`, [[{ key: "rise", label: "RISE TO LEGENDARY", kind: told ? "gold" : "off", off: !told, say: `The ${hero} rises to Legendary`, go: () => { playSfx("uiConfirm"); setStage("risen"); } }]]]
-    : stage === "after" ? ["Behind the Fallen Cathedral, something opens.", [[{ key: "rift", label: "OPEN THE ATLAS", kind: told ? "gold" : "off", off: !told, say: "Open the Dungeon Atlas", go: onRift }]]]
+    : stage === "after" ? ["Behind the Fallen Cathedral, something opens. And he has left his chest by the wall.", [
+        [{ key: "loot", label: "OPEN HIS CHEST", kind: told ? "gold" : "off", off: !told, say: "Open his chest", go: onLoot }],
+        [{ key: "rift", label: "OPEN THE ATLAS", kind: told ? "iron" : "off", off: !told, say: "Open the Dungeon Atlas", go: onRift }],
+      ]]
     : !was.deals ? [says.early, [[leave]]]
     : [was.fought ? says.again : says.deal, [
         [{ key: "gold", label: "PAY", coins: price, kind: rich ? "gold" : "off", off: !rich, say: rich ? `Pay ${price} gold` : `Pay ${price} gold: you have ${amount(save.gold)}`, go: () => to("gold") }],
