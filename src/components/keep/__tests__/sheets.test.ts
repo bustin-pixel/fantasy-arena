@@ -3,7 +3,7 @@
 // can write, and nothing lies on anything else.
 
 import { describe, expect, it, vi } from "vitest";
-import { offerOf, pointsWords } from "@/components/commander/useWarTable";
+import { offerOf, pointsWords, SHUT_GATE, SHUT_WORDS } from "@/components/commander/useWarTable";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { NO_TITLES } from "@/components/profile/useProfile";
 import { CHEST_LABEL } from "@/meta/economy";
@@ -206,6 +206,21 @@ describe("the War Table", () => {
     let alloc = {};
     for (let i = 0; i < root.maxRanks; i++) alloc = buyTalent(alloc, root.id);
     expect(offerOf(root, alloc, 20)).toMatchObject({ gate: null, buyable: false, label: "Maxed" });
+  });
+
+  it("shut for now: every talent can be read, none learnt, and the points are still counted", () => {
+    for (const t of TALENTS) {
+      const o = offerOf(t, { [t.id]: 1 }, 19, true);
+      expect(o).toMatchObject({ ranks: 1, buyable: false, gate: SHUT_GATE });
+      for (const w of [PAGE - 6, PAGE - 8]) {
+        const p = detailPlan(t, o, w);
+        check(p.button === null && fits([...p.text, ...p.gate], w - 12), `${t.name}: words`);
+      }
+    }
+    expect(pointsWords(19, 19, true)).toBe(SHUT_WORDS);
+    check(fits([SHUT_WORDS], PAGE - 24), SHUT_WORDS);
+    check(fits(spellPlan([], PAGE - 10, `${SHUT_WORDS}.`).none, PAGE - 10), "spells");
+    none();
   });
 
   it("has room for any level, points and spells", () => {

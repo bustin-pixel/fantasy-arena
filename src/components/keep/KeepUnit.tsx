@@ -15,6 +15,7 @@ import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { holdersOf } from "@/meta/inventory";
+import type { LookRoad } from "@/meta/promotion";
 import { deckOffer, unitFacts, wearable, type UnitFacts } from "@/meta/unitFacts";
 import { MAX_DECK } from "@/utils/constants";
 import { button, clipped, dim, dither, dot, ellipse, icon, ICONS, nails, plate, RARITY_INK, rect, stars, stoneWall, text, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
@@ -30,7 +31,7 @@ import { Overlay, Scroll } from "./Overlay";
 import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, PICK_BUTTON, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
 import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
-import { RiseSheet, roadBlocks, type RiseStore } from "./KeepRise";
+import { lookBlocks, RiseSheet, roadBlocks, type RiseStore } from "./KeepRise";
 import { stoneBlocks, StoneSheet, type StoneStore } from "./KeepStones";
 import { Paper, usePage } from "./parts";
 import { drawUnit, heightOf, paceOf, sunk } from "./sprites";
@@ -72,6 +73,9 @@ export interface UnitDetailProps {
   stones?: StoneStore;
   /** The way to its next quality. Omit (Compendium, locked units, in a dungeon) for none. */
   rise?: RiseStore;
+  /** A Legendary's spare looks and how far it is towards each (meta/promotion looksOf). None,
+   *  or omitted: it has no more milestones. */
+  looks?: readonly LookRoad[];
 }
 
 export function KeepUnit(p: UnitDetailProps) {
@@ -133,7 +137,8 @@ export function KeepUnit(p: UnitDetailProps) {
 
   const foot = footPlan(p);
   const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff, stones: stones && stoneBlocks(defId, stones, stoneArt, (id) => { playSfx("uiTap"); setStone(id); }) });
-  const miles = p.rise ? stack(roadBlocks(defId, p.rise, () => { playSfx("uiOpen"); setRise(p.rise!); }), 7, 0) : null;
+  const miles = p.rise ? stack(roadBlocks(defId, p.rise, () => { playSfx("uiOpen"); setRise(p.rise!); }), 7, 0)
+    : p.looks?.length ? stack(lookBlocks(p.looks), 7, 0) : null;
   const onRoad = !!miles && side === "road" && !slot;
   const tabs = miles ? TABS_H : 0;
   const skills = skillBlocks(facts);
@@ -199,7 +204,7 @@ export function KeepUnit(p: UnitDetailProps) {
         {miles && (
           <Pages
             x={at.two ? at.right : at.left} y={at.two ? at.h - 3 - tabs : body.y + body.h - down}
-            on={onRoad ? "road" : "him"} ready={p.rise!.road.ready}
+            on={onRoad ? "road" : "him"} ready={!!p.rise?.road.ready}
             onPick={(s) => { playSfx("uiTap"); setSlot(null); setReading(null); setSide(s); }}
           />
         )}

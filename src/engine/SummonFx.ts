@@ -61,6 +61,7 @@ export type Entrance =
 
 const ENTRANCE_BY_ID: Record<string, Entrance> = {
   skeleton: "grave",
+  raised_archer: "grave",
   void_imp: "rift",
   wolf: "spirit",
   boar: "charge",

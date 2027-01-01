@@ -625,6 +625,7 @@ export const SHOT_OF: Readonly<Record<string, LookId | { light: LookId; dark: Lo
   visage_cleric: "holy_star_ghost",
   hunter: "arrow_hunter",
   skeleton_archer: "arrow_skeleton",
+  raised_archer: "arrow_skeleton",
   mystic_archer: { light: "arrow_light", dark: "arrow_dark" },
   eclipse_warden: { light: "arrow_sun", dark: "arrow_dusk" },
   dusk_warden: { light: "arrow_sun", dark: "arrow_dusk" },

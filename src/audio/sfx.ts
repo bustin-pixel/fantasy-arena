@@ -777,7 +777,7 @@ const RATE: Record<string, number> = {
   ogre: 0.8, bloater: 0.75, orc: 0.9, zombie_shambler: 0.85, berserker: 0.85,
   knight: 1.0, warrior: 1.05, holy_knight: 0.95, aegis_knight: 0.9,
   assassin: 1.15, rogue: 1.05, trickster: 1.2, shadow_clone: 1.35, wolf: 1.1, giant_rat: 1.4,
-  skeleton: 1.25, slime: 1.0, slime_clone: 1.3, boar: 1.0, bloatling: 1.05,
+  skeleton: 1.25, raised_archer: 1.25, slime: 1.0, slime_clone: 1.3, boar: 1.0, bloatling: 1.05,
   slime_knight: 0.95, slime_squire: 1.3,
   archer: 1.0, ranger: 1.05, visage_ranger: 1.3, visage_knight: 1.25, visage_cleric: 1.35, hunter: 0.95, mystic_archer: 1.1, turret: 1.35,
   mage: 1.0, fire_mage: 0.95, ice_mage: 1.1, electric_mage: 1.15,
@@ -802,7 +802,7 @@ const MELEE_SOUND: Record<string, SfxKey> = {
 
 /** Projectile-launch sound by the shooter's defId. */
 const SHOT_SOUND: Record<string, SfxKey> = {
-  archer: "bow", ranger: "bow", visage_ranger: "bow", hunter: "bow", turret: "bow",
+  archer: "bow", ranger: "bow", visage_ranger: "bow", raised_archer: "bow", hunter: "bow", turret: "bow",
   mystic_archer: "mysticShot",
   fire_mage: "fireWhoosh",
   rift_imp: "fireWhoosh", lava_spitter: "lavaSpits", blood_priestess: "bloodFlung",
@@ -820,7 +820,7 @@ const DEATH_SOUND: Record<string, SfxKey> = {
   demon_prince: "princeFalls", kings_hand: "princeFalls", blood_priestess: "splatter", shield_bearer: "fallApart", blood_bat: "splatter", court_jester: "steamOut",
   rift_imp: "heatHiss", hellhound: "steamOut", winged_fiend: "fiendCries",
   demon_giant: "giantFades", ash_crawler: "steamOut", lost_soul: "boneRattle", pit_brute: "slam", lava_spitter: "heatHiss",
-  skeleton: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
+  skeleton: "boneRattle", raised_archer: "boneRattle", slime: "slimeSquish", slime_clone: "slimeSquish",
   bloater: "slimeSquish", bloatling: "slimeSquish",
   slime_knight: "slimeSquish", slime_squire: "slimeSquish",
   soul_jar: "bottleBreaks", archmage_double: "frostShatter",

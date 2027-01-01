@@ -77,7 +77,7 @@ describe("the Mage's ghosts", () => {
       place(t, "warlock", "player", 300, 600);
       makeDummy(place(t, "skeleton", "enemy", 240, 260));
       let most = 0;
-      steps(t, 400, () => (most = Math.max(most, t.units.filter((u) => u.defId === "void_imp" && u.state !== "dead").length)));
+      steps(t, 900, () => (most = Math.max(most, t.units.filter((u) => u.defId === "void_imp" && u.state !== "dead").length)));
       return most;
     };
     expect(imps("legendary")).toBe(imps(null));

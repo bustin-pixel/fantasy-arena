@@ -1,6 +1,7 @@
 // New-player guides specs — the rules are pure (meta/guides), so the pacing,
 // the walk through a guide and the three gifts are all checked headlessly.
 import { describe, expect, it } from "vitest";
+import { TALENTS_SHUT } from "@/meta/commander";
 import {
   ALL_GUIDE_IDS,
   DELVE,
@@ -119,7 +120,9 @@ describe("the tables", () => {
     expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("rise");
     // Nor the lamp's: it is given once.
     expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("lamp");
-    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - 4);
+    // Nor the War Table's, while its talents are shut.
+    expect(REPLAYABLE_GUIDES.some((g) => g.id === "cmd")).toBe(!TALENTS_SHUT);
+    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - (TALENTS_SHUT ? 5 : 4));
   });
 });
 
@@ -260,13 +263,22 @@ describe("introductions on Home", () => {
     let s = played(6, { guides: { ...freshGuides(), seen: seenIds, battles: 6, introAt: 5 } });
     expect(nextIntro(s)).toBeNull();
     s = { ...s, commanderXp: 100000 };
-    expect(nextIntro(s)?.id).toBe("i-cmd");
-    s = withBattlePlayed(withGuidesSeen(s, ["i-cmd", "cmd"]));
+    // (Shut for now, nobody is sent there.)
+    if (!TALENTS_SHUT) {
+      expect(nextIntro(s)?.id).toBe("i-cmd");
+      s = withGuidesSeen(s, ["i-cmd", "cmd"]);
+    }
+    s = withBattlePlayed(s);
     expect(nextIntro(s)?.id).toBe("i-arena");
     s = withBattlePlayed(withGuidesSeen(s, ["i-arena"]));
     expect(nextIntro(s)).toBeNull();
     s = { ...s, dungeons: { ...s.dungeons, depths: { highestClearedFloor: 5 } } };
     expect(nextIntro(s)?.id).toBe("i-endless");
+  });
+
+  it("teaches nothing at the War Table while its talents are shut", () => {
+    const s = played(6, { guides: { ...freshGuides(), seen: GUIDES.map((g) => g.id).filter((id) => id !== "cmd").concat("i-cmd"), battles: 6, introAt: 5 } });
+    expect(nextGuide({ ...s, commanderXp: 100000 }, (root) => root === ".cmd-head", new Set())?.id).toBe(TALENTS_SHUT ? undefined : "cmd");
   });
 
   it("the story goes first, whoever hears it: the knocking, and the man at the gate", () => {
@@ -699,7 +711,7 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(30);
+    expect(s.version).toBe(31);
     // (All but the story, which has yet to happen to anybody.)
     expect([...s.guides.seen, "i-back", "i-knock", "i-lamp", "lamp", "i-knock-again", "i-stranger"].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });

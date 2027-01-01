@@ -756,7 +756,54 @@ strike; on the move they give way like anybody (`standYourGround.test.ts`, NOTES
 units that start Uncommon can go up to Legendary.
 
 **For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 52. Pictures and a list of what each
-still needs: `docs/_archive/skins/README.md` (local, not committed). How a skin is got is not decided; nothing is built.
+still needs: `docs/_archive/skins/README.md` (local, not committed). Since 2027-01-01 a Legendary can already EARN the 51 that have a Legendary form, one milestone a look
+(below). How a skin is worn, shown or chosen is not decided; the skin system itself is not built.
+
+**Built 2027-01-01, local, not committed: milestones past Legendary.** Asked for by the user ("new milestones for units that already are legendary for future skin unlocks
+from the unused legendary upgrades"). A Legendary unit's Milestones page lists its spare looks (two for the Knight, eight for the Warrior, one for the Berserker and the Ogre),
+each with one milestone: one of the unit's own three, counted on (the first look a quarter past the Legendary number, the next a half, and so on). Nothing is paid, nothing can
+be worn yet. The ten born Legendary have none. Numbers, order and words are Claude's: awaiting the verdict. NOTES §8b.
+
+**Built 2027-01-01, local, not committed: the bag's Materials tab.** The user asked whether Demon Heart pieces should have a place in the bag, then "build it". A fourth tab
+in the Collection's bag: Demon Hearts and their pieces, Starmetal, XP Stones; a tap says what each is for and where more come from. A material shows only once the player has
+had one, and the tab is missing until then (save v31, `everHeld`). Words are Claude's: awaiting the verdict. NOTES §11b.
+
+**Built 2027-01-01, local, not committed: the Necromancer raises two skeletons at once.** Asked for by the user ("one ranged skeleton and one melee"). Every 5 s one with a
+sword in front and one with a bow beside him, up to the same summon cap of three as before. He is much stronger for it: in the Arena with the Knight, Cleric and Archer 87 to 93 %
+placed first and 59 to 84 % placed last, duels 68 to 83 % (against Legendaries 36 to 70 %); rooms of the Sealed Vault at the monsters' level 24 to 88 %. With weaker skeletons
+(bow 25 health / 4 damage, sword 30 / 5) he would be about where he was (75, 69, 71 and 42 %). Awaiting the verdict.
+
+**Built 2027-01-01, local, not committed: bosses and rares are harder, above all when a tap is missed** ("maybe make the tap damage more punishing if you
+don't tap", then "yes both"). Own numbers for each of the nine bosses and nine rares, found with the warband a player really has by then; what a tap would
+have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
+Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
+
+**Built 2027-01-01, local, not committed: the late rooms can be lost again** ("yes rooms too"). Plain rooms from the Deep Forge on Hard onward and all of Elite: 9 to 21 %
+more life and damage (`Dungeon.rooms`, NOTES §8), from 99–100 % won back to about 93–95; the key rooms came into line with their plan by that alone. Whole runs by the
+possible warbands, quick finger / nobody tapping: Normal 76 / 66, Hard 69 / 40, Elite 71 / 22 % cleared. Left alone: cursed rooms, the rift's, the mimic, everything on Normal
+and the first five dungeons on Hard. Known, not touched: the Wilds on Hard stay a wall for two of six warbands (65 % of rooms). Awaiting the verdict.
+
+**Built 2027-01-01, local, not committed: the Commander's talent points are locked for now** ("lock commander points for now", "also hide the commander
+tutorial while it's locked"). One switch, `TALENTS_SHUT` (NOTES); for everybody, those with points already spent too, and nothing is lost. Bosses at the
+stage's warband, nobody tapping, 30 fights each: with the points 99 / 100 / 100 % won on Normal / Hard / Elite, without 97 / 90 / 91 (aims 85 / 60 / 35).
+`src/__verify__/mine/commander-lock.test.ts`. Opening it again is the user's word.
+
+**Built 2027-01-01, local, not committed: the Warlock calls one imp at a time.** Asked for by the user ("change warlock to summon only one imp at a time"), read as one per
+cast, every 10 s: a second and a third still join while the first lives. Duels against units of the same quality 65 / 66 / 61 / 67 % before (Uncommon to Legendary), 50 / 41 / 32 / 40 %
+now; Arena with the Knight, Cleric and Archer 69 / 65 / 59 / 66 before, 59 / 49 / 31 / 46 now; rooms of the Sealed Vault on Normal 80 / 79 / 81 / 74 before, 47 / 39 / 39 / 41 now, the
+Deep Forge on Hard 97 to 100 before, 90 to 95 now. His milestones follow (imps called 150 / 3,000 / 13,500, their kills 90 / 1,900 / 8,000), so the time they take stays. Awaiting the verdict.
+
+**Audit of 2027-01-01: notes only, nothing fixed.** The user asked overnight for a full audit of the code, the balance of units, monsters and bosses, and possible bugs,
+with nothing in the game changed. The report, in plain words and with a number on every finding, is `docs/audit-2027-01-01/audit.html`; the readers' full notes are beside it in
+`notes/`, and the proof fights are in `src/__verify__/audit2/` (all local, not committed; each proof passes WHILE its fault exists, so a fix turns it round or deletes it; the
+balance ones run only with `AUDIT=1`). The biggest: a boss's room is won on the clock by counting heads, with the boss alive; the Fallen King, the Chained Giant and the Bloater
+make moves back to back at a mark (the Abomination's fault, still in those three kits); Seraphiel raises the Cathedral's rare in the boss room; a damaged save is replaced at once
+with no copy; an old tab can write a v24 save over a v31 one once PR #88 is live; bosses are far easier on Hard and Elite than the aims once the warband grows in quality (the
+sweeps play everybody as Uncommon). Units, measured one by one (numbers 50 to 61 of the page): a warband with the Seraph cannot lose a dungeon fight; the Aegis Knight is
+the weakest of all 29; the Hunter wins Arena fights alone; one unit going from Epic to Legendary costs its warband rooms for 18 of the 19 (its move +6.7 points, the hidden tenth
+-13.6); five Rare and Epic moves change nothing in dungeons; in the Arena the starters score 20 to 64 % by who stands in front and how far that unit is raised, and the game's own
+reinforcement comes 1.2 s after the rival's. The page has 61 findings. Many of the combat and save findings are the 2026-12-22 audit's, back because its fixes were undone.
+**Fix only what the user names by number.**
 
 **Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 45 minutes and
 250 gold since 2026-12-31, local, not committed; it was 4 hours and 1,000; "Bosses beaten" counts for the whole warband, the fallen too), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,

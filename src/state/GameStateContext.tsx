@@ -19,6 +19,7 @@ import type { Qualities } from "@/data/promotions";
 import { addDeeds, promotable, promoteFold, roadOf } from "@/meta/promotion";
 import { trialQualities } from "./trial";
 import { withFound } from "@/meta/inventory";
+import { withEverHeld } from "@/meta/materials";
 import { canTeach, SMITH_RESPEC_GOLD, smithPoints, smithPointsSpent, tidyCracks } from "@/meta/smith";
 import {
   DEFAULT_SAVE,
@@ -109,6 +110,7 @@ import {
   RESPEC_GOLD,
   spellsUnlocked,
   talentPointsForLevel,
+  TALENTS_SHUT,
   type SpellId,
 } from "@/meta/commander";
 
@@ -298,9 +300,9 @@ const GameStateContext = createContext<GameStateValue | null>(null);
 
 export function GameStateProvider({ children }: { children: ReactNode }) {
   const [save, setSaveRaw] = useState<PlayerSave>(() => loadSave());
-  // Whatever a change brings into the bag is written down as found.
+  // Whatever a change brings into the bag is written down as found, or as held.
   const setSave = useCallback(
-    (change: (s: PlayerSave) => PlayerSave) => setSaveRaw((s) => tidyCracks(withFound(change(s)))),
+    (change: (s: PlayerSave) => PlayerSave) => setSaveRaw((s) => tidyCracks(withEverHeld(withFound(change(s))))),
     []
   );
 
@@ -520,20 +522,21 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // ---- commander — the tree rules live in meta/commander (pure); these
   // wrappers bind them to setSave. Points are always DERIVED from the level.
+  // While the talents are shut (TALENTS_SHUT) none of the three does anything.
   const spendTalentPoint = (talentId: string) =>
     setSave((s) => {
       const points = talentPointsForLevel(commanderLevelFromXp(s.commanderXp));
-      if (!canBuyTalent(s.talents, talentId, points)) return s;
+      if (TALENTS_SHUT || !canBuyTalent(s.talents, talentId, points)) return s;
       return { ...s, talents: buyTalent(s.talents, talentId) };
     });
   const respecTalents = () =>
     setSave((s) => {
-      if (pointsSpent(s.talents) === 0 || s.gold < RESPEC_GOLD) return s;
+      if (TALENTS_SHUT || pointsSpent(s.talents) === 0 || s.gold < RESPEC_GOLD) return s;
       return { ...s, gold: s.gold - RESPEC_GOLD, talents: {}, equippedSpell: null };
     });
   const setEquippedSpell = (spellId: SpellId | null) =>
     setSave((s) =>
-      spellId === null || spellsUnlocked(s.talents).includes(spellId)
+      !TALENTS_SHUT && (spellId === null || spellsUnlocked(s.talents).includes(spellId))
         ? { ...s, equippedSpell: spellId }
         : s
     );

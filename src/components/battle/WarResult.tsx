@@ -18,7 +18,7 @@ import { RIFT } from "@/data/rift";
 import { FOUND_SAYS } from "@/data/sealStory";
 import type { SealNews } from "@/meta/seals";
 import { LEVEL_CAP, levelFromXp, levelStatMultipliers, xpForNext, xpIntoLevel } from "@/meta/leveling";
-import { commanderLevelFromXp, commanderXpForNext, commanderXpIntoLevel } from "@/meta/commander";
+import { commanderLevelFromXp, commanderXpForNext, commanderXpIntoLevel, TALENTS_SHUT } from "@/meta/commander";
 import { useCountUp } from "@/hooks/useCountUp";
 import { giftsOf, useRewardStings, useXpReveal, type ChestPhase } from "@/hooks/useRewardReveal";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
@@ -318,7 +318,7 @@ function climbHead(g: Ctx, name: string, level: string, top: boolean, note: stri
   if (note) tag(g, IN - lw - nw - 2, 1, note, note === "Max" ? "x" : "L", note === "Max" ? "h" : "J", note === "Max" ? "H" : "l");
 }
 
-/** The account's own bar. A new level is a talent point to spend. */
+/** The account's own bar. A new level is a talent point to spend, unless those are shut. */
 function Commander({ y, gain }: { y: number; gain: { before: number; after: number } }) {
   // After the units' bars have started moving.
   const [xp] = useXpReveal([gain], 700, commanderLevelFromXp);
@@ -333,11 +333,11 @@ function Commander({ y, gain }: { y: number; gain: { before: number; after: numb
         draw={(g) => {
           plate(g, 0, 0, 22, 22, "o", "G", "x");
           icon(g, WAR_MARK.crown, 7, 8);
-          climbHead(g, "Commander", String(level), need === null, rose ? "Talent point!" : need === null ? "Max" : "");
+          climbHead(g, "Commander", String(level), need === null, rose ? (TALENTS_SHUT ? "Level up!" : "Talent point!") : need === null ? "Max" : "");
           gauge(g, 26, 13, IN - 26, fill, IN - 28, ["G", "F", "h"], "1");
         }}
       />
-      <span className="px-sr">{`Commander, level ${commanderLevelFromXp(gain.after)}${rose ? ", a talent point to spend" : ""}`}</span>
+      <span className="px-sr">{`Commander, level ${commanderLevelFromXp(gain.after)}${rose ? (TALENTS_SHUT ? ", level up" : ", a talent point to spend") : ""}`}</span>
     </Box>
   );
 }

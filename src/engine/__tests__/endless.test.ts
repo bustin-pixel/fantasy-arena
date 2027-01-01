@@ -1297,7 +1297,8 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
   });
 
   it("a boon's pets take no place from the ones the warband calls up itself", () => {
-    const mc = new MatchController(77, ["summoner", "warlock", "knight", "priest"], [], { mode: "endless" });
+    // (The Necromancer fills all three places within one short wave.)
+    const mc = new MatchController(77, ["summoner", "necromancer", "knight", "priest"], [], { mode: "endless" });
     const run = Object.values(mc).find((v) => Array.isArray(v?.summons)) as { summons: { defId: string; count: number }[] };
     // Both boons, every rank: with the four of the warband that is more than the limit.
     run.summons.push({ defId: "wolf", count: 2 }, { defId: "turret", count: 2 });

@@ -14,8 +14,10 @@ import {
   canBuyTalent,
   COMMANDER_LEVEL_CAP,
   COMMANDER_XP_CAP,
+  commanderInBattle,
   commanderLevelFromXp,
   commanderXpForNext,
+  freeTalentPoints,
   pointsSpent,
   pointsSpentInBranch,
   resolveCommanderMods,
@@ -209,6 +211,15 @@ describe("spells", () => {
     expect(sanitizeEquippedSpell("rally", {})).toBeNull();
     expect(sanitizeEquippedSpell("bulwark", deep)).toBeNull();
     expect(sanitizeEquippedSpell(42, deep)).toBeNull();
+  });
+
+  it("shut for now: no points to spend and nothing brought to a battle; open, all of it is back", () => {
+    const s = { commanderXp: COMMANDER_XP_CAP, talents: fillBranch("warlord", SPELL_UNLOCK_POINTS), equippedSpell: "rally" as const };
+    expect(freeTalentPoints(s, true)).toBe(0);
+    expect(commanderInBattle(s, true)).toEqual({ mods: null, spell: null });
+    expect(freeTalentPoints(s, false)).toBe(COMMANDER_LEVEL_CAP - 1 - SPELL_UNLOCK_POINTS);
+    expect(commanderInBattle(s, false)).toEqual({ mods: resolveCommanderMods(s.talents), spell: "rally" });
+    expect(commanderInBattle(s, false).mods).not.toBeNull();
   });
 
   it("every talent id in the registry is consistent", () => {

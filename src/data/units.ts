@@ -414,7 +414,7 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Raise Dead",
         description:
-          "Continuously raises a skeleton to fight for it every 5s, up to the battlefield's summon cap.",
+          "Raises two skeletons at once every 5s, one that fights up close and one with a bow, up to the battlefield's summon cap.",
       },
     ],
   },
@@ -433,8 +433,7 @@ export const UNITS: Record<string, UnitDef> = {
     school: "magic",
     color: "#2b1b1b", // charred black robe
     accent: "#ef4444", // ember red — eyes, pentagram, staff flame
-    // No traits: the pact IS Summon Imps, and a "Pact of Two" trait line only
-    // restated the ability. Traits are for mechanics the ability text doesn't
+    // No traits: the pact IS Summon Imp. Traits are for mechanics the ability text doesn't
     // already surface (cf. the Priest, whose two mechanics are both actives).
   },
   void_imp: {
@@ -532,6 +531,24 @@ export const UNITS: Record<string, UnitDef> = {
     ability: "shadow_clones",
     color: "#312e81",
     accent: "#818cf8",
+  },
+  // The Necromancer's second (the user, 2027-01-01). Deliberately its OWN def, like the
+  // Warlock's imps: the Bonefields' "skeleton_archer" is a monster like any other (sheep,
+  // bounties, the Compendium), this is a summon. It wears that one's pictures (DRAWN_AS).
+  raised_archer: {
+    id: "raised_archer",
+    name: "Skeleton Archer",
+    rarity: "rare",
+    role: "Summoned",
+    hp: 40,
+    damage: 9,
+    attackSpeed: 1.3,
+    moveSpeed: 70,
+    range: FIELD_WIDTH * 0.32,
+    ability: "lifesteal", // passive filler — never casts
+    tags: ["undead", "skeleton"],
+    color: "#d8d2c2",
+    accent: "#9bd0ff",
   },
   skeleton: {
     id: "skeleton",
@@ -2691,6 +2708,7 @@ export const VAULT_MAGE_MOVES = ["Call Wisps", "Gravity Well", "Time Stop", "Met
 export const SUMMONED_UNIT_IDS = new Set<string>([
   "wolf",
   "skeleton",
+  "raised_archer",
   "slime_clone",
   "slime_squire",
   "turret",
@@ -2720,10 +2738,10 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
 export const VISAGE_OF: Readonly<Record<string, string>> = { visage_ranger: "ranger", visage_knight: "knight", visage_cleric: "healer" };
 export const VISAGE_IDS: ReadonlySet<string> = new Set(Object.keys(VISAGE_OF));
 /** Whoever is drawn as somebody else is. (Only a Legendary Trickster leaves a shadow of itself.) */
-export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary" };
+export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary", raised_archer: "skeleton_archer" };
 /** Called by a promoted unit, one call at a time: they leave the other summoners of the warband all
  *  their room (engine/CombatSystem flushSpawns). */
-export const EXTRA_IDS: ReadonlySet<string> = new Set([...Object.keys(DRAWN_AS), "shadow_demon"]);
+export const EXTRA_IDS: ReadonlySet<string> = new Set([...Object.keys(VISAGE_OF), ...Object.keys(CALLED_DEMONS), "shadow_clone", "shadow_demon"]);
 
 /** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
  *  page in the Compendium and are not counted there. */

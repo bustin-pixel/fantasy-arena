@@ -59,6 +59,9 @@ export interface Dungeon {
    *  what the band wears by then, and who lives here, is worth more than the levels say.
    *  Measured, not guessed (NOTES §8, "Tuning a dungeon's rooms"). */
   might: Record<TierId, number>;
+  /** …and how many times that the monsters of its plain rooms have besides (1: no more). Not for the
+   *  boss's room and the rare's (set one by one: engine/BossStrength), nor for a cursed one (hard as it is). */
+  rooms?: Partial<Record<TierId, number>>;
   /** The rare-spawn fusion quest hosted here (its `floor` = this dungeon's boss
    *  floor). Absent = no quest. */
   quest?: RareSpawnQuest;
@@ -231,6 +234,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
     levels: { normal: 1, hard: 35, elite: 60 },
     might: { normal: 1, hard: 1.4, elite: 1.55 },
+    rooms: { elite: 1.15 },
     quest: RARE_SPAWN_QUESTS[0], // Slime Knight
     entryHint:
       "The endless descent beneath the arena — a rising horde, floor after floor.",
@@ -264,6 +268,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 5, hard: 38, elite: 63 },
     might: { normal: 1.1, hard: 1.25, elite: 1.5 },
+    rooms: { elite: 1.09 },
     quest: BONEFIELDS_QUEST,
     gate: { dungeonId: "depths", floor: 5 },
     bossGrips: true,
@@ -292,6 +297,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 10, hard: 41, elite: 66 },
     might: { normal: 1, hard: 1.25, elite: 1.25 },
+    rooms: { elite: 1.09 },
     quest: WILDS_QUEST,
     gate: { dungeonId: "bonefields", floor: 5 },
     bossGrips: true,
@@ -320,6 +326,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 14, hard: 44, elite: 69 },
     might: { normal: 1.15, hard: 1.35, elite: 1.45 },
+    rooms: { elite: 1.21 },
     quest: OVERGROWTH_QUEST,
     gate: { dungeonId: "wilds", floor: 5 },
     bossGrips: true,
@@ -347,6 +354,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 18, hard: 47, elite: 72 },
     might: { normal: 1.1, hard: 1.2, elite: 1.25 },
+    rooms: { elite: 1.18 },
     quest: SEALED_VAULT_QUEST,
     gate: { dungeonId: "overgrowth", floor: 5 },
     entryHint:
@@ -373,6 +381,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 23, hard: 50, elite: 75 },
     might: { normal: 1, hard: 1.15, elite: 1.25 },
+    rooms: { hard: 1.15, elite: 1.15 },
     quest: DEEP_FORGE_QUEST,
     gate: { dungeonId: "sealed_vault", floor: 5 },
     entryHint:
@@ -401,6 +410,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 28, hard: 54, elite: 79 },
     might: { normal: 1.1, hard: 1.25, elite: 1.3 },
+    rooms: { hard: 1.1, elite: 1.19 },
     quest: ECLIPSE_QUEST,
     gate: { dungeonId: "deep_forge", floor: 5 },
     entryHint:
@@ -431,6 +441,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 34, hard: 59, elite: 84 },
     might: { normal: 1.05, hard: 1.2, elite: 1.25 },
+    rooms: { hard: 1.15, elite: 1.21 },
     quest: FALLEN_CATHEDRAL_QUEST,
     gate: { dungeonId: "eclipse_spire", floor: 5 },
     entryHint:
@@ -461,6 +472,7 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 34, hard: 59, elite: 84 },
     might: { normal: 1.05, hard: 1.15, elite: 1.25 },
+    rooms: { hard: 1.13, elite: 1.14 },
     quest: ROGUES_DEN_QUEST,
     gate: { dungeonId: "eclipse_spire", floor: 5 },
     bossGrips: true,

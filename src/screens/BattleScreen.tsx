@@ -89,7 +89,7 @@ import { arenaQualities, type Qualities } from "@/data/promotions";
 import { useWardrobe } from "@/hooks/useWardrobe";
 import {
   addCommanderXp,
-  resolveCommanderMods,
+  commanderInBattle,
   type CommanderMods,
 } from "@/meta/commander";
 import { generateSeed } from "@/utils/rng";
@@ -229,10 +229,10 @@ export function BattleScreen({
   // Commander talents resolved once at mount (a match input like the levels —
   // XP earned this battle levels the commander for the NEXT one).
   const [commanderMods] = useState<CommanderMods | null>(() =>
-    resolveCommanderMods(save.talents)
+    commanderInBattle(save).mods
   );
   // The equipped commander spell, frozen at mount (its cast is a logged input).
-  const [commanderSpell] = useState(() => save.equippedSpell);
+  const [commanderSpell] = useState(() => commanderInBattle(save).spell);
   // Omens for the three exit arrows — what each path leads to on the NEXT floor.
   // Seeded once (a meta stream), so re-renders can't reshuffle them; only
   // meaningful in the depths continue-deeper flow, harmless elsewhere. The goblin's

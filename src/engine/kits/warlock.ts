@@ -1,7 +1,6 @@
-// Warlock (defId "warlock") — a caster that summons in PAIRS. The roster's only non-legendary summoner, and the only one whose pets
-// are ranged (the Necromancer raises melee skeletons, the Druid calls melee wolves).
-//   Summon Imps — its only cast (0.5s wind-up, ⟳10s): two void imps claw out of a
-//                 rift flanking the Warlock. The engine owns the cast pipeline; the
+// Warlock (defId "warlock") — the roster's only non-legendary summoner, whose pets are all ranged.
+//   Summon Imp  — its only cast (0.5s wind-up, ⟳10s): a void imp claws out of a
+//                 rift beside the Warlock, one at a time (two until 2027-01-01, the user). The engine owns the cast pipeline; the
 //                 kit just supplies the effect on completion (fireAbility).
 //   Soul Link (Rare) — half of every blow that hits it goes to its healthiest imp.
 //   Dark Pact (Epic) — nearly dead, it gives up its weakest imp for a third of its health.
@@ -9,10 +8,9 @@
 //                 of the eleven kinds of demon from the last dungeon climbs out, the small ones in
 //                 a pack (kits/calledDemons). Which one is chance. They stay until they fall.
 //
-// The pair does NOT compound: flushSpawns caps a team at activeCap + 3 living units
-// (5 in the Arena, 7 in the Depths), so past the cap the summon is silently dropped
-// and the Warlock is really re-filling imps as they die. That cap IS this unit's
-// balance lever — see the "Pact of Two" trait, which says so to the player.
+// They stay until they fall, so a second and a third join the first as the fight goes on:
+// flushSpawns caps a team at activeCap + 3 living units (5 in the Arena, 7 in the Depths),
+// and past that the summon is silently dropped.
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { CALLED_DEMONS, getUnitDef } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
@@ -26,8 +24,8 @@ import { bearersTake, GUARDS } from "./calledDemons";
 import { rankedTicks } from "../Growth";
 import { isSilenced, isStunned } from "../StatusEffectSystem";
 
-// Both imps spawn on the Warlock's facing side, one high and one low, so the pair
-// reads as a pair. Offsets are fixed (never rng) — same seed, same rift.
+// An imp comes out on the Warlock's facing side, the first one high, the next one low, so
+// that two do not stand in one another. Offsets are fixed (never rng) — same seed, same rift.
 const RIFT_OFFSET_X = 34;
 const RIFT_OFFSET_Y = 22;
 
@@ -137,22 +135,20 @@ export const warlockKit: UnitKit = {
   },
 
   // Fires on cast completion (the engine drives the wind-up + the cooldown from
-  // ABILITIES). Two spawnUnit calls = two imps; the flush applies the cap per
-  // spawn, so a Warlock one slot under the cap lands one imp and drops the other.
+  // ABILITIES).
   fireAbility(ctx) {
     const { unit } = ctx;
-    const offsetX = unit.facing >= 0 ? RIFT_OFFSET_X : -RIFT_OFFSET_X;
-    for (const dy of [-RIFT_OFFSET_Y, RIFT_OFFSET_Y]) {
-      ctx.spawnUnit("void_imp", unit.team, {
-        x: clamp(unit.pos.x + offsetX, 40, FIELD_WIDTH - 40),
-        y: clamp(unit.pos.y + dy, 40, FIELD_HEIGHT - 40),
-      });
-    }
-    // The rift's sound. Its look is the imps' own entrance (engine/SummonFx).
-    ctx.did?.("helpers", 2);
+    const has = ctx.allies.filter((a) => a.defId === "void_imp" && a.spawnedBy === unit.uid).length;
+    const pos = {
+      x: clamp(unit.pos.x + (unit.facing >= 0 ? RIFT_OFFSET_X : -RIFT_OFFSET_X), 40, FIELD_WIDTH - 40),
+      y: clamp(unit.pos.y + (has % 2 ? RIFT_OFFSET_Y : -RIFT_OFFSET_Y), 40, FIELD_HEIGHT - 40),
+    };
+    ctx.spawnUnit("void_imp", unit.team, pos);
+    ctx.did?.("helpers");
+    // The rift's sound. Its look is the imp's own entrance (engine/SummonFx).
     ctx.spawnVfx({
       kind: "shield_pop",
-      pos: { x: unit.pos.x + offsetX, y: unit.pos.y },
+      pos: { ...pos },
       life: secToTicks(0.5),
       maxLife: secToTicks(0.5),
       color: getUnitDef(unit.defId).accent,

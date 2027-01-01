@@ -18,13 +18,16 @@ import { unitFacts } from "@/meta/unitFacts";
 import { DEFAULT_SAVE } from "@/state/persistence";
 import type { ItemLoadout, ItemSlot } from "@/types";
 import { fitPage } from "../fit";
-import { BAG_FOOT, bagEmpty, tabFace } from "../KeepBag";
+import { BAG_FOOT, bagEmpty, lumpFor, lumpNote, MATERIALS_FOOT, MATERIALS_TAB, tabFace } from "../KeepBag";
+import { POUCH_W } from "../lumps";
+import { MATERIAL_ORDER, materialName, materialWords } from "@/meta/materials";
 import { bannerPlan, nameWidth, ROW_END, rowPlan } from "../KeepEquip";
 import { aboutBlocks, footing, footPlan, pickOrder, skillBlocks } from "../KeepUnit";
 import { effectRow, holderLines, PICK_BUTTON, pickPlan, roleLines, skillPlan, STAT_ROOM, statEnd } from "../panelArt";
-import { lookPlan, newMoves, risingPlan, roadBlocks, counted } from "../KeepRise";
+import { LOOK_EARNED, lookBlocks, LOOKS_TITLE, LOOKS_WORDS, lookPlan, newMoves, risingPlan, roadBlocks, counted } from "../KeepRise";
+import { lookMilestones, SPARE_LOOKS } from "@/data/looks";
 import { stoneBlocks } from "../KeepStones";
-import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, TILE } from "../panelFit";
+import { bagFit, BODY, COL, equipFit, infoFit, nicheFor, PLATE_H, SLOT_TABS, TILE } from "../panelFit";
 import { ALCOVE, SATCHEL, TORCHES } from "../panelSheets";
 import { sunk } from "../sprites";
 import { pages, reach, size } from "./helpers";
@@ -112,6 +115,25 @@ describe("the way up a quality, on a unit's page", () => {
     for (const [id, list] of Object.entries(MILESTONES))
       for (const { says, rare, epic, legendary } of list)
         for (const n of [rare, epic, legendary]) if (n) for (const have of [Math.min(n, 999_999), n]) expect(textWidth(says) + 6 + textWidth(counted(have, n)) + (have < n ? 0 : 11), `${id}: ${says}`).toBeLessThanOrEqual(BODY.w);
+  });
+
+  it("has room for a Legendary's spare looks: each name on a line, each count beside what is counted", () => {
+    for (const id of Object.keys(SPARE_LOOKS)) {
+      const took = lookMilestones(id);
+      for (const { name, says, need } of took) {
+        expect(textWidth(name), `${id}: ${name}`).toBeLessThanOrEqual(BODY.w);
+        for (const have of [0, Math.min(need, 999_999)]) expect(textWidth(says) + 6 + textWidth(counted(have, need)), `${id}: ${says}`).toBeLessThanOrEqual(BODY.w);
+        expect(textWidth(says) + 6 + textWidth(LOOK_EARNED) + 11, `${id}: ${says}`).toBeLessThanOrEqual(BODY.w);
+      }
+      // A heading, the words, and a block a look: the earned ones say so in place of the count.
+      const half = took.map((m, i) => ({ ...m, have: i % 2 ? m.need : 3, earned: i % 2 === 1 }));
+      const blocks = lookBlocks(half);
+      expect(blocks.length, id).toBe(took.length + 2);
+      expect(blocks[0].say, id).toBe(LOOKS_TITLE);
+      expect(blocks[1].say, id).toBe(LOOKS_WORDS);
+      blocks.slice(2).forEach((b, i) => expect(b.say, id).toBe(`${took[i].name}. ${took[i].says}: ${i % 2 ? LOOK_EARNED : counted(3, took[i].need)}`));
+      expect(blocks.some((b) => b.own), id).toBe(false);
+    }
   });
 
   it("shows whoever carries the lamp whose seals are whole", () => {
@@ -266,7 +288,59 @@ describe("the Bag", () => {
           expect(textWidth(label, tabFace(label, at.tabs.w)), name).toBeLessThanOrEqual(at.tabs.w - 2);
         }
         expect(wrapText(BAG_FOOT, at.w - 22, "narrow").length, name).toBeLessThanOrEqual(3);
+        // Nobody who has held no material sees a fourth tab, and the three stand where they always did.
+        expect(at.tabs.fourth, name).toBeNull();
+        expect(ITEM_SLOTS.map((_, i) => at.tabs.at(i)), name).toEqual(ITEM_SLOTS.map((_, i) => ({ x: i * (at.tabs.w + 2), w: at.tabs.w })));
+        expect(at.tabs.three, name).toBe(at.tabs.w * 3 + 4);
       }
+    }
+  });
+
+  it("has room for a fourth tab in any window: a word where four fit, else a picture", () => {
+    let [words, pictures] = [0, 0];
+    for (const { name, over } of windows) {
+      const at = bagFit(over, MATERIAL_ORDER.length, true);
+      const { tabs } = at;
+      const fourth = tabs.fourth!;
+      expect(fourth, name).not.toBeNull();
+      // A hundred of a kind still fit on its tab, and no tab lies on the next.
+      ITEM_SLOTS.forEach((s, i) => {
+        const label = `${TAB_LABEL[s]} 999`;
+        const t = tabs.at(i);
+        expect(textWidth(label, tabFace(label, t.w)), `${name} ${s}`).toBeLessThanOrEqual(t.w - 2);
+        expect(t.x + t.w, `${name} ${s}`).toBeLessThanOrEqual(i < 2 ? tabs.at(i + 1).x - 2 : tabs.three);
+      });
+      expect(fourth.x, name).toBe(tabs.three + 2);
+      expect(tabs.x, name).toBeGreaterThanOrEqual(8);
+      expect(tabs.x + fourth.x + fourth.w, name).toBeLessThanOrEqual(at.w - 8);
+      if (fourth.word) {
+        words++;
+        expect(textWidth(MATERIALS_TAB, tabFace(MATERIALS_TAB, fourth.w)), name).toBeLessThanOrEqual(fourth.w - 2);
+      } else {
+        pictures++;
+        expect(fourth.w, name).toBeGreaterThanOrEqual(POUCH_W + 4);
+        expect(ITEM_SLOTS.map((_, i) => tabs.at(i).w), name).toEqual([...SLOT_TABS]);
+      }
+      // Its tiles lie as the gear's do.
+      for (let i = 0; i < MATERIAL_ORDER.length; i++) {
+        const { x, y } = at.tiles.at(i);
+        expect(x, name).toBeGreaterThanOrEqual(8);
+        expect(x + TILE.w, name).toBeLessThanOrEqual(at.w - 8);
+        expect(y + TILE.h, name).toBeLessThanOrEqual(at.tiles.tall);
+      }
+      expect(wrapText(MATERIALS_FOOT, at.w - 22, "narrow").length, name).toBeLessThanOrEqual(3);
+    }
+    // Both ways are in use: phones get the picture, everything wider the word.
+    expect(words).toBeGreaterThan(0);
+    expect(pictures).toBeGreaterThan(0);
+  });
+
+  it("has room on a tile for every material's name and what it is for", () => {
+    for (const id of MATERIAL_ORDER) {
+      const { lines, face } = cardName(materialName(id), TILE.w - 3);
+      expect(lines.length, id).toBeLessThanOrEqual(2);
+      for (const l of lines) expect(textWidth(l, face), id).toBeLessThanOrEqual(TILE.w - 3);
+      for (const l of [lumpNote(id, 4), ...lumpFor(id)]) expect(textWidth(l, "narrow"), `${id}: ${l}`).toBeLessThanOrEqual(TILE.w - 4);
     }
   });
 
@@ -341,6 +415,8 @@ describe("the words and pictures", () => {
   it("can all be written", () => {
     const words = [
       BAG_FOOT, ...ITEM_SLOTS.map(bagEmpty), "0123456789,+%/\u00d7\u00b7\u2014",
+      LOOKS_TITLE, LOOKS_WORDS, LOOK_EARNED, ...Object.values(SPARE_LOOKS).flatMap((looks) => looks.map((l) => l.name)),
+      MATERIALS_TAB, MATERIALS_FOOT, ...MATERIAL_ORDER.flatMap((id) => [materialName(id), lumpNote(id, 3), ...lumpFor(id), materialWords(id, 12).lore, ...materialWords(id, 12).does, ...materialWords(id, 1).does]),
       ...Object.values(ITEM_LINES).flatMap((l) => [l.name, l.desc]), ...KEYS.flatMap(describeItemKey),
       ...Object.values(TENDENCIES).flatMap((t) => [t.name, t.blurb]),
       ...EVERYONE.flatMap((id) => {

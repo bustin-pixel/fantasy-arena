@@ -575,6 +575,31 @@ export function spellsUnlocked(alloc: TalentAllocation): SpellId[] {
   ).map((b) => BRANCHES[b].spell);
 }
 
+// ---------------------------------------------------------------------------
+// Shut for now (the user, 2027-01-01). Levels go on climbing and every point,
+// spent or not, stays in the save; but none can be spent, taken back or brought
+// to a battle, and no guide sends anybody to the War Table. To open it again:
+// set this to false. The rules above do not ask; only who uses them does.
+// ---------------------------------------------------------------------------
+
+export const TALENTS_SHUT = true as boolean;
+
+interface CommanderSlice {
+  commanderXp: number;
+  talents: TalentAllocation;
+  equippedSpell?: SpellId | null;
+}
+
+/** Points waiting to be spent: none while the talents are shut. */
+export function freeTalentPoints(s: CommanderSlice, shut = TALENTS_SHUT): number {
+  return shut ? 0 : talentPointsForLevel(commanderLevelFromXp(s.commanderXp)) - pointsSpent(s.talents);
+}
+
+/** What the Commander brings to a battle: nothing while the talents are shut. */
+export function commanderInBattle(s: CommanderSlice, shut = TALENTS_SHUT): { mods: CommanderMods | null; spell: SpellId | null } {
+  return shut ? { mods: null, spell: null } : { mods: resolveCommanderMods(s.talents), spell: s.equippedSpell ?? null };
+}
+
 /** The equipped-spell invariant: a persisted pick survives only while it's
  *  still unlocked; null otherwise. */
 export function sanitizeEquippedSpell(

@@ -6,7 +6,8 @@ import { kingRise } from "@/data/rift";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { applyBattleGrant, type BattleGrantCtx } from "@/meta/battleGrant";
 import { computeBattleRewards, type BattleRewards } from "@/meta/rewards";
-import { addDeeds, addPieces, filledBy, promotable, promoteFold, roadOf, type PromotionSlice } from "@/meta/promotion";
+import { addDeeds, addPieces, filledBy, looksOf, promotable, promoteFold, roadOf, type PromotionSlice } from "@/meta/promotion";
+import { lookMilestones } from "@/data/looks";
 import { TIER_IDS, type TierId } from "@/data/tiers";
 import { freshSeals } from "@/meta/seals";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
@@ -128,6 +129,23 @@ describe("a battle", () => {
     expect(filledBy(before, { knight: { [first.deed]: 5 } })).toEqual([{ defId: "knight", says: first.says, need: first.need }]);
     const after = { ...before, deeds: addDeeds(before.deeds, { knight: { [first.deed]: 5 } }) };
     expect(filledBy(after, { knight: { [first.deed]: 5 } })).toEqual([]);
+  });
+
+  it("past Legendary, earns its spare looks: one milestone each, for nobody who is not Legendary yet", () => {
+    const [banneret, champion] = lookMilestones("knight");
+    const legend = (deeds: Deeds) => done({ unitQuality: { knight: "legendary" }, deeds: { knight: deeds } });
+    // Not owned, not Legendary yet, or born one: nothing.
+    expect(looksOf(done({ deeds: { knight: { [banneret.deed]: banneret.need } } }), "knight")).toEqual([]);
+    expect(looksOf(done({ unitQuality: { warrior: "legendary" } }), "warrior")).toEqual([]);
+    expect(looksOf(done(), "hunter")).toEqual([]);
+    // A Legendary's: how far each is, and earned once it is full. Through the lamp it may be far from it.
+    expect(looksOf(legend({}), "knight").map((l) => [l.name, l.have, l.need, l.earned])).toEqual([["The Banneret", 0, banneret.need, false], ["The Champion", 0, champion.need, false]]);
+    const one = legend({ [banneret.deed]: banneret.need, [champion.deed]: champion.need - 1 });
+    expect(looksOf(one, "knight").map((l) => l.earned)).toEqual([true, false]);
+    expect(roadOf(one, "knight")).toBeNull();
+    // The battle that fills one says so, like any milestone, and only once.
+    expect(filledBy(one, { knight: { [champion.deed]: 1, [banneret.deed]: 50 } })).toEqual([{ defId: "knight", says: champion.says, need: champion.need }]);
+    expect(filledBy({ ...one, deeds: addDeeds(one.deeds, { knight: { [champion.deed]: 1 } }) }, { knight: { [champion.deed]: 9 } })).toEqual([]);
   });
 
   it("with the Fallen King leaves a piece of a Demon Heart every time, two on Hard, a whole one on Elite, and no other boss does", () => {

@@ -19,7 +19,7 @@ import { getUnitDef } from "@/data/units";
 import { hasStance } from "@/assets/imageSprites";
 import { wornBody, wornRarity } from "@/assets/wardrobe";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import type { Road } from "@/meta/promotion";
+import type { LookRoad, Road } from "@/meta/promotion";
 import { unitFacts, type SkillFact } from "@/meta/unitFacts";
 import type { ItemLoadout, Quality, Rarity } from "@/types";
 import { button, clipped, dim, dither, ellipse, icon, ICONS, nails, RARITY_INK, rect, stoneWall, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
@@ -145,6 +145,36 @@ export function roadBlocks(defId: string, { road, gold }: Omit<RiseStore, "onPro
       </Tap>
     ),
   });
+  return blocks;
+}
+
+// --- past Legendary ---------------------------------------------------------
+
+export const LOOKS_TITLE = "MORE LOOKS";
+/** Under the heading: what the bars are for, and that nobody can wear one yet. */
+export const LOOKS_WORDS = "Each one earns it another look. The looks themselves come later. What it does counts already.";
+/** In place of the count, once it is full. */
+export const LOOK_EARNED = "earned";
+/** A Legendary's spare looks, one milestone to each (meta/promotion looksOf): its name, what
+ *  is counted and how far that has come. Nothing can be done here but read. */
+export function lookBlocks(looks: readonly LookRoad[]): Block[] {
+  const { w } = BODY;
+  const blocks: Block[] = [
+    { key: "title looks", className: "detail-looks px-label", h: 8, gap: 4, say: LOOKS_TITLE, deps: [], draw: (g) => heading(g, LOOKS_TITLE, 0, 0, w) },
+    words("looks", LOOKS_WORDS),
+  ];
+  for (const { id, name, says, have, need, earned } of looks) {
+    const count = earned ? LOOK_EARNED : counted(have, need);
+    blocks.push({
+      key: `look ${id}`, className: "detail-look px-label", h: 27, gap: 6, say: `${name}. ${says}: ${count}`, deps: [name, says, count],
+      draw: (g) => {
+        text(g, name, 0, 0, earned ? "l" : "H", { shadow: "K" });
+        text(g, says, 0, 10, "C", { shadow: "K" });
+        tally(g, w, 10, count, earned);
+        gauge(g, 0, 20, w, have, need, BAR.legendary);
+      },
+    });
+  }
   return blocks;
 }
 

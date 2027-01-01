@@ -7,7 +7,8 @@
 //   MIGHT_SEEDS=5 (fights per band and floor)  MIGHT_LEAD=3 (levels over the monsters)
 //
 // A new dungeon: write its levels, give it might 1 / 1 / 1, add a row to WEARS, search,
-// and put the numbers on it.
+// and put the numbers on it. (These bands are all Uncommon. What better units are worth in the
+// late rooms is `rooms`, found by src/__verify__/mine/room-tune.test.ts.)
 import { describe, expect, it } from "vitest";
 import { getDungeon } from "@/data/dungeons";
 import { TIER_IDS, type TierId } from "@/data/tiers";

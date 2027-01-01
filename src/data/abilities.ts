@@ -102,9 +102,9 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   },
   summon_imps: {
     id: "summon_imps",
-    name: "Summon Imps",
+    name: "Summon Imp",
     description:
-      "Tears open a rift and calls two void imps — ranged minions that fight until they fall. Limited by the battlefield's summon cap.",
+      "Tears open a rift and calls a void imp, a ranged minion that fights until it falls. Limited by the battlefield's summon cap.",
     cooldown: 10,
     castTimeSec: 0.5,
   },

@@ -414,7 +414,7 @@ export class WaveController {
     // floor's spawned stats are unchanged).
     const cursed = this.encounter === "cursed";
     // (What a Legendary in the warband costs is for the plain monsters alone: data/promotions.)
-    const might = this.dungeon.might[this.tier] * (kind === "fodder" ? state.press : 1);
+    const might = this.dungeon.might[this.tier] * (kind === "fodder" ? state.press : 1) * (this.isPhased || cursed ? 1 : this.dungeon.rooms?.[this.tier] ?? 1);
     const hpMult = mult.hp * might * (cursed ? CURSED_HP_MULT : 1);
     const dmgMult = mult.dmg * might * (cursed ? CURSED_DMG_MULT : 1);
     unit.maxHp = Math.round(unit.maxHp * hpMult);

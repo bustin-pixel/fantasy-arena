@@ -312,7 +312,7 @@ export const UNIT_KITS: UnitKitRegistry = {
   visage_cleric: clericKit, // …of the Cleric: a third of a Mend
   visage_knight: knightKit, // …of the Knight: the Roar and a third of its shield
   visage_ranger: rangerKit, // the Mage's ghost of him: a volley every second time, and no more than that
-  warlock: warlockKit, // pact summoner: two void imps per cast
+  warlock: warlockKit, // pact summoner: a void imp per cast
   warrior: warriorKit,
   wildheart: rareWildheartKit, // The Overgrowth catalyst: Verdant Pulse + Thorned Hide + Final Bloom (bespoke)
   winged_fiend: wingedFiendKit, // the Fallen King's: Carry Off

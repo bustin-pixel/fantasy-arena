@@ -8,6 +8,7 @@
 // ============================================================================
 
 import { DUNGEON_IDS } from "@/data/dungeons";
+import { lookMilestones } from "@/data/looks";
 import { DEED_IDS, GOLD_TO, HEART_PIECES, HEARTS_TO, milestonesTo } from "@/data/milestones";
 import { PROMOTIONS, stepOpen, type Qualities } from "@/data/promotions";
 import type { TierId } from "@/data/tiers";
@@ -96,6 +97,24 @@ export function roadOf(save: PromotionSlice, defId: string): Road | null {
     ready: earned && save.gold >= gold && save.hearts.held >= hearts,
   };
 }
+/** One of a Legendary's spare looks (data/looks), and how far the unit is towards it. */
+export interface LookRoad extends RoadDeed {
+  id: string;
+  name: string;
+  earned: boolean;
+}
+/** The looks a Legendary of the player's can still earn, and has. Nothing for anybody else, nor
+ *  for one that has no spare look (whoever was born Legendary). Nothing is paid and nothing
+ *  written down: a look is earned while its milestone is filled, and deeds only ever go up. So
+ *  a number in data/looks must never be raised once players have earned by it. */
+export function looksOf(save: PromotionSlice, defId: string): LookRoad[] {
+  if (!save.unlockedUnits.includes(defId) || qualityOf(save.unitQuality, defId) !== "legendary") return [];
+  return lookMilestones(defId).map((m) => {
+    const have = save.deeds[defId]?.[m.deed] ?? 0;
+    return { ...m, have, earned: have >= m.need };
+  });
+}
+
 /** Whoever could be promoted this very moment. */
 export const promotable = (save: PromotionSlice): string[] => Object.keys(PROMOTIONS).filter((id) => roadOf(save, id)?.ready);
 
@@ -121,10 +140,10 @@ export function addDeeds(all: Record<string, Deeds>, fresh: Record<string, Deeds
   }
   return out;
 }
-/** Which milestones a battle has filled: `save` as it was before it. */
+/** Which milestones a battle has filled, a Legendary's for its looks too: `save` as it was before it. */
 export function filledBy(save: PromotionSlice, fresh: Record<string, Deeds>): { defId: string; says: string; need: number }[] {
   return Object.entries(fresh).flatMap(([defId, deeds]) =>
-    (roadOf(save, defId)?.deeds ?? []).flatMap(({ deed, says, have, need }) => (have < need && have + (deeds[deed] ?? 0) >= need ? [{ defId, says, need }] : [])));
+    [...(roadOf(save, defId)?.deeds ?? []), ...looksOf(save, defId)].flatMap(({ deed, says, have, need }) => (have < need && have + (deeds[deed] ?? 0) >= need ? [{ defId, says, need }] : [])));
 }
 
 // --- out of a save ----------------------------------------------------------

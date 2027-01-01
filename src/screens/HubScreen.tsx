@@ -20,7 +20,7 @@ import type { Rarity } from "@/types";
 import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
-import { qualityOf, roadOf } from "@/meta/promotion";
+import { looksOf, qualityOf, roadOf } from "@/meta/promotion";
 import { dropInto, placeInto, swapSlots, useOutcome } from "@/meta/armoury";
 import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
@@ -394,6 +394,8 @@ export function HubScreen() {
         <KeepBag
           items={save.items}
           loadouts={save.loadouts}
+          materials={save}
+          unitXp={save.unitXp}
           onPick={pickItem}
           onClose={() => { playSfx("uiClose"); setBagOpen(false); }}
         />
@@ -419,6 +421,7 @@ export function HubScreen() {
           onUnequip={(slot) => unequipItem(detailId, slot)}
           stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, detailId) }}
           rise={road ? { road, gold: save.gold, onPromote: () => promoteUnit(detailId) } : undefined}
+          looks={looksOf({ ...save, unitQuality: qualities }, detailId)}
         />
       )}
     </>

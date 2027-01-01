@@ -16,6 +16,7 @@ import { BASE_LINES_BY_SLOT, describeItemKey, ITEM_LINES, makeItemKey, nextItemK
 import { getUnitDef } from "@/data/units";
 import { canMend, canSalvage, COMMISSION_QUALITY, COMMISSION_STAR, crackedCopies, mendPrice, salvageValue, takesStarmetal, type ForgeAllPlan } from "@/meta/blacksmith";
 import { COMMISSION_PRICE, STARMETAL_PRICE } from "@/meta/economy";
+import { STARMETAL_WORDS } from "@/meta/materials";
 import { availableCount, bestFound, canCombine, holdersOf, mergeCostFor, unitsLosingFuel, type FoundGear } from "@/meta/inventory";
 import { smithMods } from "@/meta/smith";
 import type { PlayerSave } from "@/state/persistence";
@@ -455,7 +456,7 @@ export function BuyPanel({ shards, k, onClose, onGo }: { shards: number; k: numb
   return (
     <AskPanel
       name="Buy Starmetal" title="BUY STARMETAL?" k={k} cancel="CANCEL" onClose={onClose} onGo={onGo}
-      words={`A glowing lump of metal from a fallen star. Melt one into the forge and a Legendary piece can't fail. Dungeon bosses carry one, very rarely.`}
+      words={STARMETAL_WORDS.join(" ")}
       care={`This spends ${cost} of your ${amount(shards)} Soul Shards.`}
       go={{ className: "smith-star-go", label: "BUY 1", say: `Buy one Starmetal for ${cost} Soul Shards`, price: { n: cost, kind: "gem" }, ok: shards >= STARMETAL_PRICE }}
     />

@@ -63,8 +63,8 @@ import {
 } from "./items/swingEffects";
 import type { TwistId } from "@/data/keys";
 import { fireMarks, gripHurts, leaveFire, lightFire, stepFires, stepTwists, tapsToFree, turnsAside, type Fire } from "./Twists";
-import { itself, marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, stillTied, threatTo, wayRound } from "./BossMoves";
-import { holdsAt, stepMarks } from "./BossStrength";
+import { dearer, itself, marksOf, runClear, stepBossMove, stepsInto, stepThrown, stillHeld, stillTied, threatTo, wayRound } from "./BossMoves";
+import { atMost, holdsAt, stepMarks } from "./BossStrength";
 import { dealOpen } from "./Deal";
 import { atTheRing, walledOff } from "./Duel";
 import { gripOn, takeTaps } from "./Taps";
@@ -595,7 +595,7 @@ function makeDamageDealer(
       dmg = Math.floor(target.dmgCarry);
       target.dmgCarry -= dmg;
     } else {
-      dmg = Math.round(exact);
+      dmg = atMost(target, source, Math.round(exact));
     }
     let shown = dmg; // pre-absorb hit shown as the floating number
 
@@ -1268,7 +1268,7 @@ export function stepSimulation(state: SimState): void {
   // The single HP funnel, forward-declared so makeKitCtx (which a kit hook fired
   // from *inside* dealDamage/heal captures) can reference them. Both are assigned
   // immediately below, before any tick logic — and thus any hook — runs.
-  let dealDamage!: (target: Unit, amount: number, source: Unit) => void;
+  let dealDamage!: (target: Unit, amount: number, source: Unit, sure?: boolean) => void;
   let heal!: (target: Unit, amount: number, tick?: boolean) => void;
 
   // Build the context a kit hook receives. `damageContext` routes a kit's summons
@@ -1290,6 +1290,8 @@ export function stepSimulation(state: SimState): void {
     heal(target, amount);
     noteHeal(state.deeds, by, target, before);
   };
+  // What a kit does to somebody, as against a plain blow.
+  const byKit: typeof dealDamage = (target, amount, source, sure) => dealDamage(target, dearer(target, amount, source), source, sure);
   const makeKitCtx = (subject: Unit, damageContext = false): KitCtx => {
     const liveNow = state.units.filter((u) => u.state !== "dead");
     return {
@@ -1301,7 +1303,7 @@ export function stepSimulation(state: SimState): void {
       allies: liveNow.filter(
         (a) => a.team === subject.team && a.uid !== subject.uid
       ),
-      dealDamage,
+      dealDamage: byKit,
       heal: healBy(subject),
       did: (deed, n) => note(state.deeds, subject, deed, n),
       spawnProjectile: (p) => spawnProjectile(state, p),
@@ -1700,7 +1702,7 @@ export function stepSimulation(state: SimState): void {
       unitsByUid: byUid,
       enemies,
       allies,
-      dealDamage,
+      dealDamage: byKit,
       heal: healBy(unit),
       did: (deed, n) => note(state.deeds, unit, deed, n),
       spawnProjectile: (p) => spawnProjectile(state, p),

@@ -249,7 +249,7 @@ describe("Call of the Rift (Legendary)", () => {
   });
 
   it("his box shows both clocks, and it as one of his", () => {
-    expect(timersOf("warlock", "legendary").map((t) => t.name)).toEqual(["Summon Imps", "Dark Pact", "Call of the Rift"]);
+    expect(timersOf("warlock", "legendary").map((t) => t.name)).toEqual(["Summon Imp", "Dark Pact", "Call of the Rift"]);
     expect(petsOf("warlock", "legendary")).toBe("some");
     const { s, unit } = scene("legendary");
     steps(s, 80);

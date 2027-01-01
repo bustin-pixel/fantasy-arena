@@ -90,6 +90,7 @@ describe("SummonFx", () => {
   it("each summon has its entrance; a wave's dire wolves and dryads do not", () => {
     const kinds: [string, Entrance][] = [
       ["skeleton", "grave"],
+      ["raised_archer", "grave"],
       ["void_imp", "rift"],
       ["wolf", "spirit"],
       ["boar", "charge"],
@@ -318,12 +319,13 @@ describe("spawnedBy (the sim's tag)", () => {
       for (const u of mc.state.units) {
         if (defOf.has(u.uid)) continue;
         defOf.set(u.uid, u.defId);
-        if (["skeleton", "void_imp", "boar", "turret"].includes(u.defId)) made.push(u);
+        if (["skeleton", "raised_archer", "void_imp", "boar", "turret"].includes(u.defId)) made.push(u);
       }
     }
     expect(made.length).toBeGreaterThan(0);
     const makerOf: Record<string, string[]> = {
       skeleton: ["necromancer"],
+      raised_archer: ["necromancer"],
       void_imp: ["warlock"],
       boar: ["hunter"],
       turret: ["engineer"],

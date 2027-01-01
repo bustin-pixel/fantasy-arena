@@ -421,6 +421,20 @@ export function stillTied(unit: Unit, byUid: Map<string, Unit>): boolean {
   return !!to?.bossMove && to.state !== "dead" && !to.bossMove.over && !!to.bossMove.ties?.includes(unit.uid);
 }
 
+/** Could a tap have kept this from `unit`: does somebody hold it, or does it stand in floor `by` had marked? */
+function warned(unit: Unit, by: Unit): boolean {
+  if (unit.heldBy || unit.tiedTo === by.uid) return true;
+  if (unit.moveSpeed <= 0 || unit.homeAnchor) return false;
+  // (What goes off this very tick is no mark any more: marksOf has let go of it.)
+  const mv = by.bossMove;
+  if ((mv?.marks ?? (mv?.mark ? [mv.mark] : [])).some((m) => mv!.t >= (m.since ?? 0) && inMark(m, unit.pos))) return true;
+  return marksOf([by]).some((m) => m.follows !== unit.uid && inMark(m, unit.pos));
+}
+/** What a kit's blow comes to: a boss's or a rare's is dearer to whoever was not tapped out of its way.
+ *  Their plain blows, their poison and what flies from them never come through here. */
+export const dearer = (target: Unit, amount: number, source: Unit): number =>
+  source.missed !== undefined && source.missed !== 1 && amount > 0 && source.team !== target.team && warned(target, source) ? Math.round(amount * source.missed) : amount;
+
 /** The spot whose mark would catch the most of `foes`: on one of them, no farther
  *  than `reach`. Ties go to the nearer one, then by uid. */
 export function thickest(unit: Unit, foes: readonly Unit[], reach: number, r: number): Unit | null {

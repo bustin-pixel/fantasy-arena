@@ -452,6 +452,9 @@ export interface Unit {
   tough?: number;
   /** …and how many times the damage (what it has of its own in `damage` already). */
   fierce?: number;
+  /** …and how many times that what a tap would have kept off somebody. Whoever has this kills
+   *  nobody from full life with one blow (engine/BossStrength). */
+  missed?: number;
   /** The marks on its health bar, the highest first: it cannot be hurt past one yet. */
   marks?: BossMark[];
   /** At a key (engine/Twists): the boss's two bodyguards, while one of them stands, and when

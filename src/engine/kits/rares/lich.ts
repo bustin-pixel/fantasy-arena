@@ -1,5 +1,5 @@
 // The Lich, as the rare of the Bonefields: Raise Dead, Curse and Terrify as before (he
-// shares them with the Necromancer).
+// shares them with the Necromancer, but raises one skeleton at a time, not two).
 //   Ring of the Dead — "he should snare all units and summon 5 skeletons in a circle
 //     around the warband" (the user): everybody's feet are held, and they are ringed.
 //   Grave Hands — circles light up, dead hands take hold of whoever is still there.
@@ -8,7 +8,7 @@
 import type { BossMove, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { secToTicks } from "@/utils/constants";
-import { necromancerKit } from "../necromancer";
+import { lichKit } from "../necromancer";
 import { inMark } from "../../BossMoves";
 import { whole } from "../../BossStrength";
 import { applyEffect, makeEffect } from "../../StatusEffectSystem";
@@ -72,7 +72,7 @@ function soulJar(unit: Unit, mv: BossMove, ctx: KitCtx): void {
 }
 
 export const rareLichKit = rareKit(
-  necromancerKit,
+  lichKit,
   [
     { id: "ring_of_dead", every: 19, start: (unit, ctx) => {
       const foes = band(unit, ctx.enemies);

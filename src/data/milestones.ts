@@ -49,7 +49,8 @@ export const MILESTONES: Readonly<Record<string, readonly Milestone[]>> = {
   mage: [m("sheep", "Foes made sheep", 50, 1400, 6000), m("hits", "Bolts hit", 750, 16000, 65000), m("flawless", "Flawless wins", 6, 300, 1100)],
   ranger: [m("volleys", "Volleys on three", 60, 1000, 5000), m("kills", "Foes killed", 110, 3000, 11500), m("bosses", "Bosses beaten", 3, 60, 200)],
   warrior: [m("poisons", "Foes bleeding", 220, 5500, 24000), m("cleaves", "Spins on three", 45, 450, 2400), m("kills", "Foes killed", 60, 2000, 8000)],
-  warlock: [m("helpers", "Imps called", 300, 6000, 27000), m("helperKills", "Kills by its imps", 120, 2500, 10500), m("wins", "Battles won", 18, 500, 2000)],
+  // (Half as many imps, and three quarters of their kills, since it calls one at a time, 2027-01-01.)
+  warlock: [m("helpers", "Imps called", 150, 3000, 13500), m("helperKills", "Kills by its imps", 90, 1900, 8000), m("wins", "Battles won", 18, 500, 2000)],
   ogre: [m("slams", "Slams landed", 140, 5500, 22500), first("kills", "Foes killed", 50), then("secondWinds", "Second winds", 190, 1000), m("bosses", "Bosses beaten", 2, 65, 240)],
   orc: [m("charges", "Charges hit", 35, 1200, 4800), first("blows", "Blows taken", 850), then("stolen", "Life stolen", 175000, 1500000), m("kills", "Foes killed", 40, 1600, 6500)],
   fire_mage: [first("hits", "Shots hit", 450), then("burns", "Foes burned", 1700, 10000), m("bolts", "Fireballs hit", 320, 6500, 28000), m("kills", "Foes killed", 110, 3000, 11500)],

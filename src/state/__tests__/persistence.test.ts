@@ -53,7 +53,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(30);
+    expect(save.version).toBe(31);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -477,7 +477,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(30);
+    expect(save.version).toBe(31);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -705,6 +705,18 @@ describe("migrateSave", () => {
     expect([old.kingHeard, migrateSave({ version: 30, kingHeard: ["elite", "mythic", "normal", "elite"] } as never).kingHeard, migrateSave({ version: 30, kingHeard: "all" } as never).kingHeard]).toEqual([[], ["normal", "elite"], []]);
     expect([old.kingLast, migrateSave({ version: 30, kingLast: ["elite", "hard", "no"] } as never).kingLast]).toEqual([[], ["hard", "elite"]]);
     expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, pieces: 2, won: 0 }, {}]);
+  });
+
+  it("v31: an older save has held the materials it holds now; what was written down is kept, and only what there is", () => {
+    expect(migrateSave(null).everHeld).toEqual([]);
+    expect(migrateSave({ version: 30, gold: 5 }).everHeld).toEqual([]);
+    const old = migrateSave({ version: 30, starmetal: 2, stones: { double: 1, small: 0 }, hearts: { held: 0, pieces: 3, won: 0 } } as never);
+    expect(old.everHeld).toEqual(["heart", "starmetal", "double"]);
+    // All of it used since: still listed. And nothing that is no material.
+    expect(migrateSave({ version: 31, everHeld: ["great", "starmetal", "gold", "great"] } as never).everHeld).toEqual(["starmetal", "great"]);
+    expect(migrateSave({ version: 31, everHeld: "starmetal" } as never).everHeld).toEqual([]);
+    // A copy of the defaults, never the defaults themselves.
+    expect(migrateSave(null).everHeld).not.toBe(DEFAULT_SAVE.everHeld);
   });
 
   it("v29: whoever is owned already stays Rare or Epic; what comes later, and a new player's, starts Uncommon", () => {

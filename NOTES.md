@@ -109,6 +109,10 @@ Formerly gated by `defId` string literals in `CombatSystem.ts` (all now migrated
   cast-handling chain (and locks the unit while `castTicks > 0`) — the mechanism
   that lets `onActTick` serve both an instant act (Druid) and a full custom pipeline.
   Added `ctx.tick` to the AbilityContext (Raise Dead is synced to the global tick).
+  Since 2027-01-01 he raises TWO at once: a `skeleton` in front and a `raised_archer` beside him, its own
+  summon def in the Bonefields archer's pictures (`DRAWN_AS`; the monster `skeleton_archer` is untouched). It counts
+  towards the summon cap (so it is NOT in `EXTRA_IDS`, which no longer takes all of `DRAWN_AS`); with room for one
+  only he raises the sort he has fewer of. The Lich keeps raising one (`lichKit`), the Bonecaller too.
 - ~~`"rogue"`~~ — **migrated** to `kits/rogue.ts` (onSpawn stealth + onBeforeAttack
   reveal + onAfterAttack Venom).
 - ~~`"trickster"` → opening stealth + reveal-on-strike + re-cloak + Shadow Step~~ —
@@ -964,8 +968,18 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
     life: **measure any part of his life by `whole(unit)`, not `maxHp`** (a cage, a prayer to break, what he mends), or it grows
     with the length of the fight. `hardMove(unit)` = Hard and Elite, or Normal at half and below.
   - `bossTier` is now set on Normal too. Drawn in `PixelMarks.pixelBar` (gold notches, the one he stands at lighter).
-  - Numbers came from a search (ten bands, +3 levels, nobody tapping: 85 / 60 / 35 % won, 88 s and 60 s). On Normal
-    the Bloater and the Slime strike as in `data/units`: that dungeon is met without gear (checked: 83–90 % and 94–98 %).
+  - **A tap that did not come is dear** (2027-01-01, "maybe make the tap damage more punishing if you don't tap"; then "yes both").
+    `Unit.missed` (third column group of `STRENGTH`, the nine bosses and nine rares only) multiplies what a *kit* deals to somebody who is
+    held, tied, or stands in floor that one had marked: `dearer` in `BossMoves`, put between every kit and the funnel in `CombatSystem`
+    (`byKit`). Plain blows, projectiles and poison never pass there. A new boss gets it by himself, if he strikes through
+    `ctx.dealDamage` and his floor is in `mv.marks` / `mv.mark` or `marksOf`.
+  - **No blow of theirs kills from full life:** `atMost` stops each at 80 % of the victim's life, in the funnel, before shields.
+  - Not for the Fallen King, the Giant, the Prince, the King's Hand and the mimic (no `missed`, so no cap either), nor in Endless.
+  - Numbers came from a search with the warband a player has at that stage (levels, qualities and gear in
+    `docs/audit-2027-01-01/audit.html`, no commander points; six bands that can be had by then, the Bloater and the Slime with the starting four
+    at level 3 without gear; +3 levels): `src/__verify__/mine/boss-tune.test.ts` (`WHO=boss|rare`, `CHECK=1`, `ONLY=`, `GRID=`; `src/__verify__` and the audit's folder are on the PC only, not in the repository). Won with nobody
+    tapping / a slow finger / a quick one, on other seeds than the search's: bosses 85 / 96 / 98 on Normal, 62 / 90 / 94 on Hard, 34 / 89 / 95 on
+    Elite, in about 90 s; rares 87 / 93 / 97, 57 / 87 / 95, 36 / 79 / 95, in about 60 s. The average hides the bands: Knight, Cleric, Holy Knight, Warlock wins nearly always. Against the Elder Treant a slow finger saves nothing.
 - **Drawing** (`engine/BossFx.ts`, presentation only): `bossPose` picks the clip and frame, the ground
   layer draws marks, cracks and puddles, the top layer dust and flying bits. The clips are a separate
   `moves` block in the sprite manifest (cell 240 for the Bloater, his own cell is 160). Whoever is held
@@ -995,7 +1009,10 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
     frame in `RuneFx.kept`, like the pale line and the red of a raging one.
   - **What it was tuned to** (nine bosses, five bands, +3 levels up to 99, 10 fights each, nobody taps / well tapped; single fights,
     not whole runs), set again for the gear ladder (§4o). All in Epic ★★★: +1 53 / 88 %, +5 32 / 73, +8 33 / 74. Legendary ★: +5
-    56 / 83, +8 49 / 86, +11 24 / 64. Legendary ★★★: +8 64 / 94, +11 38 / 78, +15 14 / 57.
+    56 / 83, +8 49 / 86, +11 24 / 64. Legendary ★★★: +8 64 / 94, +11 38 / 78, +15 14 / 57. Those bands were all Uncommon. With the qualities a player has
+    by then and the bosses of 2027-01-01 (`src/__verify__/mine/boss-keys.test.ts`): Epic ★★★ +1 53 / 98, +5 38 / 88; Legendary ★ +8 61 / 97, +11 39 / 88;
+    Legendary ★★★ +11 56 / 97, +15 22 / 80. The rooms of a key need no number of their own: with Elite's `rooms` (§8) they are won as
+    picked, Epic ★★★ 97 / 87 / 69 % at +1 / +5 / +8, Legendary ★ 100 / 99 / 83 at +5 / +8 / +11, ★★★ 100 / 97 / 64 at +8 / +11 / +15 (`room-keys.test.ts`).
   - To look at one: the git-ignored `mockups/try.html?boss=wilds&tier=%2B5&twist=raging,bodyguards`.
 
 ### 4o. The gear ladder (2026-12-28) — a Legendary is really rare
@@ -1477,9 +1494,13 @@ Rules that keep the system sound:
   five bands three levels over the monsters, in the gear of that stretch, and looks for
   93 % of rooms won. At one level over it is a gamble, at eight a stroll. Every dungeon
   but the Depths climbs half as steeply from floor to floor as the Depths do
-  (`HP_PER_FLOOR` …), or the deep rooms were a wall. **Bosses have not been tuned for
-  this yet** (step 3 of the plan does): on Elite some are won 30 % of the time, others
-  always.
+  (`HP_PER_FLOOR` …), or the deep rooms were a wall.
+- **`Dungeon.rooms`: the plain rooms once more on top** (2027-01-01, "yes rooms too"). `mightSweep` plays its bands without a quality, all
+  Uncommon; once units go up to Epic and Legendary nothing from the Deep Forge on Hard onward could be lost (99–100 %). So the last four dungeons
+  on Hard and all nine on Elite have a second number, 1.09 to 1.21, found with the warband of that stage (`src/__verify__/mine/room-tune.test.ts`:
+  `GRID=1,1.1,1.2`, `FIND=1`, `ONLY=id:tier`; 93 % again, 92–98 on other seeds). **Only for plain rooms:** the boss's and the rare's are set
+  one by one (`BossStrength`), the mimic has his own, a cursed one is hard as it is. Set `rooms`, not `might`, for this: `might` moves all of those too.
+  Keys play with Elite's. The rift has none: its rooms are meant to be won.
 - The per-floor multiplier and might stay a SEPARATE post-bake on top of the level
   (nested rounding: `round(round(def × level) × floor × might)`; tests asserting exact
   stats must nest, not flatten).
@@ -1594,6 +1615,17 @@ Rules that keep the system sound:
   is paid at `TURN`, the moment he changes, so the page behind changes with him; the sheet cannot be closed before `TOLD`.
 - To try it: the try page's `?rise=all` (Legendary with a Heart; `&poor`: without), `&near` on any boss (one short of a milestone),
   or "+1/3 of its milestones" and "+1 Demon Heart" in the dev panel.
+- **Past Legendary: its spare looks** (2027-01-01, the user: "new milestones for units that already are legendary for
+  future skin unlocks from the unused legendary upgrades"). The 51 looks in `docs/_archive/skins` that have a Legendary
+  form (`data/looks.ts` `SPARE_LOOKS`, by unit, ids = the archive's folders) each take ONE milestone: one of the unit's
+  own three, in turn, counted on past the Legendary number by a quarter of it a look (`LOOK_STEP`; about 15 more hours
+  in the warband each, since Legendary was measured at about 60). `looksOf` in `meta/promotion.ts` derives it all from
+  `save.deeds`: nothing is paid and no field was added, so **a number in `data/looks.ts` must never be raised once
+  players have earned by it** (a look would be un-earned). Only for a unit that IS Legendary; the ten born Legendary
+  have no spare looks and still no Milestones page. The page (`lookBlocks` in `KeepRise.tsx`) names each look, shows
+  its bar and says "earned"; `filledBy` announces it after the battle like any milestone. **Nobody can wear one: there
+  is no skin system, no picture of a spare look is shipped, and the numbers, the order and the words are Claude's
+  (not picked by the user).**
 
 ### 9. Items are a match INPUT; the inventory is stack counts
 
@@ -1941,6 +1973,20 @@ their facts from `meta/unitFacts.ts` (level, stats with gear, skills, the deck b
   `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
   are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
   `.detail-close` as a direct child of `.detail-modal`.
+- **The bag's fourth tab, Materials** (2027-01-01, the user: "build it"; save v31). Demon Hearts with their pieces,
+  Starmetal and the XP Stones, each with what it is for and where more come from; nothing is spent there, they are
+  used where they always were (the unit's page, the Forge). Rules and words: `meta/materials.ts`; pictures:
+  `components/keep/lumps.ts`; the tab, tiles and sheet: `KeepBag.tsx`.
+  - **No spoilers**: a material is listed only once the player has held one (`save.everHeld`; a heart counts
+    from its first piece), and the tab itself is missing until then. `withEverHeld` wraps EVERY write of the save
+    (the setter in `GameStateContext`, beside `withFound`) and `migrateSave` gives an older save what it holds
+    now. Once held, a material stays listed at ×0, dimmed (the heart as its shadow).
+  - **The three gear tabs must not move for a player without materials**: `tabsFit(w, false)` is the old layout to
+    the pixel. With a fourth tab a wide bag has four equal word tabs, a phone keeps the three words at fixed
+    widths (`SLOT_TABS`, wide enough for "Weapons 999") and gets a small pouch for the fourth. The three are still
+    the only children of `.armoury-sheet-tabs` (the guides count them); the fourth is its sibling
+    `.armoury-sheet-lumps` inside one `role="tablist"` wrapper.
+  - Gold and Soul Shards stay in the purse at the top: they are not materials.
 - Names are in plain letters, not doubled ones (the user's choice). The pictures
   come from `panels.py`, then `node export_panels.cjs`.
 
@@ -1982,6 +2028,11 @@ pedestal, a piece of gear from its list or its slot.
   `tools/blender-sprites/keep/` (`plates.py`, `plates2.py`, surfaces in `chunk.py`),
   then `node plates.cjs`, which also writes `sceneSheet.ts`. A new dungeon's book
   needs a scene too; the spec fails without one.
+
+**The Commander's talents are shut for now** (the user, 2027-01-01): `TALENTS_SHUT` in `meta/commander.ts`. Levels climb and
+every point, spent or not, stays in the save; nothing is spent, taken back or brought to a battle (`commanderInBattle`), no point
+shows on Home (`freeTalentPoints`), the War Table can be read under its padlocks, and its guide and introduction wait. To open
+it again set it to false; nothing else. The rules in that file do not ask, only who uses them does.
 
 **Quests, War Table, Profile, Settings.** A hook holds the state, the sounds and the rules; the
 panel only draws.

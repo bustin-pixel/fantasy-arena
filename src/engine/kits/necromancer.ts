@@ -2,8 +2,9 @@
 // most bespoke caster: it juggles TWO casts on ONE cast bar, so it OWNS its cast
 // pipeline (onActTick) rather than using the shared one. Raise Dead is a separate
 // pre-gate passive (onTick).
-//   Raise Dead — every 5s it raises a skeleton beside it (onTick, synced to the
-//                GLOBAL tick so every Necromancer raises in lockstep). Suppressed
+//   Raise Dead — every 5s it raises two skeletons at once, one that fights hand to
+//                hand and one with a bow (the user, 2027-01-01), onTick, synced to the
+//                GLOBAL tick so every Necromancer raises in lockstep. Suppressed
 //                while incapacitated (stun/fear/polymorph) — a balance dividend of
 //                the seam: stun is now a real answer to the summon pressure.
 //   Curse      — a heavy single-target DoT, saved for its long cooldown.
@@ -26,12 +27,35 @@ import {
   isStunned,
   isWarded,
 } from "../StatusEffectSystem";
-import { secToTicks } from "@/utils/constants";
+import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { rankWait } from "../Growth";
 
 const NECRO_FEAR_REACH = 210; // a foe must be roughly within Terrify's range to bother
 const RAISE_INTERVAL_SEC = 5; // Raise Dead cadence
+/** The one with the bow stands this far to the side, towards the middle of the field. */
+const BOW_ASIDE = 30;
+/** …and is up out of the ground before its first arrow (engine/SummonFx: the grave). */
+const STANDS_SEC = 0.6;
+
+const raisesNow = (unit: Unit, ctx: KitCtx): boolean =>
+  !isIncapacitated(unit) && ctx.tick % secToTicks(RAISE_INTERVAL_SEC) === 0;
+
+/** The one that fights hand to hand, a step in front. */
+function raiseFighter(unit: Unit, ctx: KitCtx): void {
+  ctx.spawnUnit("skeleton", unit.team, {
+    x: unit.pos.x,
+    y: unit.pos.y + (unit.team === "player" ? -24 : 24),
+  });
+}
+function raiseBowman(unit: Unit, ctx: KitCtx): void {
+  ctx.spawnUnit("raised_archer", unit.team, {
+    x: unit.pos.x + (unit.pos.x > FIELD_WIDTH / 2 ? -BOW_ASIDE : BOW_ASIDE),
+    y: unit.pos.y,
+  }, (u) => {
+    u.attackCooldown = u.swingEvery = secToTicks(STANDS_SEC);
+  });
+}
 
 function hasFearTarget(unit: Unit, enemies: Unit[]): boolean {
   return enemies.some(
@@ -92,18 +116,16 @@ function necroCast(unit: Unit, ctx: KitCtx): void {
 export const necromancerKit: UnitKit = {
   roleClass: "ranged",
 
-  // Raise Dead: every 5s, raise a skeleton beside the Necromancer, synced to the
+  // Raise Dead: every 5s, raise one of each beside the Necromancer, synced to the
   // GLOBAL tick (not a per-unit timer) so every Necromancer raises in lockstep.
   // Suppressed while incapacitated — a stunned/feared/sheeped Necromancer stops
-  // raising (the summon cap still gates the flush of any raised this tick).
+  // raising. The summon cap still gates the flush: where there is room for one only,
+  // it is the sort it has fewer of (whoever is asked for first gets the place).
   onTick(unit, ctx) {
-    if (isIncapacitated(unit)) return;
-    if (ctx.tick % secToTicks(RAISE_INTERVAL_SEC) === 0) {
-      ctx.spawnUnit("skeleton", unit.team, {
-        x: unit.pos.x,
-        y: unit.pos.y + (unit.team === "player" ? -24 : 24),
-      });
-    }
+    if (!raisesNow(unit, ctx)) return;
+    const has = (defId: string): number => ctx.allies.filter((a) => a.defId === defId && a.spawnedBy === unit.uid).length;
+    const both = has("raised_archer") < has("skeleton") ? [raiseBowman, raiseFighter] : [raiseFighter, raiseBowman];
+    for (const raise of both) raise(unit, ctx);
   },
 
   // Owns the cast pipeline: run the dual Curse/Terrify cast bar and return true so
@@ -112,5 +134,13 @@ export const necromancerKit: UnitKit = {
   onActTick(unit, ctx) {
     necroCast(unit, ctx);
     return true;
+  },
+};
+
+/** The Lich's: he raises them one at a time, as he always has. */
+export const lichKit: UnitKit = {
+  ...necromancerKit,
+  onTick(unit, ctx) {
+    if (raisesNow(unit, ctx)) raiseFighter(unit, ctx);
   },
 };

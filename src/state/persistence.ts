@@ -12,6 +12,7 @@ import { firstKey } from "@/data/keys";
 import { STARTER_UNIT_IDS } from "@/meta/economy";
 import { TOTAL_XP_CAP } from "@/meta/leveling";
 import { sanitizeFound, sanitizeItems, sanitizeLoadouts, withFound, type FoundGear } from "@/meta/inventory";
+import { sanitizeEverHeld, withEverHeld, type MaterialId } from "@/meta/materials";
 import { sanitizeShop, type ShopState } from "@/meta/shop";
 import { sanitizeBoost, sanitizeStones, type StoneBag } from "@/meta/stones";
 import { sanitizeQuests, type QuestSaveState } from "@/meta/quests";
@@ -283,6 +284,9 @@ export interface PlayerSave {
   deeds: Record<string, Deeds>;
   /** The Fallen King's Demon Hearts. (Save v28.) */
   hearts: HeartSave;
+  /** Every material ever held (Demon Heart, Starmetal, each XP Stone): the Bag lists those, and
+   *  goes on listing one when the last is used. Rules in meta/materials. (Save v31.) */
+  everHeld: MaterialId[];
   /** The difficulties on which the Fallen King has told his story (data/kingStory). (Save v30.) */
   kingHeard: TierId[];
   /** And where he has been heard out on the edge of the hole. */
@@ -303,7 +307,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 30,
+  version: 31,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -340,6 +344,7 @@ export const DEFAULT_SAVE: PlayerSave = {
   smith: freshSmith(),
   deeds: {},
   hearts: { held: 0, pieces: 0, won: 0 },
+  everHeld: [],
   kingHeard: [],
   kingLast: [],
   unitQuality: {},
@@ -517,6 +522,8 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   // before. (The copies and the Hard wins of v26 are gone; they were never on the live site.)
   merged.deeds = sanitizeDeeds(parsed.deeds);
   merged.hearts = sanitizeHearts(parsed.hearts);
+  // v31: the materials ever held. An older save has held what it holds now.
+  merged.everHeld = withEverHeld({ hearts: merged.hearts, starmetal: merged.starmetal, stones: merged.stones, everHeld: sanitizeEverHeld(parsed.everHeld) }).everHeld;
   for (const heard of ["kingHeard", "kingLast"] as const) merged[heard] = TIER_IDS.filter((t) => Array.isArray(parsed[heard]) && parsed[heard].includes(t));
   for (const old of ["unitCopies", "hardWins"]) delete (merged as unknown as Record<string, unknown>)[old];
   merged.unitQuality = sanitizeQualities(parsed.unitQuality);
@@ -723,6 +730,7 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
     smith: { xp: save.smith.xp, talents: { ...save.smith.talents }, streak: { ...save.smith.streak }, cracked: { ...save.smith.cracked } },
     deeds: Object.fromEntries(Object.entries(save.deeds).map(([id, d]) => [id, { ...d }])),
     hearts: { ...save.hearts },
+    everHeld: [...save.everHeld],
     kingHeard: [...save.kingHeard],
     kingLast: [...save.kingLast],
     unitQuality: { ...save.unitQuality },

@@ -4,7 +4,7 @@
 // The rules are exactly the old HomeScreen's, moved here unchanged.
 
 import { useGameState } from "@/state/GameStateContext";
-import { commanderLevelFromXp, pointsSpent, talentPointsForLevel } from "@/meta/commander";
+import { commanderLevelFromXp, freeTalentPoints } from "@/meta/commander";
 import { endlessBestWave, highestClearedFloorOf } from "@/state/persistence";
 import { dayIndexLocal, monthIndexLocal, weekIndexLocal } from "@/meta/shop";
 import { sagaStageClaimable, sweepEarned, weeklyClaimable } from "@/meta/questCycles";
@@ -57,7 +57,7 @@ export function useHomeStatus(): HomeStatus {
   const endlessUnlocked = highestClearedFloorOf(save, "depths") >= ENDLESS_GATE_FLOOR;
   const bestWave = endlessBestWave(save);
   const commanderLevel = commanderLevelFromXp(save.commanderXp);
-  const freePoints = talentPointsForLevel(commanderLevel) - pointsSpent(save.talents);
+  const freePoints = freeTalentPoints(save);
   return {
     forgeable,
     newStock,

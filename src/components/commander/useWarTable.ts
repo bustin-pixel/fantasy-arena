@@ -13,6 +13,7 @@ import {
   commanderLevelFromXp,
   commanderXpForNext,
   commanderXpIntoLevel,
+  freeTalentPoints,
   pointsSpent,
   pointsSpentInBranch,
   RESPEC_GOLD,
@@ -20,6 +21,7 @@ import {
   TALENTS,
   TALENTS_BY_ID,
   talentPointsForLevel,
+  TALENTS_SHUT,
   TIER_GATES,
   type BranchId,
   type SpellId,
@@ -33,13 +35,19 @@ import { useGameState } from "@/state/GameStateContext";
 export const talentsOf = (branch: BranchId): TalentDef[] =>
   TALENTS.filter((t) => t.branch === branch).sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
 
-export function pointsWords(free: number, total: number): string {
+/** While the talents are shut (meta/commander TALENTS_SHUT). */
+export const SHUT_WORDS = "Locked for now";
+export const SHUT_GATE = "Locked for now. Your points are kept.";
+
+export function pointsWords(free: number, total: number, shut = false): string {
+  if (shut) return SHUT_WORDS;
   if (free > 0) return `${free} talent point${free === 1 ? "" : "s"} to spend`;
   return total === 0 ? "Win battles to earn talent points" : "All points spent";
 }
 
-export function offerOf(t: TalentDef, talents: TalentAllocation, total: number): Offer {
+export function offerOf(t: TalentDef, talents: TalentAllocation, total: number, shut = false): Offer {
   const ranks = talents[t.id] ?? 0;
+  if (shut) return { ranks, buyable: false, gate: total > 0 ? SHUT_GATE : `${SHUT_WORDS}.`, label: "Locked" };
   const buyable = canBuyTalent(talents, t.id, total);
   const need = TIER_GATES[t.tier];
   return {
@@ -59,14 +67,14 @@ export function useWarTable(onClose: () => void) {
   const spent = pointsSpent(save.talents);
   const unlockedSpells = useMemo(() => spellsUnlocked(save.talents), [save.talents]);
   const selected = selectedId ? TALENTS_BY_ID[selectedId] : null;
-  const offer = selected ? offerOf(selected, save.talents, totalPoints) : null;
+  const offer = selected ? offerOf(selected, save.talents, totalPoints, TALENTS_SHUT) : null;
 
   return {
-    talents: save.talents, equippedSpell: save.equippedSpell, level, totalPoints, spent, free: totalPoints - spent, unlockedSpells, selected, offer, confirmRespec,
+    talents: save.talents, equippedSpell: save.equippedSpell, level, totalPoints, spent, shut: TALENTS_SHUT, free: freeTalentPoints(save), unlockedSpells, selected, offer, confirmRespec,
     xpInto: commanderXpIntoLevel(save.commanderXp),
     /** null at the last level. */
     xpNeed: commanderXpForNext(save.commanderXp),
-    canRespec: spent > 0 && save.gold >= RESPEC_GOLD,
+    canRespec: !TALENTS_SHUT && spent > 0 && save.gold >= RESPEC_GOLD,
     close: () => {
       playSfx("uiClose");
       onClose();

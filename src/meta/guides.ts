@@ -23,12 +23,7 @@ import {
   makeItemKey,
   parseItemKey,
 } from "@/data/items";
-import {
-  commanderLevelFromXp,
-  pointsSpent,
-  talentPointsForLevel,
-  type TalentAllocation,
-} from "./commander";
+import { freeTalentPoints, TALENTS_SHUT, type TalentAllocation } from "./commander";
 import { COMMISSION_PRICE } from "./economy";
 import {
   WELCOME_QUEST_ID,
@@ -166,10 +161,6 @@ const justTold = (s: GuideSaveSlice): boolean =>
 
 const totalItems = (s: GuideSaveSlice) =>
   Object.values(s.items).reduce((n, c) => n + c, 0);
-
-const freeTalentPoints = (s: GuideSaveSlice) =>
-  talentPointsForLevel(commanderLevelFromXp(s.commanderXp)) -
-  pointsSpent(s.talents);
 
 const hasWelcomeQuest = (s: GuideSaveSlice) =>
   s.quests.active.some(
@@ -909,6 +900,9 @@ export const GUIDES: readonly GuideDef[] = [
     place: "commander",
     root: ".cmd-head",
     intro: "i-cmd",
+    // Nothing to teach while the talents are shut; the lessons come back with them.
+    when: () => !TALENTS_SHUT,
+    noReplay: TALENTS_SHUT,
     steps: () => [
       {
         text: "This one is about you. Every battle earns Commander XP, and each level gives one talent point.",
