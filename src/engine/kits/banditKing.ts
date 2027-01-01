@@ -18,7 +18,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { along, inMark, isAirborne, leapFree, MARK_DEPTH, onAir, throwClear } from "../BossMoves";
+import { along, inMark, isAirborne, leapFree, MARK_DEPTH, onAir, pushBack, throwClear } from "../BossMoves";
 import { hardMove, owes, whole } from "../BossStrength";
 import { applyEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { catchable } from "./direAlpha";
@@ -221,7 +221,7 @@ function stepDrink(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   }
   if (mv.t === SHOVES) {
     for (const e of ctx.enemies) {
-      if (inReach(e) && !e.heldBy && !unmoved(e) && dist(e.pos, unit.pos) <= SHOVE.near) throwClear(e, unit.pos, SHOVE.far);
+      if (inReach(e) && !e.heldBy && !unmoved(e) && dist(e.pos, unit.pos) <= SHOVE.near) pushBack(e, unit.pos, SHOVE.far);
     }
     // (That was their blow: it is seen, and the next one waits.)
     for (const g of guards) g.attackCooldown = g.swingEvery = Math.max(g.attackCooldown, secToTicks(0.8));

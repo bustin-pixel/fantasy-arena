@@ -14,7 +14,7 @@ import type { BossMove, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "../UnitKit";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
-import { along, inMark, leapTo, MARK_DEPTH, onAir, throwClear } from "../../BossMoves";
+import { along, inMark, leapTo, MARK_DEPTH, onAir, pushBack, throwClear } from "../../BossMoves";
 import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import {
   ARMS, ARMS_BURST, ARMS_HAUL, ARMS_LEFT, ARMS_MOST, ARMS_R, ARMS_WAITS, COINS_FLY, COINS_HALF, COINS_R, COINS_TICKS, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS,
@@ -50,7 +50,7 @@ function wake(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     for (const e of ctx.enemies) {
       if (!inReach(e) || span(unit.pos, e.pos) > WAKE_FAR) continue;
       ctx.dealDamage(e, blow(unit, WAKE), unit);
-      if (up(e)) throwClear(e, unit.pos, 112);
+      if (up(e)) pushBack(e, unit.pos, 112);
     }
   }
   if (mv.t === WAKE_STANDS) mv.untouchable = undefined;
@@ -102,7 +102,7 @@ function shut(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   for (const e of ctx.enemies) {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     ctx.dealDamage(e, blow(unit, SHUT), unit);
-    if (up(e) && !e.heldBy && !unmoved(e)) throwClear(e, unit.pos, SHUT_R + 22);
+    if (up(e) && !e.heldBy && !unmoved(e)) pushBack(e, unit.pos, SHUT_R + 22);
   }
 }
 
@@ -179,7 +179,7 @@ function crawl(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     return;
   }
   // It sits on him for a moment, and flings him away.
-  if (mv.t === mv.ticks - 2) for (const e of ctx.enemies) if (inReach(e) && !e.heldBy && !unmoved(e) && dist(e.pos, unit.pos) < 60) throwClear(e, unit.pos, 72);
+  if (mv.t === mv.ticks - 2) for (const e of ctx.enemies) if (inReach(e) && !e.heldBy && !unmoved(e) && dist(e.pos, unit.pos) < 60) pushBack(e, unit.pos, 72);
   if (mv.t !== CRAWL_LANDS) return;
   mv.away = undefined;
   mv.hitAt = mv.t;

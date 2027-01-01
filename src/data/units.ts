@@ -25,6 +25,14 @@ const SHADOWS = {
   text: "Starts every battle hidden, and dodges half of all blows.",
 };
 
+// The knights (the user, 2026-12-31: "Can't be pushed back by enemies", "when he's attacking and standing
+// still"; on the move he gives way like anybody). What it covers: `holdsGround`, below.
+const HONOUR = {
+  name: "Stand Your Ground",
+  text: "Can't be pushed back by enemies while attacking or standing still.",
+  firm: true,
+} as const;
+
 export const UNITS: Record<string, UnitDef> = {
   ogre: {
     id: "ogre",
@@ -94,13 +102,14 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Knight",
     rarity: "uncommon",
     role: "Tank",
-    hp: 200,
+    hp: 230, // (200 until 2026-12-31: whoever stands his ground is hit more often; see NOTES, Stand Your Ground)
     damage: 18,
     attackSpeed: 2.0,
     moveSpeed: 60,
     range: MELEE,
     ability: "taunt_roar",
     tendency: "bodyguard",
+    nature: HONOUR,
     color: "#9aa3ad",
     accent: "#e2e8f0",
   },
@@ -468,13 +477,14 @@ export const UNITS: Record<string, UnitDef> = {
     name: "Visage of a Knight",
     rarity: "epic",
     role: "Summoned",
-    hp: 66,
+    hp: 77,
     damage: 6,
     attackSpeed: 2.0,
     moveSpeed: 60,
     range: MELEE,
     ability: "taunt_roar",
     school: "magic",
+    nature: HONOUR,
     color: "#7c3aed",
     accent: "#c4b5fd",
   },
@@ -588,6 +598,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "gelatinous_guard",
     abilities: ["divide_reconvene"],
+    nature: HONOUR,
     color: "#2b9d54",
     accent: "#a7f3c0",
     traits: [
@@ -637,6 +648,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "aegis",
     tendency: "spellwrath",
+    nature: HONOUR,
     color: "#5b6b8a",
     accent: "#7dd3fc",
     wardedAgainst: ["burn", "slow", "poison"],
@@ -664,6 +676,7 @@ export const UNITS: Record<string, UnitDef> = {
     range: MELEE,
     ability: "blessing",
     tendency: "bodyguard",
+    nature: HONOUR,
     color: "#c9a227",
     accent: "#fff4c2",
   },
@@ -2815,6 +2828,13 @@ export const standsFirm = (u: Pick<Unit, "defId" | "rare">): boolean => {
   const def = getUnitDef(u.defId);
   return def.immovable === true || (!!u.rare && def.rareWards !== undefined);
 };
+
+/** A knight who stands where he is, or strikes from there: no enemy pushes him back, be it in the crowd
+ *  (MovementSystem), with a blow (MotionFx) or with a move (`pushBack`, engine/BossMoves). Once he takes a
+ *  step of his own he is like anybody. He can be seized, swallowed or pulled along at any time, and he
+ *  makes way for the body of a boss, which stands firmer yet (`standsFirm`). */
+export const holdsGround = (u: Pick<Unit, "defId" | "stride">): boolean =>
+  getUnitDef(u.defId).nature?.firm === true && Math.hypot(u.stride?.x ?? 0, u.stride?.y ?? 0) < 0.05;
 
 /** A unit is "melee" if its range is short. Used by AI / kiting logic. */
 export function isMelee(def: UnitDef): boolean {

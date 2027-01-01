@@ -15,7 +15,7 @@ import {
 } from "@/data/dungeons";
 import { questUnlockIds } from "@/data/depths";
 import { DECKABLE_UNIT_IDS, UNIT_IDS, getUnitDef } from "@/data/units";
-import { TENDENCIES, type TendencyId } from "@/data/tendencies";
+import { NATURES, TENDENCIES, type TendencyId } from "@/data/tendencies";
 import { ALL_BOON_IDS, BOONS, type BoonRarity } from "@/data/boons";
 import { rarityRank } from "@/data/rarities";
 import { ITEM_LINES, ITEM_SLOTS } from "@/data/items";
@@ -276,7 +276,9 @@ function heroesBook(save: PlayerSave): BookDef {
  *  (stable by defId). Summons ride with the deckables' sort tail — the wolf
  *  and boar ARE the pack pages' whole point. */
 function bearersOf(id: TendencyId): string[] {
-  const bearers = UNIT_IDS.filter((u) => getUnitDef(u).tendency === id);
+  return inOrder(UNIT_IDS.filter((u) => getUnitDef(u).tendency === id));
+}
+function inOrder(bearers: string[]): string[] {
   const deckable = (u: string) => (DECKABLE_UNIT_IDS.includes(u) ? 0 : 1);
   return bearers.sort(
     (a, b) =>
@@ -320,6 +322,17 @@ function tendenciesBook(): BookDef {
         note: i === chunks.length - 1 ? t.detail : undefined,
       }))
     );
+  }
+  // And what a whole family is by nature, besides.
+  for (const [name, note] of Object.entries(NATURES)) {
+    const family = inOrder(DECKABLE_UNIT_IDS.filter((u) => getUnitDef(u).nature?.name === name));
+    pages.push({
+      heading: name,
+      sub: getUnitDef(family[0]).nature!.text,
+      entries: family.map((defId) => ({ kind: "monster", defId })),
+      knownReveal: true,
+      note,
+    });
   }
   return {
     id: "tendencies",

@@ -16,7 +16,7 @@ import type { BossMove, Limb, Unit, Vec2 } from "@/types";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { inMark, leapFree, throwClear } from "../BossMoves";
+import { inMark, leapFree, pushBack } from "../BossMoves";
 import { hardMove, owes, shown, whole } from "../BossStrength";
 import { applyEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { grownHit } from "../Growth";
@@ -226,7 +226,7 @@ function stepApart(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === APART_FLY) {
     for (const e of [...ctx.enemies, ...ctx.allies]) {
       if (e === unit || e.state === "dead" || e.spreeTicks > 0 || unmoved(e)) continue;
-      if (dist(e.pos, unit.pos) <= BLAST) throwClear(e, unit.pos, THROWN_TO);
+      if (dist(e.pos, unit.pos) <= BLAST) pushBack(e, unit.pos, THROWN_TO);
     }
     for (const [limb, dx, dy] of LIMBS) {
       // Off the wall and back: always the same way to crawl.

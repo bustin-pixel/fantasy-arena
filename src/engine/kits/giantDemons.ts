@@ -9,7 +9,7 @@ import type { BossMove, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { dist } from "@/utils/math";
-import { inMark, isAirborne, throwClear } from "../BossMoves";
+import { inMark, isAirborne, pushBack } from "../BossMoves";
 import { bodyDist } from "../Reach";
 import { applyEffect, makeEffect } from "../StatusEffectSystem";
 import { BITES, HOLDS, SCREAMS, SHAKEN, SOUL_DIVES, SOUL_R } from "./demonGiantBeats";
@@ -130,7 +130,7 @@ export const pitBruteKit: UnitKit = {
     unit.demon = { turn: 0, coming: [], burst: { pos: at(target.pos), tick: ctx.tick } };
     const near = ctx.enemies.filter((e) => e !== target && up(e) && !isAirborne(e) && !e.heldBy && e.spreeTicks <= 0 && inMark({ pos: target.pos, r: SMASH.r }, e.pos));
     for (const e of near) ctx.dealDamage(e, Math.round(unit.damage * SMASH.beside), unit);
-    for (const e of [target, ...near]) if (up(e) && !e.heldBy && !e.growth && e.moveSpeed > 0) throwClear(e, unit.pos, SMASH.far, 12);
+    for (const e of [target, ...near]) if (up(e) && !e.heldBy && !e.growth && e.moveSpeed > 0) pushBack(e, unit.pos, SMASH.far, 12);
   },
 };
 

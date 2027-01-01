@@ -14,7 +14,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { dist } from "@/utils/math";
 import { secToTicks } from "@/utils/constants";
-import { inMark, isAirborne, leapTo, MARK_DEPTH, throwClear } from "../BossMoves";
+import { inMark, isAirborne, leapTo, MARK_DEPTH, pushBack, throwClear } from "../BossMoves";
 import { atMark, whole } from "../BossStrength";
 import { bodyDist } from "../Reach";
 import { catchable } from "./direAlpha";
@@ -88,7 +88,7 @@ function sweeps(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     (mv.struck ??= []).push(e.uid);
     ctx.dealDamage(e, partOf(e, SWEEP.takes), unit);
     // It takes them along, and out of its way.
-    if (up(e)) throwClear(e, { x: e.pos.x - (mv.gain! > 0 ? 60 : -60), y: e.pos.y - 60 }, 85 + SWEEP.pushes, 16);
+    if (up(e)) pushBack(e, { x: e.pos.x - (mv.gain! > 0 ? 60 : -60), y: e.pos.y - 60 }, 85 + SWEEP.pushes, 16);
   }
 }
 

@@ -19,7 +19,7 @@ import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { along, inMark, leapTo, midOf, onAir, throwClear } from "../BossMoves";
+import { along, inMark, leapTo, midOf, onAir, pushBack, throwClear } from "../BossMoves";
 import { whole } from "../BossStrength";
 import { applyEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { DARK_BACK, DARK_GOES, DARK_GONE, DARK_WOLVES, FAST_GOES, FAST_HALTS, FAST_LIT, FAST_PASSES, FAST_RUN, FAST_SKIDS, JAWS_SPRINGS, LANE_LIT, LANE_RUN, LANES, passAt, SHAKE_EVERY } from "./direAlphaBeats";
@@ -227,7 +227,7 @@ function stepDark(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     if (k < 0 || k >= LANE_RUN) return;
     const lane = mv.marks![i];
     rake(unit, lane, k, LANE_RUN, bite, ctx, (e) => {
-      if (!unmoved(e)) throwClear(e, midOf(lane, e.pos), HURLED_TO);
+      if (!unmoved(e)) pushBack(e, midOf(lane, e.pos), HURLED_TO);
     });
   });
   if (mv.t < mv.air![0]) return;

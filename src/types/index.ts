@@ -261,7 +261,7 @@ export interface UnitDef {
   basicShotRider?: { everyNthAttack: number; rider: ShotRider; move?: AbilityId };
   /** What it is by nature, whatever it has learned: on its panel beside its tendency,
    *  not among its moves (the rogue family hides and dodges). */
-  nature?: { name: string; text: string };
+  nature?: { name: string; text: string; /** No enemy pushes it back while it stands (`holdsGround`, data/units). */ firm?: true };
   /** Creature-type tags (the whole Bonefields roster is "undead"; raised bones
    *  are also "skeleton"). Absent = untyped. */
   tags?: UnitTag[];

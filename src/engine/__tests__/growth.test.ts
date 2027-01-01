@@ -71,7 +71,7 @@ describe("in a fight", () => {
 
   it("a Cleric's heal is the same share of a Knight at 1, 30 and 99, and a little more by rank", () => {
     const [one, thirty, top] = [mended(1), mended(30), mended(99)];
-    expect(one).toBeCloseTo(0.16, 2);
+    expect(one).toBeCloseTo(32 / 230, 2);
     expect(thirty / one).toBeCloseTo(1.08, 1);
     expect(top / one).toBeCloseTo(1.4, 1);
   });

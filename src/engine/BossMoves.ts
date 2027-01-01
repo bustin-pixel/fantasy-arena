@@ -19,7 +19,7 @@
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
-import { CALLED_DEMONS, getUnitDef, standsFirm } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, holdsGround, standsFirm } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { shown } from "./BossStrength";
@@ -338,6 +338,12 @@ export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: 
   unit.runTo = undefined;
   unit.chargeTicks = 0;
   unit.chargeTargetUid = null;
+}
+
+/** A blow that throws back whoever it hits: a knight takes it standing (`holdsGround`). Not for letting go of
+ *  somebody who was held: him one has to put down somewhere (`throwClear`). */
+export function pushBack(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
+  if (!holdsGround(unit)) throwClear(unit, from, far, high, top);
 }
 
 /** One tick of its flight, or a part of one. */

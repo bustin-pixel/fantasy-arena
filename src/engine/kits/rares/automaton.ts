@@ -8,7 +8,7 @@ import type { BossMove, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { dir, dist } from "@/utils/math";
 import { ancientAutomatonKit } from "../ancientAutomaton";
-import { along, inMark, MARK_DEPTH, onAir, throwClear } from "../../BossMoves";
+import { along, inMark, MARK_DEPTH, onAir, pushBack } from "../../BossMoves";
 import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import { BEAM_AHEAD, BEAM_FIRES, BEAM_LONG, BEAM_SWEEPS, BEAM_TICKS, BEAM_TURN, FIST_BACK, FIST_FIRES, FIST_OUT, FIST_R, FIST_TICKS, HOT_TICKS, SPIN_LIT, SPIN_R, SPIN_RUNS, SPINS, STEAM_TICKS } from "./beats";
 import { at, band, blow, inReach, inRoom, middle, nearest, rareKit, span, toWall, up, wayTo, type Begins, type Power } from "./moves";
@@ -65,7 +65,7 @@ function overclock(unit: Unit, mv: BossMove, ctx: KitCtx, rare: NonNullable<Unit
       if (!inReach(e) || mv.struck!.includes(e.uid) || !inMark({ pos: unit.pos, r: SPIN_R + 4 }, e.pos)) continue;
       mv.struck!.push(e.uid);
       ctx.dealDamage(e, blow(unit, SPIN), unit);
-      if (up(e) && !e.heldBy && !unmoved(e)) throwClear(e, unit.pos, 92);
+      if (up(e) && !e.heldBy && !unmoved(e)) pushBack(e, unit.pos, 92);
     }
   }
   if (mv.t !== mv.ticks - 1) return;
@@ -91,7 +91,7 @@ function fist(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     ctx.dealDamage(e, blow(unit, FIST), unit);
     if (!up(e)) continue;
     applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: FIST_DAZES, taps: true }));
-    if (!e.heldBy && !unmoved(e)) throwClear(e, unit.pos, dist(unit.pos, e.pos) + 44);
+    if (!e.heldBy && !unmoved(e)) pushBack(e, unit.pos, dist(unit.pos, e.pos) + 44);
   }
 }
 

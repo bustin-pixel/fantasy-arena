@@ -9,7 +9,7 @@ import type { BossMove, MarkShape, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { priestKit } from "../priest";
-import { along, inMark, leapFree, thickest, throwClear } from "../../BossMoves";
+import { along, inMark, leapFree, pushBack, thickest } from "../../BossMoves";
 import { dist } from "@/utils/math";
 import { catchable } from "../direAlpha";
 import { unmoved } from "../../StatusEffectSystem";
@@ -118,7 +118,7 @@ function fall(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   for (const e of ctx.enemies) {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     ctx.dealDamage(e, blow(unit, FALL), unit);
-    if (up(e) && !e.heldBy && !unmoved(e)) throwClear(e, unit.pos, 138);
+    if (up(e) && !e.heldBy && !unmoved(e)) pushBack(e, unit.pos, 138);
   }
 }
 

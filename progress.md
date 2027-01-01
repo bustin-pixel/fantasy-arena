@@ -749,6 +749,9 @@ and a timer. Lightning runs round him all the time, whatever he does, on the fie
 (`<unit>_epic`, `<unit>_legendary`), with their ten moves (`fiveMoves.test.ts`), sounds and timers. Sixteen units can go up to Legendary now.
 **The Trickster's and the Holy Knight's, 2026-12-31, in PR #88, not merged yet.** The Nightmare and the Vigil (`<unit>_epic`, `<unit>_legendary`), with Decoy (a shadow demon that taunts) and Shadow Clones,
 Cleansing and Holy Ground (`shadowAndLight.test.ts`), sounds and timers. Eighteen units can go up to Legendary now.
+**Stand Your Ground, 2026-12-31, in PR #88, not merged yet.** The knights (Knight, Holy Knight, Aegis Knight, Slime Knight, and the Mage's ghost of a Knight) cannot be pushed back by enemies while they stand or
+strike; on the move they give way like anybody (`standYourGround.test.ts`, NOTES §8b). The Knight has 230 health for it instead of 200 (the user's yes).
+
 **The Rogue's, 2026-12-31, in PR #88, not merged yet.** The Venomborn (`rogue_epic`, `rogue_legendary`), with Deep Poison and Toxic Cloud (`venomMoves.test.ts`), sounds and a timer. With it all nineteen
 units that start Uncommon can go up to Legendary.
 

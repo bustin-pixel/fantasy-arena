@@ -7,7 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
-import { getUnitDef, standsFirm } from "@/data/units";
+import { getUnitDef, holdsGround, standsFirm } from "@/data/units";
 import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -26,6 +26,8 @@ import type { TeamMods } from "./CombatSystem";
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
 // crowd don't get shoved a sub-pixel amount every tick (which looked like jitter).
 const COLLISION_SLOP = 1.5;
+/** A knight who finds himself under a boss slides out from there, so far a tick. */
+const MAKES_WAY = 5;
 /** A rare is half again as tall: its head is not to be up in the wall. */
 const RARE_HEADROOM = 104;
 /** In a Bladestorm the Warrior goes so much faster. */
@@ -56,9 +58,12 @@ const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dea
 
 /** Resolve overlap between all living units by pushing them apart. A boss or
  *  a rare (`standsFirm`) stays put and the other one gives way all the way;
- *  two of them still split it, or they would stand inside each other. */
+ *  two of them still split it, or they would stand inside each other.
+ *  A knight who stands still (`holdsGround`) is not moved by an enemy either: it gives way all the
+ *  way. His own side he makes room for. */
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
   const firm = units.map(standsFirm);
+  const holds = units.map(holdsGround);
   // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
   // hangs in one of the mimic's arms, or waits for the Prince's sword; nor the mimic itself while it sits on somebody.)
   const caged = new Set(
@@ -96,10 +101,22 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
       // fraction of a pixel every tick — that micro-correction read as jitter.
       const penetration = (minDist - d) * (real > 0 ? real / d : 1);
       if (penetration > COLLISION_SLOP) {
-        const aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
-        const bShare = penetration - aShare;
+        let aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
+        let bShare = penetration - aShare;
         const nx = dx / (real || d);
         const ny = dy / (real || d);
+        if (a.team !== b.team && holds[i] !== holds[j]) {
+          const [knight, other] = holds[i] ? [a, b] : [b, a];
+          const boss = firm[i] || firm[j];
+          const [gives, rest] = boss ? [Math.min(penetration, MAKES_WAY), 0] : [0, penetration];
+          [aShare, bShare] = holds[i] ? [gives, rest] : [rest, gives];
+          if (!boss) {
+            // (Dead ahead of him one would only push: off to the side, if it is on its way past him; and the
+            // first of a row that queues up straight behind it makes a start, so that the row comes round him.)
+            const past = other.targetUid !== knight.uid && other.state === "moving";
+            if (Math.abs(nx) < (past ? 0.25 : 0.03)) other.pos.x += (other.pos.x < knight.pos.x ? -1 : 1) * (past ? 1.2 : 0.5);
+          }
+        }
         a.pos.x -= nx * aShare;
         a.pos.y -= ny * aShare;
         b.pos.x += nx * bShare;
