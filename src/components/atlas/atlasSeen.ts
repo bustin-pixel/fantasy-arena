@@ -19,7 +19,8 @@ import {
 import { RIFT } from "@/data/rift";
 import { highestClearedFloorOf, riftOpen, type PlayerSave } from "@/state/persistence";
 
-const KEY = "fantasy-arena:atlas-seen:v1";
+// (v2 since the fresh start, state/persistence: what the old save had seen is not seen yet.)
+const KEY = "fantasy-arena:atlas-seen:v2";
 
 /** dungeonId → highestClearedFloor the atlas has already celebrated. */
 export type AtlasSeen = Record<string, number>;

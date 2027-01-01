@@ -300,14 +300,24 @@ export interface PlayerSave {
 }
 
 // The key names the storage SLOT, not the schema — the version lives inside
-// the payload, so bumping the schema must not change the key.
-const KEY = "fantasy-arena/save/v1";
+// the payload, so bumping the schema must not change the key. It has changed once, and on
+// purpose: the fresh start (the user, 2027-01-01: "is there a way to reset progress on
+// everyone's save?", "everything"). Nobody's old slot is read any more, so everybody begins
+// anew once, and it lies on the device untouched: a tab with the old game in it writes there
+// and not over the new save, and putting BEFORE back in here brings all of it back.
+const KEY = "fantasy-arena/save/v2";
+const BEFORE = "fantasy-arena/save/v1";
+/** Set once the player has read why (components/keep/KeepFresh). */
+const TOLD = "fantasy-arena/fresh-start";
+/** The first version of a save from after the fresh start: a backup code of an older one is
+ *  refused (state/backup). */
+export const FRESH_START = 32;
 
 /** How many saved warbands the Armoury offers (the 1 / 2 / 3 switch). */
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 31,
+  version: 32,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -795,6 +805,23 @@ export function writeSave(save: PlayerSave): void {
     localStorage.setItem(KEY, JSON.stringify(save));
   } catch {
     // Storage may be unavailable (private mode); fail soft.
+  }
+}
+
+/** Whether this player had a save from before the fresh start and has not been told of it. */
+export function freshStartUntold(): boolean {
+  try {
+    return localStorage.getItem(BEFORE) !== null && localStorage.getItem(TOLD) === null;
+  } catch {
+    return false;
+  }
+}
+
+export function freshStartTold(): void {
+  try {
+    localStorage.setItem(TOLD, "told");
+  } catch {
+    // Storage may be unavailable: then there is no old save to tell of either.
   }
 }
 

@@ -2,7 +2,7 @@
 // breaks the game.
 import { describe, expect, it } from "vitest";
 import { decodeBackup, encodeBackup } from "@/state/backup";
-import { DEFAULT_SAVE, migrateSave } from "@/state/persistence";
+import { DEFAULT_SAVE, FRESH_START, migrateSave } from "@/state/persistence";
 
 const played = () => {
   const s = migrateSave(null);
@@ -30,13 +30,20 @@ describe("save backup", () => {
   });
 
   it("brings an old backup up to the current version", () => {
-    const old = { version: 3, gold: 50, deck: ["knight"] };
+    const old = { version: FRESH_START, gold: 50, deck: ["knight"] };
     const code = "FA1:" + btoa(JSON.stringify(old));
     const back = decodeBackup(code);
     expect(back.ok).toBe(true);
     if (back.ok) {
       expect(back.save.version).toBe(DEFAULT_SAVE.version);
       expect(back.save.gold).toBe(50);
+    }
+  });
+
+  it("refuses one from before everybody started afresh", () => {
+    for (const version of [3, 24, 31]) {
+      const back = decodeBackup("FA1:" + btoa(JSON.stringify({ version, gold: 50, deck: ["knight"] })));
+      expect(back).toEqual({ ok: false, error: expect.stringMatching(/before everyone started afresh/) });
     }
   });
 

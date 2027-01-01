@@ -4,6 +4,7 @@ import { YARD } from "@/data/yard";
 import { HomeScreen } from "@/screens/HomeScreen";
 import { CompendiumScreen } from "@/screens/CompendiumScreen";
 import { KeepAtlas } from "@/components/keep/KeepAtlas";
+import { KeepFresh } from "@/components/keep/KeepFresh";
 import { KeepQuests } from "@/components/keep/KeepQuests";
 import { KeepSettings } from "@/components/keep/KeepSettings";
 import type { BattleMode } from "@/hooks/useBattleEngine";
@@ -306,6 +307,7 @@ export function AppShell({
         </section>
       </div>
       <TabBar ref={navRef} tabs={PAGES} cols={keep.cols} view={keep.view} active={page} onGo={onTab} />
+      <KeepFresh />
     </div>
     </KeepScale.Provider>
   );

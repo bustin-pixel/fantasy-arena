@@ -27,6 +27,7 @@ import { segSpots, settingsFit, settingsPlan, SLIDER, titleFace, titleRoom, type
 import { stampWidth } from "../sheetArt";
 import { BRANCHES_H, branchLabel, branchWidth, detailPlan, EDGES, FRAME_PIC, ICON, iconGrid, OPENING, PAGE, pairFit, PLATE_H, RESPEC, RESPEC_COINS, RESPEC_SURE, RESPEC_W, spellPlan, standAt, TABLE_PIC, talentName, titlePlan } from "../sheetFit";
 import { fitPage } from "../fit";
+import { FRESH, freshPlan } from "../freshPlan";
 import { pages as tabs, reach } from "./helpers";
 
 vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
@@ -280,6 +281,19 @@ describe("the Profile", () => {
   });
 });
 
+// --- the fresh start --------------------------------------------------------
+
+describe("the plate of the fresh start", () => {
+  it("has room for its words, and whole in every window", () => {
+    const { room, paras, actY, h } = freshPlan();
+    for (const p of paras) check(fits(p.L, room), `words: ${p.L[0]}`);
+    check(fits([FRESH.title, FRESH.act], FRESH.w - FRESH.pad * 2 - 12, "bold"), "title");
+    check(actY + FRESH.button < h, "button");
+    for (const { name, page } of pages) check(h + 8 <= page.rows && FRESH.w + 4 <= page.view, `outside ${name}`);
+    none();
+  });
+});
+
 // --- the Settings -----------------------------------------------------------
 
 describe("the Settings", () => {
@@ -288,6 +302,7 @@ describe("the Settings", () => {
   const NOW: SettingsNow[] = [
     calm, { ...calm, copied: "yes", open: true, resetArmed: true }, { ...calm, copied: "manual", restoring: true, restoreArmed: true },
     { ...calm, restoring: true, restoreError: "That backup is from a newer version of the game. Update first.", open: true },
+    { ...calm, restoring: true, restoreError: "That backup is from before everyone started afresh. It can't be used any more.", open: true },
   ];
   const wordsFit = (l: Line): boolean => {
     switch (l.kind) {

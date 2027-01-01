@@ -1,7 +1,7 @@
 // Is everybody on the Collection there when it opens? Waits WAIT ms at Home, opens it, and says how much art was asked for before and
 // how many cards still change afterwards. SIZE=390x844x2 CPU=4 (slowdown) WAIT=4000 NAME
 module.exports=async a=>{const {SIZE="390x844x2",CPU="4",WAIT="4000",NAME="co"}=process.env,[w,h,d]=SIZE.split("x").map(Number);await a.size(w,h,d);
-const base="http://127.0.0.1:5288/";await a.goto(base+"boot/gate.png");await a.js(`(async()=>{const k='fantasy-arena/save/v1',s=JSON.parse(localStorage[k]||'null');if(s){const g=await import('/src/meta/guides.ts');s.guides=g.veteranGuides(20);localStorage[k]=JSON.stringify(s)}})()`);
+const base="http://127.0.0.1:5288/";await a.goto(base+"boot/gate.png");await a.js(`(async()=>{const k='fantasy-arena/save/v2',s=JSON.parse(localStorage[k]||'null');if(s){const g=await import('/src/meta/guides.ts');s.guides=g.veteranGuides(20);localStorage[k]=JSON.stringify(s)}})()`);
 await a.send("Emulation.setCPUThrottlingRate",{rate:+CPU});await a.goto(base);await a.js(`performance.setResourceTimingBufferSize(9000)`);await a.sleep(+WAIT-1500);
 const art=()=>a.js(`(()=>{const e=performance.getEntriesByType('resource').filter(r=>r.name.includes('sprites/pixel/')&&r.name.includes('.png')&&r.initiatorType==='img');return e.length+' files, '+new Set(e.map(r=>r.name.split('/').pop().replace(/_(s|se|e|ne|n|nw|w|sw)(_.*)?\\.png.*/,''))).size+' units'})()`);
 const out=["home "+await a.js("[...document.querySelectorAll('.armoury-card')].length")+" cards, asked for "+await art()];

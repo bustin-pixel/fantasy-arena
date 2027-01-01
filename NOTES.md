@@ -2064,7 +2064,7 @@ fits are in `atlasPlan.ts`.
   most, and a tap skips the walk. With less motion it is simply there.
 - It draws on its own small canvas, so the map under it is never painted again.
 - New roads are celebrated once: `owedUnlocks` compares the save with what was seen
-  (`fantasy-arena:atlas-seen:v1`).
+  (`fantasy-arena:atlas-seen:v2`).
 - **A new dungeon needs** a place in `data/atlasLayout.ts` and on the map
   (`lands.py`, `world` and `world_w`), and a close-up (`floor_<id>`), then
   `node export_atlas.cjs`, which writes `atlasSheets.ts`. `atlas.test.ts` fails
@@ -2632,9 +2632,19 @@ backup never touches them).
   and the battle canvas stayed put and the result looked uneven. Doing it
   properly means sizing those too.
 - **Save backup** (`state/backup.ts`, pure): `FA1:` + base64 of the save JSON.
-  A pasted code goes through `migrateSave`; a newer-version code is refused.
+  A pasted code goes through `migrateSave`; a newer-version code is refused, and so is one from
+  before the fresh start (next).
   The panel writes it and reloads in the same click, because the running game
   would otherwise write its own save back.
+- **The fresh start** (the user, 2027-01-01: "is there a way to reset progress on everyone's save?", "everything"; save v32).
+  Saves are on the players' own devices, so the game does it itself: `KEY` in `state/persistence.ts` names a new slot,
+  `fantasy-arena/save/v2`, and nobody's old one (`BEFORE`, v1) is read any more. Everybody begins anew once, name included;
+  the settings have a key of their own and stay. The old save lies on the device untouched, so reading `BEFORE` when there is
+  no v2 (and going through `migrateSave`, which still knows every version) would bring it back, and so would putting the old
+  build back. A tab with the old game still in it writes there and cannot touch the new save. Whoever had an old save is told
+  why on Home (`KeepFresh`, words in `freshPlan.ts`) before any guide speaks, until BEGIN is tapped (`fantasy-arena/fresh-start`).
+  Backup codes below v32 (`FRESH_START`) are refused. The atlas's "already celebrated" key went to v2 with it. Do not change the slot
+  again for a new version of the save: that is what `version` is for.
 - **The slow-device offer** (`meta/perfWatch.ts` + `components/PerfOffer`):
   three 4s windows in a row averaging over 26ms a frame, gaps over 250ms thrown
   away, and it stops after 3 minutes. Asked once (`lowGfxOffered`), on the hub

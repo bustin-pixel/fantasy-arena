@@ -759,36 +759,41 @@ units that start Uncommon can go up to Legendary.
 still needs: `docs/_archive/skins/README.md` (local, not committed). Since 2027-01-01 a Legendary can already EARN the 51 that have a Legendary form, one milestone a look
 (below). How a skin is worn, shown or chosen is not decided; the skin system itself is not built.
 
-**Built 2027-01-01, local, not committed: milestones past Legendary.** Asked for by the user ("new milestones for units that already are legendary for future skin unlocks
+**Built 2027-01-01, in PR #88, not merged: milestones past Legendary.** Asked for by the user ("new milestones for units that already are legendary for future skin unlocks
 from the unused legendary upgrades"). A Legendary unit's Milestones page lists its spare looks (two for the Knight, eight for the Warrior, one for the Berserker and the Ogre),
 each with one milestone: one of the unit's own three, counted on (the first look a quarter past the Legendary number, the next a half, and so on). Nothing is paid, nothing can
 be worn yet. The ten born Legendary have none. Numbers, order and words are Claude's: awaiting the verdict. NOTES §8b.
 
-**Built 2027-01-01, local, not committed: the bag's Materials tab.** The user asked whether Demon Heart pieces should have a place in the bag, then "build it". A fourth tab
+**Built 2027-01-01, in PR #88, not merged: the bag's Materials tab.** The user asked whether Demon Heart pieces should have a place in the bag, then "build it". A fourth tab
 in the Collection's bag: Demon Hearts and their pieces, Starmetal, XP Stones; a tap says what each is for and where more come from. A material shows only once the player has
 had one, and the tab is missing until then (save v31, `everHeld`). Words are Claude's: awaiting the verdict. NOTES §11b.
 
-**Built 2027-01-01, local, not committed: the Necromancer raises two skeletons at once.** Asked for by the user ("one ranged skeleton and one melee"). Every 5 s one with a
+**Built 2027-01-01, in PR #88, not merged: the Necromancer raises two skeletons at once.** Asked for by the user ("one ranged skeleton and one melee"). Every 5 s one with a
 sword in front and one with a bow beside him, up to the same summon cap of three as before. He is much stronger for it: in the Arena with the Knight, Cleric and Archer 87 to 93 %
 placed first and 59 to 84 % placed last, duels 68 to 83 % (against Legendaries 36 to 70 %); rooms of the Sealed Vault at the monsters' level 24 to 88 %. With weaker skeletons
 (bow 25 health / 4 damage, sword 30 / 5) he would be about where he was (75, 69, 71 and 42 %). Awaiting the verdict.
 
-**Built 2027-01-01, local, not committed: bosses and rares are harder, above all when a tap is missed** ("maybe make the tap damage more punishing if you
+**Built 2027-01-01, in PR #88, not merged: bosses and rares are harder, above all when a tap is missed** ("maybe make the tap damage more punishing if you
 don't tap", then "yes both"). Own numbers for each of the nine bosses and nine rares, found with the warband a player really has by then; what a tap would
 have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
 Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
 
-**Built 2027-01-01, local, not committed: the late rooms can be lost again** ("yes rooms too"). Plain rooms from the Deep Forge on Hard onward and all of Elite: 9 to 21 %
+**Built 2027-01-01, in PR #88, not merged: everybody starts afresh once** ("is there a way to reset progress on everyone's save?", "everything"). It happens by itself the
+first time each player opens the new version, so for the live game when PR #88 is merged: units, gear, gold, levels, dungeons and the name go, the settings stay, and a plate on
+Home says why. The old save stays on the device, unread; backup codes from before are refused. Save v32, NOTES ("The fresh start"). The words are Claude's. It also puts audit
+finding 4 right (an old tab writing over the new save). Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88 (a35b74b6): the late rooms can be lost again** ("yes rooms too"). Plain rooms from the Deep Forge on Hard onward and all of Elite: 9 to 21 %
 more life and damage (`Dungeon.rooms`, NOTES §8), from 99–100 % won back to about 93–95; the key rooms came into line with their plan by that alone. Whole runs by the
 possible warbands, quick finger / nobody tapping: Normal 76 / 66, Hard 69 / 40, Elite 71 / 22 % cleared. Left alone: cursed rooms, the rift's, the mimic, everything on Normal
 and the first five dungeons on Hard. Known, not touched: the Wilds on Hard stay a wall for two of six warbands (65 % of rooms). Awaiting the verdict.
 
-**Built 2027-01-01, local, not committed: the Commander's talent points are locked for now** ("lock commander points for now", "also hide the commander
+**Built 2027-01-01, in PR #88, not merged: the Commander's talent points are locked for now** ("lock commander points for now", "also hide the commander
 tutorial while it's locked"). One switch, `TALENTS_SHUT` (NOTES); for everybody, those with points already spent too, and nothing is lost. Bosses at the
 stage's warband, nobody tapping, 30 fights each: with the points 99 / 100 / 100 % won on Normal / Hard / Elite, without 97 / 90 / 91 (aims 85 / 60 / 35).
 `src/__verify__/mine/commander-lock.test.ts`. Opening it again is the user's word.
 
-**Built 2027-01-01, local, not committed: the Warlock calls one imp at a time.** Asked for by the user ("change warlock to summon only one imp at a time"), read as one per
+**Built 2027-01-01, in PR #88, not merged: the Warlock calls one imp at a time.** Asked for by the user ("change warlock to summon only one imp at a time"), read as one per
 cast, every 10 s: a second and a third still join while the first lives. Duels against units of the same quality 65 / 66 / 61 / 67 % before (Uncommon to Legendary), 50 / 41 / 32 / 40 %
 now; Arena with the Knight, Cleric and Archer 69 / 65 / 59 / 66 before, 59 / 49 / 31 / 46 now; rooms of the Sealed Vault on Normal 80 / 79 / 81 / 74 before, 47 / 39 / 39 / 41 now, the
 Deep Forge on Hard 97 to 100 before, 90 to 95 now. His milestones follow (imps called 150 / 3,000 / 13,500, their kills 90 / 1,900 / 8,000), so the time they take stays. Awaiting the verdict.
@@ -806,7 +811,7 @@ reinforcement comes 1.2 s after the rival's. The page has 61 findings. Many of t
 **Fix only what the user names by number.**
 
 **Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 45 minutes and
-250 gold since 2026-12-31, local, not committed; it was 4 hours and 1,000; "Bosses beaten" counts for the whole warband, the fallen too), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
+250 gold since 2026-12-31, in PR #88, not merged; it was 4 hours and 1,000; "Bosses beaten" counts for the whole warband, the fallen too), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
 Visage of a Ranger, No Arrow Wasted, Fighting Spirit, Soul Link, Quick Hands). Players keep the quality of what they own. The info panel has two pages, Abilities (with the stats) and Milestones.
 Save v29, NOTES §8b. Next, only on the user's word: the Epic and Legendary moves and looks, a few units at a time (every move is picked: the two tables in
 `docs/unit-promotions-plan.md`).
@@ -817,21 +822,21 @@ Legendary 40,000 gold and a Demon Heart from the Fallen King, who is two levels 
 into. The hero of the Nine Seals turns Legendary at the ninth seal, for nothing. Save v28. Rules: NOTES §8b, `data/milestones.ts`. The rift, the King, the Giant
 and the Prince below were committed on 2026-12-29 (`8535035e`, not pushed).
 
-**Built 2026-12-31, local, not committed: the Fallen King speaks, and has his own music.** Dark music while he sits on his
+**Built 2026-12-31, in PR #88, not merged: the Fallen King speaks, and has his own music.** Dark music while he sits on his
 throne; he tells the seals' story in bubbles (once per difficulty, then one line); "No King But Me" (King 2, the user's pick)
 from the moment he stands. On Hard and on Elite he has last words as he clings to the edge of the hole, others on each: the last of
 his chain breaks, and the Giant who climbs out is he himself. Then it is quiet, and "Out of the Pit" (Giant 2, the user's pick) begins as the Chained Giant's first hand comes down. NOTES §4p.
 
-**Built 2026-12-31, local, not committed: three rounds.** The user: "you must defeat the entire 9 and the last boss to unlock the next difficulty to hard and then elite", and the quest again on each, with another starter.
+**Built 2026-12-31, in PR #88, not merged: three rounds.** The user: "you must defeat the entire 9 and the last boss to unlock the next difficulty to hard and then elite", and the quest again on each, with another starter.
 Normal, Hard, Elite; each round is the nine dungeons, the stranger and the last boss in the Burning Rift, and only his end opens the next difficulty. Normal: the King alone. Hard: he climbs back as the Giant with four moves.
 Elite: as it was, almost unbeatable. The stranger leaves a chest with what he took from earlier warbands: one Legendary piece of the player's choice, with one star (since 2027-01-01; before that the Archivist gave it after the last boss). Demon Hearts come in pieces below Elite (1, 2; five make one). Save v30; old saves keep what stood open.
 Story and bosses' words are new for each round. The stranger has to be fought: he wants 1,000,000 gold, and takes no gear any more (the user, same day). The rift on Normal is level 39 (was 36), for people who grind first. NOTES §4q (with the win rates) and §8b.
 
-**Built 2027-01-01, local, not committed: a new beginning.** The first boss leaves a broken seal nobody can explain; the Archivist is startled, opens the black book and tells how the Fallen King came to be (four new pages with pictures).
+**Built 2027-01-01, in PR #88, not merged: a new beginning.** The first boss leaves a broken seal nobody can explain; the Archivist is startled, opens the black book and tells how the Fallen King came to be (four new pages with pictures).
 Only then somebody takes the lamp, and the first seal makes them Rare for nothing. He leads the player to the lamp and says that all nine seals make the one who carries it Legendary; that there is a Legendary item at the end stays a surprise (the user's wish). The sign over the gate names the next seal's dungeon, gear, stall and forge are
 introduced sooner, and a new guide shows the first step from Uncommon to Rare. The second dungeon stays as hard as it was ("do not ease the start of the second dungeon"). NOTES §4q and §12.
 
-**Built 2026-12-31, local, not committed: a whole warband of Legendaries.** Any four may go together; with at least one of them a dungeon's plain monsters are 10 % stronger, once (the player is never told), arena rivals bring one fewer than the player, and the
+**Built 2026-12-31, in PR #88, not merged: a whole warband of Legendaries.** Any four may go together; with at least one of them a dungeon's plain monsters are 10 % stronger, once (the player is never told), arena rivals bring one fewer than the player, and the
 last boss on Elite is a good deal stronger (about one win in ten at level 88 with four raised Legendaries). NOTES "No limit on Legendaries".
 
 **Built 2026-12-29, in PR #88, not merged yet: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight

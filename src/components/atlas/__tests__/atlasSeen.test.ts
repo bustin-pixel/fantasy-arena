@@ -50,14 +50,14 @@ describe("read/write round-trip", () => {
     writeAtlasSeen({ depths: 3, bonefields: 0 });
     expect(readAtlasSeen()).toEqual({ depths: 3, bonefields: 0 });
     localStorage.setItem(
-      "fantasy-arena:atlas-seen:v1",
+      "fantasy-arena:atlas-seen:v2",
       JSON.stringify({ depths: 2, junk: "nope" })
     );
     expect(readAtlasSeen()).toEqual({ depths: 2 });
   });
 
   it("corrupt payload reads as null rather than throwing", () => {
-    localStorage.setItem("fantasy-arena:atlas-seen:v1", "{not json");
+    localStorage.setItem("fantasy-arena:atlas-seen:v2", "{not json");
     expect(readAtlasSeen()).toBeNull();
   });
 
