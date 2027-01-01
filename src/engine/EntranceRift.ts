@@ -50,8 +50,22 @@ export function throne(c: Ctx, who: "asleep" | "empty"): void {
 /** The strips it is drawn from. */
 export const throneHere = (): boolean => picture("demon_king_throne") !== null;
 
+/** While he tells his story he does not wake any further, but what rises and falls about him goes on. */
+let told = 0;
+let tells: number | null = null;
+export function kingTells(on: boolean): void {
+  const at = performance.now();
+  if (on) tells ??= at;
+  else if (tells !== null) {
+    told += at - tells;
+    tells = null;
+  }
+}
+export const kingHushed = (): void => void ((told = 0), (tells = null));
+
 export function wakes(t: number, tone: Rgb, seed: number): Stand {
   const f = frameAt(WAKES, t);
+  const on = t + told + (tells === null ? 0 : performance.now() - tells);
   const step = t - KING_UP;
   return {
     shake: { x: t > KING_RISES && t < KING_RISES + 260 ? (Math.floor(t / 60) % 2 ? 1 : 0) : 0, y: step > 0 && step < 280 ? (Math.floor(t / 50) % 2 ? 2 : -1) : 0 },
@@ -60,12 +74,12 @@ export function wakes(t: number, tone: Rgb, seed: number): Stand {
       cell(c, "demon_king_s_throne", f, 0, 0, DEEP);
       // Old ash comes off his shoulders and his crown.
       for (const [at, n] of [[LOOKS_UP, 26], [LOOKS_UP + 300, 16], [GRIPS + 120, 18], [KING_RISES + 120, 34], [KING_RISES + 520, 26]] as const)
-        grit(c, t, { at, y: -128, n, colors: ASH, vx: 46, vy: 26, g: 230, seed: seed + at, spread: 46, lie: 0 });
+        grit(c, at < GRIPS ? on : t, { at, y: -128, n, colors: ASH, vx: 46, vy: 26, g: 230, seed: seed + at, spread: 46, lie: 0 });
       // Sparks go up from him once he burns.
       if (t > FIRE_LIT)
         for (let i = 0; i < 22; i++) {
-          const s = ((t - FIRE_LIT) / (1100 + 700 * hash(seed + i)) + hash(seed + i * 3)) % 1;
-          if (t - FIRE_LIT < 500 && s > (t - FIRE_LIT) / 500) continue;
+          const s = ((on - FIRE_LIT) / (1100 + 700 * hash(seed + i)) + hash(seed + i * 3)) % 1;
+          if (on - FIRE_LIT < 500 && s > (on - FIRE_LIT) / 500) continue;
           c.fillStyle = ember(s < 0.3 ? 5 : s < 0.55 ? 4 : s < 0.8 ? 3 : 2);
           const z = s < 0.4 && i % 3 === 0 ? 2 : 1;
           c.fillRect(Math.round((hash(seed + i * 7) - 0.5) * 80 + 5 * Math.sin(s * 6 + i)), Math.round(-70 - 120 * s), z, z);

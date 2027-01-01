@@ -53,7 +53,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(29);
+    expect(save.version).toBe(30);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -477,7 +477,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(29);
+    expect(save.version).toBe(30);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -518,7 +518,7 @@ describe("migrateSave", () => {
     expect(save.deck).toEqual(["warrior"]);
   });
 
-  it("v19: sanitizes every warband (locked, unknown, dupes, one Legendary, max 4)", () => {
+  it("v19: sanitizes every warband (locked, unknown, dupes, max 4)", () => {
     const legendaries = DECKABLE_UNIT_IDS.filter((id) => UNITS[id].rarity === "legendary");
     expect(legendaries.length).toBeGreaterThanOrEqual(2);
     const [l1, l2] = legendaries;
@@ -533,7 +533,7 @@ describe("migrateSave", () => {
       activeWarband: 2,
     });
     expect(save.warbands[0]).toEqual(["ogre", "summoner"]);
-    expect(save.warbands[1]).toEqual([l1, "archer"]);
+    expect(save.warbands[1]).toEqual([l1, l2, "archer"]);
     expect(save.warbands[2]).toEqual(["warrior", "knight", "archer", "mage"]);
     expect(save.deck).toEqual(save.warbands[2]);
     // Locked units are dropped per warband, too.
@@ -694,14 +694,17 @@ describe("migrateSave", () => {
 
   it("v28: an older save starts counting deeds; a newer one keeps them, and the copies are gone", () => {
     const old = migrateSave({ version: 25, unlockedUnits: ["knight"] });
-    expect([old.deeds, old.hearts]).toEqual([{}, { held: 0, won: 0 }]);
+    expect([old.deeds, old.hearts]).toEqual([{}, { held: 0, pieces: 0, won: 0 }]);
     const mine = { deeds: { knight: { taunts: 46, bosses: 2 }, rogue: { dodges: 3 } }, hearts: { held: 1, won: 4 }, unitQuality: { knight: "epic" as const } };
     const kept = migrateSave({ version: 28, ...mine, unitCopies: { knight: 46 }, hardWins: { knight: ["depths"] } } as never);
     expect(kept).toMatchObject(mine);
     expect(["unitCopies", "hardWins"].filter((k) => k in kept)).toEqual([]);
-    // Nobody but a unit of the player's, nothing that is not counted, no more hearts than were won, no quality it cannot have.
-    const odd = migrateSave({ version: 29, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 9, won: 2 }, unitQuality: { slime_knight: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
-    expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, won: 2 }, {}]);
+    // Nobody but a unit of the player's, nothing that is not counted, no more pieces than make a heart, no quality it cannot have.
+    const odd = migrateSave({ version: 30, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 2.5, pieces: 7, won: -2 }, unitQuality: { slime_knight: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
+    // Who has heard the Fallen King out, and where.
+    expect([old.kingHeard, migrateSave({ version: 30, kingHeard: ["elite", "mythic", "normal", "elite"] } as never).kingHeard, migrateSave({ version: 30, kingHeard: "all" } as never).kingHeard]).toEqual([[], ["normal", "elite"], []]);
+    expect([old.kingLast, migrateSave({ version: 30, kingLast: ["elite", "hard", "no"] } as never).kingLast]).toEqual([[], ["hard", "elite"]]);
+    expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, pieces: 2, won: 0 }, {}]);
   });
 
   it("v29: whoever is owned already stays Rare or Epic; what comes later, and a new player's, starts Uncommon", () => {
@@ -858,14 +861,21 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
     expect(isTierCleared(save, "bonefields", "hard")).toBe(false);
   });
 
-  it("highestUnlockedTier walks the per-dungeon ladder", () => {
+  it("highestUnlockedTier is as far as the last boss has been beaten, everywhere at once", () => {
+    const rift = (clearedTiers?: { hard?: boolean; elite?: boolean }) => withDungeons({ rift: { highestClearedFloor: 5, ...(clearedTiers && { clearedTiers }) } });
+    for (const id of ["depths", "wilds"]) {
+      expect([rift(), rift({ hard: true }), rift({ hard: true, elite: true })].map((s) => highestUnlockedTier(s, id)), id).toEqual(["hard", "elite", "elite"]);
+    }
+  });
+
+  it("a dungeon's own wins open nothing more by themselves", () => {
     expect(highestUnlockedTier(migrateSave(null), "depths")).toBe("normal");
     expect(
       highestUnlockedTier(
         withDungeons({ depths: { highestClearedFloor: 5 } }),
         "depths"
       )
-    ).toBe("hard");
+    ).toBe("normal");
     expect(
       highestUnlockedTier(
         withDungeons({
@@ -873,7 +883,7 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
         }),
         "depths"
       )
-    ).toBe("elite");
+    ).toBe("hard");
     expect(
       highestUnlockedTier(
         withDungeons({
@@ -895,13 +905,12 @@ describe("sanitizeDeck", () => {
     expect(sanitizeDeck(["ogre", "summoner"], ["ogre"])).toEqual(["ogre"]);
   });
 
-  it("still enforces dupes + the one-legendary rule", () => {
+  it("still enforces dupes, and lets several Legendaries stand together", () => {
     const deck = sanitizeDeck(
       ["summoner", "summoner", "aegis_knight", "ogre", "archer"],
       allUnlocked
     );
-    // summoner + aegis_knight are both legendary → only the first survives.
-    expect(deck).toEqual(["summoner", "ogre", "archer"]);
+    expect(deck).toEqual(["summoner", "aegis_knight", "ogre", "archer"]);
   });
 
   it("returns [] for an empty deck — Clear must actually clear", () => {

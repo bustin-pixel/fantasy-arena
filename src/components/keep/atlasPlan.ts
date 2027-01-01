@@ -236,13 +236,16 @@ export interface CardPlan {
   at: { tiers: number; level: number; foes: number; twists: number; reward: number; secret: number; enter: number };
 }
 export const CARD_PAD = 7;
+/** Why a difficulty is shut stands in one line, beside a lock. */
+export const whyFace = (why: string): "body" | "narrow" => (textWidth(why) <= CARD_W - CARD_PAD * 2 - 11 ? "body" : "narrow");
 export function cardPlan(f: DungeonFacts, warbandLv: number): CardPlan {
   const w = CARD_W - CARD_PAD * 2;
   const level = [`Recommended: Lv ${f.recommended}+`, ...(f.underleveled ? [`Your warband is Lv ${warbandLv}`] : [])];
-  // (More than fit side by side in boxes big enough for a face stand in two rows.)
+  // (More than fit side by side in boxes big enough for a face stand in two rows, a little
+  // smaller: the whole way down has to stay in view over the card.)
   const deep = f.foes.length > 7 ? 2 : 1;
   const abreast = Math.ceil(f.foes.length / deep);
-  const foe = Math.min(32, Math.floor((w + 3) / abreast) - 3);
+  const foe = Math.min(deep > 1 ? 29 : 32, Math.floor((w + 3) / abreast) - 3);
   const twists = f.twists.flatMap((t) => wrapText(t, w, "narrow"));
   const reward = wrapText(f.reward, w - (f.cleared ? 10 : 0));
   const bonus = f.bonus ? wrapText(f.bonus, w) : [];

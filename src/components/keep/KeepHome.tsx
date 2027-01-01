@@ -45,6 +45,8 @@ interface Props {
   gold: number;
   shards: number;
   endless: { open: boolean; best: number };
+  /** The dungeon the next of the nine seals lies in: the sign over the gate says so. */
+  nextSeal?: string;
   /** Words in the lane above the tab bar. */
   notice: string;
   onProfile: () => void;
@@ -80,7 +82,7 @@ export function KeepHome(p: Props) {
       <h1 className="px-sr">Fantasy Arena</h1>
       {/* Stands on the tab bar: a part of a row too many goes off the top. */}
       <div className="keep-ground" style={{ height: `calc(${tall} * var(--u))` }}>
-        <Yard sight={sight} open={!p.places.find((s) => s.key === "gate")?.blocked} />
+        <Yard sight={sight} open={!p.places.find((s) => s.key === "gate")?.blocked} seal={p.nextSeal} />
         <Mist x={mid + MIST.x} y={MIST.y - top} />
         {p.places.map((s) => (
           <Spot key={s.key} place={s} x={mid} y={-top} endless={p.endless} />
@@ -96,7 +98,9 @@ export function KeepHome(p: Props) {
   );
 }
 
-function Yard({ sight, open }: { sight: Sight; open: boolean }) {
+/** What fits on the sign over the gate. */
+export const SIGN_W = 74;
+function Yard({ sight, open, seal }: { sight: Sight; open: boolean; seal?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("home", sight.cols);
   const { weather } = useMotion();
@@ -112,10 +116,11 @@ function Yard({ sight, open }: { sight: Sight; open: boolean }) {
       text(g, "FANTASY ARENA", x + 1, y + 151, "k", { face: "bold", align: "center" });
       text(g, "FANTASY ARENA", x, y + 150, "H", { face: "bold", align: "center" });
       text(g, "DUNGEONS", x, y + 171, open ? "F" : "C", { face: "bold", align: "center", shadow: "K" });
-      text(g, "Descend for", x, y + 181, open ? "D" : "B", { align: "center", shadow: "K" });
-      text(g, "gold & legends", x, y + 190, open ? "D" : "B", { align: "center", shadow: "K" });
+      const to = fitted(seal ?? "gold & legends", SIGN_W);
+      text(g, seal ? "Next seal:" : "Descend for", x, y + 181, open ? "D" : "B", { align: "center", shadow: "K" });
+      text(g, to.s, x, y + 190, open ? (seal ? "F" : "D") : "B", { face: to.face, align: "center", shadow: "K" });
     },
-    [art, cols, rows, mid, top, open]
+    [art, cols, rows, mid, top, open, seal]
   );
   return <canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden />;
 }

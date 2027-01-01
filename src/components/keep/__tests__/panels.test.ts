@@ -89,7 +89,7 @@ describe("the way up a quality, on a unit's page", () => {
   const roads = DECKABLE_UNIT_IDS.flatMap((id) => [undefined, "rare", "epic"].flatMap((q) => {
     const at = { ...save, unitQuality: q && PROMOTIONS[id] ? { [id]: q as "rare" | "epic" } : {} };
     const none = roadOf(at, id);
-    const most = roadOf({ ...at, hearts: { held: 1, won: 1 }, deeds: { [id]: Object.fromEntries(DEED_IDS.map((d) => [d, 9999999])) } }, id);
+    const most = roadOf({ ...at, hearts: { held: 1, pieces: 0, won: 1 }, deeds: { [id]: Object.fromEntries(DEED_IDS.map((d) => [d, 9999999])) } }, id);
     return none && most ? [[id, none], [id, most]] as [string, Road][] : [];
   }));
 
@@ -123,9 +123,15 @@ describe("the way up a quality, on a unit's page", () => {
       expect(blocks.some((b) => b.own)).toBe(true);
       return blocks.map((b) => b.say).join(" / ");
     };
+    expect(said({ broken: ["depths"] })).toContain("The ninth seal makes it Legendary on the spot.");
+    // A step or two earlier its page is about the milestones, and says so as well.
+    const rare = roadOf({ ...save, unitQuality: { knight: "rare" }, seals: { ...save.seals, hero: "knight", broken: ["depths"] } }, "knight")!;
+    expect(rare).toMatchObject({ to: "epic", carries: 1 });
+    expect(roadBlocks("knight", { road: rare, gold: 0 }, nobody).map((b) => b.say).join(" / ")).toContain("1 of 9 seals broken. All nine make it Legendary");
     expect(said({ broken: ["depths"] })).toContain("1 of 9 / ");
-    expect(said({ broken: ["depths"] })).toContain("Next: The Bonefields, Elite");
-    expect(said({ broken: eight })).toContain("Next: The Rogue's Den, Elite");
+    expect(said({ broken: ["depths"] })).toContain("Next: The Bonefields, Normal");
+    expect(said({ broken: ["depths"], round: "hard", before: ["mage"] })).toContain("Next: The Bonefields, Hard");
+    expect(said({ broken: eight })).toContain("Next: The Rogue's Den, Normal");
     expect(said({ broken: eight, sold: true })).toContain("Next: the stranger at the gate");
     expect(said({ broken: eight, sold: true })).not.toContain("gold");
   });

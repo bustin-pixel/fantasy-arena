@@ -758,8 +758,8 @@ units that start Uncommon can go up to Legendary.
 **For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 52. Pictures and a list of what each
 still needs: `docs/_archive/skins/README.md` (local, not committed). How a skin is got is not decided; nothing is built.
 
-**Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 4 hours and
-1,000 gold), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
+**Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 45 minutes and
+250 gold since 2026-12-31, local, not committed; it was 4 hours and 1,000; "Bosses beaten" counts for the whole warband, the fallen too), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
 Visage of a Ranger, No Arrow Wasted, Fighting Spirit, Soul Link, Quick Hands). Players keep the quality of what they own. The info panel has two pages, Abilities (with the stats) and Milestones.
 Save v29, NOTES §8b. Next, only on the user's word: the Epic and Legendary moves and looks, a few units at a time (every move is picked: the two tables in
 `docs/unit-promotions-plan.md`).
@@ -770,8 +770,25 @@ Legendary 40,000 gold and a Demon Heart from the Fallen King, who is two levels 
 into. The hero of the Nine Seals turns Legendary at the ninth seal, for nothing. Save v28. Rules: NOTES §8b, `data/milestones.ts`. The rift, the King, the Giant
 and the Prince below were committed on 2026-12-29 (`8535035e`, not pushed).
 
+**Built 2026-12-31, local, not committed: the Fallen King speaks, and has his own music.** Dark music while he sits on his
+throne; he tells the seals' story in bubbles (once per difficulty, then one line); "No King But Me" (King 2, the user's pick)
+from the moment he stands. On Hard and on Elite he has last words as he clings to the edge of the hole, others on each: the last of
+his chain breaks, and the Giant who climbs out is he himself. Then it is quiet, and "Out of the Pit" (Giant 2, the user's pick) begins as the Chained Giant's first hand comes down. NOTES §4p.
+
+**Built 2026-12-31, local, not committed: three rounds.** The user: "you must defeat the entire 9 and the last boss to unlock the next difficulty to hard and then elite", and the quest again on each, with another starter.
+Normal, Hard, Elite; each round is the nine dungeons, the stranger and the last boss in the Burning Rift, and only his end opens the next difficulty. Normal: the King alone. Hard: he climbs back as the Giant with four moves.
+Elite: as it was, almost unbeatable. After each round the Archivist gives one Legendary piece of the player's choice, with one star. Demon Hearts come in pieces below Elite (1, 2; five make one). Save v30; old saves keep what stood open.
+Story and bosses' words are new for each round. The stranger has to be fought: he wants 1,000,000 gold, and takes no gear any more (the user, same day). The rift on Normal is level 39 (was 36), for people who grind first. NOTES §4q (with the win rates) and §8b.
+
+**Built 2027-01-01, local, not committed: a new beginning.** The first boss leaves a broken seal nobody can explain; the Archivist is startled, opens the black book and tells how the Fallen King came to be (four new pages with pictures).
+Only then somebody takes the lamp, and the first seal makes them Rare for nothing. He leads the player to the lamp and says that all nine seals make the one who carries it Legendary; that there is a Legendary item at the end stays a surprise (the user's wish). The sign over the gate names the next seal's dungeon, gear, stall and forge are
+introduced sooner, and a new guide shows the first step from Uncommon to Rare. The second dungeon stays as hard as it was ("do not ease the start of the second dungeon"). NOTES §4q and §12.
+
+**Built 2026-12-31, local, not committed: a whole warband of Legendaries.** Any four may go together; with at least one of them a dungeon's plain monsters are 10 % stronger, once (the player is never told), arena rivals bring one fewer than the player, and the
+last boss on Elite is a good deal stronger (about one win in ten at level 88 with four raised Legendaries). NOTES "No limit on Legendaries".
+
 **Built 2026-12-29, in PR #88, not merged yet: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight
-of the bosses with words of their own, the stranger at the gate who has the ninth (pay him, give him a good piece, or fight him as the King's Hand in the yard at night),
+of the bosses with words of their own, the stranger at the gate who has the ninth (fight him, or since 2026-12-31 pay a million gold; he is the King's Hand in the yard at night),
 the rift tearing open, and the hero turning Legendary at the ninth seal (since 2026-12-30). NOTES §4q. Recruitment was set aside by the user on 2026-12-30, nothing built. Next, only on the user's word: the
 looks and moves of the Archer and the Mage, who can then be chosen too.
 
@@ -783,7 +800,7 @@ Built of it to try (2026-12-29, in PR #88, not merged yet): the whole last fight
 Winged Fiend; then the Chained Giant with Sweep, Crushing Fist, The Deal and his four demons. And the Fallen Prince with his four demons in a hall of his own
 before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, in PR #88, not merged yet): the mountains above the
 Cathedral lie under cloud with a red glow until all nine seals are broken, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
-Prince's hall; he is at home in 15 %) and the throne, one way, one difficulty (level 85). NOTES §4p. Not built: Recruitment, the rift's own music and its Compendium pages.
+Prince's hall; he is at home in 15 %) and the throne, one way (every difficulty since 2026-12-31). NOTES §4p. Not built: Recruitment, the rift's own music and its Compendium pages.
 
 Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
 move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena

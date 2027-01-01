@@ -10,19 +10,26 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { useGameState } from "@/state/GameStateContext";
 import { buildBooks, type BookDef } from "@/components/compendium/books";
 import { BLACK_BOOK, blackBook } from "@/components/compendium/blackBook";
-import { bookCalls, newsIn } from "@/meta/seals";
+import { bookCalls, chooseHero as chosen, giftOwed, giftWaits, lampWaits, newsIn, taleOwed } from "@/meta/seals";
+import { DUNGEON_IDS } from "@/data/dungeons";
+import type { Quality } from "@/types";
 import { playStinger } from "@/audio/music";
 import { playSfx } from "@/audio/sfx";
 import type { Spot } from "@/components/keep/bookInk";
 import { KeepBook } from "@/components/keep/KeepBook";
+import { KeepGift } from "@/components/keep/KeepGift";
 import { KeepLibrary } from "@/components/keep/KeepLibrary";
 import { LampPick, LockPlay } from "@/components/keep/KeepNine";
+import { RiseOver } from "@/components/keep/KeepRise";
+import { KeepSeal } from "@/components/keep/KeepSeal";
 import { KeepUnit } from "@/components/keep/KeepUnit";
 
 export function CompendiumScreen() {
   const { save, chooseHero, readBook } = useGameState();
   const [openBookId, setOpenBookId] = useState<string | null>(null);
   const [openUnitId, setOpenUnitId] = useState<string | null>(null);
+  // He gives it away once the end of the story has been read: the next round begins with it.
+  const [giving, setGiving] = useState(false);
   const [gateToast, setGateToast] = useState<string | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
 
@@ -30,6 +37,11 @@ export function CompendiumScreen() {
   // What was new in the black book when it was opened stays new until it is shut.
   const [news, setNews] = useState<readonly string[] | null>(null);
   const black = useMemo(() => blackBook(save, news ?? undefined), [save, news]);
+  // The first seal in front of him: it begins by itself, as soon as the player stands at his desk.
+  const [found, setFound] = useState(false);
+  const owed = taleOwed(save);
+  // What was in that seal has gone into whoever took the lamp.
+  const [rose, setRose] = useState<{ hero: string; from: Quality | null; to: Quality } | null>(null);
   const openBook = openBookId === BLACK_BOOK ? black : openBookId ? books.find((b) => b.id === openBookId) : undefined;
   const own = useCallback(
     (spot: Spot) => {
@@ -40,8 +52,13 @@ export function CompendiumScreen() {
         <LampPick
           spot={spot} save={save}
           onChoose={(hero) => {
-            playStinger("levelup");
+            const to = chosen(save, hero).unitQuality[hero];
+            const from = save.unitQuality[hero] ?? null;
             chooseHero(hero);
+            // The seals that are broken already spring open now, as their pages are turned to.
+            setNews((was) => [...(was ?? []), ...DUNGEON_IDS]);
+            if (to && to !== from) window.setTimeout(() => setRose({ hero, from, to }), 700);
+            playStinger("levelup");
           }}
         />
       );
@@ -52,6 +69,7 @@ export function CompendiumScreen() {
 
   const handleOpen = (book: BookDef) => {
     playSfx("uiSelect");
+    if (book.id === BLACK_BOOK && owed) return setFound(true);
     if (book.id === BLACK_BOOK) setNews(newsIn(save));
     setOpenBookId(book.id);
   };
@@ -60,6 +78,12 @@ export function CompendiumScreen() {
     if (openBookId !== BLACK_BOOK) return;
     setNews(null);
     readBook();
+    if (giftOwed(save.seals)) setGiving(true);
+  };
+  const handleGift = () => {
+    if (!giftWaits(save)) return handleOpen(black);
+    playSfx("uiOpen");
+    setGiving(true);
   };
   const handleRattle = (book: BookDef, el: HTMLElement) => {
     playSfx("chainRattle");
@@ -74,7 +98,7 @@ export function CompendiumScreen() {
 
   return (
     <>
-      <KeepLibrary books={books} black={black} calls={bookCalls(save)} onOpen={handleOpen} onRattle={handleRattle} notice={gateToast ?? ""} />
+      <KeepLibrary onArrive={owed && !openBookId ? () => setFound(true) : undefined} books={books} black={black} calls={bookCalls(save)} lamp={lampWaits(save)} gift={giftOwed(save.seals)} onGift={handleGift} onOpen={handleOpen} onRattle={handleRattle} notice={gateToast ?? ""} />
       {openBook && (
         <KeepBook
           book={openBook}
@@ -85,6 +109,18 @@ export function CompendiumScreen() {
           own={own}
         />
       )}
+
+      {found && (
+        <KeepSeal
+          onDone={() => {
+            setFound(false);
+            setNews(newsIn(save));
+            setOpenBookId(BLACK_BOOK);
+          }}
+        />
+      )}
+      {rose && <RiseOver defId={rose.hero} from={rose.from} to={rose.to} totalXp={save.unitXp[rose.hero] ?? 0} loadout={save.loadouts[rose.hero]} onClose={() => setRose(null)} />}
+      {giving && <KeepGift onClose={() => setGiving(false)} />}
 
       {openUnitId && (
         <KeepUnit

@@ -42,7 +42,7 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   pendingPicks: [],
   starmetal: 0,
   deeds: {},
-  hearts: { held: 0, won: 0 },
+  hearts: { held: 0, pieces: 0, won: 0 },
   unitQuality: {},
   seals: freshSeals(),
   ...over,

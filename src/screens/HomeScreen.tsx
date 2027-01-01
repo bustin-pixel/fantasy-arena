@@ -8,7 +8,8 @@ import { KeepCommander } from "@/components/keep/KeepCommander";
 import { KeepHome, type HotKey } from "@/components/keep/KeepHome";
 import { KeepProfile } from "@/components/keep/KeepProfile";
 import { KeepStranger } from "@/components/keep/KeepStranger";
-import { strangerDeals, strangerWaits } from "@/meta/seals";
+import { nextSeal, strangerDeals, strangerWaits } from "@/meta/seals";
+import { getDungeon } from "@/data/dungeons";
 
 interface Props {
   onBattle: (mode: BattleMode, floor?: number, dungeonId?: string) => void;
@@ -55,6 +56,7 @@ export function HomeScreen({
 }: Props) {
   const { save } = useGameState();
   const st = useHomeStatus();
+  const seal = nextSeal(save.seals);
   const [editingProfile, setEditingProfile] = useState(false);
   const [showCommander, setShowCommander] = useState(false);
   const [talking, setTalking] = useState(false);
@@ -200,6 +202,7 @@ export function HomeScreen({
         gold={save.gold}
         shards={save.soulShards}
         endless={{ open: st.endlessUnlocked, best: st.bestWave }}
+        nextSeal={seal ? getDungeon(seal).name.replace(/^The /, "") : undefined}
         notice={toast ?? (st.ready ? "" : NO_WARBAND_HINT)}
         onProfile={openProfile}
         onCommander={openCommander}

@@ -9,7 +9,7 @@ import { dither, purseWidth, rect, text, textWidth, type Ctx, type Ink } from "@
 import { amount, Box, boxStyle, Purse, useFit } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { fitPage, TABS, W, type PageFit } from "./fit";
-import { bookCalls } from "@/meta/seals";
+import { deskCalls } from "@/meta/seals";
 import { useGameState } from "@/state/GameStateContext";
 import { ART, nails, stud, wornPlate, wrapText } from "./ui";
 
@@ -126,11 +126,11 @@ function tab(g: Ctx, name: Tab, w: number, on: boolean): void {
   text(g, name.toUpperCase(), cx, 19, on ? "F" : "C", { align: "center", shadow: "K" });
 }
 
-/** Somebody there can go up a quality; or the black book has something new in it. (Its own, so that nothing else of the bar is drawn
+/** Somebody there can go up a quality; or the Archivist has something, in the black book or in his hands. (Its own, so that nothing else of the bar is drawn
  *  again whenever the save changes.) */
 function Rising({ x, tab: name }: { x: number; tab: Tab }) {
   const { rising, save } = useGameState();
-  if (name === "Collection" ? !rising.length : name !== "Compendium" || !bookCalls(save)) return null;
+  if (name === "Collection" ? !rising.length : name !== "Compendium" || !deskCalls(save)) return null;
   return <Box className="keep-pip" x={x} y={2} w={11} h={11}><PixelCanvas w={11} h={11} deps={[]} draw={(g) => stud(g, 0, 0, "!")} /></Box>;
 }
 

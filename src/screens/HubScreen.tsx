@@ -21,7 +21,7 @@ import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
 import { qualityOf, roadOf } from "@/meta/promotion";
-import { dropInto, onlyTarget, placeInto, swapSlots, useLabel, useOutcome } from "@/meta/armoury";
+import { dropInto, placeInto, swapSlots, useOutcome } from "@/meta/armoury";
 import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
 import { useGameState } from "@/state/GameStateContext";
@@ -161,13 +161,6 @@ export function HubScreen() {
     const placing = place;
     reset();
     if (placing) {
-      const only = onlyTarget(deck, placing);
-      if (only && only !== id) {
-        playSfx("uiDeny");
-        setPlace(placing);
-        say(`Only one Legendary per warband. Tap ${nameOf(only)}.`, true);
-        return;
-      }
       const next = placeInto(deck, placing, id);
       if (!next) return;
       playSfx("deckAdd");
@@ -182,15 +175,7 @@ export function HubScreen() {
   };
 
   const tapEmptyPedestal = () => {
-    const placing = place;
     reset();
-    const only = placing ? onlyTarget(deck, placing) : null;
-    if (placing && only) {
-      playSfx("uiDeny");
-      setPlace(placing);
-      say(`Only one Legendary per warband. Tap ${nameOf(only)}.`, true);
-      return;
-    }
     playSfx("uiTap");
     say("Tap a unit below, then Use, to fill this slot");
   };
@@ -233,11 +218,6 @@ export function HubScreen() {
     const out = dropInto(deck, id, on);
     if (!out || !isOwned(id)) return;
     reset();
-    if ("only" in out) {
-      playSfx("uiDeny");
-      say(`Only one Legendary per warband. Drop it on ${nameOf(out.only)}.`, true);
-      return;
-    }
     playSfx("deckAdd");
     setDeck(out.deck);
     setFlash(id);
@@ -319,8 +299,6 @@ export function HubScreen() {
       return;
     }
     if (deck.length >= MAX_DECK) return;
-    if (getUnitDef(id).rarity === "legendary" && deck.some((d) => getUnitDef(d).rarity === "legendary"))
-      return;
     playSfx("deckAdd");
     setDeck([...deck, id]);
   };
@@ -339,7 +317,7 @@ export function HubScreen() {
       };
     }
     if (isOwned(id)) {
-      return { buttons: [info, { label: useLabel(deck, id), tone: "gold", onClick: () => use(id) }] };
+      return { buttons: [info, { label: "Use", tone: "gold", onClick: () => use(id) }] };
     }
     const price = priceOf(id);
     if (price == null) return { buttons: [info] };
@@ -366,12 +344,7 @@ export function HubScreen() {
       }
     : null;
 
-  const only = place ? onlyTarget(deck, place) : null;
-  const tip = place
-    ? only
-      ? `One Legendary per warband: tap ${nameOf(only)} to swap`
-      : `Tap a pedestal to put ${nameOf(place)} there`
-    : "";
+  const tip = place ? `Tap a pedestal to put ${nameOf(place)} there` : "";
 
   // The way to its next quality, for one that is owned.
   const road = detailId ? roadOf({ ...save, unitQuality: qualities }, detailId) : null;
@@ -477,7 +450,6 @@ export function HubScreen() {
         selected={sel}
         bar={pedestalBar ?? (sel ? cardBar(sel) : null)}
         placing={place}
-        onlyTarget={only}
         flash={flash}
         loadouts={save.loadouts}
         unworn={unworn}

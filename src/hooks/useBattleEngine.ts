@@ -22,6 +22,7 @@ import type {
   Team,
   Vec2,
   WaveBanner,
+  BattleSnapshot,
 } from "@/types";
 import { battleDeeds, type BattleEnd, type DeedLog } from "@/engine/Deeds";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
@@ -34,6 +35,10 @@ import { tapFight, tappable } from "@/engine/Taps";
 import { clock, standStill } from "@/engine/Clock";
 import { dealOpen, type DealAnswer } from "@/engine/Deal";
 import { climbing } from "@/engine/RiftFx";
+import { bannerShown, KING_HOLDS, KING_TELLS_AT, kingCries, kingDown, kingMutters, kingWakes } from "@/engine/KingWakes";
+import { kingForgets, kingHangs, type Hold } from "@/engine/KingClings";
+import { kingHushed, kingTells } from "@/engine/EntranceRift";
+import { RiftScore } from "@/audio/riftScore";
 import { sealIn, type Seal, type SealShow } from "@/engine/SealFx";
 import type { DealShown } from "@/components/battle/WarDeal";
 import type { ChestTier } from "@/meta/economy";
@@ -59,7 +64,7 @@ import { EntranceFx, preloadEntrances } from "@/engine/EntranceFx";
 import { dungeonBestiaryIds, getDungeon } from "@/data/dungeons";
 import { ENDLESS_REROLLS_START } from "@/data/endless";
 import type { TierId } from "@/data/tiers";
-import { generateEnemyDeck } from "@/engine/AIDeck";
+import { generateEnemyDeck, rivalBudget } from "@/engine/AIDeck";
 import { getUnitDef, VAULT_MAGE_MOVES } from "@/data/units";
 import { ABILITIES } from "@/data/abilities";
 import { FIELD_WIDTH, DEPLOY_TIME_SEC, TICK_MS, TICK_RATE, UNIT_RADIUS } from "@/utils/constants";
@@ -169,6 +174,9 @@ export interface BattleUiState {
   tapping: boolean;
   /** The Chained Giant waits for an answer (engine/Deal): nothing moves until he has it. */
   deal: DealShown | null;
+  /** The Fallen King has something to say (data/kingStory): all of it, and nothing moves until he is
+   *  heard out, or one line while he wakes. */
+  king: "tells" | "mutters" | Hold | "cries" | null;
   /** Which of the player's own have come in, in the order of the warband, and LOOSE once
    *  there has been a pet that is none of theirs. */
   party: string;
@@ -202,6 +210,8 @@ export interface UseBattleEngine {
   deployAt: (pos: Vec2) => void;
   /** What the player says to the Chained Giant. */
   answerDeal: (answer: DealAnswer) => void;
+  /** The Fallen King has been heard out: he gets up; or on the edge, he slips. */
+  heardKing: () => void;
   selectCard: (index: number) => void;
   speed: number;
   setSpeed: (s: number) => void;
@@ -346,7 +356,11 @@ export function useBattleEngine(
    *  mount, like unitLevels — a match input. Missing = nobody. */
   unitQuality?: Qualities,
   /** Levels the boss is above his own (data/rift kingRise). Frozen at mount: a match input. */
-  bossRise = 0
+  bossRise = 0,
+  /** The Fallen King has his story to tell, and waits until he is heard out. Presentation only. */
+  kingHasStory = false,
+  /** And on the edge of the hole, before what comes up after him: his last words, and he hangs on for them. */
+  kingHasLast = false
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
@@ -368,6 +382,19 @@ export function useBattleEngine(
   const entrancesRef = useRef<EntranceFx | null>(null);
   // Turns snapshot diffs into unit sound effects (presentation-only).
   const sfxRef = useRef<SfxObserver>(new SfxObserver());
+  const scoreRef = useRef<RiftScore>(new RiftScore());
+  /** The Fallen King has been heard out. */
+  const heardRef = useRef(false);
+  const tellsNow = (state: Pick<BattleSnapshot, "arrivals">): boolean => kingHasStory && !heardRef.current && (kingWakes(state) ?? 0) >= KING_TELLS_AT;
+  /** On the edge: how many of the places he talks in (KING_HOLDS) are behind him. */
+  const hungRef = useRef(0);
+  const hangsNow = (c: MatchController): Hold | null => {
+    const next = KING_HOLDS[hungRef.current];
+    return kingHasLast && next && c.phase === "battle" && (kingDown(c.state) ?? 0) >= next[1] ? next[0] : null;
+  };
+  const hushedRef = useRef(new Set<string>());
+  /** From the first of them to the last. */
+  const pleadsNow = (c: MatchController): boolean => kingHasLast && hungRef.current < KING_HOLDS.length && (hungRef.current > 0 || hangsNow(c) !== null);
   // Post-victory walk cinematic. Steps in the rAF loop; the sim tick is a
   // no-op once the match resolves, so the two never fight.
   const outroRef = useRef<OutroCinematic | null>(null);
@@ -428,6 +455,7 @@ export function useBattleEngine(
       guest: null,
       tapping: false,
       deal: null,
+      king: null,
       party: marchIn ? playerDeck.slice(0, 4).join() : "",
     };
   });
@@ -470,7 +498,7 @@ export function useBattleEngine(
         secret,
       });
     } else {
-      const enemyDeck = generateEnemyDeck(seed);
+      const enemyDeck = generateEnemyDeck(seed, undefined, rivalBudget(playerDeck));
       controllerRef.current = new MatchController(
         seed,
         playerDeck.slice(0, 4),
@@ -519,6 +547,12 @@ export function useBattleEngine(
     if (mode === "pvp") moves();
     sightRef.current = mode === "pvp" ? null : new FirstSight(() => allInSight({ stage: stageRef.current, band, foes, entrances: mode === "depths" }), moves);
     sfxRef.current = new SfxObserver();
+    scoreRef.current = new RiftScore();
+    heardRef.current = false;
+    hungRef.current = 0;
+    hushedRef.current.clear();
+    kingHushed();
+    kingForgets();
     outroRef.current = null;
     guestRef.current = null;
     introRef.current = null;
@@ -574,7 +608,7 @@ export function useBattleEngine(
       const dt = sightRef.current?.holds(real) ? 0 : real;
       // (The goblin is chased in his own time: at three times the speed there would be
       // nothing to see. Nor could a finger keep up while there is somebody to tap.)
-      const slow = c.guestNow()?.kind === "goblin" || climbing(c.state) || (speedRef.current > 1 && c.phase === "battle" && tappable(c.state.units).length > 0);
+      const slow = c.guestNow()?.kind === "goblin" || climbing(c.state) || kingWakes(c.state) !== null || (speedRef.current > 1 && c.phase === "battle" && tappable(c.state.units).length > 0);
       // (While somebody makes up their mind the pictures stand still too.)
       const waiting = c.phase === "battle" && !!dealOpen(c.state.units);
       standStill(waiting);
@@ -583,10 +617,19 @@ export function useBattleEngine(
       // Fixed-timestep simulation.
       let steps = 0;
       while (accRef.current >= TICK_MS && steps < 8) {
+        // (He has lifted his head: he talks, and only then goes on. The same when he hangs on the edge.)
+        if (tellsNow(c.state) || hangsNow(c)) {
+          accRef.current = 0;
+          break;
+        }
         c.tick();
         accRef.current -= TICK_MS;
         steps++;
       }
+
+      kingTells(tellsNow(c.state));
+      kingHangs(hangsNow(c), clock());
+      if (hangsNow(c)) for (const ft of c.state.floatingTexts) hushedRef.current.add(ft.id);
 
       // Presentational walk cinematics (real dt — not sim-paced): the post-
       // victory outro, and the floor-entry march-in. At most one is ever active.
@@ -668,6 +711,7 @@ export function useBattleEngine(
                 : Math.min(1, accRef.current / TICK_MS),
             leaving: leaving ? GATE_OF[leaving] : null,
             fading,
+            hushed: hushedRef.current,
             hero: playerDeck[0],
             seal: sealRef.current,
             placing: c.canDeploy("player") && !!c.nextCard("player"),
@@ -677,6 +721,7 @@ export function useBattleEngine(
           });
       }
       sfxRef.current.observe(frameSnap);
+      if (c.phase === "battle") scoreRef.current.observe(frameSnap, pleadsNow(c));
 
       // Throttled UI sync (~6/s).
       uiThrottle += real;
@@ -696,7 +741,7 @@ export function useBattleEngine(
           startCountdownSec: c.startCountdownSec(),
           deploySecLeft: c.deploySecLeft(),
           canRegroup: c.canRegroup(),
-          banner: snap.waveBanner,
+          banner: bannerShown(snap),
           waveNumber: est ? est.wave : null,
           intermission: est?.intermission ?? null,
           boonsPicked: est?.boonsPicked ?? [],
@@ -711,6 +756,7 @@ export function useBattleEngine(
           guest: guest && !guest.fate ? guest.kind : null,
           tapping: c.phase === "battle" && tappable(c.state.units).length > 0,
           deal: dealShown(c),
+          king: tellsNow(c.state) ? "tells" : hangsNow(c) ?? (c.phase !== "battle" ? null : !kingHasStory && kingMutters(c.state) ? "mutters" : !kingHasLast && kingCries(c.state) ? "cries" : null),
           party: boxesOf(partyNow(), looseRef),
         });
       }
@@ -722,10 +768,17 @@ export function useBattleEngine(
     return () => {
       cancelAnimationFrame(rafRef.current);
       standStill(false);
+      kingHushed();
+      kingForgets();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerDeck.join(","), seedOverride, mode, floor, dungeonId]);
 
+  const heardKing = useCallback(() => {
+    if (controllerRef.current && hangsNow(controllerRef.current)) hungRef.current++;
+    else heardRef.current = true;
+    setUi((prev) => ({ ...prev, king: null }));
+  }, []);
   const answerDeal = useCallback((answer: DealAnswer) => {
     if (controllerRef.current?.answerDeal(answer)) setUi((prev) => ({ ...prev, deal: null }));
   }, []);
@@ -867,7 +920,7 @@ export function useBattleEngine(
 
   const deedLedger = useCallback((end: BattleEnd): DeedLog => {
     const c = controllerRef.current;
-    return c ? battleDeeds(c.state.deeds, c.state.units, end) : {};
+    return c ? battleDeeds(c.state.deeds, c.state.units, c.playerDeck, end) : {};
   }, []);
 
   /** Push the controller's post-action endless state into the UI immediately,
@@ -1057,6 +1110,7 @@ export function useBattleEngine(
     ui,
     deployAt,
     answerDeal,
+    heardKing,
     selectCard,
     speed,
     setSpeed,

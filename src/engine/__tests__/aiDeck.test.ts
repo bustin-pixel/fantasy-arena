@@ -2,7 +2,7 @@
 // starts with) or 7 (a legendary 4, and three of them), obeys the deck rules, and never fields the
 // Druid (priced out as the intentional balance outlier).
 import { describe, it, expect } from "vitest";
-import { generateEnemyDeck, unitCost } from "@/engine/AIDeck";
+import { generateEnemyDeck, rivalBudget, unitCost } from "@/engine/AIDeck";
 import { getUnitDef } from "@/data/units";
 
 describe("AIDeck — budgeted enemy decks", () => {
@@ -34,6 +34,21 @@ describe("AIDeck — budgeted enemy decks", () => {
       Array.from({ length: 50 }, (_, i) => generateEnemyDeck(i + 1).join(","))
     );
     expect(distinct.size).toBeGreaterThan(10);
+  });
+
+  it("meets a band of several born Legendaries with all but one as many", () => {
+    const born = ["aegis_knight", "seraph", "archmage", "hunter"];
+    expect(rivalBudget(["knight", "healer", "archer", "mage"])).toBeUndefined();
+    expect(rivalBudget(["knight", "seraph", "archer", "mage"])).toBeUndefined();
+    for (const n of [2, 3, 4]) {
+      const band = [...born.slice(0, n), "knight", "healer"].slice(0, 4);
+      for (let seed = 1; seed <= 150; seed++) {
+        const deck = generateEnemyDeck(seed, 4, rivalBudget(band));
+        expect(new Set(deck).size).toBe(4);
+        expect(deck.filter((id) => getUnitDef(id).rarity === "legendary")).toHaveLength(n - 1);
+        expect(deck).not.toContain("summoner");
+      }
+    }
   });
 
   it("honors an explicit budget (progression hook)", () => {

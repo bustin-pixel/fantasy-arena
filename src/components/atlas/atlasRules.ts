@@ -6,6 +6,7 @@
 import {
   dungeonLevel,
   getDungeon,
+  isApart,
   isCapstoneDungeon,
   milestoneUnlocksFor,
   monsterLevelFor,
@@ -17,19 +18,20 @@ import type { TrailNode } from "@/data/atlasLayout";
 import { questUnlockIds } from "@/data/depths";
 import { kingRise, RIFT } from "@/data/rift";
 import { keyAfterLoss, keyAfterWin, keyCrowd, TWISTS, twistsOf } from "@/data/keys";
-import { isTierUnlocked, prevTier, TIER_IDS, TIER_LABEL, type TierId } from "@/data/tiers";
+import { HEART_PIECES, PIECES_ON } from "@/data/milestones";
+import { prevTier, TIER_IDS, TIER_LABEL, type TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
 import { BOSS_CHEST, CHEST_LABEL, keyChest, keyShards, TIER_REWARDS } from "@/meta/economy";
 import { averageDeckLevel, LEVEL_CAP, levelFromXp, xpPay } from "@/meta/leveling";
 import { effectiveBossChestTier } from "@/meta/rewards";
-import { isDungeonCleared, isTierCleared, keyOf, type PlayerSave } from "@/state/persistence";
+import { isDungeonCleared, isTierCleared, keyOf, tierOpen, type PlayerSave } from "@/state/persistence";
 import { markAllSeen, pendingUnlocks, readAtlasSeen } from "./atlasSeen";
 
-/** How far whoever sits in there has risen above his first level: only the King does. */
-const riseIn = (save: PlayerSave, dungeon: Dungeon): number => (dungeon.id === RIFT.id ? kingRise(save.hearts.won) : 0);
+/** How far whoever sits in there has risen above his first level: only the King does, on Elite. */
+const riseIn = (save: PlayerSave, dungeon: Dungeon, tier: TierId): number => (dungeon.id === RIFT.id ? kingRise(save.hearts.won, tier) : 0);
 /** What the map advises for it: the dungeon's own level, and the King's rise on top. */
 export const advisedLevel = (save: PlayerSave, dungeon: Dungeon, tier: TierId, key = 0): number =>
-  Math.min(LEVEL_CAP, recommendedLevel(dungeon, tier, key) + riseIn(save, dungeon));
+  Math.min(LEVEL_CAP, recommendedLevel(dungeon, tier, key) + riseIn(save, dungeon, tier));
 
 export const warbandLevel = (save: PlayerSave): number =>
   averageDeckLevel(save.deck, Object.fromEntries(save.deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)])));
@@ -92,16 +94,19 @@ export interface FoeFact {
 }
 /** What a dungeon is entered at: a difficulty, or its key (data/keys). */
 export type Pick = TierId | "key";
-/** The ones its card has to choose from: the key shows from the day Elite stands open. */
-export const picksOf = (save: PlayerSave, dungeonId: string): Pick[] => {
-  const { only } = getDungeon(dungeonId);
-  return only ? [only] : isTierUnlocked("elite", (t) => isTierCleared(save, dungeonId, t)) ? [...TIER_IDS, "key"] : [...TIER_IDS];
+/** The ones its card has to choose from: the key shows from the day Elite stands open. (The rift has none.) */
+export const picksOf = (save: PlayerSave, dungeonId: string): Pick[] =>
+  !isApart(dungeonId) && tierOpen(save, dungeonId, "elite") ? [...TIER_IDS, "key"] : [...TIER_IDS];
+/** What the Fallen King leaves behind, in words. */
+const heartOn = (tier: TierId): string => {
+  const n = PIECES_ON[tier];
+  return n === HEART_PIECES ? "a Demon Heart" : `${n === 1 ? "a piece" : `${n} pieces`} of a Demon Heart`;
 };
+const an = (chest: string): string => `${/^[AEIOU]/.test(chest) ? "an" : "a"} ${chest}`;
 
 export interface DungeonFacts {
   /** Its boss has fallen, on any difficulty. */
   conquered: boolean;
-  /** None where there is only one. */
   tiers: { id: Pick; label: string; open: boolean; done: boolean; why?: string }[];
   /** The key it would be entered with, 0 = none. */
   key: number;
@@ -129,10 +134,9 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
   const cleared = key === 0 && done(tier);
   // One band of monsters serves all of a dungeon's floors; read it off the first. (Only the
   // rift has others in every room.)
-  const band = { ...tierForFloorIn(dungeon, 1), ...(dungeon.only && { monsters: Object.assign({}, ...dungeon.tiers.map((t) => t.monsters)) as Record<string, number> }) };
-  // (The Fallen King comes back stronger, and leaves a heart behind every time.)
   const inRift = dungeon.id === RIFT.id;
-  const rise = riseIn(save, dungeon);
+  const band = { ...tierForFloorIn(dungeon, 1), ...(inRift && { monsters: Object.assign({}, ...dungeon.tiers.map((t) => t.monsters)) as Record<string, number> }) };
+  const rise = riseIn(save, dungeon, tier);
   const foe = (id: string, kind: FoeFact["kind"]): FoeFact => ({ id, known: known(id, kind), level: monsterLevelFor(dungeon, kind, tier, key) + (kind === "boss" ? rise : 0), kind });
   const chest = CHEST_LABEL[effectiveBossChestTier(dungeon.id, tier)];
   const gifts = Object.values(milestoneUnlocksFor(dungeon.id)).filter((id) => !save.unlockedUnits.includes(id));
@@ -143,7 +147,7 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
   const xp = Math.round((xpPay(level) / xpPay(dungeon.levels.normal)) * 10) / 10;
   const words = key > 0
     ? {
-        reward: `Slay the boss for ${keyChest(key) === "arcane" ? "an" : "a"} ${CHEST_LABEL[keyChest(key)]} + ${keyShards(key)} \u25c6`,
+        reward: `Slay the boss for ${an(CHEST_LABEL[keyChest(key)])} + ${keyShards(key)} \u25c6`,
         bonus: `\u00d7${xp} XP \u00b7 \u00d7${pay.goldMult} gold. Win: +${keyAfterWin(key, true)}, or +${keyAfterWin(key, false)} if nobody falls. ${key > 1 ? `Lose: +${keyAfterLoss(key)}` : "Lose: it stays"}`,
         enter: `Enter Dungeon \u2014 Key +${key}`,
       }
@@ -152,10 +156,11 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
     conquered,
     key,
     twists: key > 0 ? [`${Math.round((keyCrowd(key) - 1) * 100)}% more monsters`, ...twistsOf(dungeon, key).map((t) => `${TWISTS[t].name}: ${TWISTS[t].says}`)] : [],
-    tiers: (dungeon.only ? [] : picksOf(save, dungeon.id)).map((id) => {
+    tiers: picksOf(save, dungeon.id).map((id) => {
       if (id === "key") return { id, label: held > 0 ? `+${held}` : "Key", open: held > 0, done: false, why: held > 0 ? undefined : `Clear ${TIER_LABEL.elite} first` };
-      const [open, below] = [isTierUnlocked(id, done), prevTier(id)];
-      return { id, label: TIER_LABEL[id], open, done: done(id), why: open || !below ? undefined : `Clear ${TIER_LABEL[below]} first` };
+      const [open, below] = [tierOpen(save, dungeon.id, id), prevTier(id)];
+      const why = inRift ? `Break the nine seals on ${TIER_LABEL[id]} first` : below && `Beat the last boss on ${TIER_LABEL[below]} first`;
+      return { id, label: TIER_LABEL[id], open, done: done(id), why: open ? undefined : why ?? undefined };
     }),
     recommended: advisedLevel(save, dungeon, tier, key),
     underleveled: warbandLv < Math.min(LEVEL_CAP, level),
@@ -166,11 +171,12 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
       foe(band.boss, "boss"),
     ],
     cleared,
-    reward: words ? words.reward : inRift ? (rise ? "A Demon Heart each time you beat him. He comes back stronger." : `Beat the Fallen King for a Demon Heart + a ${chest}`) : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for a ${chest}${tier === "normal" ? " + recruits" : ""}`,
-    bonus: words ? words.bonus : tier === "normal" ? null : `${dungeon.only ? "" : `\u00d7${xp} XP \u00b7 `}\u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
+    reward: words ? words.reward : inRift ? (cleared ? `${heartOn(tier)[0].toUpperCase()}${heartOn(tier).slice(1)} ${tier === "elite" ? "each time. He comes back stronger." : "each time you beat him."}` : `Beat him for ${heartOn(tier)}${tier === "normal" ? "" : `, +${shards} \u25c6`} + ${an(chest)}`) : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for ${an(chest)}${tier === "normal" ? " + recruits" : ""}`,
+    // (The rift's card has to leave the whole way down to him in view.)
+    bonus: words ? words.bonus : tier === "normal" || inRift ? null : `\u00d7${xp} XP \u00b7 \u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
     gift: tier === "normal" && gifts.length ? `${gifts.length === 1 ? "Recruit" : "Recruits"} on clear: ${gifts.map((id) => getUnitDef(id).name).join(", ")}` : null,
     // (The other difficulties tell of it: the key's own words need the room.)
     secret: key > 0 ? null : openQuest(dungeon, save)?.hint ?? null,
-    enter: words ? words.enter : cleared ? `Descend Again${dungeon.only ? "" : ` \u2014 ${TIER_LABEL[tier]}`}` : tier === "normal" || dungeon.only ? "Enter Dungeon" : `Enter Dungeon \u2014 ${TIER_LABEL[tier]}`,
+    enter: words ? words.enter : cleared ? `Descend Again \u2014 ${TIER_LABEL[tier]}` : tier === "normal" ? "Enter Dungeon" : `Enter Dungeon \u2014 ${TIER_LABEL[tier]}`,
   };
 }

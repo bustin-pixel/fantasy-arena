@@ -68,6 +68,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
   artRef.current = art;
   const motes = useMemo(() => shaken(fit), [fit]);
   const spreads = leaves.length >> 1;
+  const wanted = book.leadsTo ? leaves.findIndex((l) => l.heading === book.leadsTo) >> 1 : 0;
 
   const [stage, setStage] = useState<Stage>("rise");
   const [idx, setIdx] = useState(0);
@@ -348,7 +349,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
                     />
                     <span className="px-sr" aria-live="polite">{`Pages ${count}`}</span>
                   </Box>
-                  <Arrow x={row.w - 34} label="Next pages" flip off={idx === spreads - 1 || stage !== "open"} onTap={() => turn(1)} />
+                  <Arrow x={row.w - 34} label="Next pages" flip off={idx === spreads - 1 || stage !== "open"} lit={idx < wanted} onTap={() => turn(1)} />
                 </Box>
               </div>
             )}
@@ -363,14 +364,14 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
 
 const CROSS = ["66...66", "666.666", ".66666.", "..666..", ".66666.", "666.666", "66...66"];
 const ARROW = ["....DD", "...DDk", "..DDk.", ".DDk..", "..DD..", "...DD.", "....DD"];
-function drawArrow(g: Ctx, flip: boolean, off: boolean): void {
-  button(g, 0, 0, 34, 19, "", off ? "off" : "iron");
-  ARROW.forEach((r, j) => [...r].forEach((c, i) => c !== "." && dot(g, 14 + (flip ? 5 - i : i), 6 + j, (off ? (c === "D" ? "4" : "2") : c) as Ink)));
+function drawArrow(g: Ctx, flip: boolean, off: boolean, lit: boolean): void {
+  button(g, 0, 0, 34, 19, "", off ? "off" : lit ? "gold" : "iron");
+  ARROW.forEach((r, j) => [...r].forEach((c, i) => c !== "." && dot(g, 14 + (flip ? 5 - i : i), 6 + j, (off ? (c === "D" ? "4" : "2") : lit ? (c === "D" ? "k" : "H") : c) as Ink)));
 }
-function Arrow({ x, label, flip = false, off, onTap }: { x: number; label: string; flip?: boolean; off: boolean; onTap: () => void }) {
+function Arrow({ x, label, flip = false, off, lit = false, onTap }: { x: number; label: string; flip?: boolean; off: boolean; lit?: boolean; onTap: () => void }) {
   return (
-    <Tap className="book-arrow" x={x} y={0} w={34} h={20} label={label} disabled={off} onTap={onTap}>
-      <PixelCanvas w={34} h={20} deps={[off]} draw={(g) => drawArrow(g, flip, off)} />
+    <Tap className={`book-arrow${lit ? " lit" : ""}`} x={x} y={0} w={34} h={20} label={label} disabled={off} onTap={onTap}>
+      <PixelCanvas w={34} h={20} deps={[off, lit]} draw={(g) => drawArrow(g, flip, off, lit)} />
     </Tap>
   );
 }

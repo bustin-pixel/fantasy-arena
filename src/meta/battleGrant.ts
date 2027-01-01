@@ -16,7 +16,7 @@ import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
 import type { TierId } from "@/data/tiers";
 import type { Qualities } from "@/data/promotions";
 import type { Deeds } from "@/types";
-import { addDeeds, type HeartSave } from "@/meta/promotion";
+import { addDeeds, addPieces, type HeartSave } from "@/meta/promotion";
 import { foldSeals, sealNews, type SealSave } from "@/meta/seals";
 import { payUnits } from "@/meta/stones";
 import { addCommanderXp } from "@/meta/commander";
@@ -120,6 +120,7 @@ export function applyChestGrant<S extends BattleGrantSlice>(
     slain: [],
     wavesSurvived: 0,
     tier: "normal",
+    tiersUnlocked: false,
     goldEarned: folded.gold - save.gold,
   } as const;
   const pity = nextItemPity(save.itemPity, contents);
@@ -224,6 +225,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     slain: ctx.slain ?? [],
     wavesSurvived: ctx.wavesSurvived ?? 0,
     tier,
+    tiersUnlocked: weeklyCtx(save).tiersUnlocked,
     // Total gold this grant moved: flat battle gold, bestiary payouts, chest
     // gold and duplicate conversions all included, measured once as a delta.
     goldEarned: folded.gold - save.gold,
@@ -270,8 +272,6 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
         ...save.dungeons,
         [ctx.dungeonId]: {
           ...prev,
-          // (Where there is only the one difficulty, that is all there is to win.)
-          ...(getDungeon(ctx.dungeonId).only && { highestClearedFloor: getDungeon(ctx.dungeonId).floors }),
           clearedTiers: { ...prev.clearedTiers, [tier]: true },
         },
       };
@@ -313,7 +313,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     seals: sealed.seals,
     unitQuality: sealed.unitQuality,
     deeds: ctx.deeds ? addDeeds(save.deeds, ctx.deeds) : save.deeds,
-    hearts: rewards.demonHeart ? { held: save.hearts.held + rewards.demonHeart, won: save.hearts.won + rewards.demonHeart } : save.hearts,
+    hearts: rewards.heartPieces ? addPieces(save.hearts, rewards.heartPieces, tier) : save.hearts,
     itemPity: nextItemPity(save.itemPity, rewards.chest?.contents ?? null),
   };
 }

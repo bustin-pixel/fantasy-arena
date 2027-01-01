@@ -253,6 +253,7 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   grizzly: { up: 23 },
   razorback: { up: 16 },
   slime: { up: 38, x: -1 },
+  slime_clone: { up: 14 }, // (small frames show it for the big one, LENDS)
   lich: { up: 58 },
   apex_beast: { up: 28 },
   dire_alpha: { up: 41 },

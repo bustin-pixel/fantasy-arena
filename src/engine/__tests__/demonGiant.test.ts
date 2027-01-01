@@ -12,8 +12,11 @@ import { handAt, MOST_OF_HIS } from "@/engine/kits/demonGiant";
 import {
   CLIMBS, DEAL_ASKS, FIST_AIMS, FIST_HANGS, FIST_SHUTS, GIANT_CALLS, GIANT_IN, SCREAMS, SOUL_DIVES, SQUEEZES, SWEEP_DRAGS, SWEEP_GOES, SWEEP_R,
 } from "@/engine/kits/demonGiantBeats";
+import { KING_GONE } from "@/engine/DemonFx";
+import { strengthen } from "@/engine/BossStrength";
+import type { TierId } from "@/data/tiers";
 import type { BossMoveId, Unit } from "@/types";
-import { FIELD_WIDTH } from "@/utils/constants";
+import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { battleState, digest, place } from "./helpers";
 
@@ -63,8 +66,8 @@ const tapTill = (s: SimState, u: Unit, done: () => boolean) => {
 
 describe("he climbs out where the King fell", () => {
   const DECK = ["knight", "fire_mage", "berserker", "healer"];
-  const room = () => {
-    const mc = new MatchController(11, DECK, [], { mode: "depths", dungeonId: "rift", floor: 1, isBoss: true, tier: "elite", unitLevels: Object.fromEntries(DECK.map((id) => [id, 88])) });
+  const room = (tier: TierId = "elite") => {
+    const mc = new MatchController(11, DECK, [], { mode: "depths", dungeonId: "rift", floor: 1, isBoss: true, tier, unitLevels: Object.fromEntries(DECK.map((id) => [id, 88])) });
     DECK.forEach((id, i) => mc.deploy("player", id, { x: 90 + i * 100, y: 620 }));
     const who = (id: string) => mc.state.units.find((u) => u.defId === id);
     for (let t = 0; t < 900 && !who("demon_king"); t++) mc.tick();
@@ -99,6 +102,31 @@ describe("he climbs out where the King fell", () => {
     g.marks = [];
     g.hp = 1;
     for (let t = 0; t < 400 && mc.phase === "battle"; t++) mc.tick();
+    expect(mc.phase).toBe("victory");
+  });
+
+  it("but not on Normal: there the King is gone for good, and the room is won as soon as he is", () => {
+    const { mc, who } = room("normal");
+    who("demon_king")!.hp = 1;
+    let fell = 0;
+    for (let t = 0; t < 900 && mc.phase !== "victory"; t++) {
+      mc.tick();
+      if (!fell && who("demon_king")!.state === "dead") fell = mc.state.tick;
+      expect(mc.phase).not.toBe("defeat");
+    }
+    expect(mc.phase).toBe("victory");
+    // Not before he has let go of the edge, and nobody waits about for long after it.
+    expect(mc.state.tick - fell).toBeGreaterThanOrEqual(secToTicks(KING_GONE));
+    expect(mc.state.tick - fell).toBeLessThanOrEqual(secToTicks(KING_GONE) + 40);
+    expect(who("demon_giant")).toBeUndefined();
+  });
+
+  it("nor is it lost to what the King leaves behind while he sinks", () => {
+    const { mc, who } = room("normal");
+    who("demon_king")!.hp = 1;
+    for (let t = 0; t < 400 && who("demon_king")!.state !== "dead"; t++) mc.tick();
+    for (const u of mc.state.units) if (u.team === "player") { u.hp = 0; u.state = "dead"; }
+    mc.tick();
     expect(mc.phase).toBe("victory");
   });
 
@@ -396,4 +424,35 @@ describe("his demons", () => {
     until(s, () => s.arrivals.length === 3);
     expect(b.bossMove!.t).toBe(GIANT_CALLS + 1);
   });
+});
+
+describe("what he can do", () => {
+  const ON_HARD = ["arm_sweep", "calls_crawlers", "calls_souls", "crushing_fist"];
+  /** What he makes of four minutes with nobody in his way, and what he has on his bar. */
+  const shows = (tier: TierId) => {
+    const s = battleState(15);
+    const b = giant(s);
+    b.bossTier = tier;
+    strengthen(b, tier);
+    const bar = b.marks!.map((m) => m.move as string).sort();
+    b.marks = [];
+    for (const x of [120, 200, 280, 360]) post(s, x, 400);
+    const seen = new Set<string>();
+    for (let t = 0; t < 4800; t++) {
+      for (const u of s.units) if (u.team === "player") u.hp = u.maxHp;
+      // (So that there is always room for more of them.)
+      for (const u of his(s)) u.hp = Math.min(u.hp, 1);
+      b.hp = b.maxHp;
+      step(s);
+      if (b.bossMove) seen.add(b.bossMove.id);
+    }
+    return { bar, seen: [...seen].sort() };
+  };
+
+  it("is half of it on Hard, and all of it on Elite", () => {
+    expect(shows("hard")).toEqual({ bar: ON_HARD, seen: ON_HARD });
+    const elite = shows("elite");
+    expect(elite.bar).toEqual([...ON_HARD, "the_deal", "calls_spitters", "calls_brute"].sort());
+    for (const id of [...ON_HARD, "calls_spitters", "calls_brute"]) expect(elite.seen, id).toContain(id);
+  }, 30_000);
 });

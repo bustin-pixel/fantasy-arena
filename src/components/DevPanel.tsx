@@ -89,6 +89,9 @@ export function DevPanel() {
           <button style={btn} onClick={dev.unlockAllDungeons}>
             Unlock all dungeons
           </button>
+          <button style={btn} onClick={dev.unlockAllModes}>
+            Unlock all dungeon modes
+          </button>
           <button style={btn} onClick={dev.revealBestiary}>
             Reveal full bestiary
           </button>

@@ -9,6 +9,8 @@ import { KeepSettings } from "@/components/keep/KeepSettings";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import type { TierId } from "@/data/tiers";
 import { playSfx } from "@/audio/sfx";
+import { useGameState } from "@/state/GameStateContext";
+import { taleOwed } from "@/meta/seals";
 import { useFit } from "@/components/pixel/page";
 import { fitShell } from "@/components/keep/fit";
 import { holdClock } from "@/components/keep/clock";
@@ -52,6 +54,7 @@ export function AppShell({
   openAtlasWorld = false,
   onAtlasConsumed,
 }: Props) {
+  const { save } = useGameState();
   const trackRef = useRef<HTMLDivElement>(null);
   // The Black Keep sizes its three pages and the tab bar with one pixel,
   // measured here.
@@ -82,11 +85,18 @@ export function AppShell({
   // The Dungeon Atlas overlay (always opens on the world map now): tapped open
   // by Home's Dungeons card, or auto-opened after a dungeon clear so its unlock
   // ceremony plays.
-  const [atlasOpen, setAtlasOpen] = useState<boolean>(openAtlasWorld);
+  // Not with the first seal in hand: then it is the Archivist who has to be seen first (on Home he
+  // calls for it), and what the map has to show it shows when the gate is next tapped.
+  const mapFirst = openAtlasWorld && !taleOwed(save);
+  const [atlasOpen, setAtlasOpen] = useState<boolean>(mapFirst);
 
   // A dungeon-clear arrival while the shell is already mounted.
   useEffect(() => {
-    if (openAtlasWorld) setAtlasOpen(true);
+    if (!openAtlasWorld) return;
+    if (mapFirst) setAtlasOpen(true);
+    else onAtlasConsumed?.();
+    // Only ever on the arrival: `mapFirst` turns true by itself once the story has been told.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openAtlasWorld]);
 
   const closeAtlas = () => {
@@ -283,7 +293,7 @@ export function AppShell({
         <section className="pager-page" aria-label="Home">
           <HomeScreen
             onBattle={onBattle}
-            onFightStranger={() => onEnterDungeon(YARD.id, "elite", 0)}
+            onFightStranger={() => onEnterDungeon(YARD.id, save.seals.round, 0)}
             onOpenBlacksmith={onOpenBlacksmith}
             onOpenShop={onOpenShop}
             onOpenQuests={() => { playSfx("uiOpen"); setQuestsOpen(true); }}

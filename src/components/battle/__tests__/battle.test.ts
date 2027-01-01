@@ -16,6 +16,7 @@ import { CHEST_LABEL } from "@/meta/economy";
 import type { ChestContent } from "@/meta/rewards";
 import { SPELLS } from "@/meta/commander";
 import { getDungeon } from "@/data/dungeons";
+import { TIER_IDS } from "@/data/tiers";
 import { resultWords } from "@/meta/resultWords";
 import { DEFAULT_SAVE } from "@/state/persistence";
 import { cast, GOLD, GREAT_ROWS } from "../art";
@@ -156,8 +157,8 @@ describe("the results", () => {
   });
 
   it("say it in the rift's and the yard's own words, and only when they are won", () => {
-    for (const id of ["rift", "yard"]) {
-      const { won } = getDungeon(id);
+    for (const id of ["rift", "yard"]) for (const tier of TIER_IDS) {
+      const won = getDungeon(id).won?.[tier];
       const said = (phase: string) => resultWords({ mode: "depths", phase, isBoss: true, waves: 0, best: 0, retired: false, won });
       expect(said("victory")).toMatchObject({ title: won!.title, tone: "crowned", say: [won!.say] });
       expect(said("defeat").title).toBe("Defeat");

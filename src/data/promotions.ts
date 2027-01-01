@@ -7,7 +7,7 @@
 // Built so far: Rare for all nineteen, everything for whoever has an Epic and a Legendary row below. What the way up takes:
 // meta/promotion. Every quality can be tried out in the dev panel (state/trial).
 // ============================================================================
-import { CALLED_DEMONS } from "@/data/units";
+import { CALLED_DEMONS, UNITS } from "@/data/units";
 import type { AbilityId, Quality, Unit } from "@/types";
 
 /** Whom of a warband has been promoted, and how far. */
@@ -91,3 +91,11 @@ export function mirrorQualities(deck: readonly string[], foes: readonly string[]
   const its = yours && STEPS.slice(0, STEPS.indexOf(yours) + 1).filter((q) => stepOpen(foes[0], q)).pop();
   return its ? { [foes[0]]: its } : {};
 }
+
+/** Any number of a band may be Legendary, born so or raised (the user, 2026-12-31). If anybody in it
+ *  is, the plain monsters of a dungeon have a tenth more life and strike a tenth harder: once, however
+ *  many there are. Not its boss, its rare or the mimic, and the player is never told (the user,
+ *  2027-01-01). */
+const LEGEND_PRESS = 1.1;
+export const pressOf = (deck: readonly string[], all: Qualities): number =>
+  deck.some((id) => (all[id] ?? UNITS[id]?.rarity) === "legendary") ? LEGEND_PRESS : 1;

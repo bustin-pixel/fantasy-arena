@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
+import { TIER_IDS } from "@/data/tiers";
 import { BOSS_LINES, CHAPTERS, NINTH, STRANGER } from "@/data/sealStory";
 import { NINTH_SIGN, sealBeats, sealIn, sealSec } from "@/engine/SealFx";
 import { battleState, place } from "./helpers";
@@ -15,6 +16,11 @@ describe("a seal in the floor", () => {
   it("is heard only while there is something to be seen of it", () => {
     for (const sign of SIGNS) {
       const beats = sealBeats(sign);
+      // With nobody to fly to it is over sooner, and its light is not heard.
+      if (sign && sign !== NINTH_SIGN) {
+        expect(sealSec(sign, false)).toBeLessThan(sealSec(sign));
+        expect(sealBeats(sign, false)).toEqual(beats.filter(([, sound]) => sound !== "sealLight"));
+      }
       expect(beats.length, `${sign}`).toBeGreaterThan(0);
       for (const [sec, sound] of beats) {
         expect(sec).toBeGreaterThanOrEqual(0);
@@ -40,11 +46,10 @@ describe("a seal in the floor", () => {
 
   it("has a picture for every boss who sits on one, and a line for him before and after", () => {
     for (const id of DUNGEON_IDS) {
-      const b = BOSS_LINES[id];
-      expect(b.meets && b.falls, id).toBeTruthy();
+      for (const tier of TIER_IDS) expect(BOSS_LINES[tier][id].meets && BOSS_LINES[tier][id].falls, `${id} ${tier}`).toBeTruthy();
       expect(existsSync(`public/arenas/fx/seal_${id}.png`), id).toBe(id !== NINTH);
     }
-    expect(STRANGER.meets && STRANGER.falls).toBeTruthy();
+    for (const tier of TIER_IDS) expect(STRANGER[tier].meets && STRANGER[tier].falls).toBeTruthy();
     expect(Object.keys(CHAPTERS)).toContain("stranger");
   });
 });

@@ -8,16 +8,26 @@
 // ============================================================================
 
 import { DUNGEON_IDS } from "@/data/dungeons";
-import { DEED_IDS, GOLD_TO, HEARTS_TO, milestonesTo } from "@/data/milestones";
+import { DEED_IDS, GOLD_TO, HEART_PIECES, HEARTS_TO, milestonesTo } from "@/data/milestones";
 import { PROMOTIONS, stepOpen, type Qualities } from "@/data/promotions";
+import type { TierId } from "@/data/tiers";
 import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
 import type { DeedId, Deeds, Quality, Rarity } from "@/types";
 import type { SealSave } from "./seals";
 
-/** Demon Hearts: how many are left, and how often the Fallen King has been beaten for one. */
+/** Demon Hearts. */
 export interface HeartSave {
+  /** Whole ones, not used yet. */
   held: number;
+  /** Pieces of the next. (Save v30.) */
+  pieces: number;
+  /** How often the Fallen King has been beaten on Elite: he comes back stronger by it. */
   won: number;
+}
+/** What he leaves behind, put to what is there. */
+export function addPieces(hearts: HeartSave, n: number, tier: TierId): HeartSave {
+  const all = hearts.pieces + n;
+  return { held: hearts.held + Math.floor(all / HEART_PIECES), pieces: all % HEART_PIECES, won: hearts.won + (tier === "elite" ? 1 : 0) };
 }
 /** The part of the save that decides it. */
 export interface PromotionSlice {
@@ -47,15 +57,19 @@ export interface Road {
   deeds: RoadDeed[];
   /** …that goes by the seals, every dungeon and whether its own is broken, and pays nothing. */
   seals?: { id: string; broken: boolean }[];
+  /** On which difficulty. */
+  round?: TierId;
   /** The Bandit King has been asked for the ninth: he has sold it. */
   sold?: boolean;
   gold: number;
   /** Demon Hearts, where it takes one. */
-  hearts?: { have: number; need: number };
+  hearts?: { have: number; need: number; pieces: number };
   /** What it turns into is in the game. */
   open: boolean;
   /** The seals could do it too, if the lamp were given to it: nobody carries it yet. */
   lamp?: boolean;
+  /** It carries the lamp, and so many seals are broken: all nine make it Legendary from any quality. */
+  carries?: number;
   /** Everything is done but the paying. */
   earned: boolean;
   /** …and the gold and the heart are there. */
@@ -68,16 +82,17 @@ export function roadOf(save: PromotionSlice, defId: string): Road | null {
   if (!to) return null;
   const last = to === "legendary";
   const open = stepOpen(defId, to);
-  const { hero, broken, sold } = save.seals;
+  const { hero, broken, sold, round } = save.seals;
   if (last && hero === defId)
-    return { to, deeds: [], seals: DUNGEON_IDS.map((id) => ({ id, broken: broken.includes(id) })), sold, gold: 0, open, earned: false, ready: false };
+    return { to, deeds: [], seals: DUNGEON_IDS.map((id) => ({ id, broken: broken.includes(id) })), round, sold, gold: 0, open, earned: false, ready: false };
   const deeds = milestonesTo(defId, to).map((m) => ({ ...m, have: save.deeds[defId]?.[m.deed] ?? 0 }));
   const [gold, hearts] = [GOLD_TO[to], HEARTS_TO[to]];
   const earned = open && deeds.every((d) => d.have >= d.need);
   return {
     to, deeds, gold, open, earned,
-    ...(hearts > 0 && { hearts: { have: save.hearts.held, need: hearts } }),
+    ...(hearts > 0 && { hearts: { have: save.hearts.held, need: hearts, pieces: save.hearts.pieces } }),
     ...(last && open && !hero && { lamp: true }),
+    ...(hero === defId && { carries: broken.length }),
     ready: earned && save.gold >= gold && save.hearts.held >= hearts,
   };
 }
@@ -125,8 +140,7 @@ export function sanitizeDeeds(raw: unknown): Record<string, Deeds> {
 }
 export function sanitizeHearts(raw: unknown): HeartSave {
   const h = (raw && typeof raw === "object" ? raw : {}) as Partial<Record<keyof HeartSave, unknown>>;
-  const won = whole(h.won);
-  return { won, held: Math.min(won, whole(h.held)) };
+  return { won: whole(h.won), held: whole(h.held), pieces: whole(h.pieces) % HEART_PIECES };
 }
 /** Only what is above what everybody starts at. Epic also where that step is not in the game
  *  yet: twelve of them were born Epic once, and keep it (state/persistence). */

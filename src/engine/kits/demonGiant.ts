@@ -27,6 +27,10 @@ type GiantMove = "arm_sweep" | "crushing_fist" | "the_deal" | "calls_crawlers" |
 const ON_THEM: readonly GiantMove[] = ["arm_sweep", "crushing_fist"];
 const CALLS_THEM: readonly GiantMove[] = ["calls_crawlers", "calls_souls", "calls_spitters", "calls_brute"];
 
+/** What he can do on Hard. The rest he keeps for Elite (the user, 2026-12-31: "with fewer moves"). */
+const ON_HARD: readonly GiantMove[] = ["arm_sweep", "crushing_fist", "calls_crawlers", "calls_souls"];
+const knows = (unit: Unit, id: GiantMove): boolean => unit.bossTier !== "hard" || ON_HARD.includes(id);
+
 /** Whom he calls: how many, where from and when, and how strong (parts of his life, and of his blow). */
 const CALLED: Record<"calls_crawlers" | "calls_souls" | "calls_brute" | "calls_spitters", { id: string; who: readonly CalledIn[]; at: readonly number[]; life: number; hits: number }> = {
   calls_crawlers: { id: "ash_crawler", who: ["crawler_1", "crawler_2", "crawler_3"], at: CRAWLERS_IN, life: 0.034, hits: 0.22 },
@@ -264,7 +268,7 @@ export const demonGiantKit: UnitKit = {
     const asked = atMark(unit) ? unit.marks![0].move : undefined;
     if (asked && [...ON_THEM, ...CALLS_THEM, "the_deal"].includes(asked) && begin(unit, asked as GiantMove, ctx)) return true;
     const shuffled = (list: readonly GiantMove[]): GiantMove[] => list.map((id) => ({ id, n: ctx.rng.next() })).sort((a, b) => a.n - b.n).map(({ id }) => id);
-    const [on, call] = [shuffled(ON_THEM), shuffled(CALLS_THEM)];
+    const [on, call] = [shuffled(ON_THEM), shuffled(CALLS_THEM.filter((id) => knows(unit, id)))];
     const next = [...(unit.demon.turn >= 2 ? [...call, ...on] : [...on, ...call])].find((id) => begin(unit, id, ctx));
     if (next) unit.demon.turn = CALLS_THEM.includes(next) ? 0 : unit.demon.turn + 1;
     return !!next;

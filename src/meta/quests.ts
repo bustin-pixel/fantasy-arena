@@ -146,7 +146,7 @@ export interface QuestSaveSlice {
   // Optional-valued so a BestiaryMap (whose entries may be absent) satisfies
   // this structurally; boardCtx already reads it defensively.
   bestiary: Record<string, { encountered: boolean } | undefined>;
-  dungeons: Record<string, { highestClearedFloor: number } | undefined>;
+  dungeons: Record<string, { highestClearedFloor: number; open?: string } | undefined>;
 }
 
 /** Board-roll context from a save slice (the one impure-ish edge — reads the

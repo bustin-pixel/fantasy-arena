@@ -1,12 +1,13 @@
 // ============================================================================
 // The oldest book in the keep: black, shut with nine locks, and none of the thirteen on
 // the shelves (books.ts). It tells the quest for the Nine Seals (meta/seals) and grows
-// with it: two chapters and the question who carries the lamp, a page for every seal, and
-// a new chapter where the story has got to. keep/ninePages lays out what no other book has.
+// with it, and begins anew on every difficulty: two chapters (on Normal the tale of the King before them) and the
+// question who carries the lamp, a page for every seal, and a new chapter where the story has got to. keep/ninePages lays out what no other book has.
 // ============================================================================
 
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
-import { BOOK_SHUT, BOSS_LINES, CHAPTERS, LAMP, NINTH, SEAL_PAGES, SEAL_SOLD, type ChapterId } from "@/data/sealStory";
+import { BOOK_SHUT, BOSS_LINES, chapterText, CHAPTERS, LAMP, NINTH, SEAL_PAGES, SEAL_SOLD, TALE, type ChapterId } from "@/data/sealStory";
+import { TIER_LABEL } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
 import { chaptersOf, knocking, newsIn, strangerWaits } from "@/meta/seals";
 import type { PlayerSave } from "@/state/persistence";
@@ -24,13 +25,15 @@ const called = (id: string): string => {
 /** `news`: what is new in it for this reader (newsIn, as it was when the book was opened). */
 export function blackBook(save: PlayerSave, news: readonly string[] = newsIn(save)): BookDef {
   const { seals } = save;
-  const { hero, broken } = seals;
+  const { hero, broken, round, before } = seals;
   const open = knocking(save) || hero !== null;
   const there = chaptersOf(save);
   const name = hero ? getUnitDef(hero).name : "";
+  const nameOf = (id: string | undefined): string => (id ? getUnitDef(id).name : "");
+  const told = (s: string): string => s.replace(/\{hero\}/g, name).replace(/\{last\}/g, nameOf(before[before.length - 1])).replace(/\{first\}/g, nameOf(before[0]));
   const chapter = (id: ChapterId): BookPage[] => {
-    const { heading, art, text } = CHAPTERS[id];
-    return there.includes(id) ? [{ heading, entries: [], art, note: text.replace("{hero}", name) }] : [];
+    const { heading, art } = CHAPTERS[id];
+    return there.includes(id) ? [{ heading, entries: [], art, note: told(chapterText(id, round)) }] : [];
   };
   const seal = (id: string): BookPage => {
     const boss = getDungeon(id).tiers[0].boss;
@@ -38,16 +41,17 @@ export function blackBook(save: PlayerSave, news: readonly string[] = newsIn(sav
     return {
       heading: getDungeon(id).name, entries: [],
       seal: { id, boss, state, ...(state === "broken" && news.includes(id) && { fresh: true }) },
-      note: state === "broken" ? SEAL_PAGES[id] : state === "sold" ? SEAL_SOLD : `Beat ${called(boss)} on Elite with ${name ? `your ${name}` : "the lamp"} in the first place.`,
-      ...(state === "broken" && id !== NINTH && { quote: BOSS_LINES[id].falls }),
+      note: state === "broken" ? SEAL_PAGES[id] : state === "sold" ? SEAL_SOLD : `Beat ${called(boss)} on ${TIER_LABEL[round]} with ${name ? `your ${name}` : "the lamp"} in the warband.`,
+      ...(state === "broken" && id !== NINTH && { quote: BOSS_LINES[round][id].falls }),
     };
   };
   const opened = broken.filter((id) => id !== NINTH);
   const pages: BookPage[] = !open ? [] : [
     { heading: TITLE, entries: [], title: true },
+    ...TALE.flatMap(chapter),
     ...chapter("names"),
     ...chapter("knock"),
-    { heading: LAMP.who, entries: [], note: hero ? LAMP.gone.replace("{hero}", name) : LAMP.ask, left: true },
+    { heading: LAMP.who, entries: [], note: told((hero ? LAMP.gone : LAMP.ask)[round]), left: true },
     { heading: LAMP.heading, entries: [], lamp: true },
     ...opened.slice(0, 3).map(seal),
     ...chapter("jailers"),
@@ -69,5 +73,6 @@ export function blackBook(save: PlayerSave, news: readonly string[] = newsIn(sav
     kind: "bestiary",
     locks: DUNGEON_IDS.map((id) => broken.includes(id)),
     openAt: fresh?.heading ?? (hero ? undefined : LAMP.heading),
+    ...(open && !hero && { leadsTo: LAMP.heading }),
   };
 }

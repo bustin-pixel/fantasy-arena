@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DUNGEON_IDS } from "@/data/dungeons";
-import { DEED_IDS, GOLD_TO, MILESTONES, milestonesTo } from "@/data/milestones";
+import { DEED_IDS, GOLD_TO, HEART_PIECES, MILESTONES, milestonesTo, PIECES_ON } from "@/data/milestones";
 import { PROMOTIONS, stepOpen } from "@/data/promotions";
 import { kingRise } from "@/data/rift";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { applyBattleGrant, type BattleGrantCtx } from "@/meta/battleGrant";
 import { computeBattleRewards, type BattleRewards } from "@/meta/rewards";
-import { addDeeds, filledBy, promotable, promoteFold, roadOf, type PromotionSlice } from "@/meta/promotion";
+import { addDeeds, addPieces, filledBy, promotable, promoteFold, roadOf, type PromotionSlice } from "@/meta/promotion";
+import { TIER_IDS, type TierId } from "@/data/tiers";
 import { freshSeals } from "@/meta/seals";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import type { DeedId, Deeds, Quality } from "@/types";
@@ -18,7 +19,7 @@ const done = (over: Partial<PromotionSlice> = {}): PromotionSlice => ({
   gold: 6000,
   unlockedUnits: ["knight", "archer", "rogue", "hunter"],
   deeds: { knight: all("knight", "epic") },
-  hearts: { held: 0, won: 0 },
+  hearts: { held: 0, pieces: 0, won: 0 },
   unitQuality: { knight: "rare" },
   seals: freshSeals(),
   ...over,
@@ -48,12 +49,12 @@ describe("the milestones", () => {
 });
 
 describe("the way to the next quality", () => {
-  it("starts at Uncommon, and Rare takes 1,000 gold", () => {
+  it("starts at Uncommon, and Rare takes 250 gold", () => {
     const green = done({ unitQuality: {}, deeds: { archer: all("archer", "rare") } });
-    expect(roadOf(green, "archer")).toMatchObject({ to: "rare", gold: 1000, open: true, ready: true });
+    expect(roadOf(green, "archer")).toMatchObject({ to: "rare", gold: 250, open: true, ready: true });
     expect(roadOf(green, "rogue")).toMatchObject({ to: "rare", ready: false });
-    expect(promoteFold(green, "archer")).toMatchObject({ gold: 5000, unitQuality: { archer: "rare" } });
-    expect(GOLD_TO).toEqual({ rare: 1000, epic: 5000, legendary: 40000 });
+    expect(promoteFold(green, "archer")).toMatchObject({ gold: 5750, unitQuality: { archer: "rare" } });
+    expect(GOLD_TO).toEqual({ rare: 250, epic: 5000, legendary: 40000 });
   });
 
   it("is its three milestones and 5,000 gold", () => {
@@ -81,8 +82,8 @@ describe("the way to the next quality", () => {
     const epic = done({ gold: 50000, unitQuality: { knight: "epic" }, deeds: { knight: all("knight", "legendary") } });
     expect(roadOf(epic, "knight")).toMatchObject({ to: "legendary", gold: 40000, hearts: { have: 0, need: 1 }, earned: true, ready: false, lamp: true });
     expect(promoteFold(epic, "knight")).toBe(epic);
-    const with2 = { ...epic, hearts: { held: 2, won: 5 } };
-    expect(promoteFold(with2, "knight")).toMatchObject({ gold: 10000, hearts: { held: 1, won: 5 }, unitQuality: { knight: "legendary" } });
+    const with2 = { ...epic, hearts: { held: 2, pieces: 3, won: 5 } };
+    expect(promoteFold(with2, "knight")).toMatchObject({ gold: 10000, hearts: { held: 1, pieces: 3, won: 5 }, unitQuality: { knight: "legendary" } });
     // With the lamp it is the seals and nothing else, and no gold can hurry it.
     const lamp = roadOf({ ...with2, seals: { ...freshSeals(), hero: "knight", broken: ["depths"] } }, "knight")!;
     expect(lamp).toMatchObject({ to: "legendary", deeds: [], gold: 0, ready: false });
@@ -91,7 +92,7 @@ describe("the way to the next quality", () => {
 
   it("is open only for those whose next look and move are in the game", () => {
     const everybody = done({
-      gold: 1e9, unlockedUnits: DECKABLE_UNIT_IDS, hearts: { held: 99, won: 99 },
+      gold: 1e9, unlockedUnits: DECKABLE_UNIT_IDS, hearts: { held: 99, pieces: 0, won: 99 },
       deeds: Object.fromEntries(DECKABLE_UNIT_IDS.map((id) => [id, { ...all(id, "rare"), ...all(id, "epic"), ...all(id, "legendary") }])),
     });
     expect(promotable(everybody)).toEqual(Object.keys(PROMOTIONS));
@@ -129,16 +130,24 @@ describe("a battle", () => {
     expect(filledBy(after, { knight: { [first.deed]: 5 } })).toEqual([]);
   });
 
-  it("with the Fallen King leaves a Demon Heart every time, and no other boss does", () => {
+  it("with the Fallen King leaves a piece of a Demon Heart every time, two on Hard, a whole one on Elite, and no other boss does", () => {
     const pay = (dungeonId: string, over = {}) => computeBattleRewards({ mode: "depths", floor: 5, dungeonId, outcome: "victory", unlockedUnits: DECKABLE_UNIT_IDS, chestSeed: 7, isBoss: true, tier: "elite", ...over } as never);
-    for (const id of DUNGEON_IDS) expect(pay(id).demonHeart, id).toBeUndefined();
-    for (const bossCleared of [false, true]) expect(pay("rift", { bossCleared }).demonHeart).toBe(1);
-    expect([pay("rift", { outcome: "defeat" }).demonHeart, pay("rift", { isBoss: false }).demonHeart, pay("yard").demonHeart]).toEqual([undefined, undefined, undefined]);
-    const s = applyBattleGrant({ ...save, hearts: { held: 1, won: 3 } }, pay("rift"), fight({ dungeonId: "rift", tier: "elite" }));
-    expect(s.hearts).toEqual({ held: 2, won: 4 });
+    for (const id of DUNGEON_IDS) expect(pay(id).heartPieces, id).toBeUndefined();
+    for (const bossCleared of [false, true]) for (const tier of TIER_IDS) expect(pay("rift", { bossCleared, tier }).heartPieces).toBe(PIECES_ON[tier]);
+    expect([PIECES_ON.normal, PIECES_ON.hard, PIECES_ON.elite, HEART_PIECES]).toEqual([1, 2, 5, 5]);
+    expect([pay("rift", { outcome: "defeat" }).heartPieces, pay("rift", { isBoss: false }).heartPieces, pay("yard").heartPieces]).toEqual([undefined, undefined, undefined]);
+    const after = (hearts: PlayerSave["hearts"], tier: TierId) => applyBattleGrant({ ...save, hearts }, pay("rift", { tier }), fight({ dungeonId: "rift", tier })).hearts;
+    expect(after({ held: 1, pieces: 2, won: 3 }, "elite")).toEqual({ held: 2, pieces: 2, won: 4 });
+    expect(after({ held: 1, pieces: 2, won: 3 }, "normal")).toEqual({ held: 1, pieces: 3, won: 3 });
+    expect(after({ held: 0, pieces: 4, won: 0 }, "hard")).toEqual({ held: 1, pieces: 1, won: 0 });
+    // Five wins on Normal are one heart.
+    let h: PlayerSave["hearts"] = { held: 0, pieces: 0, won: 0 };
+    for (let i = 0; i < 5; i++) h = addPieces(h, 1, "normal");
+    expect(h).toEqual({ held: 1, pieces: 0, won: 0 });
   });
 
-  it("makes him two levels stronger each time, up to level 99", () => {
-    expect([0, 1, 2, 6, 7, 40].map(kingRise)).toEqual([0, 2, 4, 12, 13, 13]);
+  it("makes him two levels stronger each time, up to level 99, on Elite only", () => {
+    expect([0, 1, 2, 6, 7, 40].map((n) => kingRise(n, "elite"))).toEqual([0, 2, 4, 12, 13, 13]);
+    for (const tier of ["normal", "hard"] as const) expect([0, 1, 40].map((n) => kingRise(n, tier))).toEqual([0, 0, 0]);
   });
 });

@@ -9,7 +9,9 @@ import { playStinger } from "@/audio/music";
 import { playSfx } from "@/audio/sfx";
 import { ABILITIES } from "@/data/abilities";
 import { getDungeon } from "@/data/dungeons";
+import { HEART_PIECES } from "@/data/milestones";
 import { NINTH } from "@/data/sealStory";
+import { TIER_LABEL } from "@/data/tiers";
 import { YARD } from "@/data/yard";
 import { lookOf, newMovesOf } from "@/data/promotions";
 import { RARITIES } from "@/data/rarities";
@@ -74,14 +76,14 @@ export function counted(have: number, need: number): string {
  *  the lamp, whose seals have to break. `onLook` shows what it would be. */
 export function roadBlocks(defId: string, { road, gold }: Omit<RiseStore, "onPromote">, onLook: () => void): Block[] {
   const { w } = BODY;
-  const { deeds, seals, hearts, open, ready, to, sold } = road;
+  const { deeds, seals, hearts, open, ready, to, sold, round } = road;
   const title = `TO ${label(to).toUpperCase()}`;
   const blocks: Block[] = [{ key: "title road", className: "detail-road px-label", h: 8, gap: 4, say: title, deps: [title], draw: (g) => heading(g, title, 0, 0, w) }];
   for (const { deed, says, have, need } of deeds) {
     const done = have >= need;
     const count = counted(have, need);
     blocks.push({
-      key: deed, h: 17, gap: 4, say: `${says}: ${count}`, deps: [count, says],
+      key: deed, className: "detail-deed px-label", h: 17, gap: 4, say: `${says}: ${count}`, deps: [count, says],
       draw: (g) => {
         text(g, says, 0, 0, "C", { shadow: "K" });
         tally(g, w, 0, count, done);
@@ -90,7 +92,7 @@ export function roadBlocks(defId: string, { road, gold }: Omit<RiseStore, "onPro
     });
   }
   if (seals) {
-    const what = "Seals broken, this unit in front";
+    const what = "Seals broken with this unit";
     const done = seals.filter((d) => d.broken).length;
     // (The ninth comes last, whichever of the others are still whole.)
     const next = seals.find((d) => !d.broken && d.id !== NINTH) ?? seals.find((d) => !d.broken);
@@ -104,7 +106,7 @@ export function roadBlocks(defId: string, { road, gold }: Omit<RiseStore, "onPro
         text(g, `of ${seals.length}`, x + (FACE >> 1), y + 18, "C", { align: "center", shadow: "K" });
       } },
     );
-    if (next) blocks.push(words("next", next.id === NINTH && sold ? "Next: the stranger at the gate" : `Next: ${getDungeon(next.id).name}, Elite`));
+    if (next) blocks.push(words("next", next.id === NINTH && sold ? "Next: the stranger at the gate" : `Next: ${getDungeon(next.id).name}, ${TIER_LABEL[round ?? "normal"]}`));
     blocks.push(words("ninth", "The ninth seal makes it Legendary on the spot."));
   }
   if (!open) {
@@ -121,20 +123,24 @@ export function roadBlocks(defId: string, { road, gold }: Omit<RiseStore, "onPro
         text(g, "Demon Heart", 13, 1, "C", { shadow: "K" });
         tally(g, w, 1, count, got);
       } });
-      if (!got) blocks.push(words("whose", "The Fallen King leaves one behind each time he is beaten."));
+      if (!got) {
+        const left = HEART_PIECES - hearts.pieces;
+        blocks.push(words("whose", hearts.pieces ? `${hearts.pieces} of ${HEART_PIECES} pieces. The Fallen King has the other ${left === 1 ? "one" : left}.` : `The Fallen King leaves a piece behind, and on Elite a whole one. ${HEART_PIECES} pieces make one.`));
+      }
     }
     blocks.push({ key: "price", h: 9, gap: 5, say: price, deps: [price, rich], draw: (g) => {
       icon(g, ICONS.gold, 0, 0);
       text(g, price, 13, 1, "C", { shadow: "K" });
       if (rich) icon(g, MARK.check, w - 7, 1);
     } });
+    if (road.carries !== undefined) blocks.push(words("carries", `It carries the lamp: ${road.carries} of 9 seals broken. All nine make it Legendary on the spot.`));
     if (road.lamp && !road.earned) blocks.push(words("lamp", "Or by the nine seals: the oldest book in the Compendium knows more."));
   }
   const say = ready ? "PROMOTE" : `SEE ITS ${label(to).toUpperCase()} FORM`;
   blocks.push({
     key: "rise", h: 18, gap: 7,
     own: (y) => (
-      <Tap key="rise" className="keep-act" x={BODY.x} y={y} w={w} h={18} label={ready ? `Promote ${getUnitDef(defId).name} to ${label(to)}` : `See the ${label(to)} ${getUnitDef(defId).name}`} onTap={onLook}>
+      <Tap key="rise" className="keep-act detail-rise" x={BODY.x} y={y} w={w} h={18} label={ready ? `Promote ${getUnitDef(defId).name} to ${label(to)}` : `See the ${label(to)} ${getUnitDef(defId).name}`} onTap={onLook}>
         <PixelCanvas w={w} h={18} deps={[say]} draw={(g) => button(g, 0, 0, w, 17, say, ready ? "gold" : "iron")} />
       </Tap>
     ),
@@ -186,16 +192,16 @@ export function RiseSheet(p: SheetProps) {
   return <Look {...p} was={was} moves={moves} onPromote={() => setRising(true)} />;
 }
 const NOTHING = () => {};
-/** The ninth seal is broken, and there it is: Legendary, without a question or a price. The save says so
+/** A seal has done it (the first: Rare, the ninth: Legendary), without a question or a price. The save says so
  *  already; `from` is what it was before (null: as it was born). */
-export function RiseOver({ defId, from, totalXp, loadout, onClose }: { defId: string; from: Quality | null; totalXp: number; loadout?: ItemLoadout; onClose: () => void }) {
+export function RiseOver({ defId, from, to = "legendary", totalXp, loadout, onClose }: { defId: string; from: Quality | null; to?: Quality; totalXp: number; loadout?: ItemLoadout; onClose: () => void }) {
   const pageRef = useRef<HTMLDivElement>(null);
   const page = usePage(pageRef);
   const [was] = useState<Was>(() => ({ body: lookOf(defId, from ?? undefined), rarity: from ?? getUnitDef(defId).rarity }));
-  const facts = useMemo(() => unitFacts(defId, totalXp, loadout, "legendary"), [defId, totalXp, loadout]);
+  const facts = useMemo(() => unitFacts(defId, totalXp, loadout, to), [defId, totalXp, loadout, to]);
   return (
     <Overlay pageRef={pageRef} className="rise-over" onClose={NOTHING}>
-      <Rising defId={defId} level={facts.level} was={was} to="legendary" moves={newMoves(defId, "legendary", facts.skills)} page={page} onTurn={NOTHING} onClose={onClose} />
+      <Rising defId={defId} level={facts.level} was={was} to={to} moves={newMoves(defId, to, facts.skills)} page={page} onTurn={NOTHING} onClose={onClose} />
     </Overlay>
   );
 }

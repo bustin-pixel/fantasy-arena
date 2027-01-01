@@ -34,10 +34,8 @@ export interface Dungeon {
   name: string;
   /** Backdrop theme (assets/arenaThemes). */
   theme: ArenaThemeId;
-  /** The one difficulty it has (the Burning Rift). Absent: all three, and then its keys. */
-  only?: TierId;
   /** What the results say when its boss has fallen, if "the dungeon is yours" would be wrong. */
-  won?: { title: string; say: string };
+  won?: Record<TierId, { title: string; say: string }>;
   /** Deepest selectable floor (the floor picker caps here). */
   floors: number;
   /** Monster tables, in floor-range bands (same shape as DEPTHS_TIERS). */

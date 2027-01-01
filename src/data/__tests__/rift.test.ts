@@ -11,13 +11,20 @@ import { RIFT, riftWay } from "@/data/rift";
 import { RIFT_IDS, UNITS } from "@/data/units";
 import { MatchController } from "@/engine/MatchController";
 import { applyBattleGrant } from "@/meta/battleGrant";
-import { DEFAULT_SAVE, isDungeonCleared, keyOf, migrateSave, riftOpen, speedsOpen, type PlayerSave } from "@/state/persistence";
+import { TIER_IDS } from "@/data/tiers";
+import { DEFAULT_SAVE, isDungeonCleared, isTierCleared, keyOf, migrateSave, riftOpen, speedsOpen, tierOpen, type PlayerSave } from "@/state/persistence";
 
 const save = (elite: readonly string[], more: PlayerSave["dungeons"] = {}): PlayerSave => ({
   ...structuredClone(DEFAULT_SAVE),
-  // (A seal breaks where the hero has won on Elite.)
-  seals: { ...DEFAULT_SAVE.seals, hero: "knight", broken: [...elite], sold: elite.includes("rogues_den") },
-  dungeons: { ...Object.fromEntries(DUNGEON_IDS.map((id) => [id, { highestClearedFloor: getDungeon(id).floors, clearedTiers: { hard: true, elite: elite.includes(id) } }])), ...more },
+  // (The third round, and a seal breaks where the hero has won on Elite.)
+  seals: { ...DEFAULT_SAVE.seals, round: "elite", before: ["healer", "archer"], hero: "knight", broken: [...elite], sold: elite.includes("rogues_den") },
+  dungeons: { ...Object.fromEntries(DUNGEON_IDS.map((id) => [id, { highestClearedFloor: getDungeon(id).floors, clearedTiers: { hard: true, elite: elite.includes(id) } }])), rift: { highestClearedFloor: 5, clearedTiers: { hard: true } }, ...more },
+});
+/** As it is on the way through Normal, with these seals broken. */
+const first = (broken: readonly string[]): PlayerSave => ({
+  ...structuredClone(DEFAULT_SAVE),
+  seals: { ...DEFAULT_SAVE.seals, hero: "knight", broken: [...broken], sold: broken.includes("rogues_den") },
+  dungeons: Object.fromEntries(DUNGEON_IDS.map((id) => [id, { highestClearedFloor: getDungeon(id).floors }])),
 });
 const grant = (s: PlayerSave) =>
   applyBattleGrant(s, { gold: 0, xp: 0, chest: null, shards: 0, firstClear: true }, { mode: "depths", floor: 5, dungeonId: "rift", tier: "elite", outcome: "victory", cycles: { week: 2900, month: 24318 } });
@@ -25,18 +32,24 @@ const grant = (s: PlayerSave) =>
 describe("when the mountain opens", () => {
   it("is after all nine seals have been broken, and not one sooner", () => {
     expect(riftOpen(DEFAULT_SAVE)).toBe(false);
-    for (const id of DUNGEON_IDS) expect(riftOpen(save(DUNGEON_IDS.filter((o) => o !== id))), id).toBe(false);
-    expect(riftOpen(save(DUNGEON_IDS))).toBe(true);
-    // Winning everywhere on Elite is not it.
-    expect(riftOpen({ ...save(DUNGEON_IDS), seals: DEFAULT_SAVE.seals })).toBe(false);
+    for (const id of DUNGEON_IDS) {
+      expect(riftOpen(first(DUNGEON_IDS.filter((o) => o !== id))), id).toBe(false);
+      expect(tierOpen(save(DUNGEON_IDS.filter((o) => o !== id)), "rift", "elite"), id).toBe(false);
+    }
+    expect(riftOpen(first(DUNGEON_IDS))).toBe(true);
+    // On the difficulty of the round only, and where it has been won.
+    expect(TIER_IDS.map((t) => tierOpen(first(DUNGEON_IDS), "rift", t))).toEqual([true, false, false]);
+    expect(TIER_IDS.map((t) => tierOpen(save(DUNGEON_IDS), "rift", t))).toEqual([true, true, true]);
+    // Winning everywhere is not it.
+    expect(riftOpen({ ...first(DUNGEON_IDS), seals: DEFAULT_SAVE.seals })).toBe(false);
   });
 
   it("is shown on the map once", () => {
-    const s = save(DUNGEON_IDS);
+    const s = first(DUNGEON_IDS);
     const seen = Object.fromEntries(DUNGEON_IDS.map((id) => [id, s.dungeons[id].highestClearedFloor]));
     expect(pendingUnlocks(s, seen)).toEqual([expect.objectContaining({ dungeonId: "fallen_cathedral", unlockedDungeonIds: ["rift"] })]);
     expect(pendingUnlocks(s, { ...seen, rift: 1 })).toEqual([]);
-    expect(pendingUnlocks(save(DUNGEON_IDS.slice(1)), seen)).toEqual([]);
+    expect(pendingUnlocks(first(DUNGEON_IDS.slice(1)), seen)).toEqual([]);
   });
 
   it("makes it none of the nine", () => {
@@ -49,7 +62,7 @@ describe("when the mountain opens", () => {
 describe("a win over the King", () => {
   it("is kept, through a save and back, and gives no key", () => {
     const before = save(DUNGEON_IDS);
-    expect(isDungeonCleared(before, "rift")).toBe(false);
+    expect(isTierCleared(before, "rift", "elite")).toBe(false);
     expect(speedsOpen(before, "depths", "rift", "elite")).toBe(false);
     const won = grant(before);
     const back = migrateSave(JSON.parse(JSON.stringify(won)));

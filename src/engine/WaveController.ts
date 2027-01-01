@@ -413,7 +413,8 @@ export class WaveController {
     // Cursed floors also thicken/harden every monster (no RNG draw — a plain
     // floor's spawned stats are unchanged).
     const cursed = this.encounter === "cursed";
-    const might = this.dungeon.might[this.tier];
+    // (What a Legendary in the warband costs is for the plain monsters alone: data/promotions.)
+    const might = this.dungeon.might[this.tier] * (kind === "fodder" ? state.press : 1);
     const hpMult = mult.hp * might * (cursed ? CURSED_HP_MULT : 1);
     const dmgMult = mult.dmg * might * (cursed ? CURSED_DMG_MULT : 1);
     unit.maxHp = Math.round(unit.maxHp * hpMult);

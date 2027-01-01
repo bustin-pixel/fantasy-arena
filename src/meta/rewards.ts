@@ -8,6 +8,7 @@
 
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import type { ItemLoadouts } from "@/types";
+import { PIECES_ON } from "@/data/milestones";
 import { RIFT } from "@/data/rift";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { questRequiredUnits, questUnlockIds } from "@/data/depths";
@@ -120,8 +121,9 @@ export interface BattleRewards {
   /** Lumps of Starmetal the boss was carrying (STARMETAL_BOSS_CHANCE). Absent
    *  when there was none, like questUnlocks. */
   starmetal?: number;
-  /** The Fallen King's: one every time he is beaten. Absent for anybody else. */
-  demonHeart?: number;
+  /** Pieces of a Demon Heart, every time the Fallen King is beaten: more of them the harder he
+   *  was, and on Elite a whole one (data/milestones PIECES_ON). Absent for anybody else. */
+  heartPieces?: number;
   /** A run at a key (data/keys) has come to its end: the key it was, and what has become of
    *  it (`clean`: nobody fell on the way). Absent as long as the run goes on. */
   key?: { from: number; to: number; clean: boolean };
@@ -501,7 +503,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     const boss = input.isBoss ?? false;
     const bossCleared = input.bossCleared ?? false;
     const starmetal = boss && new RNG(chestSeed ^ STARMETAL_SALT).next() < STARMETAL_BOSS_CHANCE ? { starmetal: 1 } : {};
-    const demonHeart = boss && dungeonId === RIFT.id ? { demonHeart: 1 } : {};
+    const heart = boss && dungeonId === RIFT.id ? { heartPieces: PIECES_ON[tier] } : {};
     if (boss && key > 0) {
       // A key pays every time, and the more the higher it was.
       return {
@@ -539,7 +541,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         firstClear: true,
         questUnlocks: questUnlock,
         ...starmetal,
-        ...demonHeart,
+        ...heart,
       };
     }
     if (boss) {
@@ -556,7 +558,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         chest: makeChest(BOSS_CHEST[tier], { dungeonId }),
         questUnlocks: questUnlock,
         ...starmetal,
-        ...demonHeart,
+        ...heart,
       };
     }
     // A non-boss floor within a run: a modest, repeatable clear reward — gold

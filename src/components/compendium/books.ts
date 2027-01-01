@@ -109,6 +109,8 @@ export interface BookDef {
   locks?: boolean[];
   /** The heading it is leafed through to as it opens: what is new in it. */
   openAt?: string;
+  /** The heading the reader is wanted at: until then the arrow for the next pages is lit. */
+  leadsTo?: string;
 }
 
 // ---------------------------------------------------------------------------

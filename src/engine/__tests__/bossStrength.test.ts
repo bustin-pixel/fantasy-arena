@@ -56,12 +56,18 @@ describe("the table", () => {
     expect(Object.keys(STRENGTH).sort()).toEqual([...new Set(all)].sort());
   });
 
+  it("makes the King's Hand and the Prince stronger on every difficulty: a band of Legendaries meets them on Elite", () => {
+    for (const id of ["demon_prince", "kings_hand"]) for (const row of [STRENGTH[id].life, STRENGTH[id].blow]) expect(row[0] < row[1] && row[1] < row[2], id).toBe(true);
+  });
+
   it("puts a boss's marks in order, highest first, and gives a harder mode no fewer of them", () => {
     for (const id of Object.keys(STRENGTH)) {
       const many = MODES.map((mode) => {
         const { b } = boss(id, mode);
         const at = b.marks!.map((m) => m.at);
-        expect(at.length, id).toBeGreaterThan(0);
+        // (The Chained Giant never comes on Normal.)
+        if (id === "demon_giant" && mode === "normal") expect(at).toEqual([]);
+        else expect(at.length, id).toBeGreaterThan(0);
         expect(at, id).toEqual([...at].sort((p, q) => q - p));
         for (const a of at) expect(a > 0 && a < 1, id).toBe(true);
         return at.length;

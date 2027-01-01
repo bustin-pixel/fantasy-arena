@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Fantasy Arena — a deterministic 4v4 high-fantasy auto-battler (React + TypeScript + HTML5 Canvas). You build a deck of up to 4 units (one Legendary max), deploy two at a time, and watch a fully simulated fight resolve. The simulation core is framework-free and built to lift onto a server later.
+Fantasy Arena — a deterministic 4v4 high-fantasy auto-battler (React + TypeScript + HTML5 Canvas). You build a deck of up to 4 units (any number of them Legendary; with at least one, a dungeon's plain monsters are 10 % stronger), deploy two at a time, and watch a fully simulated fight resolve. The simulation core is framework-free and built to lift onto a server later.
 
 ## Where we're going
 
@@ -61,7 +61,7 @@ The defining decision: **the simulation is a pure, deterministic, React-free eng
 
 - **Designing a unit (from a loose idea):** follow `UNIT_DESIGN.md` — the brainstorm→spec playbook (identity & niche → kit grounded in existing systems → mechanic-interaction answers → real decisions → concrete numbers → confirm before building). Then build it via the checklist below.
 - **Adding a unit:** follow the checklist in `NOTES.md`. Two parts. **(1) Data** — full stats in `data/units.ts`, an `ABILITIES` entry in `data/abilities.ts` (a missing one crashes the panel; the engine also reads its cooldown/`castTimeSec`), and a `traits: [{name, description}]` array for the panel. **(2) Behavior** — if the unit does anything beyond attack/move, write a **kit** in `engine/kits/<unit>.ts` (implement only the hooks it needs; declare `roleClass`) and register it in `kits/UnitKit.ts`. **Do not** touch `CombatSystem`/`AbilitySystem` per-unit — no `defId` branches, no `PASSIVE_ABILITIES` (passive = "the kit has no `fireAbility`"). A pure-stat unit needs no kit; simple on-hit riders / immunities / creature types are pure data (`basicShotRider` / `wardedAgainst` / `tags`). Copy an existing kit as a template.
-- **Rarity convention:** rare = 1 special mechanic, epic = 2+, legendary = top tier (one-per-deck, enforced in the hub).
+- **Rarity convention:** rare = 1 special mechanic, epic = 2+, legendary = top tier (any number per deck since 2026-12-31).
 - **Damage school:** `UnitDef.school` (`"magic"` for the casters) is read off the *source* in `dealDamage`; used by the Aegis Knight's magic soak. Reusable for future armor-type units.
 - **id ≠ display name** for two units: `summoner` shows as "Druid", `healer` as "Cleric". Engine logic keys off the id literal — always reference units by `id`.
 - `NOTES.md` is the living developer-notes / gotchas doc (the add-a-unit checklist, the UnitKit migration record, balance snapshot, maintenance hazards). Keep it honest after renames/balance changes.

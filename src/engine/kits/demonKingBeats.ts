@@ -20,6 +20,10 @@ export const BRAND_R = 86;
 /** Whoever stands next to it sees it only this late (engine/BossMoves: `notice`). */
 export const BRAND_NOTICED = secToTicks(2.9);
 
+// --- his end, on Normal ---
+/** So long he kneels, falls, clings to the edge and lets go (engine/DemonFx KING_GONE), while the band keeps away from it. */
+export const SINKS = secToTicks(10.4);
+
 // --- his demons ---
 /** He roars. */
 export const CALLS = secToTicks(0.8);

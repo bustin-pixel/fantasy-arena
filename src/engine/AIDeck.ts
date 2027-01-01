@@ -10,8 +10,7 @@ import { UNITS, DECKABLE_UNIT_IDS } from "@/data/units";
 import { RARITIES } from "@/data/rarities";
 import { MAX_DECK } from "@/utils/constants";
 
-/** Build a valid deck — rarity-weighted, no duplicate units, at most one
- *  Legendary (mirrors the player's deckbuilding rule). An `existing` partial
+/** Build a valid deck — rarity-weighted, no duplicate units. An `existing` partial
  *  deck is kept in order and topped up to `count`; pass nothing for a fresh
  *  deck. Deterministic in `seed`. */
 export function generateRandomDeck(
@@ -30,16 +29,12 @@ export function generateRandomDeck(
   }
 
   const deck = existing.slice(0, count);
-  let hasLegendary = deck.some((id) => UNITS[id].rarity === "legendary");
   let guard = 0;
   while (deck.length < count && guard < 500) {
     guard++;
     const pick = rng.pick(weighted);
     if (deck.includes(pick)) continue; // no duplicates
-    const isLegendary = UNITS[pick].rarity === "legendary";
-    if (isLegendary && hasLegendary) continue; // one-legendary rule
     deck.push(pick);
-    if (isLegendary) hasLegendary = true;
   }
   return deck;
 }
@@ -55,12 +50,21 @@ export function unitCost(id: string): number {
   return UNIT_COST_OVERRIDES[id] ?? RARITIES[UNITS[id].rarity].cost;
 }
 
-/** Can `slots` more distinct units sum to exactly `remaining`? Everybody costs 1, but for
- *  AT MOST one 4 (legendary) or 5 (the Druid override) if the one-legendary rule still
- *  allows it. */
-function canFill(remaining: number, slots: number, legendaryAllowed: boolean): boolean {
-  if (remaining === slots) return true;
-  return legendaryAllowed && slots > 0 && [4, 5].includes(remaining - (slots - 1));
+/** Can `slots` more distinct units sum to exactly `remaining`? Everybody costs 1, a legendary
+ *  4, and the Druid, if he is not in it yet (`druid`), 5. */
+function canFill(remaining: number, slots: number, druid: boolean): boolean {
+  const over = remaining - slots;
+  if (over < 0) return false;
+  if (over % 3 === 0) return over / 3 <= slots;
+  return druid && over % 3 === 1 && (over - 4) / 3 <= slots - 1 && over >= 4;
+}
+
+/** What a rival's deck may cost (undefined: as the seed has it). Against a band with several born
+ *  Legendaries he brings them too, all but one as many: how far ahead of him one puts a
+ *  band stays what it was while there could be only one. */
+export function rivalBudget(deck: readonly string[]): number | undefined {
+  const born = deck.filter((id) => UNITS[id]?.rarity === "legendary").length;
+  return born > 1 ? MAX_DECK + 3 * (born - 1) : undefined;
 }
 
 /**
@@ -71,6 +75,7 @@ function canFill(remaining: number, slots: number, legendaryAllowed: boolean): b
  *
  * Budget: 4 (four units everybody starts with), or 7 one time in eleven, as often as it
  * was while there were born Epics: a legendary (4), escorted by three of the others.
+ * Three more for every other legendary (rivalBudget).
  * A future progression layer can pass an explicit (trophy-scaled) budget.
  */
 export function generateEnemyDeck(
@@ -83,7 +88,6 @@ export function generateEnemyDeck(
 
   const deck: string[] = [];
   let spent = 0;
-  let hasLegendary = false;
   let guard = 0;
   while (deck.length < count && guard < 500) {
     guard++;
@@ -92,13 +96,7 @@ export function generateEnemyDeck(
     // remaining slots (see canFill).
     const candidates = DECKABLE_UNIT_IDS.filter((id) => {
       if (deck.includes(id)) return false;
-      const isLegendary = UNITS[id].rarity === "legendary";
-      if (isLegendary && hasLegendary) return false;
-      return canFill(
-        target - spent - unitCost(id),
-        slotsAfter,
-        !hasLegendary && !isLegendary
-      );
+      return canFill(target - spent - unitCost(id), slotsAfter, id !== "summoner" && !deck.includes("summoner"));
     });
     if (candidates.length === 0) break; // (a budget nothing adds up to)
     // Rarity-weighted pick within the feasible set, for variety inside the band.
@@ -110,7 +108,6 @@ export function generateEnemyDeck(
     const pick = rng.pick(weighted);
     deck.push(pick);
     spent += unitCost(pick);
-    if (UNITS[pick].rarity === "legendary") hasLegendary = true;
   }
   return deck;
 }

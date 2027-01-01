@@ -51,7 +51,7 @@ import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
 import { getDungeon } from "@/data/dungeons";
-import { arenaQualities, mirrorQualities, movesOf, type Qualities } from "@/data/promotions";
+import { arenaQualities, mirrorQualities, movesOf, pressOf, type Qualities } from "@/data/promotions";
 import { keyCrowd, keyRoom, twistsOf } from "@/data/keys";
 import {
   arenaMirrorMultipliers,
@@ -372,6 +372,7 @@ export class MatchController {
         ...(this.room.key > 0 ? { most: DEPTHS_ENEMY_ACTIVE + 2 } : {}),
       };
       this.state.twists = twistsOf(getDungeon(this.room.dungeonId), this.room.key);
+      this.state.press = pressOf(playerDeck, this.unitQuality);
       if (isHoard(this.encounter)) {
         // A peaceful loot floor: no horde. Field the whole warband now and
         // freeze the sim — BattleScreen drives the chest cinematic, and tick()

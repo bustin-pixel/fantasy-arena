@@ -1,7 +1,7 @@
 // ============================================================================
 // SealFx — what lies under a boss (meta/seals). When he is down and gone, a round stone shows
 // in the floor where he fell: its lines light up, it splits in two, and its light flies to
-// whoever carries the lamp. The Bandit King has sold his: there the lines run out and find
+// whoever carries the lamp (nobody does yet when the first of them breaks). The Bandit King has sold his: there the lines run out and find
 // nothing. The broken stone stays where it is. The ninth lies under nobody: it falls out of the
 // hand of whoever bought it, glints, and is in the hero's before anybody bends down.
 //
@@ -20,7 +20,8 @@ export interface Seal {
   boss: string;
   /** Its picture: `seal_<sign>`, null where there is none any more, or `NINTH_SIGN`. */
   sign: string | null;
-  hero: string;
+  /** Null: nobody carries the lamp yet. It breaks, and its light goes nowhere. */
+  hero: string | null;
 }
 /** The one that is no stone in the floor. */
 export const NINTH_SIGN = "ninth";
@@ -44,12 +45,13 @@ const DROPS = 0.55;
 const GLINTS = 1.35;
 const GOES = 2.7;
 /** What is to be heard when, in seconds from the first there is to see of it. */
-export const sealBeats = (sign: string | null): readonly (readonly [sec: number, sound: SfxKey])[] =>
-  sign === NINTH_SIGN ? [[DROPS - 0.08, "stoneToss"], [GLINTS, "sealRise"], [GOES, "leap"], [GOES + FLIES, "sealLight"]]
+export const sealBeats = (sign: string | null, flies = true): readonly (readonly [sec: number, sound: SfxKey])[] =>
+  sign && !flies ? [[0, "sealRise"], [CRACKS, "sealCrack"], [SPLITS, "sealBreak"]]
+  : sign === NINTH_SIGN ? [[DROPS - 0.08, "stoneToss"], [GLINTS, "sealRise"], [GOES, "leap"], [GOES + FLIES, "sealLight"]]
   : sign ? [[0, "sealRise"], [CRACKS, "sealCrack"], [SPLITS, "sealBreak"], [LEAVES + FLIES, "sealLight"]]
   : [[0, "sealRise"]];
 /** How long all of it takes. */
-export const sealSec = (sign: string | null): number => (sign === NINTH_SIGN ? GOES + FLIES + SINKS + 0.35 : sign ? LEAVES + FLIES + SINKS + 0.35 : upTo(NONE_LASTS.length, NONE_LASTS) + 0.5);
+export const sealSec = (sign: string | null, flies = true): number => (sign && !flies ? LEAVES + 1.1 : sign === NINTH_SIGN ? GOES + FLIES + SINKS + 0.35 : sign ? LEAVES + FLIES + SINKS + 0.35 : upTo(NONE_LASTS.length, NONE_LASTS) + 0.5);
 /** He has to be gone first (engine/MotionFx fades him out); the ninth falls as he does. */
 const HE_IS_GONE = 3.55;
 const HE_LETS_GO = 0.75;

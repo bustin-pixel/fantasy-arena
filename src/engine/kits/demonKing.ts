@@ -6,7 +6,8 @@
 //     everybody near it. Tapped, that one runs clear of the others (`Unit.branded`).
 //   His demons — he roars, and they come: three Hellhounds, four Cinder Imps, a Winged
 //     Fiend. Never more of them at once than the floor holds; when he falls, they go out.
-// (The user picked all of it, 2026-12-29: docs/road-to-legendary-plan.md.)
+// On Normal the fire he falls into is the end of him; on Hard and Elite he climbs out of it again, without his chain.
+// (The user picked all of it, 2026-12-29 and 31: docs/road-to-legendary-plan.md.)
 import type { BossMove, Unit, Vec2 } from "@/types";
 import type { CalledIn } from "../Arrivals";
 import type { KitCtx, UnitKit } from "./UnitKit";
@@ -19,7 +20,7 @@ import { unstoppable } from "../StatusEffectSystem";
 import { inMark, isAirborne } from "../BossMoves";
 import { atMark, strengthen, whole } from "../BossStrength";
 import { GIANT_IN } from "./demonGiantBeats";
-import { BRANDS, BRAND_BURNS, BRAND_R, BRAND_TICKS, CALLS, CALL_TICKS, FIEND_IN, HOUNDS_IN, IMPS_IN, TURNED_TICKS, WHISPERS, WHISPER_TICKS } from "./demonKingBeats";
+import { BRANDS, BRAND_BURNS, BRAND_R, BRAND_TICKS, CALLS, CALL_TICKS, FIEND_IN, HOUNDS_IN, IMPS_IN, SINKS, TURNED_TICKS, WHISPERS, WHISPER_TICKS } from "./demonKingBeats";
 
 type KingMove = "whisper" | "brand" | "calls_hounds" | "calls_imps" | "calls_fiend";
 const ALL: readonly KingMove[] = ["calls_hounds", "calls_imps", "calls_fiend", "whisper", "brand"];
@@ -197,9 +198,14 @@ export const demonKingKit: UnitKit = {
   onDeath(unit, ctx) {
     goesOut(unit, ctx);
     for (const e of ctx.enemies) if (e.turned?.by === unit.uid) e.turned = undefined;
-    // In his own room that is not the end of him: the floor breaks, he falls, and something climbs out.
+    // In his own room the floor breaks, and he falls…
     if (!unit.bossTier || !unit.demon) return;
     unit.demon.opens = true;
+    if (unit.bossTier === "normal") {
+      unit.demon.gone = ctx.tick + SINKS;
+      return;
+    }
+    // …and something climbs out.
     ctx.callIn("demon_giant", "giant", GIANT_IN, (u) => {
       // (Out of the very hole.)
       u.pos.x = unit.pos.x;

@@ -276,6 +276,9 @@ export interface SimState {
   pendingTaps: string[];
   /** What a key puts into this fight, and the fire on the floor (engine/Twists). */
   twists: readonly TwistId[];
+  /** How many times as strong a dungeon's plain monsters are because a Legendary came along
+   *  (data/promotions pressOf). 1 = nothing. */
+  press: number;
   fires: Fire[];
   /** Rally's remaining surge window (ticks): while > 0, player-side outgoing
    *  damage is scaled by 1 + RALLY_SURGE_FRAC. 0 = inactive (the identity). */
@@ -305,6 +308,7 @@ export function createSimState(seed: number, clockSec: number): SimState {
     pendingTaps: [],
     commanderSurgeTicks: 0,
     twists: [],
+    press: 1,
     fires: [],
     deeds: {},
     damageSpawns: [],
@@ -2234,7 +2238,9 @@ function evaluateOutcome(state: SimState): void {
   // dies but you still have cards in hand (they auto-deploy next tick).
   const playerOut = players.length === 0 && state.playerReserves <= 0;
   // (Somebody may be on the way since this very tick: what climbs out where the Fallen King fell.)
-  const enemyOut = enemies.length === 0 && state.enemyReserves <= 0 && state.arrivals.length === 0;
+  const beaten = enemies.length === 0 && state.enemyReserves <= 0 && state.arrivals.length === 0;
+  // (And where nothing does, he has to be gone first.)
+  const enemyOut = beaten && !state.units.some((u) => state.tick < (u.demon?.gone ?? 0));
 
   if (playerOut && enemyOut) {
     state.phase = "draw";
@@ -2245,7 +2251,7 @@ function evaluateOutcome(state: SimState): void {
     return;
   }
   if (playerOut) {
-    state.phase = "defeat";
+    state.phase = beaten ? "victory" : "defeat";
     return;
   }
 

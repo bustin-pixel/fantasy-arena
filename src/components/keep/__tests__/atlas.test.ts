@@ -11,7 +11,7 @@ import { DUNGEONS, getDungeon } from "@/data/dungeons";
 import { RIFT } from "@/data/rift";
 import { TIER_IDS } from "@/data/tiers";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
-import { along, CARD_PAD, CARD_W, cardPlan, floorsAt, HEAD, headLines, headRows, landFit, lengthOf, namePlate, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type Rect } from "../atlasPlan";
+import { along, CARD_PAD, CARD_W, cardPlan, whyFace, floorsAt, HEAD, headLines, headRows, landFit, lengthOf, namePlate, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type Rect } from "../atlasPlan";
 import { BOARD, FRAME, LANDS, LEFT, TABLE, TORN, WORKS, WORLD } from "../atlasSheets";
 import { fitPage } from "../fit";
 import { exists, pages, size } from "./helpers";
@@ -150,19 +150,20 @@ describe("the roads", () => {
 
 describe("a dungeon's own page", () => {
   const nobody = DEFAULT_SAVE;
-  /** The rift has one difficulty and no key. */
-  const hasTier = (id: string, t: string) => id !== RIFT.id || t === "elite";
   const veteran: PlayerSave = {
     ...DEFAULT_SAVE,
     dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: [...TIER_IDS] }])) as unknown as PlayerSave["dungeons"],
   };
+  /** Four Legendaries in the warband make the monsters stronger, and the card keeps quiet about it
+   *  (the user, 2027-01-01: "an invisible stat line"). */
+  const gilded = (save: PlayerSave): PlayerSave => ({ ...save, deck: ["aegis_knight", "seraph", "archmage", "hunter"] });
   /** Everything done, and a key held for each. */
   const holder = (key: number): PlayerSave => ({
     ...DEFAULT_SAVE,
     dungeons: Object.fromEntries(IDS.map((id) => [id, { highestClearedFloor: 99, clearedTiers: { hard: true, elite: true }, key }])),
   });
   const keyed = NINE.flatMap((id) => [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 28].map((key) => ({ id, lv: 99, f: dungeonFacts(holder(key), getDungeon(id), "key", 99), who: `${id} at +${key}` })));
-  const cards = [...keyed, ...IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.filter((t) => hasTier(id, t)).flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))))];
+  const cards = [...keyed, ...IDS.flatMap((id) => [nobody, veteran].flatMap((save) => TIER_IDS.flatMap((t) => [1, 99].map((lv) => ({ id, lv, f: dungeonFacts(save, getDungeon(id), t, lv), who: `${id}, ${t}, level ${lv}` })))))];
 
   it("has every word of its card, inside the card", () => {
     for (const { f, lv, who } of cards) {
@@ -173,6 +174,7 @@ describe("a dungeon's own page", () => {
       for (const l of p.reward) expect(canWrite(l) && textWidth(l) <= w - lead, `${who}: ${l}`).toBe(true);
       expect(p.twists.length, who).toBe(f.twists.length); // a line each
       for (const l of p.twists) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
+      for (const { why } of f.tiers) if (why) expect(canWrite(why) && textWidth(why, whyFace(why)) <= w - 11, `${who}: ${why}`).toBe(true);
       for (const l of p.secret) expect(canWrite(l) && textWidth(l, "narrow") <= w, `${who}: ${l}`).toBe(true);
       expect(canWrite(f.enter) && textWidth(f.enter.toUpperCase(), "bold") <= CARD_W - 20, `${who}: ${f.enter}`).toBe(true);
       expect((p.foe + 3) * p.abreast - 3, who).toBeLessThanOrEqual(w);
@@ -180,6 +182,13 @@ describe("a dungeon's own page", () => {
       expect(p.foe, who).toBeGreaterThanOrEqual(20);
       // Every difficulty done: three ticks still fit in a row, with the key beside them too.
       expect(f.tiers.reduce((n, t) => n + textWidth(t.label) + (f.tiers.length > 3 ? 21 : 23), -3), who).toBeLessThanOrEqual(w);
+    }
+  });
+
+  it("reads the same with four Legendaries in the warband", () => {
+    for (const id of IDS) {
+      for (const save of [nobody, veteran]) for (const t of TIER_IDS) expect(dungeonFacts(gilded(save), getDungeon(id), t, 50)).toEqual(dungeonFacts(save, getDungeon(id), t, 50));
+      expect(dungeonFacts(gilded(holder(9)), getDungeon(id), "key", 99)).toEqual(dungeonFacts(holder(9), getDungeon(id), "key", 99));
     }
   });
 

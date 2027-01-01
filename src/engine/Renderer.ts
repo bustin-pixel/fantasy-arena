@@ -1245,6 +1245,8 @@ export interface RenderExtras {
   leaving?: GateDir | null;
   /** Who is fading away, and how much of them still shows (0..1), by uid. */
   fading?: ReadonlyMap<string, number> | null;
+  /** Numbers that were in the air when the fight was held up: they are not left hanging there. */
+  hushed?: ReadonlySet<string> | null;
   /** The player has a unit to place: show where it can go. */
   placing?: boolean;
   /** The first of the player's warband, by defId. */
@@ -1572,6 +1574,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   if (getSettings().damageNumbers) {
     const piles = new Map<string, number>();
     for (const ft of snap.floatingTexts) {
+      if (extras?.hushed?.has(ft.id)) continue;
       const pile = `${ft.uid} ${ft.life}`;
       const under = piles.get(pile) ?? 0;
       piles.set(pile, under + 1);

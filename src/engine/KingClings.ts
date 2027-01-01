@@ -37,6 +37,33 @@ export const CATCHES = at(12);
 export const CLAWS = at(13);
 export const LETS_GO = at(16);
 export const HELD_ON = at(17);
+/** Here he may be stopped, to say what he has to say (data/kingStory): up on both arms, and by his fingertips. */
+export const HAULED_UP = at(5);
+export const FINGERTIPS = at(13);
+export type Hold = "edge" | "tips";
+const STOPS: Record<Hold, { at: number; clip: Clip }> = {
+  // He strains to get up, and gets no farther; he slips, and drags himself back.
+  edge: { at: HAULED_UP, clip: [[5, 170], [6, 170], [4, 170], [6, 170], [5, 170], [4, 190]] },
+  tips: { at: FINGERTIPS, clip: [[10, 620], [11, 210], [10, 940], [11, 170]] },
+};
+let hold: { on: Hold; since: number } | null = null;
+/** So long he has hung there by now, all told. */
+let hung = 0;
+/** Stop him there, or let him go on from there. `now` in seconds. */
+export function kingHangs(on: Hold | null, now: number): void {
+  if (!on) hold = null;
+  else if (hold?.on !== on) hold = { on, since: now };
+}
+/** Another fight. */
+export const kingForgets = (): void => void ((hold = null), (hung = 0));
+/** How far he is, so many seconds after the floor gave way: less whatever he has hung there. */
+export function held(s: number): number {
+  if (!Number.isFinite(s)) return s;
+  if (hold) hung = s - STOPS[hold.on].at;
+  return s - hung;
+}
+/** For what goes on round him meanwhile. */
+export const hungFor = (): number => hung;
 /** He is down there. */
 export const LANDS = HELD_ON + 0.6;
 /** The room shakes with it: `[when, how hard]`. */
@@ -46,7 +73,11 @@ export const JOLTS: readonly (readonly [number, number])[] = [[LEFT_HAND, 3], [R
 export const LIP = { half: 58, low: 34 };
 
 /** Which picture of him, so long after the floor gave way; null when there is none to see. */
-export function clinging(s: number): number | null {
+export function clinging(s: number, now = 0): number | null {
+  if (hold) {
+    const { clip } = STOPS[hold.on];
+    return frameAt(clip, ((now - hold.since) * 1000) % clip.reduce((ms, [, d]) => ms + d, 0));
+  }
   return s < FIRST || s >= HELD_ON ? null : frameAt(CLIP, (s - FIRST) * 1000);
 }
 /** His ground point is at row 232 of 320 in these; `cell` puts row 312 on the floor. */

@@ -94,7 +94,9 @@ import {
   type BattleGrantCtx,
   turnKey,
 } from "@/meta/battleGrant";
-import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
+import { RIFT } from "@/data/rift";
+import type { TierId } from "@/data/tiers";
+import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, takeGift as takeGiftFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
 import { applyStone, buyStone as buyStoneFold } from "@/meta/stones";
 import type { StoneId } from "@/meta/economy";
 import { keyAfterLoss } from "@/data/keys";
@@ -122,6 +124,9 @@ export interface DevCheats {
   addStarmetal: (amount: number) => void;
   /** Mark every dungeon fully cleared (unlocks themed dungeons + Endless). */
   unlockAllDungeons: () => void;
+  /** Every dungeon open on Normal, Hard, Elite and with a key (marked beaten on all of them), and the
+   *  Burning Rift open on all three, unbeaten: its story is still to come. */
+  unlockAllModes: () => void;
   /** Mark every unit/monster defeated in the Compendium (full bestiary pages). */
   revealBestiary: () => void;
   /** Fill the Bag with a stack of every item (each line at every quality+star). */
@@ -150,9 +155,13 @@ interface GameStateValue {
   /** The Nine Seals (meta/seals): who carries the lamp, for good; the ninth seal bought from
    *  the stranger, for gold (null) or for a piece of gear; the black book read to its end. */
   chooseHero: (unitId: string) => void;
-  payStranger: (piece: ItemKey | null) => void;
+  payStranger: () => void;
   refuseStranger: () => void;
+  /** The Archivist's piece for a difficulty that is done: any line there is, Legendary, one star. */
+  takeGift: (lineId: string) => void;
   readBook: () => void;
+  /** The Fallen King has told his story on this difficulty. */
+  hearKing: (tier: TierId, what: "kingHeard" | "kingLast") => void;
   /** Replace the ACTIVE warband (sanitized; `save.deck` mirrors it). */
   setDeck: (deck: string[]) => void;
   /** Switch to saved warband `index` (0..WARBAND_COUNT-1); no-op otherwise. */
@@ -304,9 +313,11 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const rising = useMemo(() => promotable({ ...save, unitQuality: qualities }), [save, qualities]);
   const promoteUnit = (unitId: string) => setSave((s) => promoteFold(s, unitId));
   const chooseHero = (unitId: string) => setSave((s) => chooseHeroFold(s, unitId));
-  const payStranger = (piece: ItemKey | null) => setSave((s) => payStrangerFold(s, piece));
+  const payStranger = () => setSave((s) => payStrangerFold(s));
   const refuseStranger = () => setSave(refuseStrangerFold);
+  const takeGift = (lineId: string) => setSave((s) => takeGiftFold(s, lineId));
   const readBook = () => setSave(readBookFold);
+  const hearKing = (tier: TierId, what: "kingHeard" | "kingLast") => setSave((s) => (s[what].includes(tier) ? s : { ...s, [what]: [...s[what], tier] }));
 
   // Belt-and-braces: the deck ⊆ unlocked invariant is enforced at the state
   // boundary, not just in the UI.
@@ -571,7 +582,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         unlockAllDungeons: () =>
           setSave((s) => {
             const dungeons = { ...s.dungeons };
-            for (const id of DUNGEON_IDS) dungeons[id] = { highestClearedFloor: 99 };
+            for (const id of DUNGEON_IDS) dungeons[id] = { ...dungeons[id], highestClearedFloor: 99 };
+            return { ...s, dungeons };
+          }),
+        unlockAllModes: () =>
+          setSave((s) => {
+            const dungeons = { ...s.dungeons };
+            for (const id of DUNGEON_IDS) dungeons[id] = { ...dungeons[id], highestClearedFloor: 99, clearedTiers: { hard: true, elite: true } };
+            dungeons[RIFT.id] = { ...(dungeons[RIFT.id] ?? { highestClearedFloor: 0 }), open: "elite" };
             return { ...s, dungeons };
           }),
         revealBestiary: () =>
@@ -605,10 +623,10 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         addDeeds: (id, share) => setSave((s) => ({
           ...s, deeds: addDeeds(s.deeds, { [id]: Object.fromEntries((roadOf(s, id)?.deeds ?? []).map((d) => [d.deed, Math.ceil(d.need * share)])) }),
         })),
-        addHeart: () => setSave((s) => ({ ...s, hearts: { held: s.hearts.held + 1, won: s.hearts.won + 1 } })),
+        addHeart: () => setSave((s) => ({ ...s, hearts: { ...s.hearts, held: s.hearts.held + 1 } })),
         breakSeals: (n) => setSave((s) => risen({
           ...s,
-          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false },
+          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false, given: false },
         })),
         resetSave: () => setSave(() => structuredClone(DEFAULT_SAVE)),
         resetGuides: () =>
@@ -626,7 +644,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         chooseHero,
         payStranger,
         refuseStranger,
+        takeGift,
         readBook,
+        hearKing,
         setDeck,
         setActiveWarband,
         setUsername,

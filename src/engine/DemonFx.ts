@@ -19,7 +19,7 @@ import { MARK_DEPTH } from "@/engine/BossMoves";
 import { canvas, css, hash, seedOf, TAU, type Ctx, type Rgb } from "@/engine/EntrancePixels";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { disc, pixelLine } from "@/engine/pixels";
-import { bite, clinging, drawClawMarks, drawClinging, drawGrit, JOLTS, LANDS, LIP, STONE_BREAKS } from "@/engine/KingClings";
+import { bite, clinging, drawClawMarks, drawClinging, drawGrit, held, hungFor, JOLTS, LANDS, LIP, STONE_BREAKS } from "@/engine/KingClings";
 import { DROPPED, drawSlabs, drawSword, drops, opened, SLIPS, type Drop } from "@/engine/KingDrops";
 import { deadFor, shakeRoom } from "@/engine/MotionFx";
 import { BRANDS, BRAND_BURNS, BRAND_R, CALLS, CARRIES, DIVES, DIVE_TICKS, WHISPERS } from "@/engine/kits/demonKingBeats";
@@ -167,7 +167,7 @@ export function observeDemons(units: readonly Unit[], now: number, fresh: boolea
   const mv = king.bossMove;
   if (mv && king.state !== "dead" && mv.id.startsWith("calls_") && mv.t === CALLS) shakeRoom(now, 4);
   if (king.state !== "dead") return;
-  const t = deadFor(king, now);
+  const t = kingDownFor(king, now);
   if (!falling) falling = { uid: king.uid, seed: seedOf(king.uid), cracked: t > KNEELS, slips: t > GIVES + SLIPS, gone: t > GIVES, jolts: JOLTS.filter(([s]) => t > GIVES + s).length };
   if (!falling.cracked && t > KNEELS) {
     falling.cracked = true;
@@ -194,20 +194,22 @@ export function observeDemons(units: readonly Unit[], now: number, fresh: boolea
 export const KNEELS = 1.9;
 export const GIVES = 2.75;
 export const KING_GONE = GIVES + LANDS + 0.4;
+/** Seconds since his last blow, as far as his fall goes: he may hang on the edge as long as he talks. */
+export const kingDownFor = (king: Unit, now: number): number => GIVES + held(deadFor(king, now) - GIVES);
 /** Half the hole, in sprite px. */
 const HOLE = { rx: 92, ry: 37 };
 
 /** Him clinging to the edge (from his feet, in sprite px), when that is what there is to see of him. */
 export function kingClings(u: Unit, now: number): ((g: Ctx) => void) | null {
   if (u.defId !== "demon_king" || u.state !== "dead") return null;
-  const s = deadFor(u, now) - GIVES;
-  const frame = clinging(s);
+  const s = kingDownFor(u, now) - GIVES;
+  const frame = clinging(s, now);
   return frame === null ? null : (g) => drawClinging(g, frame, (x) => nearRim(x, falling?.seed ?? 0) + bite(x, s));
 }
 /** Him falling, from when the stone goes from under his knee; `sword`: his sword (from his feet, in sprite px). */
 export function kingFalls(u: Unit, now: number): (Drop & { sword(g: Ctx, dir8: number): void }) | null {
   if (u.defId !== "demon_king" || u.state !== "dead") return null;
-  const s = deadFor(u, now) - GIVES;
+  const s = kingDownFor(u, now) - GIVES;
   const drop = drops(s);
   return drop && { ...drop, sword: (g, dir8) => drawSword(g, s, dir8) };
 }
@@ -325,7 +327,7 @@ function holeOver(g: Ctx, t: number, seed: number): void {
   // Sparks go on rising out of it.
   const calm = s < 2 ? 1 : 0.45;
   for (let i = 0; i < 26 * calm; i++) {
-    const q = (s * (0.55 + 0.3 * hash(seed + i)) + hash(seed + i * 4.4)) % 1;
+    const q = ((s + hungFor()) * (0.55 + 0.3 * hash(seed + i)) + hash(seed + i * 4.4)) % 1;
     if (s < 0.3 && q > s * 3) continue;
     g.fillStyle = ink(q < 0.25 ? 5 : q < 0.5 ? 4 : q < 0.8 ? 3 : 2);
     const z = q < 0.4 && i % 3 === 0 ? 2 : 1;
@@ -363,7 +365,7 @@ function scorch(g: Ctx, b: Burst, age: number, ratio: number): void {
 export function drawDemonGround(ctx: Ctx, k: number, units: readonly Unit[], frac: number, now: number, ratio: number, pit: boolean): void {
   for (const b of bursts) inSpritePixels(ctx, k, b.pos.x, b.pos.y + FEET, (g) => scorch(g, b, now - b.at, ratio));
   for (const u of units) {
-    if (u.defId === "demon_king" && u.state === "dead" && !pit) inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => hole(g, deadFor(u, now), falling?.seed ?? 0));
+    if (u.defId === "demon_king" && u.state === "dead" && !pit) inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => hole(g, kingDownFor(u, now), falling?.seed ?? 0));
     if (u.state === "dead") continue;
     // Its shadow: on whoever it is about to dive at, then under both of them.
     if (u.bossMove?.id === "carry_off" && !u.bossMove.over) {
@@ -434,7 +436,7 @@ export function drawDemonOver(ctx: Ctx, k: number, units: readonly Unit[], frac:
   for (const u of units) {
     if (u.defId === "demon_king") {
       if (u.state === "dead") {
-        if (!pit) inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => holeOver(g, deadFor(u, now), falling?.seed ?? 0));
+        if (!pit) inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => holeOver(g, kingDownFor(u, now), falling?.seed ?? 0));
         continue;
       }
       const mv = u.bossMove;

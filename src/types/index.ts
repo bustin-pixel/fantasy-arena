@@ -538,7 +538,9 @@ export interface Unit {
     /** …and which he has lifted for the next blow. */
     next?: 0 | 1;
     /** The King, in his own room: the floor has broken open under him (engine/Rift). */
-    opens?: true };
+    opens?: true;
+    /** …and on Normal that is the end of him: in which tick the fire has him, and the room is won. */
+    gone?: number };
   /** One of his demons (uid of him): it goes out when he falls. */
   master?: string;
   /** The Fallen Prince has shut a ring of fire round the two of them (uid of him: engine/Duel). */

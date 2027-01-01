@@ -6,8 +6,9 @@ import { GIANT_GONE } from "@/engine/RiftFx";
 import { NINTH_SIGN, sealBeats, sealSec } from "@/engine/SealFx";
 import { BOSS_LINES, STRANGER } from "@/data/sealStory";
 import { getUnitDef } from "@/data/units";
-import { sealAtStake, sealNews, type SealNews } from "@/meta/seals";
-import { kingRise, RIFT, riftWay } from "@/data/rift";
+import { sealAtStake, sealNews, wonOn, type SealNews } from "@/meta/seals";
+import { KING_ON_HIS_SON, kingRise, RIFT, riftWay } from "@/data/rift";
+import { kingLast, kingSays } from "@/data/kingStory";
 import { YARD } from "@/data/yard";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { preloadPathSigns } from "@/assets/arenaArt";
@@ -21,7 +22,7 @@ import { ownsGear, WarBagButton, WarBagSheet } from "@/components/battle/WarBag"
 import { KeepUnit } from "@/components/keep/KeepUnit";
 import { RiseOver } from "@/components/keep/KeepRise";
 import { amount } from "@/components/pixel/page";
-import { filledBy } from "@/meta/promotion";
+import { addPieces, filledBy, type HeartSave } from "@/meta/promotion";
 import { KeepScale } from "@/components/keep/parts";
 import { WarBar } from "@/components/battle/WarBar";
 import { WarBoons } from "@/components/battle/WarBoons";
@@ -29,6 +30,7 @@ import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
 import { WarHud, WarLair, WarNews, WarWords } from "@/components/battle/WarHud";
 import { WarAsk } from "@/components/battle/WarAsk";
 import { WarDeal } from "@/components/battle/WarDeal";
+import { WarKing } from "@/components/battle/WarKing";
 import { WarResult, type WayOn } from "@/components/battle/WarResult";
 import { WarTip } from "@/components/battle/WarTip";
 import { WarSides } from "@/components/battle/WarSides";
@@ -185,7 +187,7 @@ export function BattleScreen({
   onContinueDeeper,
   onDungeonCleared,
 }: Props) {
-  const { save, qualities, recordResult, grantBattleRewards, grantChest, markGuidesSeen, equipItem, unequipItem, spendStone, dropKey } = useGameState();
+  const { save, qualities, recordResult, grantBattleRewards, grantChest, markGuidesSeen, equipItem, unequipItem, spendStone, dropKey, hearKing } = useGameState();
   // Frozen at mount (useState initializers): the pre-battle XP snapshot and
   // the level map the match runs at. MUST NOT re-derive from live `save` —
   // the post-battle XP grant would change them and re-create the match under
@@ -201,7 +203,12 @@ export function BattleScreen({
   // engine's too: MatchController.)
   const [unitQuality] = useState<Qualities>(() => (mode === "solo" ? arenaQualities(deck, qualities) : mode === "pvp" ? {} : qualities));
   useWardrobe(unitQuality);
-  const [bossRise] = useState(() => (mode === "depths" && dungeonId === RIFT.id ? kingRise(save.hearts.won) : 0));
+  // What the Fallen King has to say, the first time on each difficulty: all of it. And on the edge, before what comes up after him.
+  const [inThroneRoom] = useState(() => mode === "depths" && dungeonId === RIFT.id && floor === RIFT.floors);
+  const [kingStory] = useState(() => inThroneRoom && !save.kingHeard.includes(tier));
+  const [lastWords] = useState(() => (inThroneRoom ? kingLast(tier, save.kingLast.includes(tier), wonOn(save.dungeons, RIFT.id, tier)) : null));
+  const [kingWords] = useState(() => kingSays(tier, !kingStory, wonOn(save.dungeons, RIFT.id, tier), suppressQuestRare ? KING_ON_HIS_SON : undefined));
+  const [bossRise] = useState(() => (mode === "depths" && dungeonId === RIFT.id ? kingRise(save.hearts.won, tier) : 0));
   // Equipped items, frozen at mount like unitLevels — a match input. Only the
   // fielded deck's entries matter; the sim resolves + bakes them at deploy.
   const [itemLoadouts] = useState<ItemLoadouts>(() =>
@@ -271,6 +278,7 @@ export function BattleScreen({
   // The ninth seal has made a Legendary of the hero: not looked at yet, now, or done.
   const [rising, setRising] = useState<"yet" | "now" | "done">("yet");
   const [filled, setFilled] = useState<ReturnType<typeof filledBy>>([]);
+  const [hearts, setHearts] = useState<HeartSave | null>(null);
   // 2.5x: only where the dungeon has been beaten on this difficulty before.
   const [fast] = useState(() => speedsOpen(save, mode, dungeonId, tier));
   // A battle plays itself: keep the phone from dimming or locking mid-fight.
@@ -280,6 +288,7 @@ export function BattleScreen({
     ui,
     deployAt,
     answerDeal,
+    heardKing,
     selectCard,
     speed,
     setSpeed,
@@ -333,7 +342,9 @@ export function BattleScreen({
     keystone,
     fast,
     unitQuality,
-    bossRise
+    bossRise,
+    kingStory,
+    !!lastWords?.tips.length
   );
   const wrapRef = useRef<HTMLDivElement>(null);
   // How many screen pixels one of the panels' pixels takes.
@@ -603,7 +614,7 @@ export function BattleScreen({
   const lair = stake ? getDungeon(dungeonId) : null;
   const lairBoss = lair?.tiers[lair.tiers.length - 1].boss ?? "";
   // (In front of the keep there is none in the floor: he has it in his pocket.)
-  const [sign, lines] = dungeonId === YARD.id ? [NINTH_SIGN, STRANGER] : [stake?.broke ?? null, BOSS_LINES[dungeonId]];
+  const [sign, lines] = dungeonId === YARD.id ? [NINTH_SIGN, STRANGER[tier]] : [stake?.broke ?? null, BOSS_LINES[tier][dungeonId]];
   useEffect(() => {
     layOut(stake && lairBoss ? { boss: lairBoss, sign, hero: stake.hero } : null);
   }, [layOut, stake, lairBoss, sign]);
@@ -796,12 +807,13 @@ export function BattleScreen({
         cycles: { week: weekIndexLocal(), month: monthIndexLocal() },
       });
       setRewards(bundle);
+      setHearts(bundle.heartPieces ? addPieces(save.hearts, bundle.heartPieces, tier) : null);
       rewardsRef.current = bundle;
       // His last words, and what he lay on: it shows when he is gone, and the chest waits.
       setSealed(mode === "depths" ? sealNews(save, { dungeonId, tier, boss: isBoss, won: outcome === "victory", deck }) : null);
       const showsIn = stake && outcome === "victory" ? breakSeal() : null;
       if (stake && showsIn !== null) {
-        for (const [sec, sound] of sealBeats(sign)) window.setTimeout(() => aliveRef.current && playSfx(sound), showsIn + sec * 1000);
+        for (const [sec, sound] of sealBeats(sign, !!stake.hero)) window.setTimeout(() => aliveRef.current && playSfx(sound), showsIn + sec * 1000);
         window.setTimeout(() => aliveRef.current && speak({ who: getUnitDef(lairBoss).name, says: lines.falls }, Math.max(3800, showsIn + 400)), 500);
       }
       // Freeze the facts the ceremony branches on, THEN hand the resolution to
@@ -816,8 +828,9 @@ export function BattleScreen({
         isBoss: mode === "depths" && outcome === "victory" && isBoss,
         // The Chained Giant burns to ash, and his skull has to have come to rest.
         bossDownMs:
-          dungeonId === RIFT.id ? GIANT_GONE * 1000
-          : stake && showsIn !== null ? showsIn + sealSec(sign) * 1000
+          // (On Normal there is no Giant, and the King is gone before the room is won.)
+          dungeonId === RIFT.id ? (tier === "normal" ? 700 : GIANT_GONE * 1000)
+          : stake && showsIn !== null ? showsIn + sealSec(sign, !!stake.hero) * 1000
           : undefined,
         lastDownMs: sonDown ? 4600 : undefined,
         isTreasureRoom,
@@ -1025,7 +1038,7 @@ export function BattleScreen({
   }, [ui.intermission]);
 
   // --- the results screen ---
-  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired, key: rewards?.key, won: isBoss ? getDungeon(dungeonId).won : undefined });
+  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired, key: rewards?.key, won: isBoss ? getDungeon(dungeonId).won?.[tier] : undefined });
   const rises = sealed?.risen && rising === "yet";
   const outcome = ui.phase === "victory" ? ui.phase : "defeat";
   const paid = payUnits(
@@ -1050,6 +1063,7 @@ export function BattleScreen({
     hideChest: chestOpenedOnFloor,
     seal: sealed,
     filled,
+    hearts,
     // Grant-then-reveal: the save already holds the new XP; the panel animates
     // the frozen pre-grant snapshot forward with the SAME payUnits, so the
     // preview matches what persisted.
@@ -1263,13 +1277,27 @@ export function BattleScreen({
           {...payout}
         />
       )}
-      {rising === "now" && sealed && (
+      {rising === "now" && sealed?.hero && (
         <KeepScale.Provider value={keep}>
           <RiseOver
             defId={sealed.hero} from={unitQuality[sealed.hero] ?? null} totalXp={save.unitXp[sealed.hero] ?? 0} loadout={save.loadouts[sealed.hero]}
             onClose={() => setRising("done")}
           />
         </KeepScale.Provider>
+      )}
+      {ui.king && (
+        <WarKing
+          key={ui.king}
+          says={ui.king === "tells" || ui.king === "mutters" ? kingWords : (ui.king === "tips" ? lastWords?.tips : lastWords?.edge) ?? []}
+          on={ui.king === "tells" || ui.king === "mutters" ? "throne" : ui.king === "tips" ? "tips" : "edge"}
+          waits={ui.king !== "mutters" && ui.king !== "cries"}
+          sides={sides}
+          {...buffer}
+          onHeard={() => {
+            if (ui.king !== "edge") hearKing(tier, ui.king === "tips" ? "kingLast" : "kingHeard");
+            heardKing();
+          }}
+        />
       )}
       {ui.deal && (
         <WarDeal

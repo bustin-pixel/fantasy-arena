@@ -81,9 +81,12 @@ describe("the black book", () => {
   });
 
   it("opens where something is new, and springs each lock once", () => {
-    expect(blackBook(STEPS["the knocking"]).openAt).toBe(CHAPTERS.names.heading);
+    expect(blackBook(STEPS["the knocking"]).openAt).toBe(CHAPTERS.king.heading);
     // Read, and nobody has taken the lamp: the question.
     expect(blackBook(readBook(STEPS["the knocking"])).openAt).toBe(LAMP.heading);
+    // And the arrow is lit all the way to it, until it is answered.
+    expect(blackBook(STEPS["the knocking"]).leadsTo).toBe(LAMP.heading);
+    expect(blackBook(STEPS["the lamp given"]).leadsTo).toBeUndefined();
     const before = readBook(STEPS["the lamp given"]);
     expect(blackBook(before).openAt).toBeUndefined();
     const after = { ...before, seals: { ...before.seals, broken: ["wilds"] } };
@@ -103,8 +106,8 @@ describe("the black book", () => {
       expect(book.locks!.filter(Boolean), step).toHaveLength(save.seals.broken.length);
     }
     const page = (step: string, id: string) => blackBook(STEPS[step]).spreads.find((s) => s.left.seal?.id === id)!.left;
-    expect(page("the knocking", "depths").note).toBe("Beat the Bloater on Elite with the lamp in the first place.");
-    expect(page("the lamp given", NINTH).note).toBe("Beat the Bandit King on Elite with your Knight in the first place.");
+    expect(page("the knocking", "depths").note).toBe("Beat the Bloater on Normal with the lamp in the warband.");
+    expect(page("the lamp given", NINTH).note).toBe("Beat the Bandit King on Normal with your Knight in the warband.");
     expect(page("one sold", NINTH).seal!.state).toBe("sold");
   });
 

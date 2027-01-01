@@ -7,6 +7,7 @@
 
 import type { DeedId, Deeds, Unit } from "@/types";
 import { SUMMONED_UNIT_IDS } from "@/data/units";
+import { BOSS_IDS } from "@/data/dungeons";
 
 /** By unit id; a warband holds nobody twice. */
 export type DeedLog = Record<string, Deeds>;
@@ -39,9 +40,20 @@ export interface BattleEnd {
   /** It was the boss of a dungeon's own room. */
   boss: boolean;
 }
-/** The battle is over: the log, and how it ended for each of the band. */
-export function battleDeeds(log: DeedLog, units: readonly Unit[], { won, boss }: BattleEnd): DeedLog {
+/** The boss of the room is dead, whoever is still on the floor: both Wardens, and the Fallen
+ *  King, but for Normal, only once the giant he climbs back as has fallen too. */
+export function bossFell(units: readonly Unit[]): boolean {
+  const his = units.filter((u) => u.team === "enemy" && (BOSS_IDS.has(u.defId) || u.defId === "demon_giant"));
+  const king = his.some((u) => u.defId === "demon_king" && u.bossTier !== "normal"), giant = his.some((u) => u.defId === "demon_giant");
+  return his.length > 0 && his.every((u) => u.state === "dead") && (!king || giant);
+}
+
+/** The battle is over: the log, and how it ended for each of the band. A boss counts for
+ *  everybody in the warband (`deck`), on their feet or not, and even if the fight is lost to
+ *  what he leaves behind (the user, 2026-12-31). A win counts only for who is still standing. */
+export function battleDeeds(log: DeedLog, units: readonly Unit[], deck: readonly string[], { won, boss }: BattleEnd): DeedLog {
   const out: DeedLog = Object.fromEntries(Object.entries(log).map(([id, d]) => [id, { ...d }]));
+  if (boss && (won || bossFell(units))) for (const defId of deck) note(out, { team: "player", defId }, "bosses");
   if (!won) return out;
   const band = units.filter((u) => u.team === "player" && !SUMMONED_UNIT_IDS.has(u.defId));
   const all = band.length > 0 && band.every((u) => u.state !== "dead");
@@ -49,7 +61,6 @@ export function battleDeeds(log: DeedLog, units: readonly Unit[], { won, boss }:
     if (u.state === "dead") continue;
     note(out, u, "wins");
     if (all) note(out, u, "flawless");
-    if (boss) note(out, u, "bosses");
   }
   return out;
 }

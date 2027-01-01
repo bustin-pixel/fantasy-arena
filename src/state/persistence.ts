@@ -24,7 +24,7 @@ import {
 } from "@/meta/questCycles";
 import { freshSmith, sanitizeSmith, type SmithSave } from "@/meta/smith";
 import { keptQualities, sanitizeDeeds, sanitizeHearts, sanitizeQualities, type HeartSave } from "@/meta/promotion";
-import { allBroken, freshSeals, risen, sanitizeSeals, type SealSave } from "@/meta/seals";
+import { allBroken, freshSeals, intoRounds, risen, sanitizeSeals, wonOn, type SealSave } from "@/meta/seals";
 import type { Qualities } from "@/data/promotions";
 import type { PendingPick } from "@/meta/rewards";
 import {
@@ -56,7 +56,8 @@ import {
   QUEST_LOCKED_UNITS,
 } from "@/data/dungeons";
 import { trialRift } from "./trial";
-import { isTierUnlocked, TIER_IDS, type TierId } from "@/data/tiers";
+import { RIFT } from "@/data/rift";
+import { prevTier, TIER_IDS, type TierId } from "@/data/tiers";
 
 /** Compendium knowledge of one unit/monster. Encountered = faced it in battle
  *  (silhouette + name); defeated = it died to you at least once (full page). */
@@ -74,6 +75,9 @@ export interface DungeonProgress {
    *  flags, absent = neither. Normal's cleared signal stays
    *  highestClearedFloor (the gate chain / world map read it). (Save v14.) */
   clearedTiers?: { hard?: boolean; elite?: boolean };
+  /** How hard it could be entered before v30, when every dungeon opened its own difficulties: it
+   *  stays open. Absent: it goes by the rounds alone (tierOpen). */
+  open?: TierId;
   /** The key held here (data/keys), once it has been tried: absent, it is what
    *  `keyOf` says. (Save v22.) */
   key?: number;
@@ -111,13 +115,22 @@ export function isTierCleared(
   dungeonId: string,
   tier: TierId
 ): boolean {
-  if (tier === "normal") return isDungeonCleared(save, dungeonId);
-  return save.dungeons[dungeonId]?.clearedTiers?.[tier] === true;
+  return isPlace(dungeonId) && wonOn(save.dungeons, dungeonId, tier);
 }
 
-/** Whether the mountain over the Fallen Cathedral has split open: all nine seals are broken
- *  (meta/seals). */
-export const riftOpen = (save: Pick<PlayerSave, "seals">): boolean => trialRift || allBroken(save.seals);
+/** Whether a dungeon can be entered on a difficulty. Hard stands open everywhere once the last
+ *  boss is dead on Normal, Elite once he is on Hard (the user, 2026-12-31); and his own
+ *  mountain once the nine seals of that round are broken (meta/seals). What has been won, or
+ *  stood open in a save from before the rounds, stays open. */
+export function tierOpen(save: PlayerSave, dungeonId: string, tier: TierId): boolean {
+  const kept = save.dungeons[dungeonId]?.open;
+  if (isTierCleared(save, dungeonId, tier) || (kept && TIER_IDS.indexOf(tier) <= TIER_IDS.indexOf(kept))) return true;
+  if (dungeonId === RIFT.id) return trialRift || (save.seals.round === tier && allBroken(save.seals));
+  const below = prevTier(tier);
+  return !below || isTierCleared(save, RIFT.id, below);
+}
+/** Whether the mountain over the Fallen Cathedral has split open, on any difficulty. */
+export const riftOpen = (save: PlayerSave): boolean => TIER_IDS.some((tier) => tierOpen(save, RIFT.id, tier));
 
 /** Whether 2.5x may be used in a battle: a dungeon has to have been beaten on that
  *  difficulty first (the user, 2026-12-28). A key is Elite, and only held once that is
@@ -135,20 +148,12 @@ export function keyOf(save: Pick<PlayerSave, "dungeons">, dungeonId: string): nu
   return d.key ?? firstKey(Object.values(save.dungeons).map((o) => o.key ?? 0));
 }
 
-/** The highest tier this dungeon's ladder has unlocked (Normal → Hard on a
- *  Normal clear → Elite on a Hard clear). The atlas sheet's default pill —
- *  it's also the frontier, the deepest tier worth fighting. */
+/** The hardest difficulty that stands open here: the one the atlas's card opens on. */
 export function highestUnlockedTier(
   save: PlayerSave,
   dungeonId: string
 ): TierId {
-  let best: TierId = "normal";
-  for (const tier of TIER_IDS) {
-    if (isTierUnlocked(tier, (t) => isTierCleared(save, dungeonId, t))) {
-      best = tier;
-    }
-  }
-  return best;
+  return [...TIER_IDS].reverse().find((tier) => tierOpen(save, dungeonId, tier)) ?? "normal";
 }
 
 /** Endless survival progress. Just the deepest wave ever reached, for now. */
@@ -278,11 +283,15 @@ export interface PlayerSave {
   deeds: Record<string, Deeds>;
   /** The Fallen King's Demon Hearts. (Save v28.) */
   hearts: HeartSave;
+  /** The difficulties on which the Fallen King has told his story (data/kingStory). (Save v30.) */
+  kingHeard: TierId[];
+  /** And where he has been heard out on the edge of the hole. */
+  kingLast: TierId[];
   /** How far above Uncommon each unit has come. (Save v26; in v29 whoever was born Rare or
    *  Epic before got that written down.) */
   unitQuality: Qualities;
   /** The Nine Seals: who carries the lamp, and how far it has come. Rules in
-   *  meta/seals. (Save v27.) */
+   *  meta/seals. (Save v27; once on every difficulty since v30.) */
   seals: SealSave;
 }
 
@@ -294,7 +303,7 @@ const KEY = "fantasy-arena/save/v1";
 export const WARBAND_COUNT = 3;
 
 export const DEFAULT_SAVE: PlayerSave = {
-  version: 29,
+  version: 30,
   username: "Champion",
   avatarId: DEFAULT_AVATAR_ID,
   deck: [...STARTER_UNIT_IDS],
@@ -330,7 +339,9 @@ export const DEFAULT_SAVE: PlayerSave = {
   guides: freshGuides(),
   smith: freshSmith(),
   deeds: {},
-  hearts: { held: 0, won: 0 },
+  hearts: { held: 0, pieces: 0, won: 0 },
+  kingHeard: [],
+  kingLast: [],
   unitQuality: {},
   seals: freshSeals(),
 };
@@ -379,6 +390,8 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
             : { hard: true };
         }
       }
+      const kept = TIER_IDS.find((t) => t !== "normal" && t === prog?.open);
+      if (kept) dungeons[id].open = kept;
       if (typeof prog?.key === "number" && Number.isFinite(prog.key) && dungeons[id].clearedTiers?.elite) {
         dungeons[id].key = Math.max(1, Math.floor(prog.key));
       }
@@ -504,12 +517,23 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   // before. (The copies and the Hard wins of v26 are gone; they were never on the live site.)
   merged.deeds = sanitizeDeeds(parsed.deeds);
   merged.hearts = sanitizeHearts(parsed.hearts);
+  for (const heard of ["kingHeard", "kingLast"] as const) merged[heard] = TIER_IDS.filter((t) => Array.isArray(parsed[heard]) && parsed[heard].includes(t));
   for (const old of ["unitCopies", "hardWins"]) delete (merged as unknown as Record<string, unknown>)[old];
   merged.unitQuality = sanitizeQualities(parsed.unitQuality);
 
   // v27: the Nine Seals. Nobody has been given the lamp yet; whoever has won a dungeon on
   // Hard hears the knocking at once.
   merged.seals = sanitizeSeals(parsed.seals);
+  // v30: the quest is there once on every difficulty, and the last boss of one opens the next.
+  // What stood open before stays open, and what has been beaten on Normal counts.
+  if ((parsed.version ?? 1) < 30) {
+    for (const id of DUNGEON_IDS) {
+      const d = merged.dungeons[id];
+      if (isTierCleared(merged, id, "normal")) d.open = isTierCleared(merged, id, "hard") ? "elite" : "hard";
+    }
+    if (allBroken(merged.seals)) merged.dungeons[RIFT.id] = { ...(merged.dungeons[RIFT.id] ?? { highestClearedFloor: 0 }), open: "elite" };
+    merged.seals = intoRounds(merged.seals, merged.dungeons);
+  }
   // (Whoever had all nine before they made a Legendary of anybody.)
   merged.unitQuality = risen(merged).unitQuality;
 
@@ -600,7 +624,7 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
 
 /** Exactly WARBAND_COUNT sanitized decks: junk entries become empty warbands,
  *  extras are dropped, missing ones are padded. Each warband independently
- *  obeys the deck rules (owned, no dupes, one Legendary, max four). */
+ *  obeys the deck rules (owned, no dupes, max four). */
 export function sanitizeWarbands(
   raw: unknown,
   unlockedUnits: readonly string[]
@@ -699,13 +723,15 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
     smith: { xp: save.smith.xp, talents: { ...save.smith.talents }, streak: { ...save.smith.streak }, cracked: { ...save.smith.cracked } },
     deeds: Object.fromEntries(Object.entries(save.deeds).map(([id, d]) => [id, { ...d }])),
     hearts: { ...save.hearts },
+    kingHeard: [...save.kingHeard],
+    kingLast: [...save.kingLast],
     unitQuality: { ...save.unitQuality },
     seals: { ...save.seals, broken: [...save.seals.broken] },
   };
 }
 
-/** Enforce deck rules: drop unknown ids, locked units, dupes, and keep at most
- *  one Legendary. The deck ⊆ unlocked invariant lives here — grandfathered
+/** Enforce deck rules: drop unknown ids, locked units and dupes, and keep four. (Any number
+ *  of them may be Legendary since 2026-12-31: what that costs is pressOf in data/promotions.) The deck ⊆ unlocked invariant lives here — grandfathered
  *  saves unlock everything first, so their decks pass through untouched.
  *  May return [] (an empty warband is a valid interactive state — Clear);
  *  the never-boot-empty fallback lives in migrateSave, not here. */
@@ -714,16 +740,10 @@ export function sanitizeDeck(
   unlockedUnits: readonly string[]
 ): string[] {
   const out: string[] = [];
-  let hasLegendary = false;
   for (const id of deck) {
-    const def = UNITS[id];
-    if (!def) continue; // unknown / removed unit
+    if (!UNITS[id]) continue; // unknown / removed unit
     if (!unlockedUnits.includes(id)) continue; // locked
     if (out.includes(id)) continue;
-    if (def.rarity === "legendary") {
-      if (hasLegendary) continue;
-      hasLegendary = true;
-    }
     out.push(id);
     if (out.length >= 4) break;
   }

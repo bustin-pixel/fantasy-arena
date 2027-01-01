@@ -27,6 +27,10 @@
   for = "/arenas/*"
   [headers.values]
     Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
+[[headers]]
+  for = "/music/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400, stale-while-revalidate=31536000"
 
 # Single-page-app fallback: serve index.html for any unknown path so deep
 # links never 404. (Harmless here since the game is a single screen.)

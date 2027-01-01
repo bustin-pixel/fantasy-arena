@@ -8,7 +8,8 @@ import { BlacksmithScreen } from "@/screens/BlacksmithScreen";
 import { DevPanel } from "@/components/DevPanel";
 import { GuideLayer } from "@/components/guide/GuideLayer";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { pickDungeonTrack, setMusicTrack } from "@/audio/music";
+import { pickDungeonTrack, riftMusic, setMusicTrack } from "@/audio/music";
+import { RIFT } from "@/data/rift";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import { getDungeon } from "@/data/dungeons";
 import { bossNearness, goDeeper, isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
@@ -58,6 +59,9 @@ function Shell() {
       setMusicTrack("emberfall");
     }
   }, [view, battleMode, floor, run?.dungeonId]);
+
+  const inRift = inDungeon && run.dungeonId === RIFT.id;
+  useEffect(() => riftMusic(inRift), [inRift]);
 
   // Start a fresh dungeon run at floor 1, at the picked difficulty tier (the
   // atlas "Enter Dungeon" button). The tier is frozen into the run.

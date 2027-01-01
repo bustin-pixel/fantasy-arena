@@ -9,10 +9,13 @@ import { memo, useContext, useRef, useState } from "react";
 import type { BattleRewards } from "@/meta/rewards";
 import type { BoonTally } from "@/engine/EndlessController";
 import { bestiaryLines, type BestiaryLine, type ResultWords } from "@/meta/resultWords";
-import { TIER_LABEL, type TierId } from "@/data/tiers";
+import { nextTier, TIER_LABEL, type TierId } from "@/data/tiers";
 import { DUNGEON_IDS, isApart } from "@/data/dungeons";
 import { getUnitDef } from "@/data/units";
-import type { filledBy } from "@/meta/promotion";
+import type { filledBy, HeartSave } from "@/meta/promotion";
+import { HEART_PIECES } from "@/data/milestones";
+import { RIFT } from "@/data/rift";
+import { FOUND_SAYS } from "@/data/sealStory";
 import type { SealNews } from "@/meta/seals";
 import { LEVEL_CAP, levelFromXp, levelStatMultipliers, xpForNext, xpIntoLevel } from "@/meta/leveling";
 import { commanderLevelFromXp, commanderXpForNext, commanderXpIntoLevel } from "@/meta/commander";
@@ -74,6 +77,8 @@ interface Props {
   seal?: SealNews | null;
   /** Milestones this battle has filled (meta/promotion). */
   filled: ReturnType<typeof filledBy>;
+  /** The Demon Hearts as they are after it, where the Fallen King left something behind. */
+  hearts: HeartSave | null;
 }
 
 export function WarResult({ words, boons, rewards, ways, ...rest }: Props) {
@@ -136,7 +141,7 @@ export function WarResult({ words, boons, rewards, ways, ...rest }: Props) {
 const LINE_INK: Record<BestiaryLine["kind"], Ink> = { discovery: "t", boss: "f", slayer: "E", book: "H" };
 
 /** Everything the battle paid, from row `y` down. */
-function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commanderGain, seal, filled, onTall }: Omit<Props, "words" | "boons" | "ways" | "rewards"> & { y: number; rewards: BattleRewards; onTall: (rows: number) => void }) {
+function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commanderGain, seal, filled, hearts, onTall }: Omit<Props, "words" | "boons" | "ways" | "rewards"> & { y: number; rewards: BattleRewards; onTall: (rows: number) => void }) {
   const k = useContext(WarScale);
   const [phase, setPhase] = useState<ChestPhase>("closed");
   const gold = useCountUp(rewards.gold, true);
@@ -149,12 +154,23 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     const s = to === from ? `Key +${to}` : `Key +${from} \u2192 +${to}`;
     f.draw("key", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, to > from ? "done" : "gone"), s);
   }
-  // (The rift and the yard are there once, or in one difficulty only: their first time goes without saying.)
+  // The last boss of a difficulty opens the next, everywhere.
+  const opens = rewards.firstClear && dungeonId === RIFT.id ? nextTier(tier) : null;
+  if (opens) {
+    const s = `${TIER_LABEL[opens]} is open!`;
+    f.draw("opens", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
+  }
+  if (seal?.king) f.say("gift", opens ? "In every dungeon. And the Archivist has something for you." : "The Archivist has something for you.", "B", { face: "narrow" });
+  // (The rift and the yard are none of the nine: their first time is the next difficulty, or a seal.)
   if (rewards.firstClear && !(dungeonId && isApart(dungeonId))) {
     const s = mode === "endless" ? "New best!" : tier === "normal" ? "First clear!" : `First ${TIER_LABEL[tier]} clear!`;
     f.draw("first", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
   }
-  if (seal?.broke) {
+  if (seal?.found) {
+    const s = FOUND_SAYS.stamp;
+    f.draw("seal", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
+    f.say("sealnote", FOUND_SAYS.note, "B", { face: "narrow" });
+  } else if (seal?.broke) {
     const s = `Seal broken: ${seal.next.broken.length} of ${DUNGEON_IDS.length}`;
     f.draw("seal", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
   }
@@ -162,7 +178,7 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     f.draw("sold", 14, ["sold"], (g) => stamp(g, (IN - stampWidth("No seal here")) >> 1, 0, "No seal here", "gone"), "No seal here");
     f.say("soldnote", "He sold it. The Archivist will want to know.", "B", { face: "narrow" });
   }
-  if (seal?.risen) f.say("risen", `The ${getUnitDef(seal.hero).name} turns Legendary!`, RARITY_INK.legendary.c);
+  if (seal?.risen && seal.hero) f.say("risen", `The ${getUnitDef(seal.hero).name} turns Legendary!`, RARITY_INK.legendary.c);
   const sum = (key: string, art: readonly string[], s: string, full: string, ink: Ink) => {
     // Placed for the full sum, so it doesn't wander while it counts.
     const x = (IN - textWidth(full, "bold") - art[0].length - 4) >> 1;
@@ -177,9 +193,14 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     sum("star", ICONS.star, `+${rewards.starmetal} Starmetal`, `+${rewards.starmetal} Starmetal`, "F");
     f.say("starnote", "A Legendary forge that can\u2019t fail", "B", { face: "narrow" });
   }
-  if (rewards.demonHeart) {
-    sum("heart", MARK.demon, "+1 Demon Heart", "+1 Demon Heart", "Q");
-    f.say("heartnote", "It makes a Legendary of a unit that has earned it", "B", { face: "narrow" });
+  if (rewards.heartPieces && hearts) {
+    const n = rewards.heartPieces;
+    const s = n === HEART_PIECES ? "+1 Demon Heart" : `+${n} Demon Heart ${n === 1 ? "piece" : "pieces"}`;
+    sum("heart", n === HEART_PIECES ? MARK.demon : MARK.demonPiece, s, s, "Q");
+    const note = n === HEART_PIECES || hearts.pieces < n
+      ? `${n === HEART_PIECES ? "It makes" : "That is a whole one! It makes"} a Legendary of a unit that has earned it`
+      : `${hearts.pieces} of ${HEART_PIECES}: ${HEART_PIECES} pieces make a whole one`;
+    f.say("heartnote", note, "B", { face: "narrow" });
   }
   for (const { defId, says, need } of filled) f.say(`filled${defId}${says}`, `${getUnitDef(defId).name}: ${amount(need)} ${says[0].toLowerCase()}${says.slice(1)}!`, "l");
   if (rewards.xp > 0 && xpGains.length > 0) f.gap(3).put(climbRows(xpGains), (at) => <Climb key="xp" y={at} xp={rewards.xp} gains={xpGains} />);

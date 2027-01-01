@@ -41,7 +41,7 @@ If the idea touches an existing system, work out *exactly* how before committing
 ## 4. Surface the real decisions (recommend a default for each)
 Pull out the genuine forks and let the designer choose. A quick multiple-choice
 works well here. Common axes:
-- **Rarity** — rare = 1 mechanic, epic = 2+, legendary = capstone / one-per-deck.
+- **Rarity** — rare = 1 mechanic, epic = 2+, legendary = capstone (any number per deck).
 - **The 2nd mechanic** — what makes it more than one-note.
 - **Balance knobs / caps** — e.g. cap stacked overhealth so it's strong, not
   unkillable.

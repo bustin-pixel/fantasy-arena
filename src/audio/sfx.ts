@@ -16,7 +16,9 @@
 // about any of this.
 // ============================================================================
 
-import { GIVES, KNEELS } from "@/engine/DemonFx";
+import { clock } from "@/engine/Clock";
+import { GIVES, kingDownFor, KNEELS } from "@/engine/DemonFx";
+import { bannerShown } from "@/engine/KingWakes";
 import { SKULL_AT } from "@/engine/RiftFx";
 import { SLIPS } from "@/engine/KingDrops";
 import { CATCHES, CLAWS, LANDS as HE_LANDS, LEFT_HAND, LETS_GO as HE_LETS_GO, RIGHT_HAND, STONE_BREAKS } from "@/engine/KingClings";
@@ -260,7 +262,7 @@ export type SfxKey =
   | "knivesDrawn" | "knivesFly" | "knivesStick" | "kingWhistles" | "corkPops" | "bottleKnocked" | "bottleBreaks"
   | "bagThrown" | "goldLands" | "posterUp" | "posterTorn" | "kingSeizes" | "kingLaughs" | "bladeNearer" | "kingGrunts"
   // the Fallen King: his whisper, his mark, his Fiend, the floor that breaks under him
-  | "whispered" | "brandLit" | "brandLands" | "brandBlows" | "fiendCries" | "floorGives" | "kingFalls" | "kingGrabs" | "kingStrains" | "edgeBreaks" | "kingClaws" | "kingLetsGo" | "kingLands"
+  | "whispered" | "kingSpeaks" | "chainsHaul" | "chainBreaks" | "kingDrums" | "brandLit" | "brandLands" | "brandBlows" | "fiendCries" | "floorGives" | "kingFalls" | "kingGrabs" | "kingStrains" | "edgeBreaks" | "kingClaws" | "kingLetsGo" | "kingLands"
   // the Chained Giant: a hand on the edge, the edge gone, up he comes; his arm over the floor, his fist, his offer
   | "handSlams" | "giantHauls" | "giantRoars" | "armDrags" | "fistShuts" | "squeezes" | "offers" | "takesDeal" | "giantLives" | "giantFades" | "skullRolls"
   // his demons: dry hands on a floor, a scream, a gob of fire
@@ -321,6 +323,10 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   // two fingers in his mouth
 // The Fallen King. A voice with no breath in it, close to somebody's ear …
   whispered(r) { [[0, 0.11, 3300], [0.15, 0.07, 4700], [0.25, 0.16, 2700], [0.48, 0.08, 5200], [0.6, 0.2, 3000], [0.86, 0.12, 4200]].forEach(([at, d, f]) => { burst(r, at, d, 0.17, "bandpass", f, f * 0.72); burst(r, at + 0.02, d, 0.05, "highpass", 6000, 5200); }); blip(r, 0, 311, 294, 1.1, "sine", 0.06, 0.4); blip(r, 0.1, 330, 317, 1, "sine", 0.045, 0.4); },
+  // … and when he talks out loud: an old deep voice, half of it breath …
+  kingSpeaks(r) { [[0, 1], [0.17, 0.92], [0.31, 1.06], [0.5, 0.84]].forEach(([at, f]) => { blip(r, at, 96 * f, 84 * f, 0.15, "sine", 0.3, 0.03); blip(r, at, 192 * f, 166 * f, 0.13, "triangle", 0.1, 0.03); burst(r, at, 0.1, 0.1, "bandpass", 620 * f, 430 * f); }); burst(r, 0.02, 0.6, 0.05, "bandpass", 2600, 1700); },
+  // … the drums under it as he takes his sword, faster and louder up to the moment he stands …
+  kingDrums(r) { for (let i = 0, at = 0; at < 1.26; i++) { const k = at / 1.26; blip(r, at, 128, 54, 0.16, "triangle", 0.1 + 0.34 * k); burst(r, at, 0.06, 0.05 + 0.13 * k, "lowpass", 900, 260); at += 0.15 - 0.085 * k; } burst(r, 0, 1.28, 0.14, "bandpass", 300, 2600); },
   // … his sign catches fire in his palm, and lands on somebody …
   brandLit(r) { burst(r, 0, 0.6, 0.11, "highpass", 2400, 5200); [220, 262, 311].forEach((f, i) => blip(r, 0.06 + i * 0.13, f, f * 1.02, 0.5, "sine", 0.1, 0.08)); },
   brandLands(r) { blip(r, 0, 240, 96, 0.2, "triangle", 0.42); burst(r, 0, 0.28, 0.24, "bandpass", 2000, 520); burst(r, 0.06, 0.7, 0.09, "highpass", 4800, 2200); ring(r, 0.02, [466, 494], 0.7, 0.07); },
@@ -336,6 +342,16 @@ const SOUNDS: Record<SfxKey, (r: number) => void> = {
   kingStrains(r) { [[0, 0.55, 131], [0.62, 0.5, 139]].forEach(([at, d, f]) => { blip(r, at, f, f * 1.16, d, "triangle", 0.2, 0.09); burst(r, at, d, 0.13, "bandpass", 520, 880); }); },
   edgeBreaks(r) { burst(r, 0, 0.05, 0.34, "highpass", 1500, 800); blip(r, 0, 260, 92, 0.18, "triangle", 0.4); for (let i = 0; i < 6; i++) burst(r, 0.07 + i * 0.075, 0.05, 0.2 - i * 0.025, "bandpass", 1000 - (i % 3) * 210, 420); },
   kingClaws(r) { [0, 0.19].forEach((at) => { burst(r, at, 0.17, 0.15, "bandpass", 3300, 2300); ring(r, at, [1480, 1590], 0.16, 0.03); }); },
+  /** Far down in the hole a chain goes tight, link by link, and the stone groans with it. */
+  chainsHaul(r) {
+    for (let i = 0; i < 11; i++) { const at = 0.5 + i * 0.15 - i * i * 0.004; burst(r, at, 0.07, 0.1 + i * 0.008, "bandpass", 900 + (i % 3) * 260, 620); ring(r, at, [612 + (i % 3) * 71, 1037 + (i % 2) * 96], 0.3, 0.05); }
+    blip(r, 2.1, 82, 61, 1.5, "sine", 0.34, 0.1); burst(r, 2.1, 1.4, 0.16, "bandpass", 210, 130); ring(r, 2.1, [466, 622, 831], 1.2, 0.05);
+  },
+  // A link as thick as an arm gives way: the crack, the iron ringing after it, and what is left of the chain running out over stone.
+  chainBreaks(r) {
+    burst(r, 0, 0.05, 0.42, "bandpass", 2600, 900); blip(r, 0, 210, 74, 0.3, "triangle", 0.5); ring(r, 0.01, [523, 871, 1390, 2110], 1.1, 0.12);
+    for (let i = 0; i < 9; i++) { const at = 0.16 + i * 0.075 + i * i * 0.006; burst(r, at, 0.05, 0.15 - i * 0.012, "bandpass", 1500 - i * 90, 700); ring(r, at, [760 - i * 31, 1240 - i * 40], 0.12, 0.05); }
+  },
   kingLetsGo(r) { blip(r, 0, 233, 98, 0.95, "triangle", 0.22, 0.04); burst(r, 0, 1, 0.16, "bandpass", 1100, 260); },
   kingLands(r) { blip(r, 0, 150, 46, 0.5, "sine", 0.42); burst(r, 0, 1.1, 0.24, "lowpass", 640, 150); burst(r, 0.1, 1.2, 0.1, "bandpass", 500, 1700); },
   // A hand as big as a cart comes down on stone.
@@ -847,7 +863,7 @@ const CALLED: ReadonlySet<EntranceKind> = new Set<EntranceKind>([
 ]);
 const BEATS: Partial<Record<EntranceKind, Beats>> = {
   crash: [[LANDS, "slam"]],
-  throne: [[EYES_LIT, "whispered"], [FIRE_LIT, "grateGlows"], [GRIPS, "fireWhoosh"], [KING_RISES, "slam"], [KING_UP, "slam"], [KING_UP + 260, "roar"]],
+  throne: [[EYES_LIT, "whispered"], [FIRE_LIT, "grateGlows"], [GRIPS, "fireWhoosh"], [GRIPS + 20, "kingDrums"], [KING_RISES, "slam"], [KING_UP, "slam"], [KING_UP + 260, "roar"]],
   climb: CLIMB_BEATS,
   over_edge: CRAWLS_BEATS,
   rift_sparks: SPARKS_BEATS,
@@ -1066,6 +1082,15 @@ const BIG_HIT_DMG = 35;
 /** Shared gate across hitSoft+hitBig so the layer stays a texture. */
 const HIT_FAMILY_GAP_MS = 140;
 
+/** The Fallen King's end, in seconds since his last blow: the floor goes from under him, and he holds on (engine/KingClings). */
+const KING_FALLS: readonly (readonly [number, SfxKey])[] = [
+  [KNEELS, "ventsCrack"], [GIVES + SLIPS, "edgeBreaks"], [GIVES, "floorGives"], [GIVES + 0.04, "kingFalls"], [GIVES + LEFT_HAND, "kingGrabs"], [GIVES + RIGHT_HAND, "kingGrabs"],
+  [GIVES + RIGHT_HAND + 0.3, "kingStrains"], [GIVES + STONE_BREAKS, "edgeBreaks"], [GIVES + CATCHES, "kingGrabs"], [GIVES + CLAWS, "kingClaws"], [GIVES + HE_LETS_GO, "kingLetsGo"],
+  [GIVES + HE_LANDS, "kingLands"],
+];
+/** Where he comes back from it, the last of his chain breaks down there, in the quiet before his first hand. */
+const LAST_LINK = GIVES + HE_LANDS + 0.8;
+
 export class SfxObserver {
   private baselined = false;
   private units = new Map<string, UnitMemo>();
@@ -1106,6 +1131,9 @@ export class SfxObserver {
   private readonly axes = new Map<string, boolean>();
   private readonly aloft = new Set<string>();
   private readonly climbs = new Map<string, number>();
+  /** How much of the Fallen King's fall has been heard (KING_FALLS); null as long as he stands. */
+  private kingFell: number | null = null;
+  private unchained = false;
   private banner: string | null = null;
   private lastHitMs = -Infinity;
 
@@ -1122,6 +1150,19 @@ export class SfxObserver {
     const byUid = new Map<string, Unit>();
     for (const u of snap.units) byUid.set(u.uid, u);
 
+    if (this.kingFell !== null) {
+      // (He may hang on the edge for as long as he talks.)
+      const king = snap.units.find((u) => u.defId === "demon_king");
+      const t = king ? kingDownFor(king, clock()) : Infinity;
+      for (; Number.isFinite(t) && this.kingFell < KING_FALLS.length && t >= KING_FALLS[this.kingFell][0]; this.kingFell++)
+        // (What is long past, on a screen that has just come back, is over.)
+        if (t - KING_FALLS[this.kingFell][0] < 0.5) playSfx(KING_FALLS[this.kingFell][1]);
+      if (king && king.bossTier !== "normal" && Number.isFinite(t) && t >= LAST_LINK && !this.unchained) {
+        this.unchained = true;
+        if (t - LAST_LINK < 0.5) playSfx("chainBreaks");
+      }
+    }
+
     // --- units: deploys/summons, deaths, melee swings, cast wind-ups ------
     for (const u of snap.units) {
       const memo = this.units.get(u.uid);
@@ -1137,15 +1178,7 @@ export class SfxObserver {
         }
       } else {
         if (u.state === "dead" && memo.state !== "dead") {
-          if (u.defId === "demon_king" && !first) {
-            window.setTimeout(() => playSfx("ventsCrack"), KNEELS * 1000);
-            window.setTimeout(() => playSfx("floorGives"), GIVES * 1000);
-            // … and he holds on (engine/KingClings).
-            for (const [s, name] of [
-              [SLIPS, "edgeBreaks"], [0.04, "kingFalls"], [LEFT_HAND, "kingGrabs"], [RIGHT_HAND, "kingGrabs"], [RIGHT_HAND + 0.3, "kingStrains"], [STONE_BREAKS, "edgeBreaks"],
-              [CATCHES, "kingGrabs"], [CLAWS, "kingClaws"], [HE_LETS_GO, "kingLetsGo"], [HE_LANDS, "kingLands"],
-            ] as const) window.setTimeout(() => playSfx(name), (GIVES + s) * 1000);
-          }
+          if (u.defId === "demon_king" && !first) this.kingFell = 0;
           if (u.defId === "demon_giant" && !first) window.setTimeout(() => playSfx("skullRolls"), SKULL_AT * 1000);
           // (Nobody cut it down: it goes back where it came from.)
           // The pieces of a plate go home without a sound of their own.
@@ -1478,7 +1511,7 @@ export class SfxObserver {
     }
 
     // --- telegraph banners: boss/rare incoming, or a new Endless wave -------
-    const b = snap.waveBanner;
+    const b = bannerShown(snap);
     const bannerId = b ? `${b.kind}:${b.name}` : null;
     if (!first && b && bannerId !== this.banner) {
       if (b.kind === "wave") playSfx("waveHorn");

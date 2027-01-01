@@ -523,6 +523,24 @@ body.modal-open .pager-nav {
 .war-cover.war-deal {
   background: linear-gradient(rgba(8, 8, 12, 0) 52%, rgba(8, 8, 12, 0.72) 66%);
 }
+/* The Fallen King talks: nothing is darkened, he is there to be looked at. */
+.war-king {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.war-king.waits {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.war.war .war-king .px-label {
+  animation: px-panel-in 0.14s steps(3);
+}
+.war.war .war-king .war-blink {
+  animation: war-blink 0.85s steps(1) infinite;
+}
 .war.war .war-panel {
   animation: px-panel-in 0.2s steps(5);
 }
@@ -3132,6 +3150,15 @@ body.modal-open .px-screen.px-screen.keep-page {
 .keep-page.keep-page.turning .book-page,
 .keep-page.keep-page.opening .book-page {
   pointer-events: none;
+}
+/* The way on, while somebody is wanted further back in the book. */
+.keep-book .book-arrow.lit {
+  animation: book-arrow-lit 1s steps(1) infinite;
+}
+@keyframes book-arrow-lit {
+  50% {
+    transform: translateX(calc(2 * var(--u)));
+  }
 }
 .keep-page.keep-page .book-arrow::before,
 .keep-page.keep-page .book-close::before {

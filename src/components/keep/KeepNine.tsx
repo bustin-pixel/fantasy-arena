@@ -69,7 +69,7 @@ export function LampPick({ spot, save, onChoose }: { spot: Spot; save: SealSlice
         const can = canCarry(save, c.id);
         return (
           <Tap
-            key={c.id} className="nine-hero" x={c.x} y={c.y} w={c.w} h={c.h} label={can ? name : `${name}: not yours yet`} disabled={!can}
+            key={c.id} className="nine-hero" x={c.x} y={c.y} w={c.w} h={c.h} label={can ? name : `${name}: ${save.seals.before.includes(c.id) ? "has carried it" : "not yours yet"}`} disabled={!can}
             onTap={() => {
               playSfx("uiSelect");
               setPicked(c.id);

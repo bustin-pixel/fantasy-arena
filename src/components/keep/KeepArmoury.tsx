@@ -16,7 +16,6 @@ import { MAX_DECK } from "@/utils/constants";
 import { fetchFirst } from "@/assets/imageSprites";
 import { playSfx } from "@/audio/sfx";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { onlyTarget } from "@/meta/armoury";
 import { useCarry, type Carry } from "@/components/armoury/useCarry";
 import { button, clipped, ellipse, icon, ICONS, plate, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
@@ -62,9 +61,8 @@ interface Props {
   /** The enlarged unit, on a pedestal or in the cards, and its bar. */
   selected: string | null;
   bar: BarSpec | null;
-  /** The card waiting for a pedestal, and the only one it may take. */
+  /** The card waiting for a pedestal. */
   placing: string | null;
-  onlyTarget: string | null;
   flash: string | null;
   loadouts: ItemLoadouts;
   unworn: number;
@@ -221,18 +219,15 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
   const dragging = !!held;
   // A card in the hand is one waiting for a pedestal, too.
   const placing = held ? (held.from < 0 ? held.id : null) : p.placing;
-  const only = held && placing ? onlyTarget(deck, placing) : p.onlyTarget;
-  const legal = (id: string) => !!placing && (!only || only === id);
 
   return (
     <section ref={stageRef} style={{ height: `calc(${STAGE} * var(--u))` }} className={`keep-stage${p.pinned ? " pinned" : ""}${dragging ? " dragging" : ""}`} aria-label="Warband">
       <Hall
         cols={cols} view={view} mid={mid} deck={deck}
-        lit={deck.map((id, i) => (held ? to === i && (!placing || legal(id)) : id === selected || legal(id) || p.flash === id))}
-        grey={deck.map((id) => !!placing && !legal(id))}
-        lifted={held ? (placing && !legal(deck[to]) ? -1 : to) : selected ? deck.indexOf(selected) : -1}
+        lit={deck.map((id, i) => (held ? to === i : id === selected || !!placing || p.flash === id))}
+        lifted={held ? to : selected ? deck.indexOf(selected) : -1}
         away={held ? held.from : -1}
-        calls={held && placing && !only ? deck.length : -1} here={!!held && to === deck.length}
+        calls={held && placing ? deck.length : -1} here={!!held && to === deck.length}
         landed={landed}
       />
       <Purses left={0} right={view - 4} gold={p.gold} shards={p.shards} />
@@ -244,7 +239,7 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
         return (
           <div key={i} className="keep-slot">
             <button
-              type="button" className="px-tap armoury-stand" style={boxStyle({ x: x - (STAND.w >> 1), ...STAND })} aria-pressed={selected === id}
+              type="button" className="px-tap armoury-stand" data-unit={id} style={boxStyle({ x: x - (STAND.w >> 1), ...STAND })} aria-pressed={selected === id}
               aria-label={placing ? `Put ${getUnitDef(placing).name} in place of ${getUnitDef(id).name}` : `Select ${getUnitDef(id).name}`}
               {...p.grab({ id, from: i })}
               onClick={() => p.onTapUnit(id)}
@@ -272,8 +267,8 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
 /** The middle of whoever stands on that pedestal, or of the pedestal while it is free. */
 const placeOf = (mid: number, i: number, view: number, id?: string): number => inView(mid + PED(i), view, (id && reachOf(id)) || [0, 0]);
 /** The hall and the four who stand in it, breathing. */
-function Hall({ cols, view, mid, deck, lit, grey, lifted, away, calls, here, landed }: {
-  cols: number; view: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number;
+function Hall({ cols, view, mid, deck, lit, lifted, away, calls, here, landed }: {
+  cols: number; view: number; mid: number; deck: string[]; lit: boolean[]; lifted: number;
   /** Whose unit is in the hand; the free place that waits for the one that is, and it is over it. */
   away: number; calls: number; here: boolean;
   landed: Landed | null;
@@ -308,10 +303,10 @@ function Hall({ cols, view, mid, deck, lit, grey, lifted, away, calls, here, lan
         }
         ellipse(g, x, FEET - 1, 12, 3, "K", 2);
         const up = i === lifted ? 3 : life && landed && id === landed.id ? fall(landed, t) : 0;
-        if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i], grey: grey[i] });
+        if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i] });
       }
     },
-    [art, cols, view, mid, who, lit.join(), grey.join(), lifted, away, calls, here, landed, life, epoch, weather]
+    [art, cols, view, mid, who, lit.join(), lifted, away, calls, here, landed, life, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
 }

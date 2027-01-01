@@ -56,6 +56,7 @@ const facts = (over: Partial<CycleFacts> = {}): CycleFacts => ({
   slain: [],
   wavesSurvived: 0,
   tier: "normal",
+  tiersUnlocked: true,
   goldEarned: 0,
   ...over,
 });
@@ -143,11 +144,10 @@ describe("rollWeeklyBoard", () => {
     expect(weeklyCtx(makeSave()).endlessUnlocked).toBe(true);
     const shallow = makeSave({ dungeons: { depths: { highestClearedFloor: 1 } } });
     expect(weeklyCtx(shallow).endlessUnlocked).toBe(false);
-    // Any cleared dungeon at all is what opens the Hard/Elite ladder.
-    expect(weeklyCtx(shallow).tiersUnlocked).toBe(true);
-    expect(
-      weeklyCtx(makeSave({ dungeons: {} })).tiersUnlocked
-    ).toBe(false);
+    // The last boss opens Hard, or it stood open in an older save.
+    expect(weeklyCtx(shallow).tiersUnlocked).toBe(false);
+    expect(weeklyCtx(makeSave({ dungeons: { rift: { highestClearedFloor: 5 } } })).tiersUnlocked).toBe(true);
+    expect(weeklyCtx(makeSave({ dungeons: { depths: { highestClearedFloor: 9, open: "hard" } } })).tiersUnlocked).toBe(true);
   });
 });
 

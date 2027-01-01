@@ -22,6 +22,7 @@
 
 import { getUnitDef, UNITS } from "@/data/units";
 import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
+import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { RNG } from "@/utils/rng";
 import {
@@ -101,6 +102,8 @@ const WEEKLY_GOALS: Record<CycleKind, number> = {
 export interface CycleFacts extends BattleFacts {
   /** Difficulty the battle was fought at ("normal" outside the Depths). */
   tier: TierId;
+  /** Hard stands open somewhere. Until it does, Normal is as hard as it gets. */
+  tiersUnlocked: boolean;
   /** The grant's TOTAL gold delta — flat battle gold, chest gold, duplicate
    *  conversions and bestiary payouts together. Measured as a delta at the
    *  single grant seam so there is exactly one place it can drift. */
@@ -139,9 +142,13 @@ export interface WeeklyQuestState {
 
 /** What the weekly roll needs on top of the daily board's context. */
 export interface WeeklyBoardCtx extends QuestBoardCtx {
-  /** Any dungeon fully cleared on Normal — the signal that Hard/Elite exist. */
+  /** Hard stands open: the last boss of Normal is dead, or it is an older save in which it was
+   *  open already (state/persistence tierOpen). */
   tiersUnlocked: boolean;
 }
+
+const hardOpen = (dungeons: QuestSaveSlice["dungeons"]): boolean =>
+  (dungeons[RIFT.id]?.highestClearedFloor ?? 0) > 0 || Object.values(dungeons).some((d) => d?.open !== undefined);
 
 /** Weekly roll context from a save slice. Reuses the daily board's ctx wholesale
  *  so the Endless gate has exactly one definition (never a third copy of
@@ -150,9 +157,7 @@ export function weeklyCtx(save: QuestSaveSlice): WeeklyBoardCtx {
   const base = boardCtx(save);
   return {
     ...base,
-    tiersUnlocked: Object.values(save.dungeons).some(
-      (d) => (d?.highestClearedFloor ?? 0) > 0
-    ),
+    tiersUnlocked: hardOpen(save.dungeons),
   };
 }
 
@@ -282,7 +287,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
       {
         kind: "tier_wins",
         goal: 12,
-        desc: "Win 12 battles on Hard or Elite",
+        desc: "Win 12 dungeon floors, on Hard or Elite if they are open",
         gold: 0,
         shards: 100,
       },
@@ -352,7 +357,7 @@ export const SAGA_THEMES: readonly SagaTheme[] = [
       {
         kind: "tier_wins",
         goal: 15,
-        desc: "Win 15 battles on Hard or Elite",
+        desc: "Win 15 dungeon floors, on Hard or Elite if they are open",
         gold: 0,
         shards: 100,
       },
@@ -418,7 +423,7 @@ function battleDelta(
     case "tier_wins":
       return facts.mode === "depths" &&
         facts.outcome === "victory" &&
-        facts.tier !== "normal"
+        (facts.tier !== "normal" || !facts.tiersUnlocked)
         ? 1
         : 0;
     case "gold_earned":
@@ -496,7 +501,7 @@ export interface CycleSlice extends QuestClaimSlice {
   monthlySaga: MonthlySagaState;
   unlockedUnits: string[];
   bestiary: Record<string, { encountered: boolean } | undefined>;
-  dungeons: Record<string, { highestClearedFloor: number } | undefined>;
+  dungeons: Record<string, { highestClearedFloor: number; open?: string } | undefined>;
 }
 
 /** Claim a completed DAILY notice, and credit it to any `daily_clears` ask.
