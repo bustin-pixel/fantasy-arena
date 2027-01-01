@@ -13,7 +13,7 @@ import { dither, rect, speech, wrapText, type Ctx } from "@/components/pixel/kit
 import { Box, boxStyle, Tap, type Place } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePicture, useRoom, type RoomArt } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { libraryLayout, W } from "./fit";
 import { bookMark } from "./marks";
 import { Lane, usePage } from "./parts";
@@ -135,9 +135,9 @@ function Desk({ cols, mid, crop, rows, books, says, wants, nine, locks = [] }: {
   const art = useRoom("desk", cols);
   const him = usePicture("archivist");
   const black = usePicture("nine");
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   useClock(
-    ref, life ? FPS : 0,
+    ref, FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art || !him || !black) return;
@@ -241,7 +241,7 @@ function bubble(g: Ctx, x: number, y: number, says: string[]) {
 function Vault({ vault, art, cols, mid, rows, open }: { vault: keyof typeof TOMES; art: RoomArt | null; cols: number; mid: number; rows: number; open: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const unchained = usePicture(`${vault}_open`);
-  const { weather } = useMotion();
+  const weather = useWeather();
   useClock(
     ref, weather ? FPS : 0,
     (t) => {

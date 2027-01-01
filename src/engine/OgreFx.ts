@@ -11,7 +11,6 @@ import { clamp01, hash } from "@/engine/EntrancePixels";
 import { BREAK_R, LEAP_LANDS, LEAP_OVER } from "@/engine/kits/ogre";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { LEAP_OFF } from "@/engine/StatusEffectSystem";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -149,7 +148,6 @@ export function drawBroken(ctx: Ctx, k: number, now: number): void {
 
 /** Over everybody: the stones that fly. */
 export function drawStones(ctx: Ctx, k: number, now: number): void {
-  if (prefersReducedMotion()) return;
   for (const b of broken) {
     const s = (now - b.at) / 0.62;
     if (s >= 1) continue;

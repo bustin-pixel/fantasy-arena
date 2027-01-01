@@ -13,7 +13,7 @@ import { canWrite } from "@/components/pixel/font";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePicture, useRoom, type Sight } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { HOME_FOOT } from "./fit";
 import { maskOf, paintMist } from "./mist";
 import { Lane, Purses, usePage } from "./parts";
@@ -106,7 +106,7 @@ export const SIGN_W = 74;
 function Yard({ sight, open, seal }: { sight: Sight; open: boolean; seal?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("home", sight.cols);
-  const { weather } = useMotion();
+  const weather = useWeather();
   const { cols, rows, mid, top } = sight;
   useClock(
     ref, weather ? FPS : 0,
@@ -132,7 +132,7 @@ function Mist({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const img = usePicture("mist");
   const mask = useMemo(() => (img ? maskOf(img) : null), [img]);
-  const { weather } = useMotion();
+  const weather = useWeather();
   useClock(
     ref, weather ? 10 : 0,
     (t) => {
@@ -188,16 +188,15 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
 function Stranger({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = usePicture("stranger");
-  const { life } = useMotion();
   useClock(
-    ref, life ? PACE : 0,
+    ref, PACE,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
       g.clearRect(0, 0, STANDS.w, STANDS.h);
-      drawStranger(g, art, life ? leaning(t) : ["idle", 0], GROUND.x, GROUND.y);
+      drawStranger(g, art, leaning(t), GROUND.x, GROUND.y);
     },
-    [art, life]
+    [art]
   );
   return (
     <Box className="keep-stranger px-label" x={x} y={y} w={STANDS.w} h={STANDS.h}>
@@ -209,16 +208,15 @@ function Stranger({ x, y }: { x: number; y: number }) {
 /** Shut, where he used to lean. */
 function HisChest({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { life } = useMotion();
   useClock(
     ref, FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
       g.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
-      drawPixelChest(g, "legendary", 0, life ? t * 1000 : 0);
+      drawPixelChest(g, "legendary", 0, t * 1000);
     },
-    [life]
+    []
   );
   return (
     <Box className="keep-stranger px-label" x={x} y={y} w={CHEST_CELL} h={CHEST_CELL}>

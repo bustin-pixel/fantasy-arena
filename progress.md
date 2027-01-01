@@ -957,8 +957,7 @@ gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were no
   nothing unless they replay from Settings → Guides.
 
 **Still open:**
-- Never checked: real touch through every guide on a phone, and the
-  reduced-motion setting.
+- Never checked: real touch through every guide on a phone.
 - A player who loses their very first battle gets no chest, so the Bag guide
   waits for their next one.
 - Polish: the Continue Deeper ring appears ~0.4s before the Victory card fades
@@ -985,7 +984,7 @@ never inside a page-sized SVG.
 ### Settings: graphics, comfort and save backup ✅ SHIPPED (PR #78 merged 2026-12-22)
 Record in NOTES "Settings added
 2026-12-22". New in the Settings menu: **Graphics High / Low** (replaces the
-"Ambient effects" toggle), **Reduce motion**, **Screen shake**,
+"Ambient effects" toggle), **Reduce motion** (taken out again 2027-01-01), **Screen shake**,
 **Damage numbers**, **Keep screen awake** in battles, **Save backup** (copy a
 code, restore from a code), and a build line at the bottom. Plus a one-time
 offer of Low graphics when the game notices the device is struggling.
@@ -1035,7 +1034,7 @@ What the fixes were:
 - **Battle screen + sound:** one tap on ✕ leaves a live battle; the canvas
   reads the wrong finger on multi-touch; a render-loop error freezes the battle
   instead of showing the error screen; Reduce motion skips the between-floor
-  path choice; forge music does not come back after a quality-up.
+  path choice (fixed 2027-01-01, and the option itself is gone); forge music does not come back after a quality-up.
 
 **Balance, measured (30 seeds, reference deck with a Berserker):** the combat
 fixes make dungeons much easier — Deep Forge F4 13% → 77%, Wilds F4 13% → 53%,

@@ -102,6 +102,7 @@ const was = new Map<string, boolean>();
 let baseline = true;
 let clock = 0;
 let ratio = 1;
+let over = false;
 
 /** Once a frame, before anything is drawn. */
 /** The fallen the Penitent kneels over: their bodies can be seen again, and get up the way
@@ -114,8 +115,8 @@ export function prayedFor(u: Unit, now: number): { see: number; up: number } | n
   return p ? { see: p.see * (1 - clamp01((now - p.at) / 0.4)), up: p.up } : null;
 }
 
-export function observeRares(units: readonly Unit[], now: number, px: number, fresh: boolean, tick: number, frac: number): void {
-  [ratio, clock] = [px, (tick + frac) / TICK_RATE];
+export function observeRares(units: readonly Unit[], now: number, px: number, fresh: boolean, tick: number, frac: number, decided: boolean): void {
+  [ratio, clock, over] = [px, (tick + frac) / TICK_RATE, decided];
   if (fresh) {
     left.length = 0;
     was.clear();
@@ -129,7 +130,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     const t = mv.t + frac;
     for (const uid of mv.ties!) prayed.set(uid, { at: now, see: clamp01(t / 14), up: clamp01((t - RITES_HEARD + GETS_UP) / GETS_UP) });
   }
-  for (const u of units) if (alive(u) && u.effects.length > 0 && byWhom(units, u)) cold.add(u.uid);
+  for (const u of units) if (!over && alive(u) && u.effects.length > 0 && byWhom(units, u)) cold.add(u.uid);
   const on = (u: Unit): Watch => {
     const turned = (key: string, is: boolean, to: boolean): boolean => {
       const before = was.get(u.uid + key) ?? !to;
@@ -138,6 +139,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     };
     return {
       units,
+      over,
       ratio,
       seed: seedOf(u.uid),
       once: (key, is, then) => void (turned(key, is, true) && then()),
@@ -162,7 +164,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
 
 // --- drawing --------------------------------------------------------------------------------
 
-const scene = (ctx: Ctx, k: number, units: readonly Unit[], frac: number, room: Room): Scene => ({ ctx, k, units, frac, ratio, room, clock });
+const scene = (ctx: Ctx, k: number, units: readonly Unit[], frac: number, room: Room): Scene => ({ ctx, k, units, frac, ratio, room, clock, over });
 function leftovers(s: Scene, now: number, how: "ground" | "over"): void {
   for (const l of left) {
     const draw = l[how];
@@ -208,7 +210,7 @@ export function rareStanding(ctx: Ctx, k: number, units: readonly Unit[], frac: 
     const mv = moveOf(u);
     const look = lookOf(u);
     if (look?.standing) out.push(...look.standing(s, u, mv, mv ? mv.t + frac : 0));
-    if (alive(u) && !u.growth && u.effects.some((e) => e.type === "snare"))
+    if (!over && alive(u) && !u.growth && u.effects.some((e) => e.type === "snare"))
       for (const front of [false, true]) out.push({ y: u.pos.y + (front ? 0.02 : -0.02), draw: () => atFeet(s, u.pos, (c) => shackle(c, front)) });
   }
   for (const l of left) {

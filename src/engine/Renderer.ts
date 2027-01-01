@@ -101,7 +101,6 @@ import { CHEST_CELL, CHEST_FOOT, CHEST_X, chestPicture } from "@/assets/chestPix
 import { getUnitDef } from "@/data/units";
 import type { ChestTier } from "@/meta/economy";
 import { getSettings } from "@/state/settings";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -224,12 +223,16 @@ const swingWide = (u: Unit): number => (artOf(u) === "ogre_legendary" ? 79 : 70)
 /** Whom an Archer keeps shooting at, and how sharp his next arrow is (Steady Aim). */
 let aimed: ReadonlyMap<string, number> = new Map();
 
+/** It is decided, and nothing ticks any more: what held somebody lets go (see drawTaps). */
+let decided = false;
+const holds = (e: Unit["effects"][number]): boolean => e.type === "stun" || e.type === "snare";
+
 /** What ails a unit, in a row over its bar. */
 function drawStatusIcons(ctx: Ctx, u: Unit): void {
   const sharp = aimed.get(u.uid);
   const skin = u.state === "dead" ? 0 : u.raised?.skin ?? 0;
   if (u.effects.length === 0 && !sharp && !skin) return;
-  const marks: Ail[] = u.effects.map((e) => (e.pin && !e.cold ? "pin" : shownAs(e)));
+  const marks: Ail[] = u.effects.filter((e) => !decided || !holds(e)).map((e) => (e.pin && !e.cold ? "pin" : shownAs(e)));
   if (skin) marks.push(`skin${skin}` as Ail);
   if (sharp) marks.push(sharp >= 1 ? "aim3" : sharp > 0.5 ? "aim2" : "aim1");
   pixelAils(ctx, inPixels, marks, u.pos.x, barTop(u) - (3 + (u.bossMove?.heat === undefined ? 0 : HEAT_ROW)) / pixelRatio);
@@ -1306,6 +1309,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   observeMystic(snap);
   observeSummons(snap, now, !!arena);
   aimed = aimedAt(snap.units, STEADY_MOST);
+  decided = snap.phase !== "battle" && snap.phase !== "deployment";
   observeGates(snap, now);
   observeStorms(snap, tickFrac, now, (uid) => looking.get(uid) ?? DIR_S);
   observeCries(snap, now);
@@ -1329,7 +1333,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // painted once unshifted first, so the strip the shake uncovers at the edge
   // shows arena rather than the last frame.
   const shake = getSettings().screenShake ? { ...shakeOffset(now) } : { ...NO_SHAKE };
-  if (arena && coming && getSettings().screenShake && !prefersReducedMotion()) {
+  if (arena && coming && getSettings().screenShake) {
     shake.x += (coming.shake.x * arena.pixel) / scale;
     shake.y += (coming.shake.y * arena.pixel) / scale;
   }
@@ -1337,7 +1341,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   const tilt = arena && coming ? coming.tilt : 0;
   shake.y += tilt / scale;
   const shaking = shake.x !== 0 || shake.y !== 0;
-  const still = getSettings().graphics !== "high" || prefersReducedMotion();
+  const still = getSettings().graphics !== "high";
   const backdrop = () => {
     if (arena) arena.drawRoom(ctx, now, still);
     else {
@@ -1377,7 +1381,9 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   drawFires(ctx, inPixels, snap, tickFrac, now, pixelRatio);
   drawShielding(ctx, inPixels, snap.units, now);
 
-  drawTapFeet(ctx, inPixels, snap.units, tickFrac, now);
+  // (Whoever was held when the last of them fell stays held: nothing ticks any more. But there is nothing left to tap.)
+  const toTap = snap.phase === "battle" ? snap.units : [];
+  drawTapFeet(ctx, inPixels, toTap, tickFrac, now);
 
   // Ground-level markers under the units.
   for (const t of snap.traps) drawTrap(ctx, t);
@@ -1570,7 +1576,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
     const { x, y } = behind ? onItsWay(behind, tickFrac).pos : v.pos;
     drawOath(ctx, inPixels, x, y, (v.maxLife - v.life + tickFrac) * SEC_PER_TICK, v.maxLife * SEC_PER_TICK);
   }
-  drawTaps(ctx, inPixels, snap.units, tickFrac, now, pixelRatio, (u) => barTop(onItsWay(u, tickFrac)));
+  drawTaps(ctx, inPixels, toTap, tickFrac, now, pixelRatio, (u) => barTop(onItsWay(u, tickFrac)));
   if (getSettings().damageNumbers) {
     const piles = new Map<string, number>();
     for (const ft of snap.floatingTexts) {

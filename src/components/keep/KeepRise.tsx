@@ -26,7 +26,7 @@ import { button, clipped, dim, dither, ellipse, icon, ICONS, nails, RARITY_INK, 
 import { amount, Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintAlcove, useAlcove } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import type { Block } from "./KeepUnit";
 import { drawSkill, frame, heading, levelTag, LINE, lines, MARK, skillPlan, tag, type SkillPlan } from "./panelArt";
 import { BODY, COL, PLATE_H } from "./panelFit";
@@ -230,7 +230,6 @@ export function lookPlan(defId: string, road: Road, moves: readonly SkillFact[])
 function Look({ defId, road, gold, was, moves, page, onPromote, onClose }: SheetProps & { was: Was; moves: readonly SkillFact[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const epoch = useSpriteEpoch();
-  const { life } = useMotion();
   const def = getUnitDef(defId);
   const look = lookOf(defId, road.to);
   const { plans, note, moveY, noteY, priceY, h } = lookPlan(defId, road, moves);
@@ -245,7 +244,7 @@ function Look({ defId, road, gold, was, moves, page, onPromote, onClose }: Sheet
     return c;
   }, []);
   useClock(
-    ref, paceOf(life ? FPS : 0, [was.body, look]),
+    ref, paceOf(FPS, [was.body, look]),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
@@ -269,7 +268,7 @@ function Look({ defId, road, gold, was, moves, page, onPromote, onClose }: Sheet
         }
       });
     },
-    [epoch, life, defId]
+    [epoch, defId]
   );
   return (
     <Paper w={W} h={h} page={page} label={`${def.name} as ${label(road.to)}`} onClose={onClose}>
@@ -331,20 +330,20 @@ function Rising({ defId, level, was, to, moves, page, onTurn, onClose }: { defId
   const start = useRef<number | null>(null);
   const art = useAlcove();
   const epoch = useSpriteEpoch();
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const def = getUnitDef(defId);
-  const [turned, setTurned] = useState(!life);
-  const [told, setTold] = useState(!life);
+  const [turned, setTurned] = useState(false);
+  const [told, setTold] = useState(false);
   const { plans, top, h } = risingPlan(moves);
   const w = COL + 6;
   useEffect(() => {
-    if (life) playSfx("chestShine");
+    playSfx("chestShine");
     const turn = window.setTimeout(() => {
       playStinger("levelup");
       onTurn();
       setTurned(true);
-    }, life ? TURN * 1000 : 0);
-    const tell = window.setTimeout(() => setTold(true), life ? TOLD * 1000 : 0);
+    }, TURN * 1000);
+    const tell = window.setTimeout(() => setTold(true), TOLD * 1000);
     return () => {
       clearTimeout(turn);
       clearTimeout(tell);
@@ -353,11 +352,11 @@ function Rising({ defId, level, was, to, moves, page, onTurn, onClose }: { defId
   }, []);
 
   useClock(
-    ref, life ? 30 : 0,
+    ref, 30,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
-      const a = life ? t - (start.current ??= t) : 99;
+      const a = t - (start.current ??= t);
       const now = a >= TURN;
       const q = RARITY_INK[now ? to : was.rarity];
       const [cx, foot] = [90, 91];
@@ -373,7 +372,7 @@ function Rising({ defId, level, was, to, moves, page, onTurn, onClose }: { defId
       drawBody(g, now ? lookOf(defId, to) : was.body, cx, foot, t, glare(a));
       sparks(g, cx, foot - 25, a, RARITY_INK[to].c);
     },
-    [art, epoch, weather, life]
+    [art, epoch, weather]
   );
 
   const q = turned ? to : was.rarity;

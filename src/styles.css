@@ -788,19 +788,6 @@ body.modal-open .pager-nav {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-  }
-}
-/* The same, asked for in the game (Settings → Reduce motion). JS-driven
-   motion checks utils/motion.ts, which reads the same setting. */
-html.reduce-motion *,
-html.reduce-motion *::before,
-html.reduce-motion *::after {
-  animation: none !important;
-}
-
 /* Results screen: the run's boon recap. */
 .result-boons {
   margin: 10px 0 4px;
@@ -1856,16 +1843,6 @@ html.reduce-motion *::after {
   color: #9fd09f;
 }
 
-/* ---- Living map: embers + torch sconces ------------------------------------ */
-/* Reduced motion: the global block kills keyframes; also still the atlas's
-   transitions (transforms read as motion — fades alone would be fine, but
-   keeping one rule simple beats special-casing). */
-@media (prefers-reduced-motion: reduce) {
-  .dungeon-atlas {
-    transition: none !important;
-  }
-}
-
 /* ==========================================================================
    Victory outro — the "continue deeper" exit-archway choice
    ========================================================================== */
@@ -2515,8 +2492,6 @@ html.reduce-motion *::after {
    New-player guides (components/guide) — the Spotlight look.
    One fixed layer above every sheet (the highest elsewhere is 60). The layer
    itself never takes a tap: only its blockers and the card do.
-   Arrow bounce and ring glow are plain CSS animations, so the global
-   prefers-reduced-motion rule above switches them off.
    ========================================================================== */
 .guide-layer {
   position: fixed;

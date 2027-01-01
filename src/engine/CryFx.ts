@@ -13,7 +13,6 @@ import { ROAR_TICKS } from "@/engine/kits/orc";
 import { RAGE_ROAR, undying } from "@/engine/kits/berserker";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { SEC_PER_TICK } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -147,13 +146,12 @@ export function drawHeat(ctx: Ctx, k: number, u: Unit, front: boolean, now: numb
   const h = hot.get(u.uid);
   if (!h || h.heat <= 0 || u.state === "dead") return;
   const seed = hash(u.uid.length * 7.3 + u.uid.charCodeAt(u.uid.length - 1));
-  const still = prefersReducedMotion();
   const wide = 13 * Math.max(1, u.radius / 32);
   // (Nothing can kill him; and at Legendary he takes his life back.)
   const [inks, high, many] = [inksOf(u), undying(u) ? 46 : 30, undying(u) ? 32 : 20];
   inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => {
     for (let i = 0; i < many; i++) {
-      const life = (still ? 0 : now * 1.5) + hash(i * 5.9 + seed);
+      const life = now * 1.5 + hash(i * 5.9 + seed);
       const p = life % 1;
       const a = hash(i * 3.3 + Math.floor(life) * 7.1 + seed) * TAU;
       if (Math.sin(a) > 0 !== front || hash(i * 11.3 + seed) > h.heat) continue;

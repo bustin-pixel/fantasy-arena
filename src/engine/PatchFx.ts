@@ -12,7 +12,6 @@ import { CLOUD_UP } from "@/engine/kits/electricMage";
 import { FLASK_TICKS } from "@/engine/kits/rogue";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { SEC_PER_TICK } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -211,7 +210,6 @@ function zigzag(g: Ctx, x0: number, y0: number, x1: number, y1: number, seed: nu
 
 /** Over everybody. */
 export function drawPatchOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: number, now: number): void {
-  const still = prefersReducedMotion();
   for (const u of snap.units) if (u.raised?.flask && u.state !== "dead") drawFlask(ctx, k, u, frac);
   for (const l of all()) {
     const n = there(l, now);
@@ -221,7 +219,7 @@ export function drawPatchOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: n
     const rx = p.r * field;
     const age = now - l.at;
     inSpritePixels(ctx, k, p.x, p.y + FEET, (g) => {
-      if (p.kind === "blizzard" && !still) {
+      if (p.kind === "blizzard") {
         // The wind drives it from the right to the left and a little down.
         const many = Math.round(rx * 1.5 * n);
         for (let i = 0; i < many; i++) {
@@ -240,13 +238,11 @@ export function drawPatchOver(ctx: Ctx, k: number, snap: BattleSnapshot, frac: n
       } else if (p.kind === "thundercloud") {
         const up = CLOUD_UP * field;
         const flash = bolts.some((b) => now - b.at < 0.13 && Math.hypot(b.to.x - p.x, b.to.y - p.y) <= p.r * 1.3);
-        if (!still) {
-          for (let i = 0; i < 74 * n; i++) {
-            const [x, y] = spot(i, seed, rx * 0.72);
-            const q = (hash(i * 4.9 + seed) + age * 1.9) % 1;
-            dot(g, i % 3 ? "#7f92b8" : "#b4c6e4", x + 3 - 5 * q, y - up * (1 - q), 1, 5);
-            if (q > 0.93) dot(g, "#8fa3c4", x - 3, y, 4, 1);
-          }
+        for (let i = 0; i < 74 * n; i++) {
+          const [x, y] = spot(i, seed, rx * 0.72);
+          const q = (hash(i * 4.9 + seed) + age * 1.9) % 1;
+          dot(g, i % 3 ? "#7f92b8" : "#b4c6e4", x + 3 - 5 * q, y - up * (1 - q), 1, 5);
+          if (q > 0.93) dot(g, "#8fa3c4", x - 3, y, 4, 1);
         }
         // Lumps of it, the far ones first; they heave a little where they are.
         const lumps: [number, number, number][] = [];

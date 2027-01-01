@@ -125,7 +125,7 @@ export const handLook: RareLook = {
     });
     on.once("spins", mv?.id === "cloak_of_fire" && mv.t >= WHIRL_GOES, () => on.shake(3));
     // Its chains burst: links fly.
-    for (const o of on.units) on.ends(`chains${o.uid}`, !!chainsOn(o), () => on.leave(o.pos, 0.4, { over: (c, s) => put(c, "hand_chains", 80, 80, 40, 68, Math.min(13, 10 + Math.floor(s * 10))) }));
+    for (const o of on.units) on.ends(`chains${o.uid}`, !on.over && !!chainsOn(o), () => on.leave(o.pos, 0.4, { over: (c, s) => put(c, "hand_chains", 80, 80, 40, 68, Math.min(13, 10 + Math.floor(s * 10))) }));
   },
 
   ground(s, u, mv, t, marks) {
@@ -141,7 +141,7 @@ export const handLook: RareLook = {
   standing(s, u, mv, t) {
     const out: Standing[] = [];
     for (const o of s.units) {
-      const e = chainsOn(o);
+      const e = s.over ? undefined : chainsOn(o);
       if (!e) continue;
       const since = CHAINED - e.ticksLeft + s.frac;
       const f = since < 8 ? Math.min(3, Math.floor(since / 2)) : 4 + (Math.floor(s.clock * 10) % 6);

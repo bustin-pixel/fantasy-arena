@@ -40,7 +40,7 @@ export function settingsFit({ view, rows }: Pick<PageFit, "view" | "rows">): Set
 
 // --- its lines --------------------------------------------------------------
 
-type Flag = "muted" | "damageNumbers" | "screenShake" | "keepAwake" | "reduceMotion";
+type Flag = "muted" | "damageNumbers" | "screenShake" | "keepAwake";
 type Volume = "musicVol" | "sfxVol";
 export type Control =
   | { kind: "toggle"; id: Flag; on: boolean }
@@ -140,7 +140,6 @@ export function settingsPlan(now: SettingsNow, fit: Pick<SettingsFit, "two" | "c
   if (fit.two) [x, y, tall] = [fit.cols[1], 7, y];
   head("Visuals");
   set("Graphics", "Low runs smoother", { kind: "seg", id: "graphics", options: ["High", "Low"], on: s.graphics === "high" ? 0 : 1 });
-  toggle("Reduce motion", "stills the scenery", "reduceMotion");
   gap();
 
   head("Save backup");

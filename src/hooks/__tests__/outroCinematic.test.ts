@@ -80,7 +80,7 @@ describe("the gather never teleports anyone", () => {
     expect(settled).toBe(true);
   });
 
-  it("an explicit finish() is still allowed to snap (reduced motion / impatient tap)", () => {
+  it("an explicit finish() is still allowed to snap", () => {
     // finish() is the deliberate escape hatch — it SHOULD place everyone at
     // once. The specs above prove the normal walk never reaches it mid-stride.
     const s = scene();

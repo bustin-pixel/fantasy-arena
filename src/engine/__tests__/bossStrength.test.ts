@@ -177,6 +177,37 @@ describe("the modes", () => {
   });
 });
 
+// (Two players, 2026-12: a band of melee units was struck down in a moment at the Abomination's hook. Nobody
+// stood far enough away for it, and he made his other move at every tick instead.)
+describe("with nobody but melee units round him", () => {
+  it.each([...BOSS_IDS].filter((id) => Array.isArray(STRENGTH[id]?.marks)))("no mark makes a storm of blows: %s", (id) => {
+    for (const mode of MODES)
+      for (const k of boss(id, mode).b.marks!.keys()) {
+        const { s, b } = boss(id, mode);
+        b.marks = b.marks!.slice(k);
+        b.hp = holdsAt(b);
+        const band = [[-30, 40], [30, 40], [-62, 0], [62, 0]].map(([x, y]) => place(s, "knight", "player", b.pos.x + x, b.pos.y + y, 20));
+        for (const u of band) u.maxHp = u.hp = 1e6;
+        const strikes = b.damage;
+        for (let i = 0; i < secToTicks(4.5); i++) stepSimulation(s);
+        expect(band.reduce((sum, u) => sum + u.maxHp - u.hp, 0) / strikes, `${mode}, mark ${k}`).toBeLessThan(20);
+      }
+  });
+
+  it("the Abomination throws his hook as soon as somebody steps back", () => {
+    const { s, b } = boss("abomination", "normal");
+    b.marks = b.marks!.slice(1);
+    b.hp = holdsAt(b);
+    const near = place(s, "knight", "player", 240, 250, 20);
+    near.maxHp = near.hp = 1e6;
+    for (let i = 0; i < 30; i++) stepSimulation(s);
+    expect([b.bossMove?.id, b.marks!.length]).toEqual([undefined, 1]);
+    place(s, "archer", "player", 240, 420, 20).moveSpeed = 0;
+    for (let i = 0; i < 20 && !b.bossMove; i++) stepSimulation(s);
+    expect(b.bossMove?.id).toBe("hook_and_drag");
+  });
+});
+
 describe.each(DUNGEON_IDS.flatMap((d) => [[d, "boss"], [d, "rare"]] as const))("a whole fight: %s, the %s", (dungeonId, who) => {
   it("he is never hurt past a mark he still has, and the same seed is the same fight", () => {
     for (const tier of ["normal", "elite"] as const) {

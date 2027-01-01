@@ -5,7 +5,6 @@
 
 import { useContext, useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { prefersReducedMotion } from "@/utils/motion";
 import { dither, rect } from "@/components/pixel/kit";
 import { Box, boxStyle, type Place } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -87,7 +86,7 @@ export function Scroll({ x, y, w, h, tall, from, show, className = "", bar = 1, 
     const u = el.clientHeight / h;
     const now = el.scrollTop / u;
     const want = Math.min(Math.max(now, bottom - h), top);
-    if (Math.abs(want - now) > 0.5) el.scrollTo({ top: want * u, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    if (Math.abs(want - now) > 0.5) el.scrollTo({ top: want * u, behavior: "smooth" });
   }, [top, bottom, h]);
   useLayoutEffect(follow);
 

@@ -7,9 +7,8 @@
 
 import { useEffect, useRef } from "react";
 import type { ChestTier } from "@/meta/economy";
-import { CHEST_CELL, CHEST_REST, drawPixelChest, OPEN_AT } from "@/assets/chestPixels";
+import { CHEST_CELL, drawPixelChest, OPEN_AT } from "@/assets/chestPixels";
 import { playSfx } from "@/audio/sfx";
-import { prefersReducedMotion } from "@/utils/motion";
 
 interface Props {
   tier: ChestTier;
@@ -63,20 +62,18 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
       return drawPixelChest(ctx, tier, t, clock);
     };
     // Every chest breathes, at a pace that suits it.
-    const alive = !prefersReducedMotion();
     const beat = (ms: number) => Math.floor(ms / 66);
 
     if (!opening) {
       openedRef.current = false;
-      // It lives until tapped; held still, it is drawn once (as soon as the
-      // picture is here).
+      // It lives until tapped.
       const idleStart = performance.now();
       let idleRaf = 0;
       let drawn = -1;
       const idleFrame = (now: number) => {
         const t = Math.max(0, now - idleStart);
-        if (beat(t) !== drawn && paint(0, alive ? t : 0)) drawn = beat(t);
-        if (alive || drawn < 0) idleRaf = requestAnimationFrame(idleFrame);
+        if (beat(t) !== drawn && paint(0, t)) drawn = beat(t);
+        idleRaf = requestAnimationFrame(idleFrame);
       };
       idleRaf = requestAnimationFrame(idleFrame);
       return () => cancelAnimationFrame(idleRaf);
@@ -103,11 +100,8 @@ export function ChestSprite({ tier, opening, onOpened, width = 104 }: Props) {
 
       paint(Math.max(1, t), now - start);
 
-      // Keep animating through the last of the sparks, then rest on the final
-      // frame, unless it breathes.
-      if (t < OPEN_AT + CHEST_REST || alive) {
-        raf = requestAnimationFrame(frame);
-      }
+      // (It goes on breathing once the last of the sparks is out.)
+      raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);

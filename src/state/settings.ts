@@ -28,9 +28,6 @@ export interface GameSettings {
    *  quieter Home (no dust or sparks, still mist and torchlight). Never
    *  changes a fight: the simulation runs at its own fixed rate. */
   graphics: "high" | "low";
-  /** Stop ambient and decorative motion, in the game itself (the device's own
-   *  reduced-motion setting is always honoured too): see `utils/motion.ts`. */
-  reduceMotion: boolean;
   /** Shake the battlefield on kills and crits. */
   screenShake: boolean;
   /** Floating damage / heal numbers over units in a battle. */
@@ -48,7 +45,6 @@ const DEFAULTS: GameSettings = {
   muted: false,
   defaultSpeed: 1,
   graphics: "high",
-  reduceMotion: false,
   screenShake: true,
   damageNumbers: true,
   keepAwake: true,
@@ -82,22 +78,13 @@ function load(): GameSettings {
     // (There were 2x and 3x until 2.5x took their place.)
     defaultSpeed: [2, 3].includes(loaded.defaultSpeed as number) ? 2.5 : SPEEDS.find((s) => s === loaded.defaultSpeed) ?? 1,
     graphics: loaded.graphics === "low" ? "low" : "high",
-    reduceMotion: bool(loaded.reduceMotion, DEFAULTS.reduceMotion),
     screenShake: bool(loaded.screenShake, DEFAULTS.screenShake),
     damageNumbers: bool(loaded.damageNumbers, DEFAULTS.damageNumbers),
     keepAwake: bool(loaded.keepAwake, DEFAULTS.keepAwake),
     lowGfxOffered: bool(loaded.lowGfxOffered, DEFAULTS.lowGfxOffered),
   };
 
-  applyRootClasses(settings);
   return settings;
-}
-
-/** The one setting CSS reads, as a class on <html> (styles.css:
- *  `html.reduce-motion`). No-op outside a browser. */
-function applyRootClasses(s: GameSettings): void {
-  if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("reduce-motion", s.reduceMotion);
 }
 
 /** True while the player has picked Low graphics. */
@@ -116,7 +103,6 @@ export function updateSettings(patch: Partial<GameSettings>): GameSettings {
   } catch {
     /* private mode — settings still apply for this session */
   }
-  applyRootClasses(settings);
   for (const cb of listeners) cb(settings);
   return settings;
 }

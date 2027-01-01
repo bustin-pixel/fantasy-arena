@@ -101,13 +101,12 @@ export function orderedQuality(act: Omit<SmithAct, "nonce">): ItemQuality | unde
   const key = act.outcome === "master" && act.fromKey ? nextItemKey(act.fromKey) : act.toKey;
   return key ? parseItemKey(key)?.quality : undefined;
 }
-/** What an act's own beats are. With motion reduced nothing is worth ten
- *  seconds of waiting, so everything takes as long as the plainest work. */
-export function beatsFor(act: Omit<SmithAct, "nonce">, still = false): Beats {
-  return beatsOf(act.kind, act.pieces?.length ?? act.count ?? 1, still ? "uncommon" : orderedQuality(act));
+/** What an act's own beats are. */
+export function beatsFor(act: Omit<SmithAct, "nonce">): Beats {
+  return beatsOf(act.kind, act.pieces?.length ?? act.count ?? 1, orderedQuality(act));
 }
 /** When the screen's reveal sound should play, in milliseconds. */
-export const revealMs = (act: Omit<SmithAct, "nonce">, still = false): number => Math.round(beatsFor(act, still).reveal * 1000);
+export const revealMs = (act: Omit<SmithAct, "nonce">): number => Math.round(beatsFor(act).reveal * 1000);
 
 // --- between orders ---------------------------------------------------------
 

@@ -12,10 +12,9 @@ import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { canCarry, type SealSlice } from "@/meta/seals";
-import { prefersReducedMotion } from "@/utils/motion";
 import { FPS, usePicture } from "./art";
 import type { Spot } from "./bookInk";
-import { useClock, useMotion } from "./clock";
+import { useClock } from "./clock";
 import { drawLamp, drawLock, lampPlan, LAMP_SAYS, LOCK_FRAMES } from "./ninePages";
 
 /** The lock holds, shakes twice, and gives: picture and how long it stands. */
@@ -23,7 +22,7 @@ const SPRING: readonly [frame: number, ms: number][] = [[0, 520], [1, 80], [2, 8
 
 export function LockPlay({ spot, seal }: { spot: Spot; seal: SealPage }) {
   const nine = usePicture("nine");
-  const [i, setI] = useState(prefersReducedMotion() ? SPRING.length : 0);
+  const [i, setI] = useState(0);
   const f = SPRING[i]?.[0] ?? LOCK_FRAMES - 1;
   useEffect(() => {
     if (i >= SPRING.length) return;
@@ -40,11 +39,10 @@ export function LampPick({ spot, save, onChoose }: { spot: Spot; save: SealSlice
   const ref = useRef<HTMLCanvasElement>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [step, setStep] = useState<0 | 1 | 2>(0);
-  const { life } = useMotion();
   const epoch = useSpriteEpoch();
   const plan = lampPlan(spot.w, spot.h);
   useClock(
-    ref, life && picked ? FPS : 0,
+    ref, picked ? FPS : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;

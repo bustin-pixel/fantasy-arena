@@ -958,6 +958,8 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
     bar is. A boss's mark names its move, a rare's asks for one nobody has seen. If the chance does not come it goes
     after 4 s, so a mark never holds for good. What waits for its cooldown (`CASTS`) is ready at once at the mark; a move with
     its own condition asks `owes(unit, id)` as well. **A new big move needs a row there and one of those two.**
+    At a mark his cooldown is nothing, so a kit that makes *another* move when the one it owes finds nobody makes it at every tick
+    (the Abomination did: 94 blows in four seconds on a band of melee units, reported by players 2027-01-01). Owing a move, make that one or none.
   - `Unit.fierce` is the blow: it is on `damage` and in `grownHit`, so poison, lava and lights follow it. `Unit.tough` is the
     life: **measure any part of his life by `whole(unit)`, not `maxHp`** (a cage, a prayer to break, what he mends), or it grows
     with the length of the fight. `hardMove(unit)` = Hard and Elite, or Normal at half and below.
@@ -1182,7 +1184,7 @@ All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
   2, 1 or 0; `engine/ClawMarks.ts` cuts the marks in the room's own floor colour (`WET` lists those that would lie in water or
   lava), `audio/behindTheGate.ts` has a voice for every boss (a spec fails if a new boss has none).
 - **What a treasure room hides** is settled when it is entered, from the run's seed: `roomSecret` (`data/roomSecrets.ts`). Never
-  both, never in a player's first treasure room, never in the hideout, and never with reduced motion (no chests to tap there).
+  both, never in a player's first treasure room, never in the hideout.
 - **They come out of the chest:** `MatchController.letOutGuest` puts one unit in the room (`engine/RoomGuests.ts`) and only then does the
   room run its simulation. `guestNow().fate` is slain / caught / fled; the screen shows it and calls `guestGone()`. The floor is
   lost only if the whole warband falls (ceremony event `fell`). `state.posts` are the shut chests, which everybody walks round.
@@ -2557,8 +2559,7 @@ Two rules keep the slide between Home, Collection and Compendium smooth:
 ## Settings added 2026-12-22 (Graphics, motion, backup)
 
 All in `state/settings.ts` (own storage key, so a save reset or a restored
-backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
-`applyRootClasses` for CSS: `reduce-motion`.
+backup never touches them).
 
 - **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
   `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
@@ -2566,10 +2567,12 @@ backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
   (`useBattleEngine`; the sim and the sounds keep their pace), and no mist or moving
   flames in the menus (`weather` in `keep/clock.ts`). The pictures keep their
   resolution (fractional scaling ruins pixel art).
-- **`reduceMotion`** is the device's reduced-motion setting, asked for in the
-  game: `utils/motion.ts` `prefersReducedMotion()` is true for either, and
-  `html.reduce-motion` repeats the global `animation: none` rule. Anything
-  new that moves from JS must keep checking `prefersReducedMotion()`.
+- **No "Reduce motion"** (the user, 2027-01-01: "remove the reduce motion option, i want the game to
+  function how i intend it"). The option, `utils/motion.ts`, the CSS rules and the device's own
+  reduced-motion setting are all out: everybody gets the same game. It used to skip whole parts of
+  it (the chest on the floor, for a while even the choice of the way on), which players took for
+  bugs. Do not bring it back, and do not check `prefers-reduced-motion` anywhere. A stored
+  `reduceMotion` is ignored. Graphics Low and Screen shake stay.
 - **`screenShake`, `damageNumbers`** are read in `Renderer` only.
 - **`keepAwake`** → `hooks/useWakeLock` in `BattleScreen`. The browser may
   refuse (it does in the desktop preview pane); the game carries on.

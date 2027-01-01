@@ -445,7 +445,7 @@ export function observeBossMoves(snap: BattleSnapshot, now: number, px: number, 
   observeRift(snap, now, frac, px, fresh);
   observeDemons(snap.units, now, fresh);
   observeGiant(snap.units, now, fresh);
-  observeRares(snap.units, now, px, fresh, snap.tick, frac);
+  observeRares(snap.units, now, px, fresh, snap.tick, frac, snap.phase !== "battle" && snap.phase !== "deployment");
   if (fresh) {
     left.length = 0;
     seen.clear();

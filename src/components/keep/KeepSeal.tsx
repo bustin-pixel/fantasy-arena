@@ -10,9 +10,8 @@ import { button, ellipse, rect, wrapText } from "@/components/pixel/kit";
 import { Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FOUND } from "@/data/sealStory";
-import { prefersReducedMotion } from "@/utils/motion";
 import { FPS, paintRoom, usePicture, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay } from "./Overlay";
 import { heading, LINE, lines } from "./panelArt";
 import { Paper, usePage } from "./parts";
@@ -50,7 +49,7 @@ export function KeepSeal({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     since.current = performance.now();
     if (at) return;
-    const t = window.setTimeout(() => playSfx("slam"), prefersReducedMotion() ? 0 : DROPS * 1000);
+    const t = window.setTimeout(() => playSfx("slam"), DROPS * 1000);
     return () => window.clearTimeout(t);
   }, [at]);
   const next = () => {
@@ -97,14 +96,14 @@ function Desk({ rows, startled }: { rows: number; startled: boolean }) {
   const room = useRoom("desk", IN);
   const him = usePicture("archivist");
   const seal = usePicture("seal_found");
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const start = useRef<number | null>(null);
   useClock(
-    ref, life ? 20 : 0,
+    ref, 20,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !room || !him || !seal) return;
-      const a = life ? t - (start.current ??= t) : 99;
+      const a = t - (start.current ??= t);
       const jolt = a > DROPS && a < DROPS + SHAKES ? (Math.floor(a * 20) % 2 ? 1 : -1) : 0;
       g.save();
       g.translate(0, jolt);
@@ -120,7 +119,7 @@ function Desk({ rows, startled }: { rows: number; startled: boolean }) {
       g.drawImage(seal, (SHOW.w - seal.width) >> 1, top + fall);
       if (startled && a >= DROPS) stud(g, (SHOW.w >> 1) + 25, 12, "!");
     },
-    [room, him, seal, rows, startled, life, weather]
+    [room, him, seal, rows, startled, weather]
   );
   return <Box className="px-label" x={SHOW.x} y={SHOW.y} w={SHOW.w} h={rows}><canvas ref={ref} width={SHOW.w} height={rows} className="px-canvas" aria-hidden /></Box>;
 }

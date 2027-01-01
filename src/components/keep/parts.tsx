@@ -4,7 +4,6 @@
 // ============================================================================
 
 import { createContext, forwardRef, useCallback, useContext, useEffect, type ReactNode, type RefObject } from "react";
-import { prefersReducedMotion } from "@/utils/motion";
 import { dither, purseWidth, rect, text, textWidth, type Ctx, type Ink } from "@/components/pixel/kit";
 import { amount, Box, boxStyle, Purse, useFit } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -46,7 +45,7 @@ export function useReveal(ref: RefObject<HTMLElement>, rows: [top: number, botto
     if (!el || bottom < 0) return;
     const now = el.scrollTop / k;
     const want = Math.min(Math.max(now, bottom - el.clientHeight / k), top - head);
-    if (Math.abs(want - now) > 0.5) el.scrollTo({ top: want * k, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+    if (Math.abs(want - now) > 0.5) el.scrollTo({ top: want * k, behavior: "smooth" });
   }, [ref, k, top, bottom, head]);
 }
 

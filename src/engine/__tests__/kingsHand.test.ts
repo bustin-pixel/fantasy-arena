@@ -6,6 +6,7 @@ import { tappable, TAPS_TO_FREE } from "@/engine/Taps";
 import { sendAsRare } from "@/engine/kits/rares";
 import { CHAINED_TAPS, RIFT_OPEN, RIFT_TAPS, SHADOW_STABS, SINK_TICKS, WHIRL_GOES } from "@/engine/kits/rares/handBeats";
 import { MatchController } from "@/engine/MatchController";
+import { observeRares, rareStanding, rareTint } from "@/engine/RareFx";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
 import { DECKABLE_UNIT_IDS, RIFT_IDS } from "@/data/units";
 import type { BossMoveId, Unit } from "@/types";
@@ -242,5 +243,35 @@ describe("the King's Hand", () => {
     expect([...a.enemies].sort()).toEqual(["kings_hand", "rift_imp"]);
     expect(a.taps!.block).toBeGreaterThan(0);
     expect(["victory", "defeat"]).toContain(a.mc.phase);
+  });
+});
+
+// (Nothing ticks once it is decided, so the effects themselves never run out.)
+describe("whoever is held when the last of them falls", () => {
+  const seen = (by: string, held: Parameters<typeof makeEffect>[0], more: object) => {
+    const s = battleState(5);
+    const boss = place(s, by, "enemy", 240, 230);
+    sendAsRare(boss, "elite");
+    const prey = place(s, "knight", "player", 240, 330);
+    applyEffect(prey, makeEffect(held, { source: boss.uid, durationSec: 5, taps: true, ...more }));
+    return [false, true].map((over) => {
+      if (over) boss.state = "dead";
+      observeRares(s.units, 1, 1.6, !over, 100, 0, over);
+      // (What breaks or sinks back is gone in a moment.)
+      if (over) observeRares(s.units, 2, 1.6, false, 100, 0, over);
+      const stands = rareStanding({} as never, 1, s.units, 0, 1, { x0: 0, y0: 90, x1: 480 }).length;
+      return stands + (rareTint(prey, undefined, 0) ? 1 : 0);
+    });
+  };
+
+  it.each([
+    ["the chains of the King's Hand", "kings_hand", "stun", { chains: true }],
+    ["a snare", "lich", "snare", {}],
+    ["the hands of the Lich", "lich", "stun", {}],
+    ["the ice of the Archmage", "archmage", "stun", {}],
+  ] as const)("is let go: %s", (_, by, held, more) => {
+    const [during, after] = seen(by, held, more);
+    expect(during).toBeGreaterThan(0);
+    expect(after).toBe(0);
   });
 });

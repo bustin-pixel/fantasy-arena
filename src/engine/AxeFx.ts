@@ -10,7 +10,6 @@ import { clamp01, hash } from "@/engine/EntrancePixels";
 import { AXE_TICKS } from "@/engine/kits/orc";
 import { inSpritePixels } from "@/engine/PixelPass";
 import { SEC_PER_TICK } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -93,7 +92,7 @@ export function drawAxeGround(ctx: Ctx, k: number, now: number): void {
     inSpritePixels(ctx, k, at.x, at.y + FEET, (g) => {
       const rx = 34 - 14 * p;
       const n = Math.ceil(rx * TAU);
-      const turn = prefersReducedMotion() ? 0 : p * 1.1;
+      const turn = p * 1.1;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * TAU;
         // (Four pieces, and the gaps between them close.)
@@ -128,8 +127,7 @@ export function drawAxeGround(ctx: Ctx, k: number, now: number): void {
 
 /** Over everybody: sparks that run into the lifted axe, and what flies where it strikes. */
 export function drawAxeOver(ctx: Ctx, k: number, now: number): void {
-  const still = prefersReducedMotion();
-  if (!still) for (const { u, p } of lifted) {
+  for (const { u, p } of lifted) {
     inSpritePixels(ctx, k, u.pos.x, u.pos.y + FEET, (g) => {
       for (let i = 0; i < 16; i++) {
         const life = now * 3.1 + hash(i * 5.3);
@@ -154,7 +152,6 @@ export function drawAxeOver(ctx: Ctx, k: number, now: number): void {
           dot(g, LIGHT[q < 0.5 ? 0 : 1], -w + 1, y, Math.max(1, w * 2 - 1));
         }
       }
-      if (still) return;
       const s = t / SPLINTER_SEC;
       for (let i = 0; i < 18; i++) {
         const a = hash(i * 4.3 + c.seed) * TAU;

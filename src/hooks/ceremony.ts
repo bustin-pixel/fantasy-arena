@@ -38,8 +38,6 @@ export interface CeremonyCtx {
   bossDownMs?: number;
   /** The same on a floor that is not the boss's (else `LAST_DOWN_MS`). */
   lastDownMs?: number;
-  /** Honour prefers-reduced-motion: skip the cinematic entirely. */
-  reducedMotion: boolean;
 }
 
 export type CeremonyEvent =
@@ -108,10 +106,10 @@ export function ceremonyStep(
     case "resolved": {
       if (stage !== "idle") return stay(stage);
       // The lair's chest opens ON the floor, and the "Dungeon Cleared!" card
-      // waits behind it. Everything else (a chestless replay, reduced motion,
-      // an ordinary floor) goes straight to the result card, which is where
+      // waits behind it. Everything else (a chestless replay, an
+      // ordinary floor) goes straight to the result card, which is where
       // "continue deeper" is offered.
-      if (ctx.isBoss && ctx.hasChest && !ctx.reducedMotion) {
+      if (ctx.isBoss && ctx.hasChest) {
         return {
           stage: "chest",
           effects: [{ kind: "startChest", reviveFallen: false, delayMs: ctx.bossDownMs ?? BOSS_DOWN_MS }],
@@ -128,19 +126,11 @@ export function ceremonyStep(
       // the chests up in lockstep with the controller. Standing them up from
       // here instead races StrictMode's double-mount, which nulls outroRef
       // after the one-shot setup and orphans them.
-      if (ctx.reducedMotion) {
-        return { stage: "camp", effects: [{ kind: "startCamp" }] };
-      }
       return stay("chest");
     }
 
     case "continueDeeper": {
       if (stage !== "result") return stay(stage);
-      // Reduced motion: skip the cinematic AND the path choice — the next floor
-      // is a plain descent.
-      if (ctx.reducedMotion) {
-        return { stage: "walkout", effects: [{ kind: "handOff", way: { kind: "normal", omen: "safe" } }] };
-      }
       if (ctx.hasChest) {
         return {
           stage: "chest",

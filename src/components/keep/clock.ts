@@ -7,7 +7,6 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { getSettings, subscribeSettings } from "@/state/settings";
-import { prefersReducedMotion } from "@/utils/motion";
 
 interface Watcher {
   fps: number;
@@ -84,27 +83,12 @@ export function useClock(ref: RefObject<Element>, fps: number, paint: (t: number
   }, [ref, fps, ...deps]);
 }
 
-/** What may move: nothing with reduced motion; with Low graphics the units and
- *  the Archivist, but not the mist or the flames. */
-export interface Motion {
-  life: boolean;
-  weather: boolean;
-}
-const motionNow = (): Motion => {
-  const life = !prefersReducedMotion();
-  return { life, weather: life && getSettings().graphics !== "low" };
-};
-export function useMotion(): Motion {
-  const [m, setM] = useState(motionNow);
-  useEffect(
-    () =>
-      subscribeSettings(() =>
-        setM((cur) => {
-          const next = motionNow();
-          return next.life === cur.life && next.weather === cur.weather ? cur : next;
-        })
-      ),
-    []
-  );
-  return m;
+const weatherNow = (): boolean => getSettings().graphics !== "low";
+/** Whether the mist and the flames move too: not with Low graphics. Everybody in the room
+ *  always does. (The game looks at no setting to hold its motion still, neither one of its
+ *  own nor the device's: the user's decision, 2027-01-01.) */
+export function useWeather(): boolean {
+  const [moves, setMoves] = useState(weatherNow);
+  useEffect(() => subscribeSettings(() => setMoves(weatherNow())), []);
+  return moves;
 }

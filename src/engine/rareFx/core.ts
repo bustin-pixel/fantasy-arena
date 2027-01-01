@@ -42,6 +42,8 @@ export interface Scene {
   room: Room;
   /** Seconds of the fight. */
   clock: number;
+  /** It is decided: nothing ticks any more, and what held somebody lets go. */
+  over: boolean;
 }
 /** With the units, in its turn: `y` is where its feet are. */
 export interface Standing {
@@ -81,6 +83,7 @@ export interface Left {
 }
 export interface Watch {
   units: readonly Unit[];
+  over: boolean;
   ratio: number;
   seed: number;
   /** `then` the moment `is` becomes true (not for what was so already when we came in). */

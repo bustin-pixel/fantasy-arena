@@ -8,7 +8,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FIELD_WIDTH, fieldTransform } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 import { playSfx } from "@/audio/sfx";
 import { CHAIN_BREAKS, CHAIN_PULLS } from "@/data/kingStory";
 import { rect, text, wrapText, type Ctx } from "@/components/pixel/kit";
@@ -53,12 +52,11 @@ export function WarKing({ says, on, waits, sides, bufW, bufH, onHeard }: Props) 
   const { view, rows } = useSize(ref);
   const [at, setAt] = useState(0);
   const say = says[at] ?? "";
-  const [shown, setShown] = useState(() => (prefersReducedMotion() ? say.length : 0));
+  const [shown, setShown] = useState(0);
   useEffect(() => {
     playSfx("kingSpeaks");
     if (say === CHAIN_PULLS) playSfx("chainsHaul");
     if (say === CHAIN_BREAKS) playSfx("chainBreaks");
-    if (prefersReducedMotion()) return setShown(say.length);
     setShown(0);
     const timer = window.setInterval(() => setShown((n) => {
       if (n + LETTERS >= say.length) clearInterval(timer);

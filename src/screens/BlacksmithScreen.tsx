@@ -41,7 +41,6 @@ import { STARMETAL_PRICE } from "@/meta/economy";
 import { smithLevel } from "@/meta/smith";
 import { playSfx, type SfxKey } from "@/audio/sfx";
 import { playStinger } from "@/audio/music";
-import { prefersReducedMotion } from "@/utils/motion";
 import { generateSeed, RNG } from "@/utils/rng";
 import { SMITH_BARKS, type SmithBark } from "./smithBarks";
 
@@ -195,7 +194,7 @@ export function BlacksmithScreen({ onExit }: Props) {
       before: { items: save.items, loadouts: save.loadouts },
     } as const;
     bumpAct(job);
-    const ms = revealMs(job, prefersReducedMotion());
+    const ms = revealMs(job);
     const said = outcome === "made" ? (qualityUp ? "upgraded" : wiser ? "levelup" : "forged") : wiser && outcome !== "master" ? "levelup" : outcome;
     scheduleReveal(ms, cameOut(outcome) ? "itemReveal" : "forgeFail", said, qualityUp || wiser || outcome === "master");
     setSelected(null); // clear the stage — the anvil is the show
@@ -208,7 +207,7 @@ export function BlacksmithScreen({ onExit }: Props) {
     playSfx("coinSpend");
     const job = { kind: "craft", fromKey: key, toKey: to, mend: true, before: { items: save.items, loadouts: save.loadouts } } as const;
     bumpAct(job);
-    scheduleReveal(revealMs(job, prefersReducedMotion()), "itemReveal", "mended");
+    scheduleReveal(revealMs(job), "itemReveal", "mended");
     setSelected(null);
   };
 

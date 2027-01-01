@@ -23,7 +23,6 @@ import { bigness } from "@/assets/bodies";
 import { getUnitDef, VISAGE_IDS } from "@/data/units";
 import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { TICK_RATE } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
@@ -159,8 +158,6 @@ let lastTick = -1;
 let lastWall = -Infinity;
 /** True for the first frame after a reset: what is on the field is just there. */
 let baseline = true;
-/** prefers-reduced-motion, read once per frame: casters and slam victims stay grounded. */
-let reduced = false;
 
 export function resetSpells(): void {
   heals.length = 0;
@@ -268,9 +265,10 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
   lastWall = now;
   const advanced = snap.tick !== lastTick;
   lastTick = snap.tick;
-  reduced = prefersReducedMotion();
   units = new Map(snap.units.map((u) => [u.uid, u]));
   const fighting = snap.phase === "battle";
+  // (Nothing ticks any more: whoever was stunned then would be for good.)
+  const over = !fighting && snap.phase !== "deployment";
 
   for (const v of snap.vfx) {
     if (seenVfx.has(v.id)) continue;
@@ -387,7 +385,7 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
     }
 
     // (Whoever is in chains wears those instead: engine/rareFx/hand.)
-    if (alive && u.effects.some((e) => e.type === "stun" && !e.chains)) {
+    if (alive && !over && u.effects.some((e) => e.type === "stun" && !e.chains)) {
       if (!stuns.has(u.uid)) stuns.set(u.uid, baseline ? -Infinity : now);
       stunEnds.delete(u.uid);
     } else if (stuns.has(u.uid)) {
@@ -467,7 +465,7 @@ export function unitSpell(u: Unit, now: number): UnitSpellFrame {
     const age = now - t.at;
     if (age >= 0 && age < 0.4) out.tints.push({ color: "#86efac", a: 0.35 * (1 - age / 0.4) });
   }
-  out.lift = reduced ? 0 : lift;
+  out.lift = lift;
   return out;
 }
 
@@ -627,7 +625,7 @@ export function drawSpellOverlay(ctx: Ctx, now: number, tip: (u: Unit) => Vec2 |
   for (const [uid, c] of casts) {
     const u = units.get(uid);
     if (!u) continue;
-    const hand = tip(u) ?? handOf(u, reduced ? 0 : castLift(c.p, now));
+    const hand = tip(u) ?? handOf(u, castLift(c.p, now));
     spiral(ctx, hand.x, hand.y, c.p, now, c.rgb);
   }
   for (const e of castEnds) {

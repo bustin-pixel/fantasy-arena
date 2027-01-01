@@ -18,7 +18,6 @@ import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { useGameState } from "@/state/GameStateContext";
 import { highestClearedFloorOf, riftOpen } from "@/state/persistence";
-import { prefersReducedMotion } from "@/utils/motion";
 import { icon, ICONS, rect, text, textWidth, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { drawWide } from "@/components/pixel/pictures";
@@ -26,7 +25,7 @@ import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { usePicture } from "./art";
 import { CREST, floorsAt, HEAD, headLines, headRows, landFit, namePlate, opensAt, placeAt, ROADS, route, slips, stones, tapBox, worldFit, type NamePlate, type Slip } from "./atlasPlan";
 import { LEFT, TORN, WORLD } from "./atlasSheets";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { country, floorMark, floorSize, onward, questSeal, stone, stoneRow, underCloud } from "./country";
 import { cardRows, LandCard } from "./LandCard";
 import { Mini, type Walk } from "./Mini";
@@ -130,7 +129,7 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
     closing.current = true;
     playSfx("uiClose");
     setPhase("closing");
-    window.setTimeout(onClose, prefersReducedMotion() ? 0 : CLOSE_MS);
+    window.setTimeout(onClose, CLOSE_MS);
   };
   const closeCard = () => {
     playSfx("uiClose");
@@ -138,11 +137,6 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
   };
   /** Turns to another page of the atlas and calls `landed` once it lies open. */
   const turnTo = (to: string | null, landed: () => void) => {
-    if (prefersReducedMotion()) {
-      setLandId(to);
-      landed();
-      return;
-    }
     setPhase("level-out");
     window.setTimeout(() => {
       setLandId(to);
@@ -170,7 +164,7 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
   // --- the miniature ---
   /** Walks a line, or is simply there. */
   const walkOn = (line: Vec2[], there: () => void) => {
-    if (line.length < 2 || !hero || prefersReducedMotion()) {
+    if (line.length < 2 || !hero) {
       there();
       return;
     }
@@ -220,11 +214,6 @@ export function KeepAtlas({ onEnterDungeon, onClose }: Props) {
     if (phase !== "open" || landId !== null || !next) return;
     const goal = next.unlockedIds.length === 1 ? next.unlockedIds[0] : next.fromId;
     const open = () => setOwed((rest) => rest.slice(1));
-    if (prefersReducedMotion()) {
-      setStands(goal);
-      open();
-      return;
-    }
     let live = true;
     void (async () => {
       setLaying(0);
@@ -389,10 +378,7 @@ function World({ nodes, before, clear, tear, page, stands, walk, hero, shaking, 
   useLayoutEffect(() => {
     scroll.current?.scrollTo({ top: first.current * k });
   }, [k, tall]);
-  // But for the mountain: that has to be seen. (Without motion it simply lies open, and he is there.)
-  useLayoutEffect(() => {
-    if (stands === RIFT.id && prefersReducedMotion()) scroll.current?.scrollTo({ top: first.current * k });
-  }, [stands, k]);
+  // But for the mountain: that has to be seen.
   const looksUp = tear !== null;
   useEffect(() => {
     if (looksUp) scroll.current?.scrollTo({ top: opensAt({ rows }, up, RIFT.id) * k, behavior: "smooth" });
@@ -437,7 +423,7 @@ function World({ nodes, before, clear, tear, page, stands, walk, hero, shaking, 
 function Torn({ step, ox, up }: { step: number; ox: number; up: number }) {
   const strip = usePicture("rift");
   const ref = useRef<HTMLCanvasElement>(null);
-  const { weather } = useMotion();
+  const weather = useWeather();
   const { x, y, w, h, steps, fires } = TORN;
   const burns = step >= steps;
   useClock(ref, burns && weather ? 6 : 0, (t) => {
@@ -555,7 +541,6 @@ function Land({ dungeon, page, head, floor, walk, hero, shaking, card, onFloor, 
 
   // It comes in by the road from below.
   const [arrival, setArrival] = useState<Walk | null>(() => {
-    if (prefersReducedMotion()) return null;
     const { x, y } = spots[0];
     return { line: [{ x, y: y + DOORSTEP }, { x, y }], done: () => setArrival(null) };
   });

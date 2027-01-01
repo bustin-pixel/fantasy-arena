@@ -17,7 +17,6 @@ import { inSpritePixels } from "@/engine/PixelPass";
 import { inCrate } from "@/engine/SummonFx";
 import { disc } from "@/engine/pixels";
 import { TICK_RATE } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -289,7 +288,6 @@ function drawCrumbs(g: Ctx, s: Shot, look: Look, ratio: number, now: number): vo
  *  unit of the field. */
 export function shotsInAir(ctx: Ctx, px: number, ratio: number, snap: BattleSnapshot, bodies: Bodies, frac: number, now: number): { y: number; draw: () => void }[] {
   follow(snap, bodies, frac, now);
-  const calm = prefersReducedMotion();
   const out: { y: number; draw: () => void }[] = [];
   for (const s of shots.values()) {
     const look: Look = LOOKS[s.id];
@@ -304,13 +302,13 @@ export function shotsInAir(ctx: Ctx, px: number, ratio: number, snap: BattleSnap
       y,
       draw: () =>
         inSpritePixels(ctx, px, s.from.x, s.from.y, (g) => {
-          if (!calm) drawTrail(g, s, look, ratio, now);
+          drawTrail(g, s, look, ratio, now);
           if (s.over !== null) {
-            if (!calm) drawCrumbs(g, s, look, ratio, now);
+            drawCrumbs(g, s, look, ratio, now);
             return;
           }
           let angle = heading(s, s.k);
-          if (look.tumble && !calm) {
+          if (look.tumble) {
             const rest = (1 - s.k) * Math.hypot(s.aim.x - s.from.x, s.aim.y - s.from.y) * ratio;
             angle -= (s.aim.x < s.from.x ? -1 : 1) * (rest / 100) * look.tumble * TAU;
           }

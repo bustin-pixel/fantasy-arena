@@ -290,10 +290,13 @@ export const abominationKit: UnitKit = {
   },
 
   // The Spew and the hook in turn; if one finds nobody, the other. False with
-  // nothing in reach, so the cooldown isn't wasted.
+  // nothing in reach, so the cooldown isn't wasted. At the mark of the hook nothing comes in its
+  // place: he need not wait there (BossStrength.stepMarks), and with nobody far enough away for it
+  // he spewed at every tick for four seconds, which no warband of melee units lived through.
   fireAbility(ctx) {
     const { unit } = ctx;
-    const spews = unit.bossPhase === 0 && !owes(unit, "hook_and_drag");
+    if (owes(unit, "hook_and_drag")) return throwHook(ctx);
+    const spews = unit.bossPhase === 0;
     const [first, second] = spews ? [spew, throwHook] : [throwHook, spew];
     if (first(ctx)) unit.bossPhase = spews ? 1 : 0;
     else if (!second(ctx)) return false;

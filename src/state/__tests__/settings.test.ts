@@ -35,7 +35,6 @@ describe("the settings added with Graphics: Low", () => {
     const { getSettings, lowGraphics } = await freshSettings();
     expect(getSettings()).toMatchObject({
       graphics: "high",
-      reduceMotion: false,
       screenShake: true,
       damageNumbers: true,
       keepAwake: true,
@@ -45,10 +44,11 @@ describe("the settings added with Graphics: Low", () => {
   });
 
   it("fill in for a player whose stored settings predate them", async () => {
-    // The old "Ambient effects" toggle is gone (Graphics decides it now), and so
-    // is "Pixel sprites": there is only the one look.
+    // The old "Ambient effects" toggle is gone (Graphics decides it now), and so are
+    // "Pixel sprites" (there is only the one look) and "Reduce motion" (everybody gets
+    // the game as it is meant to be).
     installStorage({
-      [KEY]: JSON.stringify({ musicVol: 0.3, ambientFx: false, pixelArt: false }),
+      [KEY]: JSON.stringify({ musicVol: 0.3, ambientFx: false, pixelArt: false, reduceMotion: true }),
     });
     const { getSettings } = await freshSettings();
     expect(getSettings().graphics).toBe("high");
@@ -56,6 +56,7 @@ describe("the settings added with Graphics: Low", () => {
     expect(getSettings().musicVol).toBe(0.3);
     expect("ambientFx" in getSettings()).toBe(false);
     expect("pixelArt" in getSettings()).toBe(false);
+    expect("reduceMotion" in getSettings()).toBe(false);
   });
 
   it("survive a reload, and junk falls back to the defaults", async () => {

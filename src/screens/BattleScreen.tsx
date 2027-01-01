@@ -13,7 +13,6 @@ import { YARD } from "@/data/yard";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
-import { prefersReducedMotion } from "@/utils/motion";
 import { getSettings, lowGraphics } from "@/state/settings";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { WAR_MARK } from "@/components/battle/art";
@@ -247,9 +246,9 @@ export function BattleScreen({
   const [leaving, setLeaving] = useState(false);
   const lairNext = nextIsBoss && !mapWon;
   // What this treasure room is hiding, if anything: frozen at mount, a match input. A
-  // player's first one is always honest, and so is one without the chest scene.
+  // player's first one is always honest.
   const [secret] = useState<RoomSecret | null>(() =>
-    mode === "depths" && encounter === "treasure_room" && !prefersReducedMotion() && !firstHoardOwed(save)
+    mode === "depths" && encounter === "treasure_room" && !firstHoardOwed(save)
       ? roomSecret(roomTurn, floor, roomsSeen)
       : null
   );
@@ -388,7 +387,6 @@ export function BattleScreen({
     isBoss,
     isTreasureRoom: false,
     hasChest: false,
-    reducedMotion: false,
   });
   // The single reward chest's lid has landed and its loot is floating up.
   const [chestRevealed, setChestRevealed] = useState(false);
@@ -675,13 +673,11 @@ export function BattleScreen({
 
   // Whether the reward chest opens ON the arena floor rather than as the result
   // card's pop-up — true for both the non-boss "continue deeper" chest and the
-  // boss's Dungeon-Cleared chest (full motion, chest present). When true, the
-  // result card hides its own chest so the reward isn't shown twice. Reduced
-  // motion keeps the pop-up (its only reveal).
+  // boss's Dungeon-Cleared chest (where there is a chest). When true, the
+  // result card hides its own chest so the reward isn't shown twice.
   const chestOpenedOnFloor =
     mode === "depths" &&
     ui.phase === "victory" &&
-    !prefersReducedMotion() &&
     !!rewards?.chest &&
     (isBoss || !!onContinueDeeper);
 
@@ -830,7 +826,7 @@ export function BattleScreen({
       // the machine: a won lair with a chest opens it ON the arena floor (the
       // band gathers, the player taps, the loot reveals, and only then does the
       // "Dungeon Cleared!" card appear). Everything else — a loss, a chestless
-      // replay, reduced motion, an ordinary floor — routes to the result card.
+      // replay, an ordinary floor — routes to the result card.
       // The grant already happened, so leaving mid-cinematic is safe.
       // The Fallen Prince leaves a piece of his crown, and his father will feel it (data/rift).
       const sonDown = dungeonId === RIFT.id && outcome === "victory" && slain.includes("demon_prince");
@@ -845,7 +841,6 @@ export function BattleScreen({
         lastDownMs: sonDown ? 4600 : undefined,
         isTreasureRoom,
         hasChest: !!bundle.chest,
-        reducedMotion: prefersReducedMotion(),
       };
       if (sonDown) window.setTimeout(() => aliveRef.current && tell("A piece of his crown. The King will be weaker.", WAR_MARK.crown, 3300), 1300);
       // (Among the chests there is only one way for a fight to end the floor.)
@@ -886,20 +881,12 @@ export function BattleScreen({
     setTreasureChests(bundle.chests);
     setEntryXp(bundle.xp);
     if (encounter === "treasure_room") markGuidesSeen([DELVE.hoard]);
-    const still = prefersReducedMotion();
-    // The floor clear + XP. Without the chest scene (reduced motion) there is nothing to
-    // tap, so all three are paid here, in one.
+    // The floor clear + XP.
     grantBattleRewards(
       {
         gold: 0,
         xp: bundle.xp,
-        chest: still
-          ? {
-              tier: bundle.chests[0].tier,
-              seed: bundle.chests[0].seed,
-              contents: bundle.chests.flatMap((c) => c.contents),
-            }
-          : null,
+        chest: null,
         shards: 0,
         // A treasure room is mid-run loot, never the boss — it must not mark the
         // dungeon cleared (completion is the first boss kill only).
@@ -930,7 +917,6 @@ export function BattleScreen({
       isBoss: false,
       isTreasureRoom: true,
       hasChest: true,
-      reducedMotion: still,
     };
     dispatchCeremony({ kind: "treasureGranted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1068,8 +1054,7 @@ export function BattleScreen({
     dungeonId,
     tier,
     // The chest opens ON the arena floor (non-boss continue-deeper AND the
-    // boss's Dungeon-Cleared beat), so the panel leaves its own out. Reduced
-    // motion keeps it (its only reveal).
+    // boss's Dungeon-Cleared beat), so the panel leaves its own out.
     hideChest: chestOpenedOnFloor,
     seal: sealed,
     filled,

@@ -11,7 +11,7 @@ import { button, rect, wrapText } from "@/components/pixel/kit";
 import { Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePicture, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay } from "./Overlay";
 import { heading, LINE, lines } from "./panelArt";
 import { Paper, usePage } from "./parts";
@@ -73,9 +73,9 @@ function Him() {
   const ref = useRef<HTMLCanvasElement>(null);
   const room = useRoom("desk", IN);
   const him = usePicture("archivist");
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   useClock(
-    ref, life ? FPS : 0,
+    ref, FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !room || !him) return;

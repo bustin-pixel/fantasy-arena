@@ -21,7 +21,7 @@ import { button, clipped, ellipse, icon, ICONS, plate, rarityFrame, RARITY_INK, 
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePanelsAhead, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, inView, sidestep, STAGE, type PageFit } from "./fit";
 import { KeepScale, Lane, Purses, usePage, useReveal } from "./parts";
 import { drawHeld, drawUnit, GRIP, heightOf, paceOf, reachOf, SWING } from "./sprites";
@@ -276,11 +276,11 @@ function Hall({ cols, view, mid, deck, lit, lifted, away, calls, here, landed }:
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("hall", cols);
   const epoch = useSpriteEpoch();
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const who = deck.join();
   useEffect(() => fetchFirst(who ? who.split(",") : []), [who]);
   useClock(
-    ref, life ? paceOf(landed ? FPS * 3 : FPS, deck) : 0,
+    ref, paceOf(landed ? FPS * 3 : FPS, deck),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
@@ -302,11 +302,11 @@ function Hall({ cols, view, mid, deck, lit, lifted, away, calls, here, landed }:
           continue;
         }
         ellipse(g, x, FEET - 1, 12, 3, "K", 2);
-        const up = i === lifted ? 3 : life && landed && id === landed.id ? fall(landed, t) : 0;
+        const up = i === lifted ? 3 : landed && id === landed.id ? fall(landed, t) : 0;
         if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i] });
       }
     },
-    [art, cols, view, mid, who, lit.join(), lifted, away, calls, here, landed, life, epoch, weather]
+    [art, cols, view, mid, who, lit.join(), lifted, away, calls, here, landed, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
 }
@@ -356,7 +356,6 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
   const ref = useRef<HTMLCanvasElement>(null);
   const k = useContext(KeepScale);
   const epoch = useSpriteEpoch();
-  const { life } = useMotion();
   // Bigger by whole screen pixels, so its own stay square.
   const dpr = window.devicePixelRatio || 1;
   const u = Math.max(k, Math.round(k * dpr * 1.25) / dpr);
@@ -385,7 +384,7 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
   const tag = textWidth("REMOVE", "bold") + 10;
   const swing = useRef({ x: NaN, lean: 0 });
   useClock(
-    ref, life ? 24 : 0,
+    ref, 24,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
@@ -396,9 +395,9 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
       s.lean += (Math.max(-15, Math.min(15, went * 2)) - s.lean) * 0.3;
       g.clearRect(0, 0, w, h);
       ellipse(g, half - Math.round(s.lean * 0.6), h - 5, 11, 3, "K", 2);
-      drawHeld(g, id, half, OVER + hold.by, t, life ? s.lean : 0, !life, hold.by);
+      drawHeld(g, id, half, OVER + hold.by, t, s.lean, hold.by);
     },
-    [id, w, h, life, epoch]
+    [id, w, h, epoch]
   );
   return (
     <div className="keep-ghost" ref={carry.ghost} aria-hidden>
@@ -600,10 +599,8 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
   // Painted once: only the warband on its pedestals breathes. (Except while somebody
   // is pulled out of it, or drops back in.)
   const left = useRef(0);
-  const { life } = useMotion();
-  const drops = life ? landed : null;
   useClock(
-    ref, away ? 20 : drops ? 30 : 0,
+    ref, away ? 20 : landed ? 30 : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
@@ -617,10 +614,10 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
       }
       left.current = 0;
       const x = cx + sidestep(box.w, reachOf(id, true) ?? [0, 0]);
-      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (drops ? fall(drops, t) : 0), drops ? 0 : t, { grey: !owned, boxed: true }));
+      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (landed ? fall(landed, t) : 0), landed ? 0 : t, { grey: !owned, boxed: true }));
       g.drawImage(above, 0, 0);
     },
-    [under, above, epoch, away, drops]
+    [under, above, epoch, away, landed]
   );
 
   return (

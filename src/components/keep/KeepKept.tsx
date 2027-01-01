@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 import { playStinger } from "@/audio/music";
 import { playSfx } from "@/audio/sfx";
 import { ITEM_LINES, ITEM_SLOTS, makeItemKey, parseItemKey, type ItemKey } from "@/data/items";
-import { CHEST_FOOT, CHEST_X, drawPixelChest, OPEN_AT } from "@/assets/chestPixels";
+import { CHEST_FOOT, CHEST_X, drawPixelChest } from "@/assets/chestPixels";
 import { LOOT, LOOT_TAKEN } from "@/data/sealStory";
 import { useGameState } from "@/state/GameStateContext";
 import type { ItemSlot } from "@/types";
@@ -18,7 +18,7 @@ import { button, dim, ellipse, rect, stars, text, textWidth, wrapText, type Butt
 import { Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay } from "./Overlay";
 import { boxed, heading, LINE, lines } from "./panelArt";
 import { Paper, usePage } from "./parts";
@@ -125,28 +125,28 @@ function Chest({ piece, taken }: { piece: ItemKey | null; taken: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const room = useRoom("home", IN);
   const pieces = usePieces();
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const since = useRef(-1);
   useClock(
-    ref, life ? FPS : 0,
+    ref, FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !room) return;
       paintRoom(g, "home", room, { cols: SHOW.w, rows: SHOW.h, mid: STANDS.x - AT_THE_GATE.x, top: AT_THE_GATE.y - STANDS.y }, weather ? t : 0);
       g.save();
       g.translate(STANDS.x - CHEST_X, STANDS.y - CHEST_FOOT);
-      drawPixelChest(g, "legendary", life ? 1 + t * 1000 : OPEN_AT + 9000, life ? t * 1000 : 0);
+      drawPixelChest(g, "legendary", 1 + t * 1000, t * 1000);
       g.restore();
       if (!piece) return;
       dim(g, 0, 0, SHOW.w, SHOW.h, 0.4, 0.6);
       const [cx, cy] = [SHOW.w >> 1, SHOW.h >> 1];
       if (taken && since.current < 0) since.current = t;
-      const lit = !taken ? 0 : life ? Math.min(1, 0.3 + (t - since.current) * 2) : 1;
+      const lit = taken ? Math.min(1, 0.3 + (t - since.current) * 2) : 0;
       if (lit) for (const [r, p] of [[40, 4], [33, 2], [26, 1]] as const) ellipse(g, cx, cy, Math.round(r * lit), Math.round(r * lit), "F", p);
       boxed(g, pieces, piece, cx - 24, cy - 26, 48, 50, 38, "full");
       stars(g, cx, cy + 15, 1);
     },
-    [room, pieces, piece, taken, life, weather]
+    [room, pieces, piece, taken, weather]
   );
   return <Box className="px-label" {...SHOW}><canvas ref={ref} width={SHOW.w} height={SHOW.h} className="px-canvas" aria-hidden /></Box>;
 }

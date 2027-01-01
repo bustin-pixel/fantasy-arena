@@ -641,8 +641,8 @@ export class OutroCinematic {
     if (allArrived || this.elapsed >= FAILSAFE_MS) this.finish();
   }
 
-  /** Snap everyone to their marks and fire the pending callback (reduced
-   *  motion, impatient taps, or the failsafe). Safe to call repeatedly. */
+  /** Snap everyone to their marks and fire the pending callback (everybody is
+   *  there, or the failsafe). Safe to call repeatedly. */
   finish(): void {
     const cb = this.onDone;
     if (!cb) return;

@@ -19,7 +19,6 @@ import { bigness } from "@/assets/bodies";
 import { getUnitDef, holdsGround, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
-import { prefersReducedMotion } from "@/utils/motion";
 
 // --- tuning (seconds / world px) --------------------------------------------
 /** Hit-stop: the struck unit (and a melee attacker) hold their pose. */
@@ -92,8 +91,6 @@ let lastWall = -Infinity;
 let baseline = true;
 let shakeAt = -Infinity;
 let shakeAmp = 0;
-/** prefers-reduced-motion, read once per frame: no shake, hops or drop-ins. */
-let reduced = false;
 const seenTexts = new Set<string>();
 
 interface Burst {
@@ -118,7 +115,6 @@ function reset(): void {
 }
 
 function addShake(now: number, amp: number): void {
-  if (reduced) return;
   const left = now - shakeAt;
   if (left < SHAKE_GAP && amp <= shakeAmp) return;
   shakeAt = now;
@@ -216,7 +212,6 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
   const advanced = snap.tick !== lastTick;
   lastTick = snap.tick;
 
-  reduced = prefersReducedMotion();
   const byUid = new Map<string, Unit>();
   for (const u of snap.units) byUid.set(u.uid, u);
 
@@ -229,7 +224,7 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
       // imps through a rift, ...) arrive that way instead; what a boss grows comes
       // up as engine/TreantFx draws it, and the second Warden steps out of the first.
       const seenIn = entrances && u.entered;
-      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !u.growth && !u.warden?.half && !entranceOf(u, snap.phase)) {
+      if (!baseline && u.state !== "dead" && !seenIn && !u.growth && !u.warden?.half && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.
@@ -334,7 +329,7 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !reduced && !standsFirm(u) && (t.kill || !holdsGround(u))) {
+    if (k < HOP_SEC && !standsFirm(u) && (t.kill || !holdsGround(u))) {
       lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }

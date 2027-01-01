@@ -25,7 +25,7 @@ import { piece, usePieces, type Pieces } from "@/components/forge/art";
 import { useStoneArt } from "@/components/shop/stones";
 import type { StoneId } from "@/meta/economy";
 import { FPS, paintAlcove, useAlcove } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay, Scroll } from "./Overlay";
 import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, PICK_BUTTON, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
 import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
@@ -295,10 +295,10 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useAlcove();
   const epoch = useSpriteEpoch();
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const q = RARITY_INK[wornRarity(id)];
   useClock(
-    ref, paceOf(life ? FPS : 0, [grey ? null : id]),
+    ref, paceOf(FPS, [grey ? null : id]),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;

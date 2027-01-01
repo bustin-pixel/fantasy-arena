@@ -18,7 +18,7 @@ import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, usePicture } from "./art";
 import { FRAME } from "./atlasSheets";
-import { useClock, useMotion } from "./clock";
+import { useClock } from "./clock";
 import { NameField } from "./NameField";
 import { Overlay, Scroll } from "./Overlay";
 import { lines, MARK } from "./panelArt";
@@ -177,12 +177,11 @@ interface PortraitProps {
  *  written and the title that is worn on a plate under it. */
 function Portrait({ id, wall, h, name, title, epoch }: PortraitProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { life } = useMotion();
   const ours = canWrite(name);
   const w = Math.min(PAGE - 8, Math.max(ours ? textWidth(name) : 100, title ? textWidth(title) : 0) + 20);
   const plateH = title ? 24 : 15;
   const y = h - NAMED;
-  useClock(ref, paceOf(life ? FPS : 0, [id]), (t) => {
+  useClock(ref, paceOf(FPS, [id]), (t) => {
     const g = ref.current?.getContext("2d");
     if (!g || !wall) return;
     g.drawImage(wall, 7, FRAME.h - h, PAGE, h, 0, 0, PAGE, h);

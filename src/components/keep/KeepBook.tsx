@@ -16,7 +16,6 @@ import { Box, boxStyle, Tap, type Place } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import type { PlayerSave } from "@/state/persistence";
-import { prefersReducedMotion } from "@/utils/motion";
 import { usePicture } from "./art";
 import type { Spot } from "./bookInk";
 import { layBook, spotsOf } from "./bookPages";
@@ -135,16 +134,13 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
     playSfx("pageFlip");
     at.current = to;
     setIdx(to);
-    if (prefersReducedMotion()) flights.current = [];
-    else {
-      flights.current = [...air, { n: dir === 1 ? to - 1 : to, dir, t0: now }];
-      setTurning(true);
-      after(TURN_MS + 10, () => {
-        if (flights.current.some(airborne(performance.now()))) return;
-        setTurning(false);
-        artRef.current.warm(at.current);
-      });
-    }
+    flights.current = [...air, { n: dir === 1 ? to - 1 : to, dir, t0: now }];
+    setTurning(true);
+    after(TURN_MS + 10, () => {
+      if (flights.current.some(airborne(performance.now()))) return;
+      setTurning(false);
+      artRef.current.warm(at.current);
+    });
     wake();
   };
   const turnRef = useRef(turn);
@@ -177,22 +173,17 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
 
   useEffect(() => {
     shelf.current = coverOnShelf(book.id, k);
-    if (prefersReducedMotion()) {
+    act.current = { is: "opening", t0: performance.now() };
+    wake();
+    after(OPENING.cover[0], () => {
       playSfx("bookOpen");
-      settle();
-    } else {
-      act.current = { is: "opening", t0: performance.now() };
-      wake();
-      after(OPENING.cover[0], () => {
-        playSfx("bookOpen");
-        setStage("opening");
-      });
-      after(OPENING.first[0], () => {
-        act.current = { is: "reading", t0: 1 };
-        turnRef.current(1);
-      });
-      after(OPENING.first[1], () => leaf.current());
-    }
+      setStage("opening");
+    });
+    after(OPENING.first[0], () => {
+      act.current = { is: "reading", t0: 1 };
+      turnRef.current(1);
+    });
+    after(OPENING.first[1], () => leaf.current());
     return () => {
       timers.current.forEach(clearTimeout);
       cancelAnimationFrame(raf.current);
@@ -208,15 +199,14 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
     const now = performance.now();
     const ms = now - a.t0;
     const from: Halfway = a.is === "reading" ? { cover: 1, lift: 1, idx: at.current } : { cover: swing(during(ms, OPENING.cover)), lift: during(ms, OPENING.lift), idx: -1 };
-    const still = prefersReducedMotion();
     // Not open yet: it only has to go back.
     const head = from.cover > 0 ? 0 : CLOSING.drop[0];
     act.current = { is: "closing", t0: now - head, from };
     setStage("closing");
-    if (still || !from.cover) playSfx("bookClose");
+    if (!from.cover) playSfx("bookClose");
     else after(CLOSING.cover[1] - 60, () => playSfx("bookClose"));
-    after(still ? 0 : CLOSING.drop[1] - head, onClose);
-    if (!still) wake();
+    after(CLOSING.drop[1] - head, onClose);
+    wake();
   };
 
   // --- keys ---

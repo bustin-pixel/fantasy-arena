@@ -75,7 +75,6 @@ import type {
   CommanderMods,
   SpellId as CommanderSpellId,
 } from "@/meta/commander";
-import { prefersReducedMotion } from "@/utils/motion";
 
 /** Low graphics: the least time between two paints of the battlefield. A
  *  little under 1000/30 so a 60Hz frame that lands a hair early still counts. */
@@ -571,19 +570,15 @@ export function useBattleEngine(
     // floor's marks behind a hold (see MatchController.introHold). Play the
     // walk-in, then release the hold so the normal 3s countdown begins. Set up
     // here in lockstep with the controller (same StrictMode reasoning as the
-    // treasure-room block above). Reduced motion: skip the stroll, release now.
+    // treasure-room block above).
     const mc = controllerRef.current;
     if (mc?.isIntroHeld()) {
-      if (prefersReducedMotion()) {
+      const intro = new OutroCinematic(mc.state);
+      intro.walkIn(() => {
         mc.releaseIntroHold();
-      } else {
-        const intro = new OutroCinematic(mc.state);
-        intro.walkIn(() => {
-          mc.releaseIntroHold();
-          introRef.current = null;
-        });
-        introRef.current = intro;
-      }
+        introRef.current = null;
+      });
+      introRef.current = intro;
     }
     accRef.current = 0;
     lastRef.current = performance.now();
@@ -667,20 +662,16 @@ export function useBattleEngine(
       introRef.current?.step(dt);
 
       // Boss brace: when the engine freezes for a boss/rare entrance, stand up the
-      // retreat cinematic. Reduced motion releases at once; if the engine's
+      // retreat cinematic. If the engine's
       // failsafe released before the lerp finished, drop the stale cinematic.
       if (c.isBraceHeld()) {
         if (!braceRef.current) {
           const cine = new OutroCinematic(c.state);
-          if (prefersReducedMotion()) {
+          cine.braceToRow(c.braceRowTargets(), () => {
             c.releaseBrace();
-          } else {
-            cine.braceToRow(c.braceRowTargets(), () => {
-              c.releaseBrace();
-              braceRef.current = null;
-            });
-            braceRef.current = cine;
-          }
+            braceRef.current = null;
+          });
+          braceRef.current = cine;
         }
       } else if (braceRef.current) {
         braceRef.current = null;

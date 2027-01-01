@@ -248,8 +248,6 @@ describe("the smith's timetable", () => {
     // A masterwork, which comes out an Epic, is worked like the Rare that was ordered.
     const lucky = { kind: "craft", fromKey: "soldiers_blade:rare:2", toKey: "soldiers_blade:epic:1", outcome: "master" } as const;
     expect(beatsFor(lucky)).toEqual(beatsOf("craft", 1, "rare"));
-    // Nobody who asked for less motion is made to wait for it.
-    expect(beatsFor({ ...craft, toKey: "soldiers_blade:legendary:1" }, true)).toEqual(beatsOf("craft", 1, "uncommon"));
   });
 
   it("runs each job in order: he looks, swings, it shows, it goes home, he is free", () => {

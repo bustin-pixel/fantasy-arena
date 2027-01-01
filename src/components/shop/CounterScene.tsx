@@ -8,9 +8,8 @@
 import { useEffect, useRef } from "react";
 import { dot } from "@/components/pixel/kit";
 import { drawWide } from "@/components/pixel/pictures";
-import { prefersReducedMotion } from "@/utils/motion";
 import type { ShopArt, WideArt } from "./art";
-import { cheerStart, FPS, glintsAt, isPleased, lampPhase, poseAt } from "./grubbins";
+import { cheerStart, FPS, glintsAt, lampPhase, poseAt } from "./grubbins";
 import { UP, W, WING } from "./layout";
 
 /** His frames cover this patch of the room. */
@@ -45,17 +44,14 @@ export function CounterScene({ art, wide, cols, rows, mid, top, cheer }: Props) 
   useEffect(() => {
     const g = ref.current?.getContext("2d");
     if (!g || !art) return;
-    const still = prefersReducedMotion();
     let raf = 0;
     let last = "";
     const paint = () => {
       raf = requestAnimationFrame(paint);
       const t = Math.floor(((performance.now() - born.current) / 1000) * FPS) / FPS + 0.001;
-      let pose = poseAt(t, cheerFrom.current);
-      // With motion reduced he stands still and only changes face.
-      if (still) pose = { strip: "idle", frame: isPleased(pose) ? 6 : 0 };
-      const lamp = still ? 0 : lampPhase(t);
-      const glints = still ? [] : glintsAt(t);
+      const pose = poseAt(t, cheerFrom.current);
+      const lamp = lampPhase(t);
+      const glints = glintsAt(t);
       const key = `${pose.strip}${pose.frame}|${lamp}|${glints}`;
       if (key === last) return;
       last = key;

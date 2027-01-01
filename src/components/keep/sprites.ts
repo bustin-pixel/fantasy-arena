@@ -127,8 +127,8 @@ let limp: HTMLCanvasElement | null = null;
  *  away from the hand. `lean`: columns its feet trail behind as it is carried about;
  *  `still`: it hangs there quietly. Each row of it is pushed
  *  aside by whole pixels, so none is ever torn or blurred. */
-export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, lean = 0, still = false, grip = GRIP): boolean {
-  const f = (!still && hasStance(wornBody(id)) && getPixelFrame(wornBody(id), 0, "walk", (t * 2.1) % 1)) || getStance(wornBody(id), 0);
+export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, lean = 0, grip = GRIP): boolean {
+  const f = (hasStance(wornBody(id)) && getPixelFrame(wornBody(id), 0, "walk", (t * 2.1) % 1)) || getStance(wornBody(id), 0);
   if (!f) return false;
   const tall = Math.max(1, heightOf(id));
   const pad = SWING + 1;
@@ -145,7 +145,7 @@ export function drawHeld(g: Ctx, id: string, x: number, y: number, t: number, le
   for (let j = 0; j < limp.height; j++) {
     const down = (j - 1 - collar) / tall;
     const push = down < 0 ? -down * 0.6 : down;
-    const kick = still ? 0 : Math.sin(t * 15 - down * 2.6) * 4.6 * push + Math.sin(t * 6.3) * 2.2 * down;
+    const kick = Math.sin(t * 15 - down * 2.6) * 4.6 * push + Math.sin(t * 6.3) * 2.2 * down;
     const aside = Math.max(-pad, Math.min(pad, Math.round(kick - lean * down * Math.abs(down))));
     g.drawImage(limp, 0, j, limp.width, 1, Math.round(x) - f.ax - 1 + aside, Math.round(y) - collar - 1 + j, limp.width, 1);
   }

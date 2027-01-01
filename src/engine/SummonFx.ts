@@ -35,7 +35,6 @@ import { bigness } from "@/assets/bodies";
 import { SPLITS } from "@/engine/kits/rares/beats";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
-import { prefersReducedMotion } from "@/utils/motion";
 import { fetchFirst } from "@/assets/imageSprites";
 import { QUICK_CRATE, quickBoards, quickCrate } from "@/engine/EntranceForge";
 import { inPixels, picture } from "@/engine/EntrancePixels";
@@ -199,8 +198,6 @@ let lastTick = -1;
 let lastWall = -Infinity;
 /** True for the first frame after a reset: what is on the field is just there. */
 let baseline = true;
-/** prefers-reduced-motion, read once per frame: summons simply appear. */
-let reduced = false;
 
 /** The part of the field any summon is arriving on; null when none is. (For the
  *  pixel look, which draws them through a small canvas.) */
@@ -274,7 +271,6 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
   if (snap.tick < lastTick || now - lastWall > 1) resetSummons();
   lastWall = now;
   lastTick = snap.tick;
-  reduced = prefersReducedMotion();
 
   const byUid = new Map(snap.units.map((u) => [u.uid, u]));
   for (const u of snap.units) {
@@ -288,7 +284,7 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
       fetchFirst(["sentry"]);
       QUICK_CRATE.pictures.forEach(picture);
     }
-    if (baseline || reduced || u.state === "dead") continue;
+    if (baseline || u.state === "dead") continue;
     // Already seen climbing out or walking in (engine/EntranceFx).
     if (entrances && u.entered && !splits) continue;
     const kind = splits ? "called" : entranceOf(u, snap.phase);

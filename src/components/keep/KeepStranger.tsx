@@ -15,7 +15,7 @@ import { button, dim, ellipse, rect, text, wrapText, type ButtonKind } from "@/c
 import { amount, Box, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { paintRoom, usePicture, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay } from "./Overlay";
 import { heading, LINE, lines } from "./panelArt";
 import { Paper, usePage } from "./parts";
@@ -54,7 +54,7 @@ export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: ()
   const [was] = useState(() => ({ deals: strangerDeals(save.seals), fought: save.seals.fought, quality: save.unitQuality[save.seals.hero ?? ""] ?? null }));
   const [stage, setStage] = useState<Stage>("talk");
   const [told, setTold] = useState(true);
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const pageRef = useRef<HTMLDivElement>(null);
   const page = usePage(pageRef);
   const { seals } = save;
@@ -71,16 +71,16 @@ export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: ()
     payStranger();
     playSfx("coinSpend");
     setStage("paid");
-    setTold(!life);
+    setTold(false);
   };
   useEffect(() => {
-    const at = (s: number, go: () => void) => window.setTimeout(go, life ? s * 1000 : 0);
+    const at = (s: number, go: () => void) => window.setTimeout(go, s * 1000);
     const timers =
       stage === "paid" ? [at(FLIES_AT, () => playSfx("stoneToss")), at(FLIES_AT + FLIES, () => playSfx("sealRise")), at(1.35, () => playSfx("fireWhoosh")), at(GONE + 0.3, () => setTold(true))]
       : stage === "broken" ? [at(CRACKS, () => playSfx("sealCrack")), at(BREAKS, () => playSfx("sealBreak")), at(BREAKS + 0.35, () => playSfx("sealLight")), at(BREAKS + 0.7, () => setTold(true))]
       : [];
     return () => timers.forEach(clearTimeout);
-  }, [stage, life]);
+  }, [stage]);
 
   const leave: Choice = { key: "leave", label: "LEAVE", kind: "iron", say: "Leave him", go: onClose };
   const back: Choice = { key: "back", label: "NOT YET", kind: "iron", say: "Not yet", go: () => to("talk") };
@@ -88,7 +88,7 @@ export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: ()
   const [words, rows]: [string, Choice[][]] =
     stage === "gold" ? [`${price} gold for the ninth seal?`, [[back, { key: "yes", label: "PAY HIM", kind: "gold", say: `Pay ${price} gold`, go: pay }]]]
     : stage === "refused" ? [first ? says.refused : says.lamp.replace("{hero}", hero), [first ? [back, { key: "fight", label: "FIGHT", kind: "ember", say: "Fight him", go: () => { playSfx("uiConfirm"); refuseStranger(); onFight(); } }] : [{ ...back, label: "BACK", say: "Back" }]]]
-    : stage === "paid" ? [says.paid, [[{ key: "take", label: "TAKE THE SEAL", kind: told ? "gold" : "off", off: !told, say: "Take the seal", go: () => { playSfx("uiSelect"); setTold(!life); setStage("broken"); } }]]]
+    : stage === "paid" ? [says.paid, [[{ key: "take", label: "TAKE THE SEAL", kind: told ? "gold" : "off", off: !told, say: "Take the seal", go: () => { playSfx("uiSelect"); setTold(false); setStage("broken"); } }]]]
     : stage === "broken" ? [`The ninth seal is broken, and what was in all nine goes into the ${hero}.`, [[{ key: "rise", label: "RISE TO LEGENDARY", kind: told ? "gold" : "off", off: !told, say: `The ${hero} rises to Legendary`, go: () => { playSfx("uiConfirm"); setStage("risen"); } }]]]
     : stage === "after" ? ["Behind the Fallen Cathedral, something opens. And he has left his chest by the wall.", [
         [{ key: "loot", label: "OPEN HIS CHEST", kind: told ? "gold" : "off", off: !told, say: "Open his chest", go: onLoot }],
@@ -132,7 +132,7 @@ export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: ()
           />
           <p className="px-sr" aria-live="polite">{`${words} ${note}`}</p>
         </Box>
-        <Him stage={stage} life={life} weather={weather} />
+        <Him stage={stage} weather={weather} />
         {rows.map((row, r) => {
           const each = row.length === 1 ? [IN] : [58, IN - 62];
           return row.map((c, i) => {
@@ -154,7 +154,7 @@ export function KeepStranger({ onFight, onRift, onLoot, onClose }: { onFight: ()
 }
 
 /** Him at the wall; then nobody, and the seal on the stones; then the seal in your hand. */
-function Him({ stage, life, weather }: { stage: Stage; life: boolean; weather: boolean }) {
+function Him({ stage, weather }: { stage: Stage; weather: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const room = useRoom("home", IN);
   const art = usePicture("stranger");
@@ -162,14 +162,14 @@ function Him({ stage, life, weather }: { stage: Stage; life: boolean; weather: b
   const scene = stage === "paid" ? stage : stage === "broken" || stage === "after" ? "broken" : "talk";
   const since = useRef({ scene: "", t: 0 });
   useClock(
-    ref, life || weather ? 16 : 0,
+    ref, 16,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !room) return;
       if (since.current.scene !== scene) since.current = { scene, t };
-      const a = life && stage !== "after" ? t - since.current.t : 99;
+      const a = stage !== "after" ? t - since.current.t : 99;
       paintRoom(g, "home", room, { cols: SHOW.w, rows: SHOW.h, mid: HIM.x - AT_THE_GATE.x, top: AT_THE_GATE.y - HIM.y }, weather ? t : 0);
-      if (scene === "talk") drawStranger(g, art, life ? talking(a) : ["look", 7], HIM.x, HIM.y);
+      if (scene === "talk") drawStranger(g, art, talking(a), HIM.x, HIM.y);
       if (scene === "paid") {
         const shot = leaving(a);
         if (shot) drawStranger(g, art, shot, HIM.x, HIM.y);
@@ -186,7 +186,7 @@ function Him({ stage, life, weather }: { stage: Stage; life: boolean; weather: b
         drawBigSeal(g, art, a < CRACKS ? 0 : a < BREAKS ? 1 : 2, cx + shakes, cy);
       }
     },
-    [room, art, scene, life, weather]
+    [room, art, scene, weather]
   );
   return <Box className="px-label" {...SHOW}><canvas ref={ref} width={SHOW.w} height={SHOW.h} className="px-canvas" aria-hidden /></Box>;
 }
