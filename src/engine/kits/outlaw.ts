@@ -19,6 +19,8 @@ import { rankedTicks } from "../Growth";
 const ULT_CHARGE_SEC = 10; // the first spree charges after 10s alive
 const ULT_COOLDOWN_SEC = 60; // and every 60s thereafter
 const SPREE_DURATION_SEC = 5;
+/** Ticks from one "Immune" to the next. */
+const SAYS_AGAIN = secToTicks(1);
 
 // Debuffs shed when the spree begins — it's immune for the duration, so any
 // lingering crowd control / DoT is cleansed rather than left to bite on exit.
@@ -83,7 +85,11 @@ export const outlawKit: UnitKit = {
   // sim RNG so two runs of the same seed stay byte-identical.
   onWouldTakeDamage(unit, _amount, _source, ctx) {
     if (unit.spreeTicks > 0) {
-      ctx.spawnFloatingText(unit, "Immune", "heal");
+      // (Said now and then: a whole room hits at him, and the words would pile up on him.)
+      if (ctx.tick - (unit.saidImmune ?? -SAYS_AGAIN) >= SAYS_AGAIN) {
+        unit.saidImmune = ctx.tick;
+        ctx.spawnFloatingText(unit, "Immune", "heal");
+      }
       return true;
     }
     return rollDodge(unit, ctx);

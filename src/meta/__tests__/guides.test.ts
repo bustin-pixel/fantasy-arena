@@ -413,7 +413,7 @@ describe("which guide starts", () => {
     // Explains the system, then opens that unit's panel on its rumor.
     const steps = def.steps(s);
     expect(steps.some((x) => x.tap)).toBe(false);
-    expect(steps[0].text).toMatch(/Legendary.*gold alone.*earned/i);
+    expect(steps[0].text).toMatch(/Legendary.*no gold.*won/i);
     expect(steps[1].pre?.join()).toContain(".armoury-card.big");
     expect(steps[1].anchor).toBe(".detail-lockhint");
   });

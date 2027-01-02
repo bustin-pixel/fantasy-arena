@@ -18,8 +18,8 @@ import {
   LEGENDARY_CHEST_GOLD,
   LEGENDARY_CHEST_SHARDS,
   CHEST_GOLD_RANGE,
-  CHEST_UNIT_CHANCE,
-  DUPLICATE_GOLD,
+  CHEST_PURSE,
+  CHEST_PURSE_CHANCE,
   ENDLESS_GOLD,
   endlessMilestoneChestTier,
   freshMilestonesCrossed,
@@ -44,27 +44,24 @@ import {
 import { XP_REWARDS, xpPay } from "@/meta/leveling";
 import { ENDLESS_FINAL_WAVE } from "@/data/endless";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
+import { RNG } from "@/utils/rng";
 import { RARITY_ORDER } from "@/data/rarities";
 import {
-  questRequiredUnits,
-  questUnlockIds,
-  rareSpawnQuestForFloor,
 } from "@/data/depths";
 import {
   bossChestTierFor,
   DUNGEON_IDS,
   DUNGEONS,
   milestoneUnlocksFor,
-  QUEST_LOCKED_UNITS,
   getDungeon,
 } from "@/data/dungeons";
+import { BORN_LEGENDARY } from "@/data/feuds";
 
 const NO_UNITS: string[] = [];
 const itemEntries = (contents: ChestContent[]) =>
   contents.filter(
     (c): c is Extract<ChestContent, { kind: "item" }> => c.kind === "item"
   );
-const ALL_UNITS = [...DECKABLE_UNIT_IDS];
 
 /** First seed in a fixed range whose chest contents satisfy the predicate.
  *  Deterministic: the scan order never changes. */
@@ -74,18 +71,18 @@ function findSeed(
   pred: (contents: ChestContent[]) => boolean
 ): number {
   for (let seed = 1; seed <= 5000; seed++) {
-    if (pred(rollChest(seed, tier, unlocked))) return seed;
+    if (pred(rollChest(seed, tier))) return seed;
   }
   throw new Error("no seed in scan range satisfied the predicate");
 }
 
 describe("rollChest", () => {
   it("is deterministic: same seed + inputs → identical contents", () => {
-    expect(rollChest(1234, "gold", NO_UNITS)).toEqual(
-      rollChest(1234, "gold", NO_UNITS)
+    expect(rollChest(1234, "gold")).toEqual(
+      rollChest(1234, "gold")
     );
-    expect(rollChest(987654, "wooden", ALL_UNITS)).toEqual(
-      rollChest(987654, "wooden", ALL_UNITS)
+    expect(rollChest(987654, "wooden")).toEqual(
+      rollChest(987654, "wooden")
     );
   });
 
@@ -93,154 +90,37 @@ describe("rollChest", () => {
     for (const tier of Object.keys(CHEST_GOLD_RANGE) as ChestTier[]) {
       const [min, max] = CHEST_GOLD_RANGE[tier];
       for (let seed = 1; seed <= 200; seed++) {
-        const gold = rollChest(seed, tier, NO_UNITS).filter(
+        const gold = rollChest(seed, tier).filter(
           (c) => c.kind === "gold"
         );
         expect(gold).toHaveLength(1);
         const amount = (gold[0] as { amount: number }).amount;
         expect(amount).toBeGreaterThanOrEqual(min);
-        expect(amount).toBeLessThanOrEqual(max);
+        expect(amount).toBeLessThanOrEqual(max + CHEST_PURSE);
       }
     }
   });
 
-  it("can roll a unit, and can roll no unit (both outcomes reachable)", () => {
-    const withUnit = findSeed("gold", NO_UNITS, (c) =>
-      c.some((e) => e.kind === "unit")
-    );
-    const withoutUnit = findSeed("gold", NO_UNITS, (c) =>
-      c.every((e) => e.kind === "gold")
-    );
-    // Re-assert on the found seeds so the test reads as exact expectations.
-    expect(rollChest(withUnit, "gold", NO_UNITS).some((e) => e.kind === "unit")).toBe(true);
-    expect(rollChest(withoutUnit, "gold", NO_UNITS)).toHaveLength(1);
-  });
-
-  it("converts already-owned unit drops to the rarity's duplicate gold", () => {
-    const seed = findSeed("gold", NO_UNITS, (c) =>
-      c.some((e) => e.kind === "unit")
-    );
-    const asNew = rollChest(seed, "gold", NO_UNITS);
-    const asOwned = rollChest(seed, "gold", ALL_UNITS);
-    const unit = asNew.find(
-      (e): e is Extract<ChestContent, { kind: "unit" }> => e.kind === "unit"
-    )!;
-    const dup = asOwned.find(
-      (e): e is Extract<ChestContent, { kind: "duplicate" }> =>
-        e.kind === "duplicate"
-    )!;
-    expect(dup.unitId).toBe(unit.unitId);
-    expect(dup.gold).toBe(DUPLICATE_GOLD[getUnitDef(unit.unitId).rarity]);
-  });
-
-  it("unit drops only reference deckable units", () => {
-    for (let seed = 1; seed <= 500; seed++) {
-      for (const entry of rollChest(seed, "gold", NO_UNITS)) {
-        if (entry.kind === "unit") {
-          expect(DECKABLE_UNIT_IDS).toContain(entry.unitId);
-        }
+  it("holds a purse of gold on top, as often as it used to hold a unit, and never a unit", () => {
+    for (const tier of Object.keys(CHEST_GOLD_RANGE) as ChestTier[]) {
+      const [min, max] = CHEST_GOLD_RANGE[tier];
+      let purses = 0;
+      for (let seed = 1; seed <= 2000; seed++) {
+        const all = rollChest(seed, tier);
+        for (const c of all) expect(["gold", "shards", "item", "item_choice"]).toContain(c.kind);
+        const { amount } = all[0] as { amount: number };
+        const own = new RNG(seed).int(min, max);
+        expect([own, own + CHEST_PURSE]).toContain(amount);
+        if (amount > own) purses++;
       }
-    }
-  });
-
-  it("never drops quest-locked units (they're earned by their quest, not chests)", () => {
-    for (const tier of Object.keys(CHEST_UNIT_CHANCE) as ChestTier[]) {
-      for (let seed = 1; seed <= 500; seed++) {
-        for (const entry of rollChest(seed, tier, NO_UNITS)) {
-          if (entry.kind === "unit" || entry.kind === "duplicate") {
-            expect(QUEST_LOCKED_UNITS.has(entry.unitId)).toBe(false);
-          }
-        }
-      }
+      expect(Math.abs(purses / 2000 - CHEST_PURSE_CHANCE[tier]), tier).toBeLessThan(0.04);
     }
   });
 });
 
-describe("computeBattleRewards — rare-spawn quest unlock", () => {
-  const quest = rareSpawnQuestForFloor(5)!; // slime → slime_knight, requires knight
-  const base = { unlockedUnits: NO_UNITS, chestSeed: 42 };
-
-  it("slaying the rare spawn while fielding the required unit unlocks its purchase", () => {
-    const r = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-    });
-    expect(r.questUnlocks).toEqual(questUnlockIds(quest));
-  });
-
-  it("counts even on a loss — clear it during the floor", () => {
-    const r = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "defeat",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-    });
-    expect(r.questUnlocks).toEqual(questUnlockIds(quest));
-  });
-
-  it("no unlock without the required unit, without the kill, or on the wrong floor", () => {
-    const noKnight = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "victory",
-      deck: NO_UNITS, slain: [quest.spawnId],
-    });
-    const noKill = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: NO_UNITS,
-    });
-    const wrongFloor = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor + 1, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-    });
-    expect(noKnight.questUnlocks).toBeUndefined();
-    expect(noKill.questUnlocks).toBeUndefined();
-    expect(wrongFloor.questUnlocks).toBeUndefined();
-  });
-
-  it("doesn't re-announce once already unlocked or owned", () => {
-    const already = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-      questUnlocks: questUnlockIds(quest),
-    });
-    const owned = computeBattleRewards({
-      ...base, mode: "depths", floor: quest.floor, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-      unlockedUnits: questUnlockIds(quest),
-    });
-    expect(already.questUnlocks).toBeUndefined();
-    expect(owned.questUnlocks).toBeUndefined();
-  });
-
-  it("arena never triggers a quest unlock (Depths only)", () => {
-    const r = computeBattleRewards({
-      ...base, mode: "solo", floor: quest.floor, outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-    });
-    expect(r.questUnlocks).toBeUndefined();
-  });
-});
-
-describe("computeBattleRewards — themed dungeon quest (The Bonefields)", () => {
+describe("computeBattleRewards — themed dungeon (The Bonefields)", () => {
   const dungeon = getDungeon("bonefields");
-  const quest = dungeon.quest!; // lich → necromancer, requires fire_mage, floor 3
   const base = { unlockedUnits: NO_UNITS, chestSeed: 7 };
-
-  it("slaying the rare Lich with a Fire Mage fielded unlocks the Necromancer", () => {
-    const r = computeBattleRewards({
-      ...base, mode: "depths", dungeonId: "bonefields", floor: quest.floor,
-      outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-    });
-    expect(r.questUnlocks).toEqual(["necromancer"]);
-  });
-
-  it("a different dungeon's catalyst does NOT fire here (dungeon-scoped quests)", () => {
-    // The Slime is the Depths catalyst; slaying it inside The Bonefields is inert.
-    const r = computeBattleRewards({
-      ...base, mode: "depths", dungeonId: "bonefields", floor: quest.floor,
-      outcome: "victory",
-      deck: ["knight"], slain: ["slime"],
-    });
-    expect(r.questUnlocks).toBeUndefined();
-  });
 
   it("its boss lair drops a gold chest (a deep boss), not silver", () => {
     const r = computeBattleRewards({
@@ -248,61 +128,6 @@ describe("computeBattleRewards — themed dungeon quest (The Bonefields)", () =>
       outcome: "victory", isBoss: true, // first boss kill → the clear chest
     });
     expect(r.chest?.tier).toBe("gold");
-  });
-});
-
-describe("computeBattleRewards — any-of quest anchors (The Rogue's Den)", () => {
-  // The Silencer quest accepts ANY stealth unit: Assassin, Rogue, or Trickster.
-  const quest = getDungeon("rogues_den").quest!;
-  const base = { unlockedUnits: NO_UNITS, chestSeed: 7 };
-  const run = (deck: string[]) =>
-    computeBattleRewards({
-      ...base, mode: "depths", dungeonId: "rogues_den", floor: quest.floor,
-      outcome: "victory",
-      deck, slain: [quest.spawnId],
-    });
-
-  it("each stealth unit alone satisfies the quest", () => {
-    for (const id of questRequiredUnits(quest)) {
-      expect(run([id]).questUnlocks).toEqual(["outlaw"]);
-    }
-    expect(questRequiredUnits(quest)).toEqual(["assassin", "rogue", "trickster"]);
-  });
-
-  it("a deck with no stealth unit earns nothing", () => {
-    expect(run(["knight", "mage"]).questUnlocks).toBeUndefined();
-  });
-});
-
-describe("computeBattleRewards — dual-payout quest (The Sealed Vault)", () => {
-  // Felling the Archmage with a Knight fielded unlocks BOTH the Aegis Knight
-  // and the Archmage himself; each drops out of the announcement independently
-  // once unlocked/owned.
-  const quest = getDungeon("sealed_vault").quest!;
-  const base = { unlockedUnits: NO_UNITS, chestSeed: 7 };
-  const run = (over: Partial<Parameters<typeof computeBattleRewards>[0]> = {}) =>
-    computeBattleRewards({
-      ...base, mode: "depths", dungeonId: "sealed_vault", floor: quest.floor,
-      outcome: "victory",
-      deck: questRequiredUnits(quest), slain: [quest.spawnId],
-      ...over,
-    });
-
-  it("one kill pays out both unlocks", () => {
-    expect(questUnlockIds(quest)).toEqual(["aegis_knight", "archmage"]);
-    expect(run().questUnlocks).toEqual(["aegis_knight", "archmage"]);
-  });
-
-  it("an already-earned half drops out; a fully-earned quest announces nothing", () => {
-    expect(run({ questUnlocks: ["aegis_knight"] }).questUnlocks).toEqual([
-      "archmage",
-    ]);
-    expect(run({ unlockedUnits: ["archmage"] }).questUnlocks).toEqual([
-      "aegis_knight",
-    ]);
-    expect(
-      run({ questUnlocks: ["aegis_knight", "archmage"] }).questUnlocks
-    ).toBeUndefined();
   });
 });
 
@@ -348,7 +173,7 @@ describe("computeBattleRewards — the reward matrix", () => {
     expect(r.gold).toBe(95);
     expect(r.chest?.tier).toBe("wooden");
     expect(r.chest?.seed).toBe(42);
-    expect(r.chest?.contents).toEqual(rollChest(42, "wooden", NO_UNITS));
+    expect(r.chest?.contents).toEqual(rollChest(42, "wooden"));
     // Only the lair pays out: a floor's NUMBER earns no clear and no shards.
     expect(r.firstClear).toBe(false);
     expect(r.shards).toBe(0);
@@ -531,7 +356,7 @@ describe("computeBattleRewards — the reward matrix", () => {
 });
 
 describe("economy data sanity (guards designer typos)", () => {
-  it("every dungeon gift grants a non-starter, non-quest-locked deckable unit on a real floor", () => {
+  it("every dungeon gift grants a deckable unit that is no starter and not one of the ten on a real floor", () => {
     for (const dungeonId of DUNGEON_IDS) {
       const dungeon = getDungeon(dungeonId); // throws on an unknown dungeon id
       for (const [floorStr, unitId] of Object.entries(
@@ -542,94 +367,37 @@ describe("economy data sanity (guards designer typos)", () => {
         expect(floor).toBeLessThanOrEqual(dungeon.floors);
         expect(DECKABLE_UNIT_IDS).toContain(unitId);
         expect(STARTER_UNIT_IDS).not.toContain(unitId); // gifts aren't already-owned
-        expect(QUEST_LOCKED_UNITS.has(unitId)).toBe(false); // legendaries stay quest-locked
+        expect(BORN_LEGENDARY.has(unitId)).toBe(false); // (those are won: data/feuds)
       }
     }
   });
 
-  it("every quest's required unit is a starter or gifted before that dungeon's quest", () => {
-    // Units the player is guaranteed to own by the time they can attempt a
-    // dungeon's fusion quest: the starters, this dungeon's gifts BELOW the quest
-    // floor, and every gift from the gate-ancestors (fully cleared to progress
-    // — you can't reach a gate floor without clearing the earlier floors).
-    const ownableBefore = (
-      dungeon: ReturnType<typeof getDungeon>
-    ): Set<string> => {
-      const owned = new Set<string>(STARTER_UNIT_IDS);
-      const qFloor = dungeon.quest?.floor ?? dungeon.floors;
-      for (const [fStr, u] of Object.entries(milestoneUnlocksFor(dungeon.id))) {
-        if (Number(fStr) < qFloor) owned.add(u);
-      }
-      let cur = dungeon;
-      const seen = new Set<string>();
-      while (cur.gate && !seen.has(cur.gate.dungeonId)) {
-        seen.add(cur.gate.dungeonId);
-        const anc = getDungeon(cur.gate.dungeonId);
-        for (const u of Object.values(milestoneUnlocksFor(anc.id))) owned.add(u);
-        cur = anc;
-      }
-      return owned;
-    };
+  it("every dungeon's rare one is real, on a floor of its own", () => {
     for (const dungeon of Object.values(DUNGEONS)) {
-      if (!dungeon.quest) continue;
-      const ownable = ownableBefore(dungeon);
-      const reqs = questRequiredUnits(dungeon.quest); // any-of
-      expect(reqs.some((id) => ownable.has(id))).toBe(true);
+      const { rare } = dungeon;
+      if (!rare) continue;
+      expect(rare.floor).toBeGreaterThanOrEqual(1);
+      expect(rare.floor).toBeLessThanOrEqual(dungeon.floors);
+      expect(getUnitDef(rare.spawnId).id).toBe(rare.spawnId);
     }
   });
 
-  it("every dungeon's rare-spawn quest is valid (real catalyst on a real floor; deckable, non-starter, quest-locked reward)", () => {
-    for (const dungeon of Object.values(DUNGEONS)) {
-      const quest = dungeon.quest;
-      if (!quest) continue;
-      expect(quest.floor).toBeGreaterThanOrEqual(1);
-      // The catalyst must appear on a real floor of ITS OWN dungeon.
-      expect(quest.floor).toBeLessThanOrEqual(dungeon.floors);
-      expect(quest.chance).toBeGreaterThan(0);
-      expect(quest.chance).toBeLessThanOrEqual(1);
-      expect(quest.price).toBeGreaterThan(0);
-      expect(quest.hint.trim().length).toBeGreaterThan(0);
-      // The rare enemy and the required unit must be real unit defs.
-      expect(getUnitDef(quest.spawnId).id).toBe(quest.spawnId);
-      // Every unit that can satisfy the quest must be a real deckable unit.
-      expect(questRequiredUnits(quest).length).toBeGreaterThan(0);
-      for (const id of questRequiredUnits(quest)) {
-        expect(DECKABLE_UNIT_IDS).toContain(id);
-      }
-      // Every reward must be a deckable non-starter (earned, not started with)
-      // and quest-locked (excluded from chests / grandfathering).
-      expect(questUnlockIds(quest).length).toBeGreaterThan(0);
-      for (const id of questUnlockIds(quest)) {
-        expect(DECKABLE_UNIT_IDS).toContain(id);
-        expect(STARTER_UNIT_IDS).not.toContain(id);
-        expect(QUEST_LOCKED_UNITS.has(id)).toBe(true);
-      }
-    }
-  });
-
-  it("prices, duplicate gold, and chest tables cover every rarity/tier", () => {
+  it("prices and chest tables cover every rarity/tier", () => {
     for (const rarity of RARITY_ORDER) {
       expect(UNLOCK_PRICES[rarity]).toBeGreaterThan(0);
-      expect(DUPLICATE_GOLD[rarity]).toBeGreaterThan(0);
-      expect(DUPLICATE_GOLD[rarity]).toBeLessThan(UNLOCK_PRICES[rarity]);
     }
     const tiers = Object.keys(CHEST_GOLD_RANGE) as ChestTier[];
     let prevMax = 0;
-    let prevChance = -1;
     for (const tier of tiers) {
       const [min, max] = CHEST_GOLD_RANGE[tier];
       expect(min).toBeGreaterThan(0);
       expect(max).toBeGreaterThanOrEqual(min);
-      expect(CHEST_UNIT_CHANCE[tier]).toBeGreaterThanOrEqual(0);
-      expect(CHEST_UNIT_CHANCE[tier]).toBeLessThanOrEqual(1);
-      // Tiers are declared in ascending order — better tier, better loot. Gold
-      // must strictly climb; the unit chance only has to not go BACKWARDS,
-      // because it is a probability that saturated at 1.0 back at dragon — a
-      // guaranteed unit cannot become more guaranteed.
+      expect(CHEST_PURSE_CHANCE[tier]).toBeGreaterThanOrEqual(0);
+      expect(CHEST_PURSE_CHANCE[tier]).toBeLessThanOrEqual(1);
+      // Tiers are declared in ascending order — better tier, better loot: a purse in every
+      // chest of the one below still makes less than the next.
       expect(min).toBeGreaterThan(prevMax);
-      expect(CHEST_UNIT_CHANCE[tier]).toBeGreaterThanOrEqual(prevChance);
       prevMax = max;
-      prevChance = CHEST_UNIT_CHANCE[tier];
     }
   });
 });
@@ -752,18 +520,18 @@ describe("endlessMilestoneChestTier", () => {
 describe("rollChest — item drops", () => {
 
   it("is deterministic with opts, and no-signature opts change nothing", () => {
-    expect(rollChest(777, "gold", NO_UNITS, { dungeonId: "wilds" })).toEqual(
-      rollChest(777, "gold", NO_UNITS, { dungeonId: "wilds" })
+    expect(rollChest(777, "gold", { dungeonId: "wilds" })).toEqual(
+      rollChest(777, "gold", { dungeonId: "wilds" })
     );
     // "depths" has no signature line → identical to the no-opts roll.
-    expect(rollChest(777, "gold", NO_UNITS, { dungeonId: "depths" })).toEqual(
-      rollChest(777, "gold", NO_UNITS)
+    expect(rollChest(777, "gold", { dungeonId: "depths" })).toEqual(
+      rollChest(777, "gold")
     );
   });
 
   it("keeps the legacy gold/unit prefix: gold first, item-era entries appended", () => {
     for (let seed = 1; seed <= 200; seed++) {
-      const contents = rollChest(seed, "arcane", NO_UNITS);
+      const contents = rollChest(seed, "arcane");
       expect(contents[0].kind).toBe("gold");
       const firstExtra = contents.findIndex(
         (c) => c.kind === "item" || c.kind === "shards"
@@ -779,7 +547,7 @@ describe("rollChest — item drops", () => {
   it("respects tier quality gates: mostly green, a Rare is a find, an Epic an event, a Legendary in none", () => {
     const seen = (tier: ChestTier, opts = {}) => {
       const q = new Set<string>();
-      for (let seed = 1; seed <= 400; seed++) for (const item of itemEntries(rollChest(seed, tier, NO_UNITS, opts))) q.add(item.quality);
+      for (let seed = 1; seed <= 400; seed++) for (const item of itemEntries(rollChest(seed, tier, opts))) q.add(item.quality);
       return [...q].sort();
     };
     expect(seen("wooden")).toEqual(["uncommon"]);
@@ -796,7 +564,7 @@ describe("rollChest — item drops", () => {
     expect(seen("silver", { noGreen: true })).toEqual(["rare"]);
     // Gold can reach epic but never legendary.
     for (let seed = 1; seed <= 400; seed++) {
-      for (const item of itemEntries(rollChest(seed, "gold", NO_UNITS))) {
+      for (const item of itemEntries(rollChest(seed, "gold"))) {
         expect(item.quality).not.toBe("legendary");
       }
     }
@@ -804,14 +572,14 @@ describe("rollChest — item drops", () => {
 
   it("dragon chests always contain an item", () => {
     for (let seed = 1; seed <= 200; seed++)
-      expect(itemEntries(rollChest(seed, "dragon", NO_UNITS)).length).toBeGreaterThanOrEqual(1);
+      expect(itemEntries(rollChest(seed, "dragon")).length).toBeGreaterThanOrEqual(1);
   });
 
   it("a Legendary is in the Reliquary and in no other chest", () => {
     for (const tier of CHEST_TIER_ORDER) {
       expect(ITEM_QUALITY_WEIGHTS[tier].legendary).toBe(0);
       for (let seed = 1; seed <= 400; seed++)
-        expect(rollChest(seed, tier, NO_UNITS, { dungeonId: "wilds", forceItem: true }).some((c) => c.kind === "item_choice" || (c.kind === "item" && c.quality === "legendary"))).toBe(false);
+        expect(rollChest(seed, tier, { dungeonId: "wilds", forceItem: true }).some((c) => c.kind === "item_choice" || (c.kind === "item" && c.quality === "legendary"))).toBe(false);
     }
   });
 
@@ -841,7 +609,7 @@ describe("rollChest — item drops", () => {
   it("base rolls never drop dungeon-signature lines", () => {
     for (const tier of Object.keys(CHEST_GOLD_RANGE) as ChestTier[]) {
       for (let seed = 1; seed <= 300; seed++) {
-        for (const item of itemEntries(rollChest(seed, tier, NO_UNITS))) {
+        for (const item of itemEntries(rollChest(seed, tier))) {
           expect(ITEM_LINES[item.lineId].dungeonId).toBeUndefined();
         }
       }
@@ -853,7 +621,7 @@ describe("rollChest — item drops", () => {
     let sawSignature = false;
     for (let seed = 1; seed <= 300; seed++) {
       const items = itemEntries(
-        rollChest(seed, "gold", NO_UNITS, { dungeonId: "wilds" })
+        rollChest(seed, "gold", { dungeonId: "wilds" })
       );
       for (const item of items) {
         const line = ITEM_LINES[item.lineId];
@@ -871,7 +639,7 @@ describe("rollChest — item drops", () => {
       const drip = SHARD_CHEST_DRIP[tier];
       let saw = false;
       for (let seed = 1; seed <= 300; seed++) {
-        for (const c of rollChest(seed, tier, NO_UNITS)) {
+        for (const c of rollChest(seed, tier)) {
           if (c.kind !== "shards") continue;
           expect(drip).toBeDefined();
           expect(c.amount).toBeGreaterThanOrEqual(drip!.range[0]);

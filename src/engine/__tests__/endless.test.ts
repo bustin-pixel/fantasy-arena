@@ -15,6 +15,7 @@ import {
   stepSimulation,
 } from "@/engine/CombatSystem";
 import { battleState, place, makeDummy, digest } from "./helpers";
+import { entranceOf } from "@/engine/SummonFx";
 import { secToTicks } from "@/utils/constants";
 import { RNG } from "@/utils/rng";
 import {
@@ -1733,7 +1734,7 @@ describe("endless — what the new boons do over a run", () => {
     const turret = mc.state.units.find((u) => u.defId === "turret")!;
     expect(Math.min(...band(mc).map((u) => Math.hypot(turret.pos.x - u.pos.x, turret.pos.y - u.pos.y)))).toBeLessThan(60);
     // (The Engineer's crate and his sentry, which has wheels to roll on.)
-    expect(turret.forged).toBe(true);
+    expect(entranceOf(turret, "battle")).toBe("forged");
     for (const u of [turret, ...band(mc)]) u.pos = { x: u.pos.x, y: 640 };
     const from = turret.pos.y;
     for (let t = 0; t < 400 && turret.pos.y > from - 100; t++) { mc.tick(); for (const u of foes(mc)) u.hp = u.maxHp; turret.hp = turret.maxHp; }

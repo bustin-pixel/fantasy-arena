@@ -994,10 +994,7 @@ export class EndlessController {
         unit.damage = Math.max(1, Math.round(blows * unit.attackSpeed * pet.blow * more));
         if (this.petUids.has(unit.uid)) continue;
         unit.boonPet = true;
-        if (pet.drops) {
-          unit.forged = true;
-          unit.moveSpeed = pet.drops;
-        }
+        if (pet.drops) unit.moveSpeed = pet.drops;
         getKit(order.defId)?.onSpawn?.(unit);
         state.units.push(unit);
         this.petUids.add(unit.uid);

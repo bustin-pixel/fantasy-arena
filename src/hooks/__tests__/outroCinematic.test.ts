@@ -166,6 +166,21 @@ describe("the band faces the way it walks", () => {
   });
 });
 
+describe("whoever was won in the room", () => {
+  it("goes ahead to the keep: out at the bottom, while the band takes its path", () => {
+    const s = scene();
+    const won = place(s, "seraph", "player", 200, 400);
+    won.survivor = true;
+    const outro = new OutroCinematic(s);
+    let out = false;
+    outro.walkOff("up", () => (out = true));
+    for (let i = 0; i < 900 && !out; i++) outro.step(FRAME);
+    expect(out).toBe(true);
+    expect(won.pos.y).toBeGreaterThan(720);
+    for (const u of s.units.filter((o) => o !== won)) expect(u.pos.y, u.defId).toBeLessThan(0);
+  });
+});
+
 describe("settleField — between the last blow and what comes next", () => {
   it("the numbers run out, shots are gone, and the standing end their swing at ease", () => {
     const s = scene();

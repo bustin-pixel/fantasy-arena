@@ -6,7 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 import { TAB_LABEL } from "../KeepBag";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { cardName } from "@/components/shop/goods";
-import { DUNGEON_IDS, questForUnlock } from "@/data/dungeons";
+import { DUNGEON_IDS } from "@/data/dungeons";
+import { feudFor } from "@/data/feuds";
 import { DEED_IDS, MILESTONES } from "@/data/milestones";
 
 import { describeItemKey, ITEM_LINES, ITEM_QUALITIES, ITEM_SLOTS, makeItemKey, parseItemKey } from "@/data/items";
@@ -179,7 +180,7 @@ describe("a unit's Info", () => {
     for (const id of EVERYONE) {
       const [a, s] = [about(id).h, skillBlocks(unitFacts(id)).h];
       for (const { name, over } of windows) {
-        const foot = footPlan({ defId: id, deck: [], onToggle: nobody, onClose: nobody, locked: true, lockHint: questForUnlock(id)?.hint });
+        const foot = footPlan({ defId: id, deck: [], onToggle: nobody, onClose: nobody, locked: true, lockHint: feudFor(id)?.clue });
         const at = infoFit(over, a, s, foot.h, tall(id));
         const who = `${id} in ${name}`;
         expect(at.x, who).toBeGreaterThanOrEqual(1);
@@ -421,7 +422,7 @@ describe("the words and pictures", () => {
       ...Object.values(TENDENCIES).flatMap((t) => [t.name, t.blurb]),
       ...EVERYONE.flatMap((id) => {
         const def = getUnitDef(id);
-        return [def.name, def.role, questForUnlock(id)?.hint ?? "", ...unitFacts(id).skills.flatMap((s) => [s.name, s.text])];
+        return [def.name, def.role, feudFor(id)?.clue ?? "", ...unitFacts(id).skills.flatMap((s) => [s.name, s.text])];
       }),
     ];
     expect([...new Set(words)].filter((s) => !canWrite(s))).toEqual([]);

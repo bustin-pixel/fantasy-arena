@@ -45,6 +45,8 @@ export function mixedTurn(u: Unit): Turn | null {
   if (u.raised?.slam === u.attackCount) return { landed: 1, next: u.attackCount % 2 };
   // An Ogre that has the Wide Swing: that is his second attack, and he strikes with it when it is one.
   if (learned(u, "wide_swing")) return { landed: isWide(u, u.attackCount) ? 1 : 0, next: isWide(u, u.attackCount + 1) ? 1 : 0 };
+  // (On a Killing Spree every hop is a blow: a stab, a cut, a stab.)
+  if (u.spreeTicks > 0) return { landed: (u.spreeIndex + 1) % 2, next: u.spreeIndex % 2 };
   if (!AT_RANDOM.has(u.defId)) return null;
   const who = numberOf(u);
   return { landed: isSecond(who, u.attackCount) ? 1 : 0, next: isSecond(who, u.attackCount + 1) ? 1 : 0 };

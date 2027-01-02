@@ -657,7 +657,7 @@ Open: on a computer the health bar crosses the two archers' raised bows seen fro
 ### The Engineer's turrets are the Deep Forge's (built 2026-12-28, not merged yet)
 
 Asked for: his turrets are drawn as the Sentry and come down in its crate, in under a second (NOTES, summon entrances). Looks only:
-health, damage, range and the first shot are what they were. The boon's turret and the Ancient Automaton's keep the old look.
+health, damage, range and the first shot are what they were. Since 2027-01-02 every turret looks and comes like that, the Ancient Automaton's too: the old one is out (kept in docs/_archive/old-look).
 
 ### A new player starts with Knight, Cleric, Archer and Mage (built 2026-12-28, not merged yet)
 
@@ -780,6 +780,20 @@ don't tap", then "yes both"). Own numbers for each of the nine bosses and nine r
 have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
 Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
 
+**Built 2027-01-01, not committed: units are found, not drawn.** ("out of chests is kind of boring, maybe tie it into the lore", "I like all of this, can you build it in with a
+basically a scripted scene as well?", then "Build the rest") Eleven survivors of lost warbands, a scene each in their own dungeon: they walk along, and join when the boss falls. Four who are
+not lost: the Orc storms into a fight in The Wilds and counts kills against you (his arena fight is out again, "I like kill contest"), the Assassin comes for the lamp three times and then changes sides, the Ice Mage is thawed by the Fire Mage, the Warlock waits in
+The Fallen Cathedral. Chests pay gold instead of units. The Archivist keeps a list. NOTES §4s, plan in `docs/survivors-plan.md`. Awaiting the verdict. Open: whether units can still be
+bought for 400 gold.
+
+**Built 2027-01-02, not committed: the ten born Legendary are won on Hard only, from the rare one they are fighting** ("earned only on hard difficulty from the rares of the
+respected legendary but have a similar unique scripted scene where theyre fighting the rare already and they aid you"). Nine scenes, one a dungeon. The user's picks: met by luck
+as before, with any warband, and they join for nothing. The old way (the right unit in the warband, then 2,500 gold) is out. In the Sealed Vault the Archmage and the Aegis
+Knight join together. The rooms measured as hard as before. NOTES §4s (Feuds).
+After the owner had played them (2027-01-02, built the same night, not committed): all ten say at the fire that they go ahead to the keep, and leave at the bottom; the Archmage
+shrinks back to his own size by a spell; the Engineer works on the sleeping Automaton until it backfires and wakes; the Outlaw really dodges (new pictures); Killing Spree with
+smoke and real blows, for the Silencer and the Outlaw; the Engineer keeps his gun at the shoulder while he goes on firing (his shot from the hip is out), and his turrets roll along with the fight; the Seraph heals and shields far less; the old turret is gone everywhere; the Mystic Archer's room a little harder, the Seraph's clearly. Awaiting the verdict.
+
 **Built 2027-01-01, in PR #88 (not merged yet): Endless is one climb through the whole game** ("rebalance endless … with normal elite hard etc even +keys"; "one mode that can
 be won with good boon picks"). Waves 1-20 Normal, 21-40 Hard, 41-60 Elite, then the keys from +1 to +8, the same for everybody; a boon only after every rare and every boss;
 the boon list rebuilt (45: five gone, nine new, finishing one pays most); the Burning Rift at 56-60, 76-80 and 96-100 with the Prince, the King's Hand and the Fallen King (no
@@ -797,7 +811,7 @@ Warlock's demons of the rift ("make them more fragile").
 one, 12 to 20 at once instead of 3 to 7, almost twice as many in all, each a bit weaker; runs end where they did (NOTES 4r).
 
 **Built 2027-01-01, in PR #88 (not merged yet): Endless opens only once the Normal story is beaten** ("also want endless to only activate after beating the normal story").
-With the last boss of Normal, together with Hard (one rule, `storyBeaten`); it was the boss of the Depths. The sign says "Beat the last boss", the Archivist speaks of it
+With the last boss of Normal, together with Hard (one rule, `storyBeaten`); it was the boss of the Depths. The sign says "Defeat the last boss", the Archivist speaks of it
 when it opens, Endless quests wait for it, and the monthly saga's Endless stage counts a dungeon floor as three waves until then, so nobody is stuck. Also puts audit
 finding 12 right (the sign named floor 5, which did not open it). Words and the three waves are Claude's. Awaiting the verdict.
 

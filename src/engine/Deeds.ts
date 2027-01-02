@@ -12,8 +12,8 @@ import { BOSS_IDS } from "@/data/dungeons";
 /** By unit id; a warband holds nobody twice. */
 export type DeedLog = Record<string, Deeds>;
 
-export function note(log: DeedLog, unit: Pick<Unit, "team" | "defId">, deed: DeedId, n = 1): void {
-  if (unit.team !== "player" || n <= 0) return;
+export function note(log: DeedLog, unit: Pick<Unit, "team" | "defId" | "rival">, deed: DeedId, n = 1): void {
+  if (unit.team !== "player" || unit.rival || n <= 0) return;
   const own = (log[unit.defId] ??= {});
   own[deed] = (own[deed] ?? 0) + n;
 }
@@ -55,7 +55,7 @@ export function battleDeeds(log: DeedLog, units: readonly Unit[], deck: readonly
   const out: DeedLog = Object.fromEntries(Object.entries(log).map(([id, d]) => [id, { ...d }]));
   if (boss && (won || bossFell(units))) for (const defId of deck) note(out, { team: "player", defId }, "bosses");
   if (!won) return out;
-  const band = units.filter((u) => u.team === "player" && !SUMMONED_UNIT_IDS.has(u.defId));
+  const band = units.filter((u) => u.team === "player" && !u.rival && !SUMMONED_UNIT_IDS.has(u.defId));
   const all = band.length > 0 && band.every((u) => u.state !== "dead");
   for (const u of band) {
     if (u.state === "dead") continue;

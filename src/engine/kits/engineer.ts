@@ -3,8 +3,10 @@
 //                   its emplacements alive longer than their raw HP suggests
 //                   (onTick). Suppressed while incapacitated (stun/fear/polymorph)
 //                   — a balance dividend: stun now stops the fort's self-sustain.
-//   Deploy Turret — an instant ability (9s cooldown) that builds a stationary
-//                   ranged turret beside it (a summoned, non-deck unit). Like the
+//   Deploy Turret — an instant ability (9s cooldown) that builds a ranged turret
+//                   beside it (a summoned, non-deck unit), which rolls along with the
+//                   fight as fast as he walks (the user, 2027-01-02: "allow the engineers
+//                   turrets to move"; the Ancient Automaton's stand guard). Like the
 //                   Druid's wolves it's queued via spawnUnit; the per-team summon
 //                   cap bounds how many turrets can exist, so the fort can't flood.
 import type { UnitKit } from "./UnitKit";
@@ -41,11 +43,8 @@ export const engineerKit: UnitKit = {
     if (!hasPlace(unit, ctx.allies)) return false;
     const offsetX = unit.facing >= 0 ? 40 : -40;
     const x = clamp(unit.pos.x + offsetX, 40, FIELD_WIDTH - 40);
-    ctx.spawnUnit("turret", unit.team, {
-      x,
-      y: clamp(unit.pos.y, 40, FIELD_HEIGHT - 40),
-    }, (turret) => {
-      turret.forged = true;
+    ctx.spawnUnit("turret", unit.team, { x, y: clamp(unit.pos.y, 40, FIELD_HEIGHT - 40) }, (turret) => {
+      turret.moveSpeed = getUnitDef(unit.defId).moveSpeed;
     });
     ctx.spawnVfx({
       kind: "slam",

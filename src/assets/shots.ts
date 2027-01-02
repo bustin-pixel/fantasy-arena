@@ -602,15 +602,6 @@ export const LOOKS = {
   // Iron.
   slug: slug(5, 3, ["#3d2405", "#c98a2a", "#f0b84a", "#fff0c4"]),
   hot_bolt: slug(9, 3, ["#6b2f02", "#f59e0b", "#ffc04a", "#fff6d0"]),
-  cannonball: {
-    ...still, turns: false, half: 7, arc: 0.1, bits: ["#fff0c4", "#f59e0b", "#8d97a6"], trail: 6, drift: -8, wide: 2,
-    paint(p: Paint) {
-      p.fill(round(3), "#4a4f5c");
-      p.fill((u, v) => round(3)(u, v) && u + v < -0.8, "#747c8c");
-      p.at(-1, -1, "#dfe5ee");
-      p.edge("#14110f");
-    },
-  },
   knife: KNIFE,
   knife_poison: { ...KNIFE, bits: ["#d9f99d", "#a3e635", "#4d7c0f"], trail: 7, drift: 14 },
 } satisfies Record<string, Look>;
@@ -643,7 +634,7 @@ export const SHOT_OF: Readonly<Record<string, LookId | { light: LookId; dark: Lo
   summoner: "leaf",
   seraph: "sunlet",
   engineer: "slug",
-  turret: "cannonball",
+  turret: "hot_bolt",
   void_imp: "imp_flame",
   rift_imp: "imp_coal",
   lava_spitter: "lava_gob",

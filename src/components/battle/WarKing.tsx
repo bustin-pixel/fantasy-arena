@@ -31,7 +31,7 @@ const PAD = 8;
 const HEAD = 19;
 const LINE = 10;
 /** How long the point of the bubble is. */
-const TAIL = 9;
+export const TAIL = 9;
 const LETTERS = 2;
 const EVERY_MS = 34;
 
@@ -124,7 +124,7 @@ export function WarKing({ says, on, waits, sides, bufW, bufH, onHeard }: Props) 
 }
 
 /** Dark iron with an edge that glows, and a point towards whoever talks. */
-function bubble(g: Ctx, w: number, h: number, to: "left" | "up" | "down", at: number): void {
+export function bubble(g: Ctx, w: number, h: number, to: "left" | "up" | "down", at: number): void {
   const layer = (out: number, ink: "K" | "f" | "k") => {
     rect(g, 2 - out, -out, w - 4 + out * 2, h + out * 2, ink);
     rect(g, 1 - out, 1 - out, w - 2 + out * 2, h - 2 + out * 2, ink);

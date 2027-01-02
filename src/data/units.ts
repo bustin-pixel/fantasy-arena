@@ -752,12 +752,12 @@ export const UNITS: Record<string, UnitDef> = {
       {
         name: "Turret",
         description:
-          "Its turrets are stationary ranged constructs ({h53} HP) that hold ground until destroyed. Up to three at a time.",
+          "Its turrets are ranged constructs ({h53} HP) that roll along with the fight until destroyed. Up to three at a time.",
       },
     ],
   },
-  // Turret — built by the Engineer, never in a deck. Stationary
-  // (moveSpeed 0) ranged emplacement; destructible.
+  // Turret — built by the Engineer, never in a deck. A ranged emplacement;
+  // destructible. Stationary as the Ancient Automaton builds it; the Engineer's roll (his kit).
   turret: {
     id: "turret",
     name: "Turret",
@@ -1858,7 +1858,7 @@ export const UNITS: Record<string, UnitDef> = {
     moveSpeed: 50,
     range: FIELD_WIDTH * 0.3,
     ability: "judgement", // and on Hard and Elite two more moves (kits/fallenSeraph)
-    abilities: ["sanctuary"],
+    abilities: ["forsworn_sanctuary"],
     school: "magic",
     wardedAgainst: BOSS_WARDS,
     color: "#3f3348", // ash-stained ivory gone dusk
@@ -2740,7 +2740,7 @@ export const SUMMONED_UNIT_IDS = new Set<string>([
 export const VISAGE_OF: Readonly<Record<string, string>> = { visage_ranger: "ranger", visage_knight: "knight", visage_cleric: "healer" };
 export const VISAGE_IDS: ReadonlySet<string> = new Set(Object.keys(VISAGE_OF));
 /** Whoever is drawn as somebody else is. (Only a Legendary Trickster leaves a shadow of itself.) */
-export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary", raised_archer: "skeleton_archer" };
+export const DRAWN_AS: Readonly<Record<string, string>> = { ...VISAGE_OF, ...CALLED_DEMONS, shadow_clone: "trickster_legendary", raised_archer: "skeleton_archer", turret: "sentry" };
 
 /** What a treasure room may be hiding (data/roomSecrets). No dungeon's own, so they have no
  *  page in the Compendium and are not counted there. */

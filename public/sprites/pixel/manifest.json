@@ -4160,7 +4160,7 @@
       40,
       72
     ],
-    "version": 1798507622,
+    "version": 1798873059,
     "keep": 8,
     "dirs": [
       "s",
@@ -4383,94 +4383,225 @@
       "w": "blender/engineer_corpse_w.png",
       "sw": "blender/engineer_corpse_sw.png"
     },
-    "attack_alts": [
-      {
-        "s": {
-          "file": "blender/engineer_s_attack2.png",
-          "frames": 8,
-          "hit": 3
+    "moves": {
+      "cell": 80,
+      "anchor": [
+        40,
+        72
+      ],
+      "clips": {
+        "tinker": {
+          "e": {
+            "file": "blender/engineer_e_tinker.png",
+            "frames": 8
+          }
         },
-        "se": {
-          "file": "blender/engineer_se_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "raise": {
+          "s": {
+            "file": "blender/engineer_s_raise.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_raise.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_raise.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_raise.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_raise.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_raise.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_raise.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_raise.png",
+            "frames": 8
+          }
         },
-        "e": {
-          "file": "blender/engineer_e_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "aim": {
+          "s": {
+            "file": "blender/engineer_s_aim.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_aim.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_aim.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_aim.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_aim.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_aim.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_aim.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_aim.png",
+            "frames": 8
+          }
         },
-        "ne": {
-          "file": "blender/engineer_ne_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "fire": {
+          "s": {
+            "file": "blender/engineer_s_fire.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_fire.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_fire.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_fire.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_fire.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_fire.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_fire.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_fire.png",
+            "frames": 8
+          }
         },
-        "n": {
-          "file": "blender/engineer_n_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "walk_raise": {
+          "s": {
+            "file": "blender/engineer_s_walk_raise.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_walk_raise.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_walk_raise.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_walk_raise.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_walk_raise.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_walk_raise.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_walk_raise.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_walk_raise.png",
+            "frames": 8
+          }
         },
-        "nw": {
-          "file": "blender/engineer_nw_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "walk_aim": {
+          "s": {
+            "file": "blender/engineer_s_walk_aim.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_walk_aim.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_walk_aim.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_walk_aim.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_walk_aim.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_walk_aim.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_walk_aim.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_walk_aim.png",
+            "frames": 8
+          }
         },
-        "w": {
-          "file": "blender/engineer_w_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "sw": {
-          "file": "blender/engineer_sw_attack2.png",
-          "frames": 8,
-          "hit": 3
+        "walk_fire": {
+          "s": {
+            "file": "blender/engineer_s_walk_fire.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/engineer_se_walk_fire.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/engineer_e_walk_fire.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/engineer_ne_walk_fire.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/engineer_n_walk_fire.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/engineer_nw_walk_fire.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/engineer_w_walk_fire.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/engineer_sw_walk_fire.png",
+            "frames": 8
+          }
         }
       }
-    ],
-    "walk_attack_alts": [
-      {
-        "s": {
-          "file": "blender/engineer_s_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "se": {
-          "file": "blender/engineer_se_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "e": {
-          "file": "blender/engineer_e_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "ne": {
-          "file": "blender/engineer_ne_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "n": {
-          "file": "blender/engineer_n_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "nw": {
-          "file": "blender/engineer_nw_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "w": {
-          "file": "blender/engineer_w_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        },
-        "sw": {
-          "file": "blender/engineer_sw_walk_attack2.png",
-          "frames": 8,
-          "hit": 3
-        }
-      }
-    ]
+    }
   },
   "outlaw": {
     "cell": 80,
@@ -4478,7 +4609,7 @@
       40,
       72
     ],
-    "version": 1798507713,
+    "version": 1798870381,
     "keep": 8,
     "dirs": [
       "s",
@@ -4736,6 +4867,117 @@
       "sw": {
         "file": "blender/outlaw_sw_run.png",
         "frames": 8
+      }
+    },
+    "moves": {
+      "cell": 80,
+      "anchor": [
+        40,
+        72
+      ],
+      "clips": {
+        "dodge_l": {
+          "s": {
+            "file": "blender/outlaw_s_dodge_l.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/outlaw_se_dodge_l.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/outlaw_e_dodge_l.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/outlaw_ne_dodge_l.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/outlaw_n_dodge_l.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/outlaw_nw_dodge_l.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/outlaw_w_dodge_l.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/outlaw_sw_dodge_l.png",
+            "frames": 8
+          }
+        },
+        "dodge_r": {
+          "s": {
+            "file": "blender/outlaw_s_dodge_r.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/outlaw_se_dodge_r.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/outlaw_e_dodge_r.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/outlaw_ne_dodge_r.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/outlaw_n_dodge_r.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/outlaw_nw_dodge_r.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/outlaw_w_dodge_r.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/outlaw_sw_dodge_r.png",
+            "frames": 8
+          }
+        },
+        "duck": {
+          "s": {
+            "file": "blender/outlaw_s_duck.png",
+            "frames": 8
+          },
+          "se": {
+            "file": "blender/outlaw_se_duck.png",
+            "frames": 8
+          },
+          "e": {
+            "file": "blender/outlaw_e_duck.png",
+            "frames": 8
+          },
+          "ne": {
+            "file": "blender/outlaw_ne_duck.png",
+            "frames": 8
+          },
+          "n": {
+            "file": "blender/outlaw_n_duck.png",
+            "frames": 8
+          },
+          "nw": {
+            "file": "blender/outlaw_nw_duck.png",
+            "frames": 8
+          },
+          "w": {
+            "file": "blender/outlaw_w_duck.png",
+            "frames": 8
+          },
+          "sw": {
+            "file": "blender/outlaw_sw_duck.png",
+            "frames": 8
+          }
+        }
       }
     }
   },
@@ -10793,195 +11035,6 @@
       "nw": "blender/slime_clone_corpse_nw.png",
       "w": "blender/slime_clone_corpse_w.png",
       "sw": "blender/slime_clone_corpse_sw.png"
-    }
-  },
-  "turret": {
-    "cell": 80,
-    "anchor": [
-      40,
-      72
-    ],
-    "version": 1798123474,
-    "keep": 8,
-    "dirs": [
-      "s",
-      "se",
-      "e",
-      "ne",
-      "n",
-      "sw",
-      "w",
-      "nw"
-    ],
-    "mirrored": [
-      "sw",
-      "w",
-      "nw"
-    ],
-    "still": {
-      "s": "blender/turret_s.png",
-      "se": "blender/turret_se.png",
-      "e": "blender/turret_e.png",
-      "ne": "blender/turret_ne.png",
-      "n": "blender/turret_n.png",
-      "nw": "blender/turret_nw.png",
-      "w": "blender/turret_w.png",
-      "sw": "blender/turret_sw.png"
-    },
-    "idle": {
-      "s": {
-        "file": "blender/turret_s_idle.png",
-        "frames": 8
-      },
-      "se": {
-        "file": "blender/turret_se_idle.png",
-        "frames": 8
-      },
-      "e": {
-        "file": "blender/turret_e_idle.png",
-        "frames": 8
-      },
-      "ne": {
-        "file": "blender/turret_ne_idle.png",
-        "frames": 8
-      },
-      "n": {
-        "file": "blender/turret_n_idle.png",
-        "frames": 8
-      },
-      "nw": {
-        "file": "blender/turret_nw_idle.png",
-        "frames": 8
-      },
-      "w": {
-        "file": "blender/turret_w_idle.png",
-        "frames": 8
-      },
-      "sw": {
-        "file": "blender/turret_sw_idle.png",
-        "frames": 8
-      }
-    },
-    "walk": {
-      "s": {
-        "file": "blender/turret_s_walk.png",
-        "frames": 8
-      },
-      "se": {
-        "file": "blender/turret_se_walk.png",
-        "frames": 8
-      },
-      "e": {
-        "file": "blender/turret_e_walk.png",
-        "frames": 8
-      },
-      "ne": {
-        "file": "blender/turret_ne_walk.png",
-        "frames": 8
-      },
-      "n": {
-        "file": "blender/turret_n_walk.png",
-        "frames": 8
-      },
-      "nw": {
-        "file": "blender/turret_nw_walk.png",
-        "frames": 8
-      },
-      "w": {
-        "file": "blender/turret_w_walk.png",
-        "frames": 8
-      },
-      "sw": {
-        "file": "blender/turret_sw_walk.png",
-        "frames": 8
-      }
-    },
-    "attack": {
-      "s": {
-        "file": "blender/turret_s_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "se": {
-        "file": "blender/turret_se_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "e": {
-        "file": "blender/turret_e_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "ne": {
-        "file": "blender/turret_ne_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "n": {
-        "file": "blender/turret_n_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "nw": {
-        "file": "blender/turret_nw_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "w": {
-        "file": "blender/turret_w_attack.png",
-        "frames": 8,
-        "hit": 3
-      },
-      "sw": {
-        "file": "blender/turret_sw_attack.png",
-        "frames": 8,
-        "hit": 3
-      }
-    },
-    "walk_attack": {},
-    "death": {
-      "s": {
-        "file": "blender/turret_s_death.png",
-        "frames": 8
-      },
-      "se": {
-        "file": "blender/turret_se_death.png",
-        "frames": 8
-      },
-      "e": {
-        "file": "blender/turret_e_death.png",
-        "frames": 8
-      },
-      "ne": {
-        "file": "blender/turret_ne_death.png",
-        "frames": 8
-      },
-      "n": {
-        "file": "blender/turret_n_death.png",
-        "frames": 8
-      },
-      "nw": {
-        "file": "blender/turret_nw_death.png",
-        "frames": 8
-      },
-      "w": {
-        "file": "blender/turret_w_death.png",
-        "frames": 8
-      },
-      "sw": {
-        "file": "blender/turret_sw_death.png",
-        "frames": 8
-      }
-    },
-    "corpse": {
-      "s": "blender/turret_corpse_s.png",
-      "se": "blender/turret_corpse_se.png",
-      "e": "blender/turret_corpse_e.png",
-      "ne": "blender/turret_corpse_ne.png",
-      "n": "blender/turret_corpse_n.png",
-      "nw": "blender/turret_corpse_nw.png",
-      "w": "blender/turret_corpse_w.png",
-      "sw": "blender/turret_corpse_sw.png"
     }
   },
   "imp": {

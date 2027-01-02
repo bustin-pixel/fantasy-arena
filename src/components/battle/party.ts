@@ -30,6 +30,8 @@ export interface PartyPet {
 }
 export interface PartyMember {
   defId: string;
+  /** Found on the way down (data/survivors): not the player's yet, and has gear of nobody's. */
+  guest?: boolean;
   /** Whose face it shows: the Slime Knight's blobs while he is in pieces. */
   face: string;
   level: number;
@@ -178,16 +180,18 @@ export class PartyWatch {
     const scene: Scene = { tick, mine: units.filter((u) => u.team === "player") };
     const pets = new Map<string, PartyPet[]>([[LOOSE, []]]);
     for (const u of scene.mine) this.who.set(u.uid, u.defId);
+    // (Whoever was found on the way down has a box after theirs, and its own pets in it: data/survivors, data/feuds.)
+    const boxed = new Set([...this.deck, ...scene.mine.flatMap((u) => (u.survivor ? u.defId : []))]);
     for (const u of scene.mine) {
       // (The Slime Knight's blobs are himself.)
       if (u.state === "dead" || !SUMMONED_UNIT_IDS.has(u.defId) || u.defId === "slime_squire") continue;
       const maker = (u.spawnedBy && this.who.get(u.spawnedBy)) || LOOSE;
-      const of = this.deck.includes(maker) ? maker : LOOSE;
+      const of = boxed.has(maker) ? maker : LOOSE;
       if (!pets.has(of)) pets.set(of, []);
-      pets.get(of)!.push({ defId: u.forged ? "sentry" : u.defId, part: Math.max(0, Math.min(1, u.hp / u.maxHp)) });
+      pets.get(of)!.push({ defId: u.defId === "turret" ? "sentry" : u.defId, part: Math.max(0, Math.min(1, u.hp / u.maxHp)) });
     }
     const members: PartyMember[] = [];
-    for (const defId of new Set(this.deck)) {
+    for (const defId of boxed) {
       const all = scene.mine.filter((u) => u.defId === defId);
       const u = all.find((x) => x.state !== "dead") ?? all[all.length - 1];
       if (u) this.known.set(defId, this.look(u, scene));
@@ -206,6 +210,7 @@ export class PartyWatch {
     const down = dead || pieces;
     return {
       defId: u.defId,
+      ...(u.survivor && { guest: true }),
       face: pieces ? "slime_squire" : u.defId,
       level: u.level,
       hp: pieces ? sum((x) => x.hp) : dead ? 0 : u.hp,

@@ -21,7 +21,7 @@ const hasItem = (contents: ChestContent[]) =>
 /** First seed in [1, 5000) whose wooden chest naturally rolls NO item. */
 function itemlessSeed(): number {
   for (let seed = 1; seed < 5000; seed++) {
-    if (!hasItem(rollChest(seed, "wooden", []))) return seed;
+    if (!hasItem(rollChest(seed, "wooden"))) return seed;
   }
   throw new Error("no itemless wooden seed found — did drop rates hit 100%?");
 }
@@ -29,16 +29,16 @@ function itemlessSeed(): number {
 describe("rollChest forceItem", () => {
   it("forceItem: false (and absent) match exactly — legacy seeds unchanged", () => {
     for (let seed = 1; seed <= 50; seed++) {
-      const bare = rollChest(seed, "wooden", []);
-      expect(rollChest(seed, "wooden", [], { forceItem: false })).toEqual(bare);
-      expect(rollChest(seed, "wooden", [], {})).toEqual(bare);
+      const bare = rollChest(seed, "wooden");
+      expect(rollChest(seed, "wooden", { forceItem: false })).toEqual(bare);
+      expect(rollChest(seed, "wooden", {})).toEqual(bare);
     }
   });
 
   it("forces an item into a naturally itemless chest without touching the earlier entries", () => {
     const seed = itemlessSeed();
-    const natural = rollChest(seed, "wooden", []);
-    const forced = rollChest(seed, "wooden", [], { forceItem: true });
+    const natural = rollChest(seed, "wooden");
+    const forced = rollChest(seed, "wooden", { forceItem: true });
     expect(hasItem(natural)).toBe(false);
     expect(hasItem(forced)).toBe(true);
     // The legacy prefix (gold/unit/shard rolls) is identical — force only
@@ -49,9 +49,9 @@ describe("rollChest forceItem", () => {
 
   it("leaves a naturally successful item roll untouched", () => {
     for (let seed = 1; seed < 5000; seed++) {
-      const natural = rollChest(seed, "wooden", []);
+      const natural = rollChest(seed, "wooden");
       if (!hasItem(natural)) continue;
-      expect(rollChest(seed, "wooden", [], { forceItem: true })).toEqual(
+      expect(rollChest(seed, "wooden", { forceItem: true })).toEqual(
         natural
       );
       return;

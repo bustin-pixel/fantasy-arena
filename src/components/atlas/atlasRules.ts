@@ -15,10 +15,11 @@ import {
   type Dungeon,
 } from "@/data/dungeons";
 import type { TrailNode } from "@/data/atlasLayout";
-import { questUnlockIds } from "@/data/depths";
+import { openFeud } from "@/data/feuds";
 import { kingRise, RIFT } from "@/data/rift";
 import { keyAfterLoss, keyAfterWin, keyCrowd, TWISTS, twistsOf } from "@/data/keys";
 import { HEART_PIECES, PIECES_ON } from "@/data/milestones";
+import { lostIn } from "@/data/survivors";
 import { prevTier, TIER_IDS, TIER_LABEL, type TierId } from "@/data/tiers";
 import { getUnitDef } from "@/data/units";
 import { BOSS_CHEST, CHEST_LABEL, keyChest, keyShards, TIER_REWARDS } from "@/meta/economy";
@@ -73,14 +74,6 @@ export function marginNotes(nodes: readonly TrailNode[]): { nodeId: string; text
   return [...nodes.filter((n) => n.state === "current"), ...(next ? [next] : [])]
     .slice(0, 3)
     .map((n) => ({ nodeId: n.id, text: getDungeon(n.id).entryHint }));
-}
-
-/** The dungeon's secret, while it is still one. */
-export function openQuest(dungeon: Dungeon, save: PlayerSave): Dungeon["quest"] | null {
-  const { quest } = dungeon;
-  if (!quest) return null;
-  const done = questUnlockIds(quest).every((id) => save.questUnlocks.includes(id) || save.unlockedUnits.includes(id));
-  return done ? null : quest;
 }
 
 // --- a dungeon's card -------------------------------------------------------
@@ -159,7 +152,7 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
     tiers: picksOf(save, dungeon.id).map((id) => {
       if (id === "key") return { id, label: held > 0 ? `+${held}` : "Key", open: held > 0, done: false, why: held > 0 ? undefined : `Clear ${TIER_LABEL.elite} first` };
       const [open, below] = [tierOpen(save, dungeon.id, id), prevTier(id)];
-      const why = inRift ? `Break the nine seals on ${TIER_LABEL[id]} first` : below && `Beat the last boss on ${TIER_LABEL[below]} first`;
+      const why = inRift ? `Break the nine seals on ${TIER_LABEL[id]} first` : below && `Defeat the last boss on ${TIER_LABEL[below]} first`;
       return { id, label: TIER_LABEL[id], open, done: done(id), why: open ? undefined : why ?? undefined };
     }),
     recommended: advisedLevel(save, dungeon, tier, key),
@@ -167,16 +160,17 @@ export function dungeonFacts(save: PlayerSave, dungeon: Dungeon, pick: Pick, war
     foes: [
       // Cheapest first: the wave's bread before its butter.
       ...Object.keys(band.monsters).sort((a, b) => band.monsters[a] - band.monsters[b]).map((id) => foe(id, "fodder")),
-      ...(dungeon.quest ? [foe(dungeon.quest.spawnId, "rare")] : []),
+      ...(dungeon.rare ? [foe(dungeon.rare.spawnId, "rare")] : []),
       foe(band.boss, "boss"),
     ],
     cleared,
     reward: words ? words.reward : inRift ? (cleared ? `${heartOn(tier)[0].toUpperCase()}${heartOn(tier).slice(1)} ${tier === "elite" ? "each time. He comes back stronger." : "each time you beat him."}` : `Beat him for ${heartOn(tier)}${tier === "normal" ? "" : `, +${shards} \u25c6`} + ${an(chest)}`) : cleared ? `Cleared \u00b7 descend again to farm the boss (${CHEST_LABEL[BOSS_CHEST[tier]]})` : `Descend and slay the boss for ${an(chest)}${tier === "normal" ? " + recruits" : ""}`,
     // (The rift's card has to leave the whole way down to him in view.)
     bonus: words ? words.bonus : tier === "normal" || inRift ? null : `\u00d7${xp} XP \u00b7 \u00d7${pay.goldMult} gold${cleared ? "" : ` \u00b7 +${shards} \u25c6 on the first clear`}`,
-    gift: tier === "normal" && gifts.length ? `${gifts.length === 1 ? "Recruit" : "Recruits"} on clear: ${gifts.map((id) => getUnitDef(id).name).join(", ")}` : null,
+    // (Who is lost down there is not told, only that somebody is: data/survivors.)
+    gift: tier !== "normal" || !gifts.length ? null : gifts.every((id) => lostIn(id) === dungeon.id) ? `Lost down there: ${["", "one", "two", "three"][gifts.length]} of a warband` : `${gifts.length === 1 ? "Recruit" : "Recruits"} on clear: ${gifts.map((id) => getUnitDef(id).name).join(", ")}`,
     // (The other difficulties tell of it: the key's own words need the room.)
-    secret: key > 0 ? null : openQuest(dungeon, save)?.hint ?? null,
+    secret: key > 0 ? null : openFeud(dungeon.id, save.unlockedUnits)?.clue ?? null,
     enter: words ? words.enter : cleared ? `Descend Again \u2014 ${TIER_LABEL[tier]}` : tier === "normal" ? "Enter Dungeon" : `Enter Dungeon \u2014 ${TIER_LABEL[tier]}`,
   };
 }

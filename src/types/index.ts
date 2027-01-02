@@ -85,6 +85,7 @@ export type AbilityId =
   | "killing_spree"
   | "divine_light"
   | "sanctuary"
+  | "forsworn_sanctuary"
   | "resurrection"
   | "grand_grimoire"
   // Bespoke dungeon boss / rare-catalyst abilities.
@@ -435,6 +436,17 @@ export interface Unit {
   /** Sent along by an Endless boon (Kennel Master, War Machine), nobody's own. It takes no
    *  place from what the warband calls up itself (CombatSystem's flushSpawns). */
   boonPet?: boolean;
+  /** Found on the way through this dungeon (data/survivors): it fights along, and is no card of
+   *  the warband's. */
+  survivor?: true;
+  /** One of data/rivals: fights for the other side today, and is nobody's monster; on the player's side it is
+   *  the Orc, who fights for himself (engine/KillRace). */
+  rival?: true;
+  /** Fallen, and a scripted scene has it back: from 0, it lies there, to 1, it is up again the way it went
+   *  down. Presentation only. */
+  reforms?: number;
+  /** It is not over with this one when it falls: its body stays where it is (data/feuds). */
+  yields?: true;
   /** Mystic Archer's stance: "light" (single-target) or "dark" (chain AoE). */
   mysticForm: "light" | "dark";
   /** Mystic Archer Momentum: stacks gained per form shift (capped at 5 =
@@ -483,6 +495,10 @@ export interface Unit {
   pictureOf?: string;
   /** A mirror image of the vault's Archmage: as big as he is. */
   asBig?: true;
+  /** In a scripted scene (hooks/TalkScene), never in a fight: the picture of its own it is shown in,
+   *  whatever it is doing, and how many times the usual size it is drawn just now. */
+  posed?: { clip: string; frame: number };
+  shrunk?: number;
   /** The big move this boss is in the middle of. A boss that burst apart keeps
    *  it: its body falls the way the move left it. */
   bossMove?: BossMove;
@@ -507,9 +523,6 @@ export interface Unit {
   knows?: string[];
   /** Eaten whole: nothing of it is left to see. */
   eaten?: boolean;
-  /** A turret of an Engineer's: one of the Deep Forge's own (how it looks and how it comes,
-   *  nothing else). */
-  forged?: true;
   /** Which piece of the Abomination this one is (kits/abomination). */
   limb?: Limb;
   /** Grown by the Elder Treant (or off the Rune Golem's back), and there to be cut
@@ -615,6 +628,8 @@ export interface Unit {
   /** Outlaw Killing Spree: round-robin cursor into the uid-sorted enemy list, so
    *  successive blinks bounce across every foe deterministically. */
   spreeIndex: number;
+  /** …and the tick it last said that it cannot be hurt in it. */
+  saidImmune?: number;
   /** Electric Mage: ticks left in the Chain Lightning cast (0 = not casting).
    *  Drives the cast bar; a stun/fear mid-cast resets it (interrupt). */
   castTicks: number;
@@ -1137,10 +1152,12 @@ export interface FloatingText {
  *   ground_slam — a slam into the floor: shockwave, cracks, dust, debris, and
  *                 the struck unit (`uid`) bounces
  *   belly_flop, boss_burst — a big move landing (engine/BossFx), `r` wide
+ *   spree       — a blow of a Killing Spree. Draws nothing: engine/SpreeFx shows him
+ *                 come and go
  *   summon      — the flash a kit made as it summoned. Draws nothing: the
  *                 summon's own entrance (engine/SummonFx) is the visual now
  */
-export type VfxLook = "heal" | "heal_hot" | "mercy" | "miracle" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon" | "last_stand" | "wide_swing" | "ground_breaker" | "blast" | "rebirth" | "ice_shield" | "frozen" | "sky_bolt" | "warp" | "rehide" | "death_blow" | "cleansed" | "prayer";
+export type VfxLook = "heal" | "heal_hot" | "mercy" | "miracle" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon" | "last_stand" | "wide_swing" | "ground_breaker" | "blast" | "rebirth" | "ice_shield" | "frozen" | "sky_bolt" | "warp" | "rehide" | "death_blow" | "cleansed" | "prayer" | "spree";
 
 export type VfxKind =
   | "slam"
@@ -1227,6 +1244,8 @@ export interface BattleSnapshot {
   clockTicks: number;
   /** Boss-floor telegraph banner, or null. */
   waveBanner: WaveBanner | null;
+  /** A scene before the fight has something in the air (hooks/TalkScene). */
+  staged?: true;
   /** Monsters still making their entrance (presentation reads `age`). Absent on
    *  snapshots that come from elsewhere (PVP). */
   arrivals?: Arrival[];
@@ -1359,6 +1378,12 @@ export interface ReplayData {
   /** Taps on units held by a boss or standing in his marks (tick + uid): a logged
    *  player input too. Absent = not one that did anything. */
   taps?: { tick: number; uid: string }[];
+  /** Who walks along, found on the way (a match input). Absent = nobody. */
+  survivors?: string[];
+  /** Who lay in wait in the room, or asked for this fight (data/rivals). */
+  rival?: string;
+  /** Somebody was fighting the rare one already (data/feuds). */
+  feud?: true;
   /** What the player said to the Chained Giant's offer. */
   deals?: { tick: number; answer: "heal" | "blood" }[];
 }

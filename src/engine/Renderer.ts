@@ -41,6 +41,8 @@ import { STEADY_MOST } from "@/engine/kits/archer";
 import { mysticTurn, observeMystic } from "@/engine/MysticShots";
 import { drawGrowth, growthTop } from "@/engine/TreantFx";
 import { drawPuff, isSheep, observeSheep, puffArea } from "@/engine/SheepFx";
+import { gunClip, observeGuns } from "@/engine/Shouldered";
+import { HOP_TICKS, observeSpree, spreeFaces, spreeLeft, spreeSmoke } from "@/engine/SpreeFx";
 import { isPolymorphed, shownAs } from "@/engine/StatusEffectSystem";
 import {
   fallPhase,
@@ -85,6 +87,7 @@ import { isGiant } from "@/engine/Rift";
 import { blowClip, depthOf, fingersOver, numberAt } from "@/engine/GiantFx";
 import { fireBefore, giantEnds, overEdgeNow, skullRolls, throneGoes } from "@/engine/RiftFx";
 import { drawSealGround, drawSealLight, observeSeal, type SealShow } from "@/engine/SealFx";
+import { drawDark, drawSceneGround, sceneStanding, type SceneShow } from "@/engine/SceneFx";
 import { around, inSpritePixels, PixelLayer, pixelPass, spritePixel, type Area } from "@/engine/PixelPass";
 import {
   type Ail,
@@ -275,7 +278,7 @@ export function facingOf(u: Unit, posByUid: Map<string, Vec2>): number {
   if (kept !== undefined) return kept;
   // A boss looks where its big move goes, and whoever runs from one, where it runs.
   const mv = u.bossMove;
-  const own = rareFaces(u);
+  const own = rareFaces(u) ?? spreeFaces(u);
   if (own !== null) return own;
   if (mv?.id === "last_flight") return dir8Index(flightLooks(mv).x, flightLooks(mv).y);
   if (mv) return mv.untouchable ? looking.get(u.uid) ?? DIR_S : dir8Index(mv.aim.x - mv.from.x, mv.aim.y - mv.from.y);
@@ -431,7 +434,8 @@ function blowPhase(u: Unit, left: number, every: number): number {
  * over it than a blow should (engine/Swing).
  */
 function animPhaseOf(u: Unit, now: number): number {
-  if (u.state === "dead") return fallPhase(u, now) * (1 - (prayedFor(u, now)?.up ?? 0));
+  if (u.state === "dead") return fallPhase(u, now) * (1 - (u.reforms ?? prayedFor(u, now)?.up ?? 0));
+  if (u.spreeTicks > 0) return blowPhase(u, spreeLeft(u, tickFrac), HOP_TICKS);
   const cast = u.bossMove ? null : castPhase(u, now);
   if (u.animState === "attacking" || u.animState === "casting" || cast !== null) {
     const max = swingPeriodTicks(u);
@@ -936,6 +940,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
   const resting = mo.animPhase >= REST;
   const strikes = u.animState === "attacking" && !resting && !u.bossMove && ends === null ? blowClip(u, mo.animPhase) : null;
   const fires = u.animState === "attacking" || u.animState === "casting";
+  const gun = gunClip(u, resting ? mo.animPhase - REST : mo.animPhase, u.animState === "attacking" && !resting, resting ? shootsOnTheMove(u) : u.animState === "moving" || (fires && isDisplacing(u)));
   // (The pictures go with its spell just now, and not with a blow: see animPhaseOf.)
   const conjures = !u.bossMove && u.state !== "dead" && castPhase(u, now) === phase;
   const opts = {
@@ -948,7 +953,7 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
     struck: justStruck(u) || (castPhase(u, now) !== null && !u.bossMove),
     sheep: isSheep(u.uid),
     lift,
-    move: pose?.clip ? { clip: pose.clip, frame: pose.frame } : whirl !== null ? { clip: "attack", frame: WHIRL } : leaps ? leaps : chops ? chops : roars ? roars : nine ? nine : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : null,
+    move: u.posed ?? (pose?.clip ? { clip: pose.clip, frame: pose.frame } : whirl !== null ? { clip: "attack", frame: WHIRL } : leaps ? leaps : chops ? chops : roars ? roars : nine ? nine : falls ? { clip: "fall", frame: falls.frame } : ends !== null ? { clip: "death", frame: ends } : strikes ? { clip: strikes[0], frame: strikes[1] } : gun),
     turned: pose?.turned,
     // (Two of a kind do not crackle as one.)
     clock: (now + uidPhase01(u.uid)) * 1000,
@@ -1056,7 +1061,8 @@ function drawUnit(ctx: Ctx, u: Unit, dir8: number, now: number, pass?: Passing |
 
   // Mid-entrance (still in the ground, still flying in) the bar waits.
   // So does one who has swallowed the blow that kills him: he has no life left to show.
-  if (u.state !== "dead" && sf.bars && !pass && !u.bossMove?.untouchable) {
+  // (In a scene nothing hides a knife that only just misses, or a wrench at its work.)
+  if (u.state !== "dead" && sf.bars && !pass && !u.posed && !u.bossMove?.untouchable) {
     // Whoever hangs in the Bandit King's arm has it under them: over them is his face.
     const under = holderOf(u)?.bossMove?.id === "hostage" ? 66 : 0;
     const high = (pose?.lift ?? 0) + (leaps?.lift ?? 0);
@@ -1231,6 +1237,10 @@ export interface RenderExtras {
   /** World-space campfire, drawn y-sorted with the units. `doused` swaps the
    *  flame for charred logs + a rising smoke wisp. */
   campfire?: { x: number; y: number; doused?: boolean } | null;
+  /** A scripted scene's dark, round its last light (engine/SceneFx). */
+  dark?: SceneShow["dark"];
+  /** …and what holds somebody in it. */
+  props?: SceneShow["props"];
   /** World-space reward chest(s) on the arena floor, y-sorted with the units.
    *  One during the continue-deeper reward beat; three in a treasure room. */
   chests?: FloorChest[] | null;
@@ -1307,6 +1317,8 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   observeBossMoves(snap, now, pixelRatio, tickFrac);
   observeSeal(snap, extras?.seal, now, pixelRatio);
   observeSheep(snap, now);
+  observeSpree(snap, now, tickFrac);
+  observeGuns(snap, now);
   observeMystic(snap);
   observeSummons(snap, now, !!arena);
   aimed = aimedAt(snap.units, STEADY_MOST);
@@ -1432,6 +1444,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   drawBroken(ctx, inPixels, now);
   drawPatchGround(ctx, inPixels, now);
   drawNineGround(ctx, inPixels, snap, now);
+  drawSceneGround(ctx, inPixels, extras?.props, now, pixelRatio);
   drawFalconShadows(ctx, inPixels);
 
   const drawList: { y: number; draw: () => void }[] = [];
@@ -1526,6 +1539,8 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
   // Chains, thorns, smoke: what a rare's move puts between them (engine/RareFx).
   drawList.push(...rareStanding(ctx, inPixels, snap.units.map((u) => onItsWay(u, tickFrac)), tickFrac, now, arena?.floor() ?? { x0: 0, y0: 90, x1: FIELD_WIDTH }));
   drawList.push(...gatesIn(ctx, inPixels, now));
+  drawList.push(...spreeSmoke(ctx, inPixels, now));
+  drawList.push(...sceneStanding(ctx, inPixels, extras?.props, now, pixelRatio));
   if (arena?.room === "rift4") drawList.push(...throneIn(ctx, snap));
   if (arena?.room === "yard") drawList.push(...strangerIn(ctx, snap));
   drawList.sort((a, b) => a.y - b.y);
@@ -1591,6 +1606,7 @@ export function renderBattle(ctx: Ctx, snap: BattleSnapshot, extras?: RenderExtr
 
   ctx.restore(); // world layer
   ctx.restore(); // screen shake
+  if (extras?.dark) drawDark(ctx, inPixels, pixelRatio, extras.dark, { scale, offsetX, offsetY });
   // A new room comes up out of the dark, and the one behind sinks back into it.
   if (arena) arena.drawFade(ctx, now);
 }

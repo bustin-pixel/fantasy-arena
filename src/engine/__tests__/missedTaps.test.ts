@@ -74,7 +74,7 @@ describe("a tap that did not come", () => {
   });
 
   it("is set for the boss and the rare of every dungeon, and not for the rift's and the yard's", () => {
-    const theirs = new Set<string>([...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].quest!.spawnId)]);
+    const theirs = new Set<string>([...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].rare!.spawnId)]);
     for (const [id, row] of Object.entries(STRENGTH)) {
       expect(!!row.missed, id).toBe(theirs.has(id));
       for (const [i] of MODES.entries()) if (row.missed) expect(row.missed[i], id).toBeGreaterThanOrEqual(1);

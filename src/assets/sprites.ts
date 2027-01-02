@@ -139,7 +139,7 @@ function bodyHere(unit: Unit): string {
  * already that big: such a sprite draws at the same multiple as the ordinary
  * units beside it.
  */
-function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number, turned = false): void {
+function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number, turned = false, shrinks = false): void {
   const m = ctx.getTransform();
   // Local (0, footY) through [a c e; b d f].
   const anchorDX = m.c * footY + m.e;
@@ -154,6 +154,8 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
     const unitK = Math.max(1, Math.round(raw / bossScale + 1e-6));
     k = bossScale > 1 ? unitK : unitK / frame.authoredScale;
   }
+  // On the way from a big body down to a small one: whole pixels would make a single jump of it.
+  if (shrinks) k = (Math.max(1, Math.round(raw / bossScale)) * bossScale) / frame.authoredScale;
 
   ctx.save();
   // save/restore covers the transform AND imageSmoothingEnabled; globalAlpha is
@@ -161,7 +163,7 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // A fractional multiple only arises for boss-size art shown small; smoothing
   // is the lesser evil there (nearest-neighbour would drop whole pixel rows).
-  ctx.imageSmoothingEnabled = !Number.isInteger(k);
+  ctx.imageSmoothingEnabled = !(shrinks && k > 1) && !Number.isInteger(k);
   // Geometry comes off the FRAME, not the module constants — the manifest is
   // the source of truth for how big a cell is and where its foot anchor sits,
   // so widening the cell needs no change here and two units may differ.
@@ -270,9 +272,10 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
     // (A Trickster's shadow of itself has no shadows of its own.)
     const round = opts.bare || opts.turned || def.id === "shadow_clone" ? null : auraOf(frame, opts.clock);
     const { part } = opts;
-    if (!part || part === "under") for (const f of round?.under ?? []) blitPixelFrame(ctx, f, sh.y, scale);
-    if (!part || part === "body") blitPixelFrame(ctx, twisted(unit, round?.glow ? inLight(as, round.glow) : as), sh.y, scale, opts.turned);
-    if (!part || part === "over") for (const f of round?.over ?? []) blitPixelFrame(ctx, f, sh.y, scale);
+    const shrinks = unit.shrunk !== undefined;
+    if (!part || part === "under") for (const f of round?.under ?? []) blitPixelFrame(ctx, f, sh.y, scale, false, shrinks);
+    if (!part || part === "body") blitPixelFrame(ctx, twisted(unit, round?.glow ? inLight(as, round.glow) : as), sh.y, scale, opts.turned, shrinks);
+    if (!part || part === "over") for (const f of round?.over ?? []) blitPixelFrame(ctx, f, sh.y, scale, false, shrinks);
   }
   ctx.restore();
 }

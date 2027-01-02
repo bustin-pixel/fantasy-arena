@@ -12,6 +12,7 @@ import { pickDungeonTrack, riftMusic, setMusicTrack } from "@/audio/music";
 import { RIFT } from "@/data/rift";
 import type { BattleMode } from "@/hooks/useBattleEngine";
 import { getDungeon } from "@/data/dungeons";
+import { whoIsThere } from "@/data/rivals";
 import { bossNearness, goDeeper, isBossDepth, makeRun, type DungeonRun } from "@/data/dungeonRun";
 import type { TierId } from "@/data/tiers";
 import { generateSeed } from "@/utils/rng";
@@ -70,7 +71,8 @@ function Shell() {
     dungeonFirst(dungeonId);
     setActiveDeck(save.deck.slice(0, 4));
     setBattleMode("depths");
-    setRun(makeRun(dungeonId, getDungeon(dungeonId), generateSeed(), tier, key));
+    // (With whoever is still to be found there, and whoever lies in wait.)
+    setRun(makeRun(dungeonId, getDungeon(dungeonId), generateSeed(), tier, key, whoIsThere(save, dungeonId, tier, key)));
     setView("battle");
   };
 
@@ -103,7 +105,9 @@ function Shell() {
             nextIsBoss={isBossDepth(run, run.depth + 1)}
             // On the boss floor, skip the fusion-quest rare if the run already
             // met it on a rare-quarry encounter (mutual exclusivity).
-            suppressQuestRare={run.rareSpawned}
+            // (Nor if it has company: then it is in a room of its own, data/feuds.)
+            suppressQuestRare={run.rareSpawned || (run.feud && isBossDepth(run))}
+            feud={run.feud}
             // The previous floor's deploy marks — fields this floor's warband
             // automatically (the march-in). Undefined on floor 1 (manual).
             formation={run.formation}
@@ -111,10 +115,15 @@ function Shell() {
             roomsSeen={run.rooms}
             mimicMet={run.mimicMet}
             bossNear={bossNearness(run)}
-            onContinueDeeper={(_dungeonId, way, formation, map, mimic, fell) =>
+            along={run.along}
+            found={run.found}
+            stuck={!!run.found && run.stuck.includes(run.found)}
+            facing={run.facing}
+            before={run.before}
+            onContinueDeeper={(_dungeonId, way, formation, map, mimic, fell, outdone) =>
               // Advance in place (data/dungeonRun.goDeeper): the key change above
               // remounts the battle on the next floor.
-              setRun((r) => (r ? goDeeper(r, way, { formation, map, mimic, fell }) : r))
+              setRun((r) => (r ? goDeeper(r, way, { formation, map, mimic, fell, outdone }) : r))
             }
             onExit={leaveBattle}
             onDungeonCleared={() => {

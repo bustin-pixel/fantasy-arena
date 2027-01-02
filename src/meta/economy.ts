@@ -31,15 +31,6 @@ export const UNLOCK_PRICES: Record<Rarity, number> = {
   legendary: 4000,
 };
 
-/** Gold refunded when a chest rolls a unit the player already owns. (An Uncommon one: what
- *  the old Rares and Epics paid between them, so that a chest is worth what it was.) */
-export const DUPLICATE_GOLD: Record<Rarity, number> = {
-  uncommon: 150,
-  rare: 80,
-  epic: 240,
-  legendary: 800,
-};
-
 /** Flat battle gold. First clears pay base + perFloor×floor; replays pay a
  *  trickle so farming is possible but descending is always optimal. Losses
  *  and draws pay a consolation — never zero. Depths payouts were bumped ~1.5–2×
@@ -190,15 +181,17 @@ export const TIER_REWARDS: Record<
 export const keyChest = (key: number): ChestTier => (key >= 5 ? "dragon" : "arcane");
 export const keyShards = (key: number): number => 2 + Math.ceil(key / 3);
 
-/** Chance a chest contains a unit unlock (rolled from the FULL deckable pool,
- *  so duplicates are possible by design — they convert to gold). */
-export const CHEST_UNIT_CHANCE: Record<ChestTier, number> = {
+/** Chance of a purse in a chest, over its own gold. (Until 2027-01-01 it was the chance of a unit,
+ *  and the purse what one paid that was owned already: a chest is worth what it was.) */
+export const CHEST_PURSE = 150;
+export const CHEST_PURSE_CHANCE: Record<ChestTier, number> = {
   wooden: 0.1,
   silver: 0.25,
   gold: 0.5,
   arcane: 0.75,
   dragon: 1,
-  legendary: 1,
+  // (The Reliquary pays one sum, always the same: see CHEST_GOLD_RANGE.)
+  legendary: 0,
 };
 
 /** Bonus gold inside a chest, on top of the flat battle gold. */

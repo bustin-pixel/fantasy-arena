@@ -13,12 +13,14 @@ import {
   isDungeonUnlocked,
   type Dungeon,
 } from "@/data/dungeons";
-import { questUnlockIds } from "@/data/depths";
+import { FEUDS, wonBy } from "@/data/feuds";
 import { DECKABLE_UNIT_IDS, UNIT_IDS, getUnitDef } from "@/data/units";
 import { NATURES, TENDENCIES, type TendencyId } from "@/data/tendencies";
 import { ALL_BOON_IDS, BOONS, type BoonRarity } from "@/data/boons";
 import { rarityRank } from "@/data/rarities";
 import { ITEM_LINES, ITEM_SLOTS } from "@/data/items";
+import { heardOf } from "@/data/rivals";
+import { SURVIVORS } from "@/data/survivors";
 import { bestFound } from "@/meta/inventory";
 import type { ItemSlot } from "@/types";
 import {
@@ -64,12 +66,14 @@ export interface BookPage {
   knownReveal?: boolean;
   /** Boss showcase page: one big framed portrait instead of the card grid. */
   boss?: { defId: string };
-  /** The rare-spawn page tags its entry with the legendary it unlocks. */
+  /** The rare one's page names who of the ten is won there. */
   rareTag?: string;
   /** A seal's page in the black book: its lock and its guard over the note. */
   seal?: SealPage;
   /** Somebody's last words, under the note. */
   quote?: string;
+  /** The Archivist's list: units that are lost somewhere (data/survivors), and where they were heard of last. */
+  lost?: readonly string[];
   /** The page on which the lamp is given, or stands with whoever has it. */
   lamp?: boolean;
   /** Always on the left, whatever comes before it. */
@@ -188,17 +192,15 @@ function dungeonBook(dungeon: Dungeon, save: PlayerSave): BookDef {
     { heading: dungeon.name, entries: [], art: dungeon.id, note: dungeon.entryHint },
     ...headed("Denizens", chunk(fodder.map((defId) => ({ kind: "monster", defId }) as PageEntry), PER_PAGE)),
   ];
-  const quest = dungeon.quest;
+  const rare = dungeon.rare;
+  const feud = FEUDS[dungeon.id];
   // The rare gets the same big showcase frame as the boss facing it.
-  const rarePage: BookPage = quest
+  const rarePage: BookPage = rare
     ? {
         heading: "Rare Sighting",
         entries: [],
-        boss: { defId: quest.spawnId },
-        rareTag: `Unlocks ${questUnlockIds(quest)
-          .map((id) => getUnitDef(id).name)
-          .join(" & ")}`,
-        note: quest.hint,
+        boss: { defId: rare.spawnId },
+        ...(feud && { rareTag: `On Hard: ${wonBy(feud).map((id) => getUnitDef(id).name).join(" & ")}`, note: feud.clue }),
       }
     : { heading: "", entries: [] };
   const bossPage: BookPage = {
@@ -255,6 +257,9 @@ function heroesBook(save: PlayerSave): BookDef {
       art: "heroes",
       note: "Rival champions of the sand. Defeat each in the Arena to complete their pages.",
     },
+    // (The Archivist begins his list when the first of them turns up alive.)
+    ...(save.met.length ? [{ heading: "The Lost Warbands", entries: [], sub: "They went down with a lamp. Nobody came back.", lost: Object.values(SURVIVORS).flat().map((s) => s.unit) },
+      { heading: "Not Lost at All", entries: [], sub: "Nobody has to look for these. They will come.", lost: heardOf(save) }] : []),
   ];
   for (const [rarity, ids] of groups) {
     const label = rarity === "legendary" ? "Legends" : "Champions";

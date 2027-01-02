@@ -93,7 +93,7 @@ export function lookOf(p: Projectile, by: Unit | undefined): LookId {
   if (p.glanced) return "arrow_glance";
   if (!by) return "spark";
   if (isVaultMage(by)) return "mage_wheel_big";
-  const own = (p.rider && LOADED[by.defId]) || ((p.sharp ?? 0) > 0.45 && SHARP[by.defId]) || RAISED_SHOT[bodyOf(by)] || SHOT_OF[by.forged ? "sentry" : demonOf(by.defId)];
+  const own = (p.rider && LOADED[by.defId]) || ((p.sharp ?? 0) > 0.45 && SHARP[by.defId]) || RAISED_SHOT[bodyOf(by)] || SHOT_OF[demonOf(by.defId)];
   if (typeof own !== "object") return own ?? "spark";
   // (A shot of light or dark keeps the colour of the moment it was fired in.)
   const light = p.ability === "mystic_shift" ? p.color === "#fcd34d" : by.mysticForm !== "dark";
@@ -165,7 +165,7 @@ function follow(snap: BattleSnapshot, bodies: Bodies, frac: number, now: number)
   const since = Math.min(0.1, Math.max(0, now - lastWall));
   lastTick = snap.tick;
   lastWall = now;
-  const fighting = snap.phase === "battle";
+  const fighting = snap.phase === "battle" || !!snap.staged;
   const units = new Map(snap.units.map((u) => [u.uid, u]));
   const here = new Set<string>();
   for (const p of snap.projectiles) {

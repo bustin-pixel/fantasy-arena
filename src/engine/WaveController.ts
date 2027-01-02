@@ -24,6 +24,7 @@ import { RNG } from "@/utils/rng";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
+import type { Unit, Vec2 } from "@/types";
 import type { SimState } from "./CombatSystem";
 import { ROARS_LEFT } from "./kits/demonGiantBeats";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
@@ -38,7 +39,7 @@ import {
   floorStatMultipliersIn,
   isBossFloorIn,
   monsterLevelFor,
-  questForFloorIn,
+  rareForFloorIn,
   tierForFloorIn,
   waveBudgetIn,
   type Dungeon,
@@ -146,7 +147,13 @@ export class WaveController {
     tier: TierId = "normal",
     key = 0,
     /** Levels on top of the boss's own. */
-    private readonly bossRise = 0
+    private readonly bossRise = 0,
+    /** What part of its monsters this room has: fewer where somebody else lies in wait, more where somebody
+     *  kills them too (data/rivals). */
+    private readonly crowd = 1,
+    /** Somebody is fighting the rare one of this room already (data/feuds): it is there from the start
+     *  (placeFoe), and the others come in on the two of them. */
+    private readonly feud = false
   ) {
     this.floor = floor;
     this.dungeon = dungeon;
@@ -161,7 +168,7 @@ export class WaveController {
     if (this.isBoss) {
       this.isPhased = true;
       this.buildBossPlan();
-    } else if (encounter === "rare_spawn" && dungeon.quest) {
+    } else if (encounter === "rare_spawn" && dungeon.rare) {
       // A rare-quarry floor: reuse the phased machine (fodder → rare → done),
       // spawning the fusion-quest rare as the telegraphed finale, no boss.
       // Gated on the dungeon HAVING a quest: the rare banner belongs to the
@@ -187,7 +194,8 @@ export class WaveController {
    *  the shared pure builder — identical RNG call order to the old inline loop. */
   private buildFodder(budget: number): string[] {
     const tier = tierForFloorIn(this.dungeon, this.floor);
-    return buildFodderQueue(this.rng, tier.monsters, this.key > 0 ? Math.round(budget * keyCrowd(this.key)) : budget);
+    const many = this.key > 0 ? Math.round(budget * keyCrowd(this.key)) : budget;
+    return buildFodderQueue(this.rng, tier.monsters, this.crowd !== 1 ? Math.max(2, Math.round(many * this.crowd)) : many);
   }
 
   /** Compose the boss floor: one fodder pool, roll the rare catalyst, then the
@@ -208,8 +216,8 @@ export class WaveController {
     const quest = this.suppressQuestRare
       ? undefined
       : this.bossIsLair
-        ? this.dungeon.quest
-        : questForFloorIn(this.dungeon, this.floor);
+        ? this.dungeon.rare
+        : rareForFloorIn(this.dungeon, this.floor);
     if (quest && this.rng.next() < quest.chance) this.catalyst = quest.spawnId;
     this.boss = tier.boss;
     this.total = this.fodder.length + (this.catalyst ? 1 : 0) + 1; // +1 boss
@@ -236,10 +244,13 @@ export class WaveController {
       Math.round(waveBudgetIn(this.dungeon, this.floor) * QUARRY_FODDER_SHARE)
     );
     this.fodder = this.dungeon.quarryAlone ? [] : this.buildFodder(fodderBudget);
-    this.catalyst = this.dungeon.quest!.spawnId;
+    this.catalyst = this.dungeon.rare!.spawnId;
     this.boss = "";
     this.total = this.fodder.length + 1; // +1 rare (no boss)
-    if (this.fodder.length > 0) {
+    if (this.feud) {
+      this.phase = "rare";
+      this.pending = this.fodder.slice();
+    } else if (this.fodder.length > 0) {
       this.phase = "fodder";
       this.pending = this.fodder.slice();
     } else {
@@ -317,7 +328,7 @@ export class WaveController {
       }
       if (this.enemiesAlive(state) >= state.activeCaps.enemy) return;
       const kind: MonsterSpawnKind =
-        this.phase === "rare" ? "rare" : this.phase === "boss" ? "boss" : "fodder";
+        this.feud ? "fodder" : this.phase === "rare" ? "rare" : this.phase === "boss" ? "boss" : "fodder";
       this.spawnMonster(state, this.pending.shift()!, kind);
       return;
     }
@@ -396,17 +407,35 @@ export class WaveController {
     );
   }
 
+  /** The rare one where it stands, before the fight, with its name over the room as the fight begins. */
+  placeFoe(state: SimState, at: Vec2): Unit {
+    const unit = this.makeMonster(state, this.catalyst!, "rare", at);
+    unit.entered = true;
+    state.units.push(unit);
+    this.spawned++;
+    state.waveBanner = { kind: "rare", name: getUnitDef(unit.defId).name, ticks: secToTicks(BOSS_BANNER_SEC), quiet: true };
+    return unit;
+  }
+
   private spawnMonster(
     state: SimState,
     defId: string,
     kind: MonsterSpawnKind
   ): void {
     const x = this.rng.float(60, FIELD_WIDTH - 60);
+    const unit = this.makeMonster(state, defId, kind, { x, y: SPAWN_Y });
+    sendIn(state, unit, x);
+    if (kind === "boss" && state.twists.includes("bodyguards")) sendGuards(state, unit, this.dungeon, this.floor, this.key);
+    if (this.isPhased) this.spawned++;
+    this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
+  }
+
+  private makeMonster(state: SimState, defId: string, kind: MonsterSpawnKind, pos: Vec2): Unit {
     // Monsters carry the dungeon's tier-banded unit level (elites +1) through
     // the same createUnit bake as player units — level consumes no RNG, so a
     // floor's composition and positions are identical at every tier.
     const level = monsterLevelFor(this.dungeon, kind, this.tier, this.key) + (kind === "boss" ? this.bossRise : 0);
-    const unit = createUnit(defId, "enemy", { x, y: SPAWN_Y }, level);
+    const unit = createUnit(defId, "enemy", { ...pos }, level);
     // Depth pressure: monsters (bosses included) spawn pre-scaled by floor,
     // layered ON TOP of the level bake (nested rounding — see NOTES §8).
     const mult = floorStatMultipliersIn(this.dungeon, this.floor);
@@ -432,10 +461,7 @@ export class WaveController {
     if (kind === "boss" && !asRare) unit.bossTier = this.tier;
     // A rare is bigger, tougher, and has big moves of its own (engine/kits/rares).
     if (asRare) sendAsRare(unit, this.tier);
-    sendIn(state, unit, x);
-    if (kind === "boss" && state.twists.includes("bodyguards")) sendGuards(state, unit, this.dungeon, this.floor, this.key);
-    if (this.isPhased) this.spawned++;
-    this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
+    return unit;
   }
 
   /** For tests: the boss-floor plan (fodder pool, rolled catalyst, boss). Null on

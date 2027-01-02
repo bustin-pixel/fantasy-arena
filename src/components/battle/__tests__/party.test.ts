@@ -130,6 +130,16 @@ describe("the party boxes", () => {
     }
   });
 
+  it("whoever helps out without being of the warband has its pets in its own box", () => {
+    const s = battleState(1);
+    const h = place(s, "hunter", "player", 200, 400);
+    h.survivor = true;
+    place(s, "boar", "player", 220, 380).spawnedBy = h.uid;
+    const { members, loose } = new PartyWatch(["knight"]).see(s.units, s.tick);
+    expect(members.map((m) => [m.defId, m.pets.map((p) => p.defId)])).toEqual([["hunter", ["boar"]]]);
+    expect(loose).toEqual([]);
+  });
+
   it("a pet is its owner's, dead or alive, and gone when it falls; a boon's is nobody's", () => {
     const s = battleState(1);
     const w = new PartyWatch(["hunter", "warlock"]);
@@ -156,7 +166,6 @@ describe("the party boxes", () => {
     const e = place(s, "engineer", "player", 200, 400);
     const t = place(s, "turret", "player", 240, 400);
     t.spawnedBy = e.uid;
-    t.forged = true;
     expect(w.see(s.units, s.tick).members[0].pets).toEqual([{ defId: "sentry", part: 1 }]);
   });
 

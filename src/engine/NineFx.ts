@@ -223,6 +223,21 @@ function dial(g: Ctx, r: number, long: number, short: number, big: boolean): voi
   for (const [a, len, ink] of [[long, r * 0.78, TIME[0]], [short, r * 0.5, TIME[1]]] as const) for (let j = 0; j < len; j++) dot(g, ink, Math.cos(a) * j, Math.sin(a) * j * SLANT, big ? 2 : 1, 1);
 }
 
+/** A block of ice: you see through every other pixel of it, but its edges are whole; at the end it cracks. */
+export function iceBlock(g: Ctx, w: number, h: number, seed: number, cracked: boolean): void {
+  for (let y = 0; y < h; y++) {
+    const cut = y < 4 ? 4 - y : y > h - 4 ? y - h + 4 : 0;
+    const half = w - cut - (hash(Math.floor(y / 5) + seed) > 0.6 ? 1 : 0);
+    dot(g, ICE[3], -half, -y, 2, 1);
+    dot(g, ICE[3], half - 2, -y, 2, 1);
+    dot(g, ICE[1], -half + 2, -y, 1, 1);
+    for (let x = -half + 3; x < half - 2; x++) if ((x + y) & 1 && (y & 1 || (x - y + 60) % 18 < 4)) dot(g, ICE[(x - y + 60) % 18 < 4 ? 0 : 2], x, -y);
+  }
+  dot(g, ICE[1], -w + 5, -h + 1, w * 2 - 10, 1);
+  dot(g, ICE[3], -w + 3, 0, w * 2 - 6, 1);
+  if (cracked) for (let i = 0; i < 26; i++) dot(g, ICE[0], (hash(Math.floor(i / 3) + seed) - 0.5) * 22 + (i % 3) * 2, -h * 0.9 + i * (h / 30), 2, 1);
+}
+
 /** On one body, drawn twice: what is behind it before it, and the rest after. `head`: how high it stands, in sprite pixels. */
 export function drawNineBody(ctx: Ctx, k: number, u: Unit, front: boolean, head: number, now: number): void {
   if (u.state === "dead") return;
@@ -280,20 +295,7 @@ export function drawNineBody(ctx: Ctx, k: number, u: Unit, front: boolean, head:
     if (!burst) return;
     const t = (now - burst.at) / LASTS[burst.look]!;
     if (burst.look === "frozen" && front) {
-      // A block of ice: you see through every other pixel of it, but its edges are whole; at the end it cracks.
-      const w = 17;
-      const h = Math.round(head + 5);
-      for (let y = 0; y < h; y++) {
-        const cut = y < 4 ? 4 - y : y > h - 4 ? y - h + 4 : 0;
-        const half = w - cut - (hash(Math.floor(y / 5) + burst.seed) > 0.6 ? 1 : 0);
-        dot(g, ICE[3], -half, -y, 2, 1);
-        dot(g, ICE[3], half - 2, -y, 2, 1);
-        dot(g, ICE[1], -half + 2, -y, 1, 1);
-        for (let x = -half + 3; x < half - 2; x++) if ((x + y) & 1 && (y & 1 || (x - y + 60) % 18 < 4)) dot(g, ICE[(x - y + 60) % 18 < 4 ? 0 : 2], x, -y);
-      }
-      dot(g, ICE[1], -w + 5, -h + 1, w * 2 - 10, 1);
-      dot(g, ICE[3], -w + 3, 0, w * 2 - 6, 1);
-      if (t > 0.72) for (let i = 0; i < 26; i++) dot(g, ICE[0], (hash(Math.floor(i / 3) + burst.seed) - 0.5) * 22 + (i % 3) * 2, -h * 0.9 + i * (h / 30), 2, 1);
+      iceBlock(g, 17, Math.round(head + 5), burst.seed, t > 0.72);
     }
     if (burst.look === "cleansed" && front) {
       // Light comes down over it, and the dark runs off at the bottom.

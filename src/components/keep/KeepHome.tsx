@@ -155,19 +155,20 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
   const label = LABELS[s.key];
   const shut = s.blocked;
   const isEndless = s.key === "endless";
-  const under = !isEndless ? "" : !endless.open ? "Beat the last boss" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
-  // The label may hang a little outside what is tapped.
+  const under = !isEndless ? "" : !endless.open ? "Defeat the last boss" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
+  // The label may hang a little outside what is tapped: so far to the sides.
+  const OUT = 12;
   const draw = (g: Ctx) => {
-    if (!label && s.alert && pin) stud(g, pin[0] - bx + 8, pin[1] - by + 8, s.alert);
+    if (!label && s.alert && pin) stud(g, pin[0] - bx + OUT, pin[1] - by + 8, s.alert);
     if (!label || !at) return;
     const tw = tagWidth(label);
-    const cx = at[0] - bx + 8;
+    const cx = at[0] - bx + OUT;
     const ty = at[1] - by + 8;
     if (isEndless) tag(g, cx - (tw >> 1), ty, label, shut ? "5" : "v", shut ? "c" : "V");
     else tag(g, cx - (tw >> 1), ty, label, shut ? "5" : "D");
     if (isEndless && !endless.open) icon(g, ICONS.lock, cx - (tw >> 1) - 9, ty + 1);
     if (under) text(g, under, cx, ty + 13, shut ? "B" : "C", { align: "center", outline: "K" });
-    if (s.alert && pin) stud(g, pin[0] - bx + 8 - (studWidth(s.alert) - 11), pin[1] - by + 8, s.alert);
+    if (s.alert && pin) stud(g, pin[0] - bx + OUT - (studWidth(s.alert) - 11), pin[1] - by + 8, s.alert);
   };
   return (
     <button
@@ -177,8 +178,8 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
       {s.key === "stranger" && <Stranger x={AT_THE_GATE.x - GROUND.x - bx} y={AT_THE_GATE.y - GROUND.y - by} />}
       {s.key === "loot" && <HisChest x={AT_THE_GATE.x - CHEST_X - bx} y={AT_THE_GATE.y - CHEST_FOOT - by} />}
       {(label || s.alert) && (
-        <Box className="keep-tag" x={-8} y={-8} w={w + 16} h={h + 16}>
-          <PixelCanvas w={w + 16} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
+        <Box className="keep-tag" x={-OUT} y={-8} w={w + OUT * 2} h={h + 16}>
+          <PixelCanvas w={w + OUT * 2} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
         </Box>
       )}
     </button>

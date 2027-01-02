@@ -9,8 +9,7 @@
 //   rift   — a Void Imp steps out of a ring of fire, growing into its colour
 //   spirit — a Spirit Wolf forms from spiralling leaves as a glowing spirit
 //   charge — the Hunter's Boar barrels in from behind and skids to a stop
-//   crate  — a Turret's crate drops, bursts, and the turret ratchets up
-//   forged — an Engineer's: the Deep Forge's own crate, and a sentry in it
+//   forged — a Turret: the Deep Forge's own crate, and a sentry in it
 //   goo    — a slime split arcs out of its parent and lands with a splat
 //   split  — a Mirror Image slides out of the Archmage with a shimmer
 //   visage — violet light flies out of the Mage's staff, and winds up into a ghost
@@ -48,7 +47,6 @@ export type Entrance =
   | "rift"
   | "spirit"
   | "charge"
-  | "crate"
   | "forged"
   | "goo"
   | "flung"
@@ -65,7 +63,7 @@ const ENTRANCE_BY_ID: Record<string, Entrance> = {
   void_imp: "rift",
   wolf: "spirit",
   boar: "charge",
-  turret: "crate",
+  turret: "forged",
   slime_clone: "goo",
   bloatling: "goo",
   slime_squire: "goo",
@@ -96,11 +94,6 @@ const SPIRIT_START = 0.1;
 const SPIRIT_GATHER = 0.24;
 const CHARGE = { dist: 56, dur: 0.3 };
 const LOPE = { dist: 60, dur: 0.34 };
-const CRATE_LAND = 0.2;
-const CRATE_OPEN = 0.28;
-const CRATE_DROP = 72;
-const TURRET_RISE = 0.24;
-const TURRET_DEPTH = 32;
 const GOO_FLY = 0.3;
 const GOO_ARC = 26;
 /** A piece of the Abomination: off his shoulders, over, and down. */
@@ -120,7 +113,6 @@ const SETTLE: Record<Entrance, number> = {
   rift: 0.38,
   spirit: 0.3,
   charge: 0.3,
-  crate: 0.5,
   forged: QUICK_CRATE.out / 1000,
   goo: 0.3,
   flung: 0.5,
@@ -130,6 +122,8 @@ const SETTLE: Record<Entrance, number> = {
   called: 0.32,
   visage: 0.55,
 };
+/** A turret that is on its way already catches up with itself, out of the crate. */
+const ROLLS_OUT = 0.35;
 /** Until the light out of which one of his pictures steps has flown there. */
 const DOUBLE_THERE = 0.24;
 
@@ -151,11 +145,6 @@ const LIME_LT = "190,242,100";
 const MOTE = "217,249,157";
 const SPIRIT_WHITE = "247,254,231";
 const LEAVES = ["101,163,13", "132,204,22", "77,124,15", "163,230,53"];
-const WOOD = "139,90,43";
-const WOOD_LT = "161,108,55";
-const WOOD_DK = "92,58,26";
-const STEEL = "156,163,175";
-const AMBER = "245,158,11";
 const SPARK = "251,191,36";
 const SNORT = "245,245,244";
 const ARCANE = "147,197,253";
@@ -259,7 +248,8 @@ export function entranceOf(u: Unit, phase: MatchPhase): Entrance | null {
   if (phase !== "battle") return null;
   const kind = ENTRANCE_BY_ID[u.defId];
   if (!kind) return null;
-  if (u.forged) return "forged";
+  // (However it comes: with a wave of Endless, too.)
+  if (kind === "forged") return kind;
   return u.spawnedBy || SUMMONED_UNIT_IDS.has(u.defId) ? kind : null;
 }
 
@@ -451,19 +441,14 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       }
       break;
     }
-    case "crate": {
-      if (s < CRATE_OPEN) {
-        out.hidden = true; // drawSummonBack draws the crate
-        break;
-      }
-      const q = (s - CRATE_OPEN) / TURRET_RISE;
-      // easeOutBack overshoots: the turret ratchets up a touch too far, settles.
-      if (q < 1) out.sink = TURRET_DEPTH * (1 - easeOutBack(q));
+    case "forged": {
+      const since = s - QUICK_CRATE.out / 1000;
+      out.hidden = since < 0; // drawCrated draws it till then
+      // (An Engineer's has set off while the crate was still opening: it rolls out of it, and is where it is a moment later.)
+      const left = since < 0 ? 0 : 1 - easeOut(clamp01(since / ROLLS_OUT));
+      if (left > 0) [out.dx, out.dy] = [(a.x - u.pos.x) * left, (a.y - u.pos.y) * left];
       break;
     }
-    case "forged":
-      out.hidden = s * 1000 < QUICK_CRATE.out; // drawCrated draws it till then
-      break;
     case "flung": {
       const off = srcOffset(a);
       if (s < FLUNG_FLY) {
@@ -549,15 +534,6 @@ function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
       glow(ctx, u.pos.x, u.pos.y + 4, 28, LIME_LT, 0.5 * spirit * clamp01((s - SPIRIT_START) / 0.16));
       break;
     }
-    case "crate": {
-      if (s >= CRATE_OPEN) break;
-      let lift = 0;
-      let sq = 1;
-      if (s < CRATE_LAND) lift = CRATE_DROP * (1 - (s / CRATE_LAND) ** 2);
-      else sq = 1 - 0.16 * Math.sin((Math.PI * (s - CRATE_LAND)) / (CRATE_OPEN - CRATE_LAND));
-      crate(ctx, a.x, a.y + FEET, lift, sq);
-      break;
-    }
     case "bloom":
       if (s < BLOOM + 0.04) sprout(ctx, a.x, a.y + FEET, s);
       break;
@@ -629,16 +605,6 @@ function groundPass(ctx: Ctx, now: number): void {
         break;
       case "lope":
         runGround(ctx, a, s, LOPE.dist, LOPE.dur);
-        break;
-      case "crate":
-        if (s < CRATE_OPEN) {
-          const q = clamp01(s / CRATE_LAND);
-          ctx.fillStyle = rgba("0,0,0", 0.12 + 0.2 * q);
-          ctx.beginPath();
-          ctx.ellipse(gx, gy, 5 + 8 * q, 2 + 2 * q, 0, 0, TAU);
-          ctx.fill();
-        }
-        dust(ctx, gx, gy, (s - CRATE_LAND) / 0.5);
         break;
       case "forged":
         if (s * 1000 < QUICK_CRATE.empty) break;
@@ -738,9 +704,6 @@ function overlayPass(ctx: Ctx, now: number): void {
         howl(ctx, a, s);
         break;
       }
-      case "crate":
-        crateOverlay(ctx, a, s);
-        break;
       case "goo": {
         bits(ctx, s, { x: gx, y: gy - 3, t0: GOO_FLY, n: 10, seed, vx: [-75, 75], vy: [30, 95], g: 420, life: 0.42, colors: [a.body, a.body, a.accent], size: 2.2, round: true });
         if (a.src) {
@@ -1086,89 +1049,6 @@ function howl(ctx: Ctx, a: Arrival, s: number): void {
     ctx.arc(hx, hy, 6 + 30 * easeOut(p), a0, a1);
     ctx.stroke();
   }
-}
-
-// crate --------------------------------------------------------------------------
-
-/** A wooden supply crate standing on `feetY`, raised by `lift`, squashed by `sq`. */
-function crate(ctx: Ctx, x: number, feetY: number, lift: number, sq: number): void {
-  const w = 20 * (1 + (1 - sq) * 0.6);
-  const h = 17 * sq;
-  const bx = x - w / 2;
-  const by = feetY - h - lift;
-  ctx.fillStyle = rgba(WOOD, 1);
-  ctx.fillRect(bx, by, w, h);
-  ctx.fillStyle = rgba(WOOD_LT, 1);
-  ctx.fillRect(bx, by, w, 3 * sq);
-  ctx.strokeStyle = rgba(WOOD_DK, 1);
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
-  ctx.beginPath();
-  ctx.moveTo(bx + 1, by + 3 * sq);
-  ctx.lineTo(bx + w - 1, by + h - 1);
-  ctx.moveTo(bx + w - 1, by + 3 * sq);
-  ctx.lineTo(bx + 1, by + h - 1);
-  ctx.stroke();
-  ctx.fillStyle = rgba(STEEL, 1);
-  for (const [cx, cy] of [
-    [bx, by],
-    [bx + w - 2.5, by],
-    [bx, by + h - 2.5],
-    [bx + w - 2.5, by + h - 2.5],
-  ]) {
-    ctx.fillRect(cx, cy, 2.5, 2.5);
-  }
-  ctx.fillStyle = rgba(AMBER, 1);
-  ctx.beginPath();
-  ctx.arc(x, by + h * 0.58, 1.8, 0, TAU);
-  ctx.fill();
-}
-
-const BOARDS = [
-  { vx: -60, vy: -70, w: 3, h: 15, r: -7, x: -8, yo: 0 },
-  { vx: 62, vy: -66, w: 3, h: 15, r: 7, x: 8, yo: 0 },
-  { vx: 12, vy: -120, w: 20, h: 3, r: 10, x: 0, yo: -10 },
-  { vx: -24, vy: -45, w: 14, h: 3, r: -4, x: -2, yo: -2 },
-];
-
-function crateOverlay(ctx: Ctx, a: Arrival, s: number): void {
-  const feet = a.y + FEET;
-  const t = s - CRATE_OPEN;
-  if (t >= 0 && t < 0.55) {
-    // The crate's boards fly apart.
-    for (const b of BOARDS) {
-      ctx.save();
-      ctx.translate(a.x + b.x + b.vx * t, feet - 8 + b.yo + b.vy * t + 230 * t * t);
-      ctx.rotate(b.r * t);
-      ctx.fillStyle = rgba(WOOD, 1 - t / 0.55);
-      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      ctx.strokeStyle = rgba(WOOD_DK, 1 - t / 0.55);
-      ctx.lineWidth = 0.6;
-      ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      ctx.restore();
-    }
-    // Sparks.
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 11; i++) {
-      const tt = t - rnd(a.seed + i) * 0.05;
-      if (tt < 0 || tt > 0.32) continue;
-      const ang = -Math.PI * (0.08 + 0.84 * rnd(a.seed + i + 4));
-      const v = 70 + rnd(a.seed + i + 8) * 75;
-      const x = a.x + Math.cos(ang) * v * tt;
-      const y = feet - 10 + Math.sin(ang) * v * tt + 200 * tt * tt;
-      const vx = Math.cos(ang) * v;
-      const vy = Math.sin(ang) * v + 400 * tt;
-      ctx.strokeStyle = rgba(i % 2 ? SPARK : GOLD_LT, 1 - tt / 0.32);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - vx * 0.03, y - vy * 0.03);
-      ctx.stroke();
-    }
-    glow(ctx, a.x, feet - 10, 16, SPARK, 0.6 * (1 - clamp01(t / 0.18)));
-  }
-  // A glint as it locks into place.
-  const g = (s - 0.5) / 0.3;
-  if (g > 0 && g < 1) star(ctx, a.x + 3, a.y - 8, 5 * Math.sin(Math.PI * g), "255,251,235", 0.95);
 }
 
 // goo ----------------------------------------------------------------------------

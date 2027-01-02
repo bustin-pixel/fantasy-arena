@@ -1468,6 +1468,11 @@ export class SfxObserver {
             play(v.look === "wide_swing" ? "clubSweeps" : "crossedCut");
             break;
           }
+          if (v.look === "spree") {
+            play("slipsAway");
+            play("dagger");
+            break;
+          }
           play("slam", v.look && LANDS_LIKE[v.look] ? 0.75 : 1);
           const wet = v.look && LANDS_LIKE[v.look];
           if (wet) play(wet);

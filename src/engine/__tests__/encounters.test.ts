@@ -15,7 +15,6 @@ import {
   tierForFloorIn,
 } from "@/data/dungeons";
 import { getUnitDef } from "@/data/units";
-import { questRequiredUnits, questUnlockIds } from "@/data/depths";
 import {
   assignOmens,
   OMEN_META,
@@ -148,7 +147,7 @@ describe("no ordinary monster is ever promoted to a rare — EVERY dungeon", () 
   it("across every dungeon, EVERY encounter kind: only the quest rare is rare", () => {
     for (const id of DUNGEON_IDS) {
       const d = getDungeon(id);
-      const rareId = d.quest!.spawnId;
+      const rareId = d.rare!.spawnId;
       for (let seed = 1; seed <= 40; seed++) {
         for (const floor of [1, 2, 3, 4, 6, 7]) {
           for (const enc of ALL_ENCOUNTERS) {
@@ -176,7 +175,7 @@ describe("no ordinary monster is ever promoted to a rare — EVERY dungeon", () 
   it("every rare that CAN spawn is that dungeon's own quest rare", () => {
     for (const id of DUNGEON_IDS) {
       const d = getDungeon(id);
-      const rareId = d.quest!.spawnId;
+      const rareId = d.rare!.spawnId;
       // A quarry floor: the rare is guaranteed and is the quest rare.
       const quarry = new WaveController(1, d, 3, "rare_spawn").planForTest();
       expect(quarry!.catalyst, id).toBe(rareId);
@@ -195,7 +194,7 @@ describe("no ordinary monster is ever promoted to a rare — EVERY dungeon", () 
     for (const id of DUNGEON_IDS) {
       const d = getDungeon(id);
       for (const tier of d.tiers) {
-        expect(Object.keys(tier.monsters), id).not.toContain(d.quest!.spawnId);
+        expect(Object.keys(tier.monsters), id).not.toContain(d.rare!.spawnId);
       }
     }
   });
@@ -374,7 +373,7 @@ describe("the rare quarry is never telegraphed", () => {
 });
 
 describe("rare quarry encounter", () => {
-  const rareId = depths.quest!.spawnId; // the fusion-quest rare (the Slime)
+  const rareId = depths.rare!.spawnId; // the fusion-quest rare (the Slime)
 
   it("plans fodder + the fusion-quest rare (guaranteed), no boss", () => {
     const plan = new WaveController(1, depths, 3, "rare_spawn").planForTest();
@@ -390,25 +389,10 @@ describe("rare quarry encounter", () => {
     expect(spawns[spawns.length - 1]).toBe(rareId);
   });
 
-  it("unlocks the fusion quest when slain with the required unit fielded", () => {
-    const q = depths.quest!;
-    const r = computeBattleRewards({
-      mode: "depths",
-      dungeonId: "depths",
-      floor: 3, // a rare-quarry floor sits at any depth, not floor 5
-      outcome: "victory",
-      unlockedUnits: [],
-      chestSeed: 7,
-      encounter: "rare_spawn",
-      deck: questRequiredUnits(q),
-      slain: [q.spawnId],
-    });
-    expect(r.questUnlocks).toEqual(questUnlockIds(q));
-  });
 });
 
 describe("boss-floor rare suppression (mutual exclusivity)", () => {
-  const rareId = depths.quest!.spawnId;
+  const rareId = depths.rare!.spawnId;
 
   it("suppressQuestRare removes the rare from every boss-floor plan", () => {
     for (let seed = 1; seed <= 300; seed++) {

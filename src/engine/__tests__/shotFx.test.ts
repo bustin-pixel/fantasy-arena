@@ -228,10 +228,9 @@ describe("shots", () => {
     for (let d = 0; d < 8; d++) expect(tipOf(bodyOf(image), d, 1)).toEqual(tipOf("archmage", d, 1));
   });
 
-  it("an Engineer's turret shoots what a sentry shoots", () => {
+  it("a turret is a sentry, and shoots what one shoots", () => {
     const t = createUnit("turret", "player", { x: 0, y: 0 });
-    expect(lookOf(shot(t, orc), t)).toBe("cannonball");
-    t.forged = true;
+    expect(bodyOf(t)).toBe("sentry");
     expect(lookOf(shot(t, orc), t)).toBe("hot_bolt");
   });
 

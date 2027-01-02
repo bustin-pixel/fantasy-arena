@@ -72,6 +72,7 @@ import { atTheRing, walledOff } from "./Duel";
 import { gripOn, takeTaps } from "./Taps";
 import { openRift } from "./kits/rares/kingsHand";
 import { callIn } from "./Arrivals";
+import { countKill, type KillRace } from "./KillRace";
 import { note, noteHeal, noteKill, type DeedLog } from "./Deeds";
 import { itsOwn, stepTurned } from "./Turned";
 import { follows, stepMovement, type Post } from "./MovementSystem";
@@ -273,6 +274,8 @@ export interface SimState {
    *  deterministic starting state on the created unit (Slime Knight blobs/rebirth). */
   /** What each of the player's units has done so far (engine/Deeds). */
   deeds: DeedLog;
+  /** The Orc's contest in The Wilds (engine/KillRace). */
+  race?: KillRace;
   damageSpawns: {
     defId: string;
     team: Team;
@@ -724,6 +727,8 @@ function makeDamageDealer(
         target.targetUid = null;
         leaveFire(state, target);
         noteKill(state.deeds, source, target, (uid) => state.units.find((u) => u.uid === uid));
+        const nth = state.race && countKill(state.race, source, target);
+        if (nth) spawnFloatingText(state, source, `${nth}!`, "crit");
 
         // [seam] kit on-kill reaction on the KILLER (Berserker Bloodthirst now
         // lives in kits/berserker.ts onKill, healing through the funnel).
@@ -1221,6 +1226,7 @@ function stepKillingSpree(
         life: secToTicks(0.35),
         maxLife: secToTicks(0.35),
         color: getUnitDef(unit.defId).accent,
+        look: "spree", // sound only: engine/SpreeFx shows it
       });
       unit.spreeJumpTimer = SPREE_JUMP_INTERVAL;
     }
@@ -2314,7 +2320,8 @@ function teamAlive(state: SimState, team: Team): Unit[] {
 }
 
 function evaluateOutcome(state: SimState): void {
-  const players = teamAlive(state, "player");
+  // (The Orc in The Wilds fights for himself: it is lost without him.)
+  const players = teamAlive(state, "player").filter((u) => !u.rival);
   const enemies = teamAlive(state, "enemy");
 
   // A side is only "out" when it has no units on the field AND no reserves

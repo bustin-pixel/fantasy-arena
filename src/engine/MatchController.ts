@@ -51,7 +51,7 @@ import type { BoonSum } from "./BoonSums";
 import { EndlessController, type EndlessStatus } from "./EndlessController";
 import { isMelee, getUnitDef, ROOM_GUEST_IDS } from "@/data/units";
 import { planEnemyDeploy } from "./EnemyAI";
-import { getDungeon } from "@/data/dungeons";
+import { floorStatMultipliersIn, monsterLevelFor, getDungeon } from "@/data/dungeons";
 import { arenaQualities, mirrorQualities, movesOf, pressOf, type Qualities } from "@/data/promotions";
 import { keyCrowd, keyRoom, twistsOf } from "@/data/keys";
 import {
@@ -74,6 +74,11 @@ import { tappable, type TapInput, type TapUse } from "./Taps";
 import { dealOpen, type DealAnswer } from "./Deal";
 import { isHoard, type EncounterKind } from "@/data/encounters";
 import type { RoomSecret } from "@/data/roomSecrets";
+import { FEUDS } from "@/data/feuds";
+import { ALONE, type RivalId } from "@/data/rivals";
+import { madeUp, WOUNDED } from "@/data/survivors";
+import { callIn } from "./Arrivals";
+import { IN_TICKS, newRace } from "./KillRace";
 import type { TierId } from "@/data/tiers";
 import type { ChestTier } from "@/meta/economy";
 
@@ -137,6 +142,13 @@ export interface MatchOptions {
    *  like the deployments themselves; the resulting deploys are recorded, so the
    *  replay log fully captures its effect. */
   formation?: FormationMark[];
+  /** Who has been found on the way and walks along (data/survivors), whoever is found in this
+   *  very room last. A match input like the formation, recorded in the replay. */
+  survivors?: readonly string[];
+  /** Who lies in wait in this room besides its monsters, or hunts them too (data/rivals). */
+  rival?: RivalId | null;
+  /** In this rare one's room somebody is fighting it already (data/feuds), and helps. */
+  feud?: boolean;
   /** Player slayer bonuses: defId → outgoing damage multiplier (e.g. 1.04),
    *  meta-precomputed from lifetime monsterKills (meta/slayer). A deterministic
    *  match input like unitLevels: FROZEN for the whole match — kills made this
@@ -174,14 +186,14 @@ function matchClockSec(mode: MatchMode): number {
  *  every kill; Endless prunes corpses mid-run and keeps its own running kill log
  *  (see EndlessController.ledger), which the hook prefers over this scan. What a
  *  boss grew (a cage, a sapling) is nobody's kill, and an Eclipse Warden is not slain
- *  while the other of the two still stands. */
+ *  while the other of the two still stands. Who lay in wait in a dungeon is no monster of it (data/rivals). */
 export function battleEnemyLedger(
   units: readonly Unit[]
 ): { seen: string[]; slain: string[] } {
   const seen = new Set<string>();
   const slain: string[] = [];
   for (const u of units) {
-    if (u.team !== "enemy" || u.growth || ROOM_GUEST_IDS.has(u.defId)) continue;
+    if (u.team !== "enemy" || u.growth || u.rival || ROOM_GUEST_IDS.has(u.defId)) continue;
     seen.add(u.defId);
     if (u.state === "dead" && !units.some((o) => o.state !== "dead" && o.warden?.other === u.uid)) slain.push(u.defId);
   }
@@ -255,6 +267,9 @@ export class MatchController {
   /** The raw loadouts input, kept only for the replay record. */
   private itemLoadouts: ItemLoadouts;
   /** Slayer bonus table (defId → mult), installed on teamMods.player. */
+  private survivors: readonly string[];
+  private readonly rival: RivalId | null;
+  private readonly feud: boolean;
   private slayerBonuses: Record<string, number>;
   /** The commander talent fold (null = no talents), installed on
    *  teamMods.player at construction; kept for the replay record and the
@@ -327,6 +342,9 @@ export class MatchController {
     // Compendium slayer bonuses: player-side only, read at the damage funnel.
     // Identity {} leaves teamMods untouched-in-effect, so slayer-less matches
     // stay byte-identical to pre-feature sims.
+    this.survivors = this.mode === "depths" ? opts.survivors ?? [] : [];
+    this.rival = this.mode === "depths" && opts.rival ? opts.rival : null;
+    this.feud = this.mode === "depths" && !!opts.feud && this.encounter === "rare_spawn" && !!FEUDS[this.room.dungeonId];
     this.slayerBonuses = opts.slayerBonuses ?? {};
     this.state.teamMods.player.slayerVs = this.slayerBonuses;
     // Commander talents: fold the resolved mods onto teamMods.player once, at
@@ -384,6 +402,7 @@ export class MatchController {
         this.isTreasureRoom = true;
         if (opts.formation?.length) this.applyFormation(opts.formation);
         else this.autoFillPlayerDeployment();
+        this.placeSurvivors();
         this.state.phase = "battle";
       } else {
         this.wave = new WaveController(
@@ -395,7 +414,9 @@ export class MatchController {
           opts.suppressQuestRare,
           opts.tier,
           this.room.key,
-          opts.bossRise
+          opts.bossRise,
+          this.rival ? ALONE[this.rival].crowd : this.feud ? FEUDS[this.room.dungeonId].crowd : 1,
+          this.feud
         );
         // Descent march-in: field the warband on the previous floor's marks and
         // hold the deployment tick until the hook's walk-in cinematic releases it.
@@ -404,6 +425,11 @@ export class MatchController {
           this.introHold = true;
           this.formationApplied = true;
         }
+        this.placeSurvivors();
+        if (this.rival) this.state.activeCaps.enemy += ALONE[this.rival].more ?? 0;
+        if (this.rival === "orc") this.state.race = newRace();
+        else if (this.rival) this.placeRival(this.rival);
+        if (this.feud) this.placeFeud();
       }
     } else if (this.mode === "endless") {
       // The whole warband down at once; how many foes there is room for grows with the waves
@@ -472,9 +498,10 @@ export class MatchController {
     return true;
   }
 
+  /** (Whoever was found on the way is no card of anybody's, and takes no place.) */
   countActive(team: Team): number {
     return this.state.units.filter(
-      (u) => u.team === team && u.state !== "dead"
+      (u) => u.team === team && u.state !== "dead" && !u.survivor && !u.rival
     ).length;
   }
 
@@ -689,6 +716,82 @@ export class MatchController {
     this.autoFillPlayerDeployment();
   }
 
+  /** Whoever walks along stands with the band, where there is room. No draw from the RNG: a
+   *  run with nobody found is the run it always was. */
+  private placeSurvivors(): void {
+    const n = this.survivors.length;
+    if (n === 0) return;
+    const foes = this.state.teamMods.enemy;
+    const more = madeUp(this.room.dungeonId, this.room.tier);
+    foes.damageTakenMult /= 1 + more.life * n;
+    foes.dmgMult *= 1 + more.blow * n;
+    const level = Math.max(1, Math.round(averageDeckLevel(this.playerDeck, this.unitLevels)));
+    for (const defId of this.survivors) {
+      const unit = createUnit(defId, "player", this.freeSpot(isMelee(getUnitDef(defId))), level);
+      unit.survivor = true;
+      unit.maxHp = unit.hp = Math.round(unit.maxHp * WOUNDED.life);
+      unit.damage = Math.max(1, Math.round(unit.damage * WOUNDED.blow));
+      getKit(defId)?.onSpawn?.(unit);
+      this.state.units.push(unit);
+    }
+  }
+
+  /** The rare one and whoever it is fighting: where the warband finds them. */
+  private placeFeud(): void {
+    const { unit: id, too, stands, left, foe: harder = 1, slow = 1 } = FEUDS[this.room.dungeonId];
+    const foe = this.wave!.placeFoe(this.state, stands.foe);
+    foe.damage = Math.round(foe.damage * harder);
+    foe.missed = (foe.missed ?? 1) * slow;
+    if (too) foe.yields = true;
+    const level = Math.max(1, Math.round(averageDeckLevel(this.playerDeck, this.unitLevels)));
+    const unit = createUnit(id, "player", { ...stands.them }, level);
+    unit.survivor = unit.entered = unit.yields = true;
+    unit.maxHp = unit.hp = Math.round(unit.maxHp * left);
+    unit.damage = Math.max(1, Math.round(unit.damage * left));
+    getKit(id)?.onSpawn?.(unit);
+    this.state.units.push(unit);
+  }
+
+  /** Where a rival waits for the fight to begin. */
+  private static readonly WAITS: Vec2 = { x: FIELD_WIDTH / 2, y: 168 };
+  private placeRival(defId: RivalId): void {
+    this.state.units.push(this.makeRival(defId, "enemy"));
+  }
+  private makeRival(defId: RivalId, team: Team): Unit {
+    const { dungeonId, floor, tier, key } = this.room;
+    const dungeon = getDungeon(dungeonId);
+    const deep = floorStatMultipliersIn(dungeon, floor);
+    const might = dungeon.might[tier];
+    const unit = createUnit(defId, team, { ...MatchController.WAITS }, monsterLevelFor(dungeon, "rare", tier, key));
+    unit.maxHp = unit.hp = Math.round(unit.maxHp * deep.hp * might * ALONE[defId].life);
+    unit.damage = Math.max(1, Math.round(unit.damage * deep.dmg * might * ALONE[defId].blow));
+    unit.rival = unit.entered = true;
+    getKit(defId)?.onSpawn?.(unit);
+    return unit;
+  }
+  /** The Orc sets off for the fight by one of the side ways, and from when he is there it counts. */
+  private stepRace(): void {
+    const { race } = this.state;
+    if (!race || race.on) return;
+    if (race.who) race.on = this.state.units.some((u) => u.uid === race.who);
+    else if (--race.waits <= 0) {
+      const unit = this.makeRival("orc", "player");
+      race.who = unit.uid;
+      callIn(this.state, unit, this.seed % 2 ? "guard_west" : "guard_east", IN_TICKS);
+    }
+  }
+
+  /** In the band's half, as far as can be from everybody: in front, or for a shooter behind. */
+  private freeSpot(melee: boolean): Vec2 {
+    const y = PLAYER_ZONE.top + (PLAYER_ZONE.bottom - PLAYER_ZONE.top) * (melee ? 0.22 : 0.68);
+    let best = { x: FIELD_WIDTH / 2, y }, most = -1;
+    for (const x of [240, 330, 150, 400, 80]) {
+      const d = Math.min(UNIT_RADIUS * 5, this.nearestPlayerDist(x, y));
+      if (d > most + 1) [best, most] = [{ x, y }, d];
+    }
+    return best;
+  }
+
   /** Release the march-in hold: the walk-in cinematic has landed the band on
    *  their marks. The next tick sees bothSidesReady() and arms the normal 3s
    *  countdown. Idempotent (a no-op if no hold is active). */
@@ -716,7 +819,7 @@ export class MatchController {
    *  nothing to regroup. */
   regroup(): boolean {
     if (!this.canRegroup()) return false;
-    this.state.units = this.state.units.filter((u) => u.team !== "player");
+    this.state.units = this.state.units.filter((u) => u.team !== "player" || u.survivor);
     this.playerUsed.clear();
     this.selectedIndex = null;
     // Scrub the formation's records so the log stays "the deploys that produced
@@ -1087,6 +1190,7 @@ export class MatchController {
         // enemy reserve count, so clearing the board only wins once the whole
         // wave is spent.
         this.wave!.step(this.state);
+        this.stepRace();
         if (this.maybeBrace()) return; // boss/rare telegraphed on a cleared field
         this.autoDeployPlayer();
         this.state.playerReserves = this.deckRemaining("player");
@@ -1195,6 +1299,9 @@ export class MatchController {
       ...(Object.keys(this.unitQuality).length > 0 ? { unitQuality: { ...this.unitQuality } } : {}),
       itemLoadouts: structuredClone(this.itemLoadouts),
       slayerBonuses: { ...this.slayerBonuses },
+      ...(this.survivors.length > 0 && { survivors: [...this.survivors] }),
+      ...(this.rival && { rival: this.rival }),
+      ...(this.feud && { feud: true as const }),
       ...(this.commanderMods
         ? { commanderMods: { ...this.commanderMods } }
         : {}),

@@ -221,7 +221,7 @@ describe("the results", () => {
   it("lay a chest's contents out inside the room they are given", () => {
     const all: ChestContent[] = [
       { kind: "gold", amount: 1234 }, { kind: "item", lineId: "golem_core", quality: "legendary" }, { kind: "item", lineId: "hexblade", quality: "rare" },
-      { kind: "duplicate", unitId: "arcane_mage", gold: 300 }, { kind: "unit", unitId: "electric_mage" }, { kind: "shards", amount: 12 },
+      { kind: "item", lineId: "golem_core", quality: "epic" }, { kind: "shards", amount: 12 },
     ];
     // A third of the smallest phone, up to the whole of a panel.
     for (const w of [56, 84, 120, 150, 160, 172]) {

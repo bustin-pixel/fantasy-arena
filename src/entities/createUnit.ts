@@ -20,6 +20,16 @@ export interface ItemCarry {
   owner: string;
 }
 
+/** One for show only, in a scripted scene (hooks/TalkScene): it takes no number away from
+ *  those who fight. */
+export function showUnit(defId: string, team: Team, pos: Vec2, uid: string): Unit {
+  const was = uidCounter;
+  const unit = createUnit(defId, team, { ...pos });
+  uidCounter = was;
+  unit.uid = uid;
+  return unit;
+}
+
 export function createUnit(
   defId: string,
   team: Team,

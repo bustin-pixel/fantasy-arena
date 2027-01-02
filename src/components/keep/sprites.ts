@@ -248,7 +248,6 @@ export const FACES: Record<string, { up: number; x?: number }> = {
   boar: { up: 10, x: -1 },
   wolf: { up: 28, x: -1 },
   void_imp: { up: 21 },
-  turret: { up: 38 },
   // Monsters.
   grizzly: { up: 23 },
   razorback: { up: 16 },

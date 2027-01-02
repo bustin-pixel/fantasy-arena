@@ -47,6 +47,7 @@ export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onR
     <div className="war-hud" ref={ref}>
       {ui.phase === "deployment" && ui.startCountdownSec != null && <Count n={ui.startCountdownSec} mid={view >> 1} y={Math.round(rows * 0.36)} />}
       {mode === "endless" && ui.phase === "battle" && <Engines momentum={ui.momentumStacks} rhythm={ui.rhythmBonus} view={view} sides={sides} />}
+      {ui.race && <Race {...ui.race} view={view} />}
       {/* (The Chained Giant roars while his is up: under the band, and not over his face.) */}
       {ui.phase === "battle" && ui.banner && <Banner {...ui.banner} view={view} y={Math.round(rows * (ui.banner.quiet || ui.banner.low ? 0.66 : 0.3))} />}
 
@@ -114,6 +115,31 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
         }}
       />
       <span className="px-sr">{said.map((c) => c.s).join(", ")}</span>
+    </Box>
+  );
+}
+
+/** The Orc's contest: so many for the warband, so many for him. */
+const RACE_H = 21;
+function Race({ ours, his, view }: { ours: number; his: number; view: number }) {
+  const [you, him] = ["You", "Orc"];
+  // (Room for two figures on either side, so that nothing moves as they climb.)
+  const side = 47;
+  const w = side * 2 + 21;
+  return (
+    <Box className="px-label" x={(view - w) >> 1} y={4} w={w} h={RACE_H}>
+      <PixelCanvas
+        w={w} h={RACE_H} deps={[ours, his]}
+        draw={(g) => {
+          slab(g, w, RACE_H, "c", "a");
+          icon(g, SHEET_MARK.skull, (w - SHEET_MARK.skull[0].length) >> 1, (RACE_H - SHEET_MARK.skull.length) >> 1);
+          text(g, you, 7, 7, "l", { shadow: "K" });
+          text(g, String(ours), side - 3, 7, "l", { face: "bold", align: "right", shadow: "K" });
+          text(g, String(his), w - side + 3, 7, "f", { face: "bold", shadow: "K" });
+          text(g, him, w - 7, 7, "f", { align: "right", shadow: "K" });
+        }}
+      />
+      <span className="px-sr" role="status">{`Kills. ${you}: ${ours}, ${him}: ${his}`}</span>
     </Box>
   );
 }

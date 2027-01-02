@@ -13,7 +13,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
-import { questForUnlock } from "@/data/dungeons";
+import { BORN_LEGENDARY, feudFor } from "@/data/feuds";
 import { rarityRank } from "@/data/rarities";
 import { parseItemKey, type ItemKey } from "@/data/items";
 import type { Rarity } from "@/types";
@@ -100,13 +100,8 @@ export function HubScreen() {
   };
   const say = (text: string, warn = false) => setToast({ text, warn });
 
-  /** A locked unit's price right now: its rarity price, or for a quest-gated
-   *  unit nothing until the quest is done, then the quest's own price. */
-  const priceOf = (id: string): number | null => {
-    const q = questForUnlock(id);
-    if (q) return save.questUnlocks.includes(id) ? q.price : null;
-    return UNLOCK_PRICES[getUnitDef(id).rarity];
-  };
+  /** A locked unit's price, or none: the ten born Legendary are won (data/feuds). */
+  const priceOf = (id: string): number | null => (BORN_LEGENDARY.has(id) ? null : UNLOCK_PRICES[getUnitDef(id).rarity]);
 
   // ---- the collection below the pedestals --------------------------------
   // Owned first, rarest first within each, data order on ties. The active
@@ -348,12 +343,8 @@ export function HubScreen() {
 
   // The way to its next quality, for one that is owned.
   const road = detailId ? roadOf({ ...save, unitQuality: qualities }, detailId) : null;
-  // Detail-panel unlock state for a quest-gated unit, as before: a "how to
-  // earn it" hint until the quest is done, then its discounted price.
-  const detailQuest = detailId ? questForUnlock(detailId) : undefined;
-  const detailQuestDone =
-    detailQuest != null && !!detailId && save.questUnlocks.includes(detailId);
-  const detailLockHint = detailQuest && !detailQuestDone ? detailQuest.hint : undefined;
+  // (What they say about where one of the ten is to be won, in place of a price.)
+  const detailLockHint = detailId ? feudFor(detailId)?.clue : undefined;
 
   // Equip-mode rows: the active warband first (in order), then the rest.
   const equipUnits = useMemo(() => {
@@ -410,7 +401,6 @@ export function HubScreen() {
           locked={!isOwned(detailId)}
           gold={save.gold}
           onBuy={() => { playSfx("unlockFanfare"); purchaseUnit(detailId); }}
-          unlockPrice={detailQuest?.price}
           lockHint={detailLockHint}
           // Level UI only for owned units — a locked unit has no XP story yet.
           totalXp={isOwned(detailId) ? save.unitXp[detailId] ?? 0 : undefined}

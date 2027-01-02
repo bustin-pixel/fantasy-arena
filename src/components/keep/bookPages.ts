@@ -9,13 +9,17 @@ import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/compone
 import { piece, veiledPiece } from "@/components/forge/art";
 import { clipped, darkFrame, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { BOONS, boonMaxStacks, type BandTraits } from "@/data/boons";
+import { getDungeon } from "@/data/dungeons";
 import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
+import { rivalOf } from "@/data/rivals";
+import { lostIn, survivorOf } from "@/data/survivors";
 import { getUnitDef, SLAYER_MONSTER_IDS } from "@/data/units";
 import { bestFound } from "@/meta/inventory";
 import { SLAYER_DMG_PER_LEVEL, SLAYER_LEVEL_CAP, slayerProgress } from "@/meta/slayer";
 import type { PlayerSave } from "@/state/persistence";
 import { framed, GOOD, HEAD, headingBlock, INK, lettered, LINE, rows, RULE, SOFT, titled, wordsBlock, write, type Block, type PageArt, type Room, type Spot, type Words } from "./bookInk";
 import { sidestep } from "./fit";
+import { foeBox } from "./sheetArt";
 import { bookMark } from "./marks";
 import { lampBlocks, quoteBlock, sealBlock } from "./ninePages";
 import { boxedBody, drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
@@ -224,6 +228,37 @@ function itemRow(save: PlayerSave, ids: string[], { cols, w: cell, gap, x0 }: Gr
     spots: (y, h) => all.map(({ line, owned, found }, i): Spot => ({
       cls: "comp-card book-card item defeated", x: at(i), y, w: cell, h, item: line.id, label: found ? `${line.name}, ${owned ? "owned" : "found"}: view details` : "A piece not found yet: view details",
     })),
+  };
+}
+
+// --- the lost warbands ----------------------------------------------------------------
+
+const clueOf = (id: string): string => (rivalOf(id) ?? survivorOf(id))!.clue;
+/** What the Archivist has heard of somebody who is lost; and, once found, who it was. */
+function lostBlock(save: PlayerSave, id: string, w: number): Block {
+  const joined = save.unlockedUnits.includes(id);
+  const known = joined || save.met.includes(id);
+  // (On a phone a page is narrow, and a dungeon's name has to fit beside it.)
+  const LOST = w < 90 ? 28 : 34;
+  const beside = w - LOST - 5;
+  const name = lettered(known ? getUnitDef(id).name : "???", beside);
+  const rival = rivalOf(id);
+  const place = lettered(rival?.place ?? getDungeon(lostIn(id)!).name, beside, ["narrow"]);
+  const how = joined ? "With you" : known ? (rival ? "Met" : "Found") : rival ? "To come" : "Lost";
+  const clue = lettered(clueOf(id), w, ["narrow"]);
+  const words = rows(name) + rows(place) + LINE.narrow + 1;
+  const top = Math.max(LOST, words);
+  return {
+    h: top + 4 + rows(clue), gap: 9,
+    draw: (g, y) => {
+      foeBox(g, id, known, 0, y, LOST, known ? "h" : "4");
+      let at = y + ((top - words) >> 1);
+      write(g, name, LOST + 5, at, known ? HEAD : SOFT);
+      at += rows(name) + 1;
+      write(g, place, LOST + 5, at, INK);
+      text(g, how, LOST + 5, at + rows(place), joined ? GOOD : SOFT, { face: "narrow" });
+      write(g, clue, 0, y + top + 4, INK);
+    },
   };
 }
 
@@ -468,7 +503,7 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
       }
       return out;
     };
-    const all = rowsOf(p.entries);
+    const all = p.lost ? p.lost.map((id) => lostBlock(save, id, w)) : rowsOf(p.entries);
     const sub = p.sub ? wordsBlock(lettered(p.sub, w, small ? ["narrow"] : ["body", "narrow"]), w, SOFT, "center", 0) : null;
     finish();
     const from = leaves.length;
@@ -525,7 +560,8 @@ export function joined(pages: readonly BookPage[]): BookPage[] {
 function spoken(p: BookPage): string {
   const boons = p.entries.flatMap((e) => (e.kind === "boon" ? [`${BOONS[e.boonId].name}, ${boonTags(e.boonId)}: ${BOONS[e.boonId].description}`] : []));
   const lock = p.seal && `${getUnitDef(p.seal.boss).name}. The lock is ${p.seal.state === "broken" ? "open" : "shut"}`;
-  return [p.heading, p.sub, ...boons, p.rareTag, lock, p.note, p.quote].filter(Boolean).join(". ");
+  const lost = (p.lost ?? []).map(clueOf);
+  return [p.heading, p.sub, ...lost, ...boons, p.rareTag, lock, p.note, p.quote].filter(Boolean).join(". ");
 }
 
 // --- one page ------------------------------------------------------------------------------

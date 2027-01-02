@@ -46,6 +46,7 @@ import {
 
 /** The save slice a battle grant folds into — PlayerSave satisfies it. */
 export interface BattleGrantSlice extends ChestGrantSlice {
+  unlockedUnits: string[];
   weeklyQuests: WeeklyQuestState;
   monthlySaga: MonthlySagaState;
   unitXp: Record<string, number>;
@@ -61,7 +62,6 @@ export interface BattleGrantSlice extends ChestGrantSlice {
       key?: number;
     }
   >;
-  questUnlocks: string[];
   endless: { bestWave: number };
   quests: QuestSaveState;
   itemPity: number;
@@ -70,6 +70,7 @@ export interface BattleGrantSlice extends ChestGrantSlice {
   hearts: HeartSave;
   unitQuality: Qualities;
   seals: SealSave;
+  ambushes: string[];
 }
 
 /** What the fold needs to know about the match that just ended. */
@@ -81,6 +82,10 @@ export interface BattleGrantCtx {
   deck?: readonly string[];
   outcome?: "victory" | "defeat" | "draw";
   slain?: readonly string[];
+  /** Who joins with this victory besides the dungeon's gifts (data/rivals, data/survivors), and which rival
+   *  was beaten in it. */
+  recruits?: readonly string[];
+  beaten?: string | null;
   /** What each of the band has done in it, won or lost (engine/Deeds battleDeeds). */
   deeds?: Record<string, Deeds>;
   /** Enemy defIds FIELDED against the player this battle (the ledger's `seen`).
@@ -193,12 +198,11 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
       soulShards:
         save.soulShards + rewards.shards + (rewards.bestiary?.shards ?? 0),
       items: save.items,
-      unlockedUnits: save.unlockedUnits,
       pendingPicks: save.pendingPicks,
     },
     rewards.chest?.contents ?? []
   );
-  const unlocked = new Set(folded.unlockedUnits);
+  const unlocked = new Set(save.unlockedUnits);
   // Quest progress: fold this battle's facts into the accepted quests.
   const activeQuests = tickQuestProgress(save.quests.active, {
     mode: ctx.mode,
@@ -243,6 +247,8 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     ctx.mode === "endless"
       ? { bestWave: Math.max(save.endless.bestWave, ctx.wavesSurvived ?? 0) }
       : save.endless;
+  for (const id of ctx.recruits ?? []) unlocked.add(id);
+  const ambushes = ctx.beaten === "assassin" && !save.ambushes.includes(ctx.dungeonId) ? [...save.ambushes, ctx.dungeonId] : save.ambushes;
   let dungeons = save.dungeons;
   if (ctx.mode === "depths" && rewards.firstClear) {
     const prev = save.dungeons[ctx.dungeonId] ?? { highestClearedFloor: 0 };
@@ -287,10 +293,6 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
       ? sealNews(save, { dungeonId: ctx.dungeonId, tier, boss: ctx.boss, won: ctx.outcome === "victory", deck: ctx.deck ?? [] })
       : null
   );
-  // Rare-spawn quest completion → the reward unit(s) become purchasable
-  // (the Sealed Vault quest pays out two from the one kill).
-  const questUnlocks = new Set(save.questUnlocks);
-  for (const id of rewards.questUnlocks ?? []) questUnlocks.add(id);
   return {
     ...save,
     gold: folded.gold,
@@ -303,8 +305,8 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     monsterKills,
     bestiary,
     unlockedUnits: [...unlocked],
+    ambushes,
     dungeons,
-    questUnlocks: [...questUnlocks],
     endless,
     quests,
     weeklyQuests,

@@ -9,6 +9,8 @@
 import type { Deeds, ItemLoadouts } from "@/types";
 import { DECKABLE_UNIT_IDS, SLAYER_MONSTER_IDS, UNITS } from "@/data/units";
 import { firstKey } from "@/data/keys";
+import { BORN_LEGENDARY } from "@/data/feuds";
+import { canBeMet } from "@/data/rivals";
 import { STARTER_UNIT_IDS } from "@/meta/economy";
 import { TOTAL_XP_CAP } from "@/meta/leveling";
 import { sanitizeFound, sanitizeItems, sanitizeLoadouts, withFound, type FoundGear } from "@/meta/inventory";
@@ -54,7 +56,6 @@ import {
   getDungeon,
   isPlace,
   milestoneUnlocksFor,
-  QUEST_LOCKED_UNITS,
 } from "@/data/dungeons";
 import { trialRift } from "./trial";
 import { RIFT } from "@/data/rift";
@@ -199,10 +200,6 @@ export interface PlayerSave {
   /** Per-dungeon PvE progress, keyed by dungeonId (includes "depths"). Replaces
    *  the single `depths` high-water mark once multiple dungeons exist. (Save v6.) */
   dungeons: Record<string, DungeonProgress>;
-  /** Units whose rare-spawn quest is complete → their (discounted) purchase is
-   *  unlocked in the Collection. Distinct from unlockedUnits (owned): a quest
-   *  makes a unit BUYABLE; gold still completes the recruit. (Save v5.) */
-  questUnlocks: string[];
   /** Endless survival high-water mark. (Save v7.) */
   endless: EndlessProgress;
   /** Total battle XP per deckable unit id. LEVEL IS ALWAYS DERIVED from this
@@ -291,6 +288,11 @@ export interface PlayerSave {
   kingHeard: TierId[];
   /** And where he has been heard out on the edge of the hole. */
   kingLast: TierId[];
+  /** Whom the player has come upon in a dungeon and heard out (data/survivors), whether they made it
+   *  out of there or not. Rivals too (data/rivals metAs). */
+  met: string[];
+  /** In which dungeons the Assassin has lain in wait and been beaten. */
+  ambushes: string[];
   /** How far above Uncommon each unit has come. (Save v26; in v29 whoever was born Rare or
    *  Epic before got that written down.) */
   unitQuality: Qualities;
@@ -329,7 +331,6 @@ export const DEFAULT_SAVE: PlayerSave = {
   gold: 0,
   unlockedUnits: [...STARTER_UNIT_IDS],
   dungeons: freshDungeonProgress(),
-  questUnlocks: [],
   endless: { bestWave: 0 },
   unitXp: {},
   soulShards: 0,
@@ -357,6 +358,8 @@ export const DEFAULT_SAVE: PlayerSave = {
   everHeld: [],
   kingHeard: [],
   kingLast: [],
+  met: [],
+  ambushes: [],
   unitQuality: {},
   seals: freshSeals(),
 };
@@ -415,22 +418,6 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.dungeons = dungeons;
   delete (merged as unknown as { depths?: unknown }).depths; // drop legacy field
   merged.gold = Math.max(0, parsed.gold ?? 0);
-  // Quest-unlock progress — keep only ids that are still quest-locked units
-  // (defensive against removed units / hand-edited saves).
-  merged.questUnlocks = [...(parsed.questUnlocks ?? [])].filter((id) =>
-    QUEST_LOCKED_UNITS.has(id)
-  );
-  // v13: the Sealed Vault quest now ALSO unlocks the Archmage himself. A save
-  // that already completed it (Aegis Knight buyable or bought) gets the
-  // Archmage's purchase retroactively. Idempotent + monotonic, like the v12
-  // gift retro-grant — safe on every load.
-  if (
-    (merged.questUnlocks.includes("aegis_knight") ||
-      (parsed.unlockedUnits ?? []).includes("aegis_knight")) &&
-    !merged.questUnlocks.includes("archmage")
-  ) {
-    merged.questUnlocks.push("archmage");
-  }
   // v7: endless survival high-water mark (defaults to 0 for older saves).
   merged.endless = { bestWave: Math.max(0, parsed.endless?.bestWave ?? 0) };
   // v8: per-unit XP — keep only deckable ids with finite values, floored and
@@ -534,6 +521,8 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
   merged.hearts = sanitizeHearts(parsed.hearts);
   // v31: the materials ever held. An older save has held what it holds now.
   merged.everHeld = withEverHeld({ hearts: merged.hearts, starmetal: merged.starmetal, stones: merged.stones, everHeld: sanitizeEverHeld(parsed.everHeld) }).everHeld;
+  merged.met = Array.isArray(parsed.met) ? [...new Set(parsed.met)].filter((id) => typeof id === "string" && canBeMet(id)) : [];
+  merged.ambushes = Array.isArray(parsed.ambushes) ? [...new Set(parsed.ambushes)].filter((id) => DUNGEON_IDS.includes(id)) : [];
   for (const heard of ["kingHeard", "kingLast"] as const) merged[heard] = TIER_IDS.filter((t) => Array.isArray(parsed[heard]) && parsed[heard].includes(t));
   for (const old of ["unitCopies", "hardWins"]) delete (merged as unknown as Record<string, unknown>)[old];
   merged.unitQuality = sanitizeQualities(parsed.unitQuality);
@@ -566,12 +555,12 @@ export function migrateSave(parsed: Partial<PlayerSave> | null): PlayerSave {
       : sanitizeGuides(parsed.guides, battlesSoFar);
 
   // Grandfathering: saves from before the unlock system keep every unit that
-  // exists today — EXCEPT quest-locked ones, whose purchase must always be
-  // earned via the quest. Only this one-time boundary is generous; post-v3
+  // exists today — EXCEPT the ten born Legendary, who are always won
+  // (data/feuds). Only this one-time boundary is generous; post-v3
   // saves meet new units as locked drops/purchases.
   if ((parsed.version ?? 1) < 3) {
     merged.unlockedUnits = DECKABLE_UNIT_IDS.filter(
-      (id) => !QUEST_LOCKED_UNITS.has(id)
+      (id) => !BORN_LEGENDARY.has(id)
     );
   } else {
     // Defensive: drop unknown/non-deckable ids, and starters are always owned.
@@ -705,7 +694,6 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
         },
       ])
     ),
-    questUnlocks: [...save.questUnlocks],
     endless: { ...save.endless },
     unitXp: { ...save.unitXp },
     stones: { ...save.stones },
@@ -743,6 +731,8 @@ function structuredCloneSave(save: PlayerSave): PlayerSave {
     everHeld: [...save.everHeld],
     kingHeard: [...save.kingHeard],
     kingLast: [...save.kingLast],
+    met: [...save.met],
+    ambushes: [...save.ambushes],
     unitQuality: { ...save.unitQuality },
     seals: { ...save.seals, broken: [...save.seals.broken] },
   };

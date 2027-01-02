@@ -52,11 +52,8 @@ export interface UnitDetailProps {
   locked?: boolean;
   gold?: number;
   onBuy?: () => void;
-  /** Overrides the unlock price (e.g. a rare-spawn quest discount). Defaults
-   *  to the unit's rarity price. */
-  unlockPrice?: number;
-  /** When a locked unit isn't purchasable yet (its unlock quest isn't done),
-   *  this hint replaces the Unlock button and explains how to earn it. */
+  /** A locked unit no gold can buy: this hint replaces the Unlock button and
+   *  says where it is to be won. */
   lockHint?: string;
   /** The unit's total battle XP. Enables the level chip, the XP bar, and the
    *  leveled Health/Damage readouts. Omit (Compendium monsters, locked units)
@@ -553,7 +550,7 @@ export function footPlan(p: UnitDetailProps): FootPlan {
 }
 
 function Foot({ plan: { h, hint }, x, y, ...p }: UnitDetailProps & { plan: FootPlan; x: number; y: number }) {
-  const price = p.unlockPrice ?? UNLOCK_PRICES[getUnitDef(p.defId).rarity];
+  const price = UNLOCK_PRICES[getUnitDef(p.defId).rarity];
   const alone = !!p.readonly || !p.onToggle || hint.length > 0;
   const [bx, bw] = [60, COL - 63];
   const offer = deckOffer(p.deck, p.defId);

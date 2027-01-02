@@ -122,7 +122,7 @@ export const ENDLESS_REROLL_EVERY_WAVES = 10;
 export const ENDLESS_SKIP_HEAL_PCT = 0.25;
 
 /** The rares (wave 3 of each cycle): every dungeon's own. */
-export const ENDLESS_RARE_POOL: readonly string[] = DUNGEON_IDS.flatMap((id) => getDungeon(id).quest?.spawnId ?? []);
+export const ENDLESS_RARE_POOL: readonly string[] = DUNGEON_IDS.flatMap((id) => getDungeon(id).rare?.spawnId ?? []);
 
 /** A boon is the reward for a rare and for a boss: after waves 3 and 5 of every cycle the fight stops
  *  and the player picks. The other waves follow one on the other. (The user, 2027-01-01: "maybe we can
@@ -351,7 +351,7 @@ export const endlessFodder = (dungeon: Dungeon, wave: number): Record<string, nu
 /** A cycle's rare: the dungeon's own; in the rift the Prince, and every other time the King's Hand.
  *  Null means "draw from ENDLESS_RARE_POOL instead" (a dungeon without one). */
 export const themedRareFor = (dungeon: Dungeon, cycle = 1): string | null =>
-  dungeon.id === RIFT.id && (cycle / RIFT_EVERY) % 2 === 0 ? "kings_hand" : dungeon.quest?.spawnId ?? null;
+  dungeon.id === RIFT.id && (cycle / RIFT_EVERY) % 2 === 0 ? "kings_hand" : dungeon.rare?.spawnId ?? null;
 
 /** The full rotation is just every dungeon; the controller shuffles it per run. */
 export const ENDLESS_ROTATION_BASE: readonly string[] = DUNGEON_IDS;

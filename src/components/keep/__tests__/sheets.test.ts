@@ -141,7 +141,7 @@ describe("the notice board", () => {
     const least = Math.min(...boards.map(({ fit }) => fit.h));
     for (const tier of Object.keys(CHEST_LABEL) as ChestTier[]) {
       for (let seed = 1; seed < 400; seed++) {
-        const p = lootPlan(rollChest(seed, tier, seed % 2 ? DECKABLE_UNIT_IDS : ["knight"], { forceItem: seed % 3 === 0 }), 438, 24);
+        const p = lootPlan(rollChest(seed, tier, { forceItem: seed % 3 === 0 }), 438, 24);
         check(p.h + 18 <= least - 8, `${tier} ${seed} is ${p.h} tall`);
         check(p.items.every((i) => i.x >= 0 && i.x + 52 <= 172), `${tier} ${seed}: items`);
         check(fits(p.said.map((l) => l.s), 160), `${tier} ${seed}: ${p.said.map((l) => l.s).join(" / ")}`);

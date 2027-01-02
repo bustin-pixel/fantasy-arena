@@ -73,6 +73,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
   const times = Math.min(1, room / h);
   const all = ids.join();
   const rest = !!onOpen;
+  const guests = now().members.flatMap((m) => (m.guest ? m.defId : []));
   const tops = ids.map((_, i) => partyRows(ids.slice(0, i)) + LINKS);
   useClock(
     ref,
@@ -89,7 +90,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
       let top = 0;
       for (const m of party) {
         chains(g, top);
-        box(g, m, top + LINKS, rest);
+        box(g, m, top + LINKS, rest && !m.guest);
         top += LINKS + boxRows(m.defId);
       }
       if (!ids.includes(LOOSE)) return;
@@ -105,7 +106,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
       <canvas ref={ref} width={w} height={h} className="px-canvas" aria-hidden />
       <span className="px-sr">{ids.map((id) => (id === LOOSE ? "Companions" : getUnitDef(id).name)).join(", ")}</span>
       {onOpen && ids.map((id, i) => {
-        if (id === LOOSE) return null;
+        if (id === LOOSE || guests.includes(id)) return null;
         const [say, tall] = [`${getUnitDef(id).name}: info and gear`, boxRows(id)];
         return (
           <Tap key={id} className="war-unit" x={0} y={tops[i] * times} w={w * times} h={tall * times} label={say} title={say} onTap={() => onOpen(id)}>

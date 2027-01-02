@@ -15,7 +15,7 @@ import type { Unit } from "@/types";
 import { battleState, makeDummy, place } from "./helpers";
 
 const BOSSES = DUNGEON_IDS.flatMap((id) => getDungeon(id).tiers.flatMap((t) => t.boss ?? []));
-const RARES = DUNGEON_IDS.map((id) => getDungeon(id).quest!.spawnId);
+const RARES = DUNGEON_IDS.map((id) => getDungeon(id).rare!.spawnId);
 /** As it comes in the game: a rare is stamped by whoever sends it in. */
 const send = (s: SimState, id: string, x = 240, y = 300): Unit => {
   const u = place(s, id, "enemy", x, y);

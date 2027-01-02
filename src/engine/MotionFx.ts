@@ -203,6 +203,14 @@ function registerHit(
   if (kill) addShake(now, SHAKE_KILL);
 }
 
+/** Struck for show, in a scene before the fight: nothing in the simulation knows of it. */
+export function strikeForShow(u: Unit, by: Unit, now: number): void {
+  const t = tracks.get(u.uid);
+  if (!t || u.state === "dead") return;
+  registerHit({ ...u, attackedByUid: by.uid }, t, new Map([[by.uid, by]]), now, false);
+  t.flashPeak = FLASH_DOT; // (Somebody is reading.)
+}
+
 /**
  * Advance the memo to this snapshot. Call once per frame, before drawing.
  * `entrances`: monsters that made their own way in were SEEN doing so
@@ -373,9 +381,9 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
 }
 
 const isBig = (u: Unit): boolean => bigness(u) > 1;
-const lingerOf = (u: Unit): number => (stays !== null && u.defId === stays && u.team === "player" && !u.spawnedBy ? Infinity : isBig(u) ? BIG_LINGER : DEATH_LINGER);
+const lingerOf = (u: Unit): number => (u.rival || u.yields || stays !== null && u.defId === stays && u.team === "player" && !u.spawnedBy ? Infinity : isBig(u) ? BIG_LINGER : DEATH_LINGER);
 let stays: string | null = null;
-/** One of the band whose body does not fade (engine/SealFx). */
+/** One of the band whose body does not fade (engine/SealFx). (Nor does a rival's: it gets up again, hooks/scenesRivals.) */
 export const keepsLying = (defId: string | null): void => void (stays = defId);
 
 /** How far through its fall a dead unit is, 0..1. On the wall clock and not the

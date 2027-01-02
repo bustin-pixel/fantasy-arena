@@ -134,12 +134,20 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "divine_light",
     name: "Divine Light",
     description:
-      "A 1.5s prayer that pours {h100} HP into EVERY teammate (itself included), then blankets them all in a renewing glow — {h6} HP every 1s for 6s ({h6*6} more each).",
+      "A 1.5s prayer that pours {h35} HP into EVERY teammate (itself included), then blankets them all in a renewing glow — {h2} HP every 1s for 6s ({h2*6} more each).",
     cooldown: 10,
     castTimeSec: 1.5,
   },
   sanctuary: {
     id: "sanctuary",
+    name: "Sanctuary",
+    description:
+      "Instant: bathes the whole team in a +{h20} absorb bubble (itself included), stacking on any existing shield, capped at {h40} per ally.",
+    cooldown: 11,
+  },
+  // Seraphiel's: the same prayer, as strong as it was before the Seraph's was toned down.
+  forsworn_sanctuary: {
+    id: "forsworn_sanctuary",
     name: "Sanctuary",
     description:
       "Instant: bathes the whole team in a +{h55} absorb bubble (itself included), stacking on any existing shield, capped at {h150} per ally.",
@@ -274,7 +282,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   deploy_turret: {
     id: "deploy_turret",
     name: "Deploy Turret",
-    description: "Builds a stationary turret beside it that holds ground until destroyed. Up to three at a time.",
+    description: "Builds a turret beside it that rolls along with the fight until destroyed. Up to three at a time.",
     cooldown: 9,
   },
   chain_lightning: {

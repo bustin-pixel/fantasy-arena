@@ -94,7 +94,7 @@ describe("SummonFx", () => {
       ["void_imp", "rift"],
       ["wolf", "spirit"],
       ["boar", "charge"],
-      ["turret", "crate"],
+      ["turret", "forged"],
       ["slime_clone", "goo"],
       ["bloatling", "goo"],
       ["slime_squire", "goo"],
@@ -172,10 +172,8 @@ describe("SummonFx", () => {
     expect(landed.lift).toBe(0);
   });
 
-  it("a crate hides the turret until it bursts; a flower hides the dryad", () => {
+  it("a flower hides the dryad", () => {
     const { spawn, at } = arrive("engineer", "turret", 40, 0);
-    expect(unitSummon(spawn, at + 0.1).hidden).toBe(true);
-    expect(unitSummon(spawn, at + 0.3).hidden).toBe(false);
     const dryad = createUnit("dryad", "enemy", { x: 500, y: 300 });
     const heart = createUnit("wildheart", "enemy", { x: 474, y: 286 });
     observeSummons(snap(3, [spawn, heart]), at + 0.05);
@@ -186,11 +184,10 @@ describe("SummonFx", () => {
     expect(unitSummon(dryad, at + 1).sink).toBe(0);
   });
 
-  it("an Engineer's turret comes in the Deep Forge's crate, and is out of it in less than a second", () => {
+  it("a turret comes in the Deep Forge's crate, and is out of it in less than a second", () => {
     const eng = createUnit("engineer", "player", { x: 300, y: 400 });
     observeSummons(snap(1, [eng]), T);
     const turret = createUnit("turret", "player", { x: 340, y: 400 });
-    turret.forged = true;
     turret.spawnedBy = eng.uid;
     const at = T + 0.05;
     observeSummons(snap(2, [eng, turret]), at);
@@ -201,8 +198,8 @@ describe("SummonFx", () => {
     expect(QUICK_CRATE.out).toBeLessThan(900);
     const there = unitSummon(turret, at + QUICK_CRATE.out / 1000 + 0.01);
     expect([there.hidden, there.bars]).toEqual([false, true]);
-    // Nobody else's does: a boon's and the Automaton's are the old ones.
-    expect(bodyOf(createUnit("turret", "enemy", { x: 0, y: 0 }))).toBe("turret");
+    // Everybody's does: the Ancient Automaton's, and a boon's, which nobody made.
+    expect(bodyOf(createUnit("turret", "enemy", { x: 0, y: 0 }))).toBe("sentry");
     const { ctx, calls } = fakeCtx();
     (ctx as unknown as { getTransform: unknown }).getTransform = () => ({ a: 1, d: 1, e: 0, f: 0 });
     for (let s = 0; s < 2; s += 0.05) {

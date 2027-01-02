@@ -205,12 +205,8 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
   for (const { defId, says, need } of filled) f.say(`filled${defId}${says}`, `${getUnitDef(defId).name}: ${amount(need)} ${says[0].toLowerCase()}${says.slice(1)}!`, "l");
   if (rewards.xp > 0 && xpGains.length > 0) f.gap(3).put(climbRows(xpGains), (at) => <Climb key="xp" y={at} xp={rewards.xp} gains={xpGains} />);
   if (commanderGain.after > commanderGain.before) f.put(24, (at) => <Commander key="cmd" y={at} gain={commanderGain} />);
-  if (gifts.length || rewards.questUnlocks?.length || rewards.bestiary) f.rule("rule");
+  if (gifts.length || rewards.bestiary) f.rule("rule");
   for (const id of gifts) f.say(`gift${id}`, `New recruit: ${getUnitDef(id).name}!`, RARITY_INK[getUnitDef(id).rarity].c);
-  if (rewards.questUnlocks?.length) {
-    const many = rewards.questUnlocks.length > 1;
-    f.say("quest", `${rewards.questUnlocks.map((id) => getUnitDef(id).name).join(" & ")} discovered \u2014 recruit ${many ? "them" : "it"} in your Collection!`, "v");
-  }
   for (const l of rewards.bestiary ? bestiaryLines(rewards.bestiary) : []) f.gap(1).put(noteRows(l), (at) => <Note key={l.key} y={at} line={l} />);
   if (rewards.chest && !hideChest) {
     const { tier: chest, contents } = rewards.chest;

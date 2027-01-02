@@ -124,14 +124,14 @@ export function HomeScreen({
     {
       key: "endless",
       label: !st.endlessUnlocked
-        ? "Endless: beat the last boss to open it"
+        ? "Endless: defeat the last boss to open it"
         : st.bestWave > 0
           ? `Endless: best wave ${st.bestWave}`
           : "Endless: survive the endless horde",
       blocked: !st.ready
         ? NEED_WARBAND
         : !st.endlessUnlocked
-          ? "Beat the last boss to open Endless"
+          ? "Defeat the last boss to open Endless"
           : undefined,
       go: () => {
         playSfx("uiConfirm");

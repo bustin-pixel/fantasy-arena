@@ -259,7 +259,7 @@ CombatSystem so splits aren't swallowed on a crowded boss floor.
 On a boss floor the fodder no longer shares the field with the boss. The
 `WaveController` (`engine/WaveController.ts`) is a small state machine for boss
 floors: the whole fodder pool must be fully CLEARED (no living enemies) before
-anything else; then the rare quest catalyst (if it rolled) enters ALONE, then the
+anything else; then the rare one (if it rolled) enters ALONE, then the
 boss. The rare
 and the boss are each preceded by a ~2s telegraph banner (`BOSS_TELEGRAPH_SEC` /
 `BOSS_BANNER_SEC`, `data/depths.ts`): `state.waveBanner` (a `WaveBanner`) rides the
@@ -1192,7 +1192,7 @@ them at all modes"), on top of what each could do before.
 
 
 **The Fallen Prince**, the rift's rare (`kits/rares/prince.ts`, his court `kits/princeCourt.ts`, times in `princeBeats.ts`; picks in the same plan)
-- **Where:** `RIFT.quest` names him with `chance: 0`: he is not rolled by the room, `riftWay` sends the band to him (`rare_spawn`) or not. His hall is `rift3`, room 4 of 5.
+- **Where:** `RIFT.rare` names him with `chance: 0`: he is not rolled by the room, `riftWay` sends the band to him (`rare_spawn`) or not. His hall is `rift3`, room 4 of 5.
 - **What he gives:** `WaveController.sonFell` (rift, `suppressQuestRare`): the King starts without `CROWN_TAKES` (a quarter) of his life, the marks above that are gone, and his banner has a line
   (`WaveBanner.says`, `KING_ON_HIS_SON`). So any fight with the King that is NOT after the Prince must have `suppressQuestRare: false`.
 - **Eleven moves through `rareKit`.** `blood_oath` is `urgent` (at 80 % and 27 % of his life), the rest take turns. **Kneel!** is a plain `stun` effect with `taps` and `once` (one tap frees that one):
@@ -1341,7 +1341,7 @@ rebuilt; turrets and wolves that come along; the raised run back; no Chained Gia
   Leader, Sweeping Blows, Last Stand, Festering Wounds (with Venom), Shield Wall (with Bulwark). Worth in logs, finished: commons .11-.22, rares
   .2-.33, epics .3-.45, Undying Legion .75.
 - **Wolves and turrets** (`spawnPets`): whoever still stands goes on, mended and re-sized; only the fallen are replaced. Wolves come in beside the
-  starting places, turrets drop in an Engineer's crate beside a unit and roll along (his own stay where they fall).
+  starting places, turrets drop in an Engineer's crate beside a unit and roll along at 75 (his own roll too, as fast as he walks).
 - **The raised** (Phoenix Pact, Undying Legion, Second Chance, a Seraph) run back to their starting place before they fight on (`sentBack`:
   `post` + `runsBack`, given up after 7 s). Endless only.
 - **Won is won** (`state.waveWon`): once the last enemy of a wave is down nothing hurts the warband. Before, arrows in the air and the called
@@ -1356,6 +1356,85 @@ rebuilt; turrets and wolves that come along; the raised run back; no Chained Gia
   Harvest and Rhythm climb there too, and ranks that multiply show their true product (Arcane Flood finished: +348 %, not the card's +200 %). A new kind of
   boon needs a line there: a test picks every boon and wants at least one.
 - **Tests that start at level 1 die in wave 2**: `RUN` in endless.test.ts has level 50, `runTo(wave)` goes straight to a wave.
+
+### 4s. Survivors and rivals: how units join (2027-01-01)
+
+Units are not in chests any more. What is left of lost warbands is found on the way down, in a scripted scene, walks along
+wounded, and joins with the dungeon's first clear (`milestoneUnlocks`, as before: nobody can be missed).
+
+- **Data**: `data/survivors.ts`. Who, where (`room` or `boss`), how (the staging), the lines, the clue. Everybody in it MUST
+  also be one of that dungeon's `milestoneUnlocks` (tested), except who `needs` somebody: the Ice Mage is thawed only by a
+  band with the Fire Mage in it (`stuck` otherwise), and can be found on any difficulty.
+  `tells` may depend on who walks along; `last` is what they say when the boss is down. Lines at most 110 characters. Nobody in The Depths speaks of
+  seals: that story begins with the first broken one.
+- **The run** (`data/dungeonRun.ts`): `lost`, `along`, `found`. One a room, from the second on, in rooms with a fight; the boss
+  waits (`bossDepth`) until everybody is found. `makeRun` gets whom the player owns only on Normal and without a key; with
+  `null` a run is what it always was.
+- **The sim**: `MatchOptions.survivors`, a match input (in the replay). `placeSurvivors` draws nothing from the RNG.
+  `Unit.survivor` takes no place of the band (`countActive`) and no gear. `WOUNDED` is what they have left; `MADE_UP` is what the
+  monsters get for each of them. **Weaker survivors do not make a room harder** (a body that takes hits is what helps),
+  so it is `MADE_UP` (`madeUp(dungeon, tier)`) that keeps a dungeon as it was. The Depths, level 1 and 3 starters without
+  gear: boss 119 s and 53 % health left, with company and without. The other eight on Normal, the warband of that
+  stage: rooms 98 to 100 % won (90 to 100 % without), bosses 90 to 100 % (88 to 100 %). A better equipped band gains less from
+  a wounded helper, hence the smaller numbers there.
+- **Rivals** (`data/rivals.ts`): the Orc hunts in The Wilds and makes a contest of it (next point); the Assassin comes for
+  the lamp, in three dungeons from The Overgrowth on (`save.ambushes`), and changes sides the third time; the Warlock waits in The Fallen Cathedral (`GROUND`), once there is a lamp, in any round. Nobody in The
+  Depths, the Bonefields, the rift or on a key, nor where two are lost. `whoIsThere` decides, `run.facing` is the room,
+  `MatchOptions.rival` the match input. `ALONE` is what one is worth, **`crowd` how many monsters are left beside it**: the
+  Assassin with a full room was won 2 to 27 % of the time, now 90 to 100 % (Warlock 92 to 100 %). It is no monster of the dungeon
+  (`battleEnemyLedger`), and never falls for good: `startBeaten` gets it up again before the seal and the chest. A rival's body does not fade
+  (`lingerOf` in MotionFx), and it gets up by its own death clip running backwards (`Unit.reforms`), the Warlock slowly: the King
+  lets go of him. The Assassin comes and goes in the cloud of Polymorph (`TalkScene.smoke`, `drawCloud` in SheepFx).
+- **The Orc's contest** (`engine/KillRace.ts`, `state.race`): two seconds into a fight he comes in by a side way, on the
+  player's side and nobody's (`Unit.rival`: no place, no deeds, no box, and `evaluateOutcome` counts the band without him). From
+  then on every monster struck dead counts, for him or for the band and all it called up. More or as many, and he walks along and joins; fewer, and he
+  runs off and is there again on the next visit (`goDeeper` gets `outdone`). The boss waits until he has come (`holdsUpBoss`),
+  for he is nowhere else. The sim stands still while he talks (`bargesNow`), the score is `Race` in WarHud. `ALONE.orc`
+  holds both ends: his blow decides the contest, `crowd` and `more` (at a time) keep the room as hard as without him. Bands of
+  the stage on Normal: 77 % of the contests won without the Ogre along, 87 % with him; rooms 90 to 93 % won (90 to 96 %
+  without the Orc), 61 % health left (52 to 67 %). His blow works in steps (so many blows to a monster), so measure after any change: at 3.8
+  instead of 3.4 only 38 % were won.
+- **The scenes**: `hooks/TalkScene.ts` (walks, strikes, whose line it is), `hooks/scenes.ts` and `scenesFound.ts` (one class a
+  staging), `scenesRivals.ts` (arrivals, and beaten). They play
+  while the march-in holds the sim, on real units; everything the sim owns is put back before the fight is let go, so a
+  scene can never change one. Dark rooms, eyes, chains, ice, cables and circles: `engine/SceneFx.ts`. Hiding is taken off while a scene plays (a
+  Trickster nobody can see tells no story). Bubbles: `components/battle/WarTalk.tsx`; a unit's `pos`
+  is its FEET. A bubble goes under its speaker when it would hide whoever is spoken to.
+- **After the boss** `startFarewell` runs before the seal and the chest (`goOn` in BattleScreen).
+- `save.met`: who has been found once. They say one line the next time, and the Archivist's list (`BookPage.lost`, front of
+  Heroes of the Arena) begins with the first of them.
+- **Chests**: `CHEST_PURSE` (150 gold) as often as there was a unit (`CHEST_PURSE_CHANCE`): what a unit paid that was owned already.
+- **Feuds** (`data/feuds.ts`, 2027-01-02): the ten born Legendary are won on **Hard and nowhere else** (no keys). Each is fighting its
+  dungeon's rare one when the band walks in. `feudWaits` decides, `run.feud` carries it, `MatchOptions.feud` is the match input (in the replay).
+  The rare room is then the only place the rare one is met: none at the boss (`suppressQuestRare`), and `FEUD_CHANCE` (0.4 per choice
+  of paths instead of 0.28) keeps a descent as likely to meet it (41 %). Once everybody there is won, the rare one on Hard is as it was.
+  - `placeFeud`: the rare one stands on the field from the first tick (`placeFoe`), its enemy beside it (`Unit.survivor`, `yields`), and the
+    room's other monsters come on top. **Left at that the rooms were much harder** (43 % won instead of 72 %), because the rare one
+    used to come late. `left` (the helper's health and blows) and `crowd` (how many of the others) are measured for each room: 73 % won and
+    49 % health left with them, 70 % and 45 % in the same rooms without (six bands of the stage, levels 38 to 62). Since the owner found the
+    Mystic Archer's "a little too easy" and the Seraph's "too easy as well" those two are harder than that on purpose: 52 and 57 % by those bands,
+    91 and 83 % by the four starters with a player who taps in time (before: 97 and 97). More of his own health did nothing at the Cathedral;
+    what did was `foe`, the rare one's blows 1.2 times as hard. Without a single tap it was still won 8 times in 10 (the owner noticed): the Seraph mends
+    everybody at once. So `slow` 1.8 there, on what a tap would have kept off somebody. After the Seraph itself was toned down that night the room is
+    left .9, crowd .8, foe .9, slow 1.8: four starters win 81 % tapping in time, 63 % late, 27 % never.
+  - **The Seraph toned down** (the owner: "Tone it down"): Divine Light 100 -> 35 and its glow 6 -> 2, Sanctuary 55 up to 150 -> 20 up to 40 (it leaves
+    a bigger shield alone now). Before, any band with it won 97 to 100 % of Elite bosses without a single tap; the heal alone did 81, the bubble alone 90,
+    so both had to go down. Now 63 % with Knight, Archer, Mage (the Cleric in its place: 23, a Priest: 33), 37 with Warrior, Orc, Ranger; with taps 95 to 99.
+    Arena 80 -> 62 % beside three starters. Seraphiel keeps the old bubble (`FORSWORN_SANCTUARY`, and its own text). Measure with `stage-unit` (BAND=).
+    **Always measure a room with no taps at all too**; the other eight are won 6 to 38 % that way.
+  - `hooks/scenesFeuds.ts`: nine stagings on `Feuding`, and `settledScene` after the win. They spar while the march-in holds the sim:
+    `Stage.shoot`/`strikeForShow` show shots and blows that hurt nobody, `settles()` puts both back as the fight knows them before its first tick
+    (tested: the same fight to the last byte, whether anybody listened or not). `BattleSnapshot.staged` lets ShotFx draw them.
+  - Won, they join on the spot and for nothing (`recruits`), fallen or not: they get up first. In the Sealed Vault the rare one is the
+    Archmage, and joins together with the Aegis Knight. Lost: one line the next time (`again`). Nobody walks along for the rest of the run.
+  - At the fire they say that they go ahead to the keep (`fire`; in the Vault the Archmage answers, `then`), and when the band takes its path they
+    leave at the bottom, the way the band came (`goesHome` in `OutroCinematic`).
+  - `Unit.posed` (clip and frame) and `Unit.shrunk` are for scenes only and gone before the fight: the Engineer's wrench (`tinker`, drawn facing east
+    only) and the open Automaton; the Outlaw's `dodge_l`, `dodge_r`, `duck` in time with each stab, through the count as well; the Archmage's spell.
+    `shrunk` is the one size that is not held to whole pixels (`blitPixelFrame`), or it would be a single jump. No health bar over whoever is posed.
+  - What a scene throws about for a moment (smoke, sparks, a bang with soot, lights) is a `Brief` (`TalkScene.shows`, drawn in `SceneFx`).
+- To look: `mockups/try.html?found=<unit>` (`all` for The Depths from the first room), `&again` for somebody met before;
+  `found=<one of the ten>` opens its feud on Hard; `found=ice_mage&band=knight,healer,archer,fire_mage` thaws; `found=assassin&beaten=0..2`, `found=warlock`, `found=orc`.
 
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
@@ -1400,6 +1479,17 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
     and throwers, 4 for casters (their light bursts one picture after the staff is up), 5 for three of them.
     `check/hits.cjs` holds the list and writes it; `install.cjs` asks it. ⚠ `getPixelFrame(…, "attack", phase)` starts
     at that picture. Whoever counts pictures (an entrance that shows a swing) uses `getAttackFrame(id, dir, i)`.
+  - **The Engineer's turrets roll** (the owner, 2027-01-02): he sets their `moveSpeed` to his own as he builds one (`kits/engineer.ts`); in the row it is
+    still 0, for the Ancient Automaton's, which stand guard. They walk and shoot like any shooter, on the sentry's own strips. They set off while the crate
+    is still opening, so `SummonFx` lets them catch up with themselves out of it (`ROLLS_OUT`). Measured where he can be had (Hard from the Deep Forge
+    on, and Elite; `stage-unit`, Knight, Cleric, Mage and him, geared for it): rooms all won either way, with the same life left, 5 s sooner; bosses fall in
+    108 s instead of 135 on Hard; Elite bosses without a single tap 48 -> 66 % won. (Of the ten that is third: Seraph 96, Druid 68.) His feud room: no change.
+  - **The Engineer's gun stays at his shoulder** while he goes on firing (the owner, 2027-01-02; `engine/Shouldered.ts`, looks only). It comes up when somebody is
+    within 60 px of his range, stays up between shots, on the move and from foe to foe, and goes down 1.2 s after the last reason for it. His clips under
+    `moves`: `raise`, `aim`, `fire`, and the same three walking (`engineer/shoulder/shoulder.py`, a layer over `arm/engineer.py`, which is the one that matches
+    the game). Seen from his right and from behind (e, ne, n) the gun sits at the right shoulder, clear of the head, with the elbow out (`ATT_R`; the
+    owner could see neither the arm nor the gun there); his `attack` strips and the muzzle in `shotTips.ts` follow. No second attack any more: a shot from the hip
+    would take the gun down (kept in `docs/_archive/engineer-hip-shot`).
   - **Second attacks (2026-12-28).** `attack_alts` / `walk_attack_alts` in the manifest take turns with the main one, swing by
     swing: so the Ranger's second is on every second shot, the very ones his volley goes off on. The Mystic Archer's belongs to the
     shot that sets an enemy off, and his marks sit on the enemy: `engine/MysticShots.ts` looks ahead and says which to show
@@ -1463,31 +1553,22 @@ sound:
   everyone — only the one-time v2→v3 migration grandfathers everything.
 - **Grant-then-reveal**: rewards are committed before the results overlay
   animates; the chest tap is ceremony, so leaving early can't lose loot.
-- **Quest-locked units** (`QUEST_LOCKED_UNITS`, in `data/dungeons.ts`, derived
-  from EVERY dungeon's `quest` — data files so the engine can read them too) are a
-  THIRD ownership state between locked and owned: `save.questUnlocks` (v5) means "the
-  quest is done → the unit is now BUYABLE" (at the quest's discounted `price`),
-  distinct from `unlockedUnits` ("owned"). They're withheld from chest drops
-  (`CHEST_POOL` filter in rewards.ts), from the grandfather grant, and from
-  `purchaseUnit` until earned. The earn signal rides the existing reward fold:
-  `computeBattleRewards` sets `questUnlock` when the fielded `deck` + battle
-  `slain` satisfy a floor's quest (Slime Knight = beat the rare Floor-5 Slime
-  with a Knight). Three UI surfaces read the state: the card badge + the detail
-  footer (`KeepArmoury`'s padlock/price / `KeepUnit`'s `lockHint`+
-  `unlockPrice`) and the results callout (`WarResult`).
+- **The ten born Legendary** (`BORN_LEGENDARY`, `data/feuds.ts`) are in no chest and have no price (`purchaseUnit` refuses
+  them): each is won by beating the rare one of its dungeon on Hard, in the room where it is fighting it already (§4s,
+  Feuds). Until 2027-01-02 the rare one made them buyable for 2,500 gold (`questUnlocks`, `QUEST_LOCKED_UNITS`): gone.
 - **Dungeons are data** (`data/dungeons.ts`): a `Dungeon` owns its tiers/boss/
-  scaling/budget/theme/floors + one rare-spawn `quest`. The Depths is
+  scaling/budget/theme/floors + one `rare` (`RareSpawn`). The Depths is
   `DUNGEONS.depths` (wraps the legacy `depths.ts` tuning unchanged → byte-identical
   waves; that's why `depths.ts` still exports the Depths globals + the shared
-  `DepthsTier`/`RareSpawnQuest` shapes). WaveController, MatchController (`dungeonId`
+  `DepthsTier`/`RareSpawn` shapes). WaveController, MatchController (`dungeonId`
   opt), `computeBattleRewards` (`dungeonId`), `FloorPickerSheet`, and the new
   `DungeonMapSheet` are all dungeon-driven; the depths branch reads `dungeon.theme`.
   **Save v6**: `save.dungeons` (per-dungeon `{highestClearedFloor}` map, via
   `highestClearedFloorOf`) replaced the single `save.depths`; `migrateSave` copies the
   legacy field into `dungeons.depths`. Adding a themed dungeon = a `DUNGEONS` row
   (incl. its `levels`, its `might` + `gate` link into the chain — see §8) + its
-  monsters (kits/sprites reuse existing draws) + a `quest` row (auto-joins
-  `QUEST_LOCKED_UNITS`, so the reward legendary becomes quest-exclusive for free).
+  monsters (kits/sprites reuse existing draws) + its `rare` (and a feud in `data/feuds.ts`, if
+  somebody is to be won there).
   All six themed dungeons are built (PR #50). **The dungeons form a gated chain**
   (registry order = chain order: Depths → Bonefields → Wilds → Overgrowth →
   Sealed Vault → Deep Forge → Eclipse Spire), each `gate: {dungeonId, floor}`
@@ -1797,7 +1878,7 @@ shelf that is re-rolled from its inputs everywhere it's needed:
   accepted for a local solo game whose save is hand-editable anyway.
 - **Prices live in `meta/economy.ts`** (`SHOP_PRICES` / `SHOP_REROLL_COST` /
   `SHOP_EPIC_CHANCE`), per the hazard-9 power/acquisition split, deliberately
-  ABOVE `DUPLICATE_GOLD` so a shop buy never undercuts a chest dupe. The
+  above what a chest holds of the same. The
   premium shelf (`SHOP_PREMIUM_PACKS`) is a DISPLAY-ONLY coming-soon stub —
   no grant path exists on purpose; real payments arrive with accounts.
 
@@ -2561,10 +2642,14 @@ GameStateProvider" once. Reload the page; it is not a real error.
   stunned/feared/polymorphed — kits that own their cast pipeline (Necromancer,
   Seraph) get it for free as long as they use `castTicks`/`castTicksMax`.
   Spec: `__tests__/spellFx.test.ts`; variants: `docs/spell-effects-mockups.md`.
+- **A Killing Spree is drawn by `engine/SpreeFx.ts`** (the Outlaw's and the Silencer's): the sim only puts him beside the next one every half second.
+  The smoke he leaves by begins four ticks before he goes, so he is gone in the thick of it; a smaller one is behind him where he comes out. Each hop is
+  a whole blow that lands as he arrives (`blowPhase`), stab and cut in turn, and he looks at whoever he struck. No smoke when nobody else is left.
+  "Immune" is written over him once a second at most.
 - **Summon entrances live in `engine/SummonFx.ts`** (skeletons rise from graves,
   imps step out of a fire rift, wolves form from leaves, the boar charges in, the
-  turret's crate drops and bursts (an Engineer's, `Unit.forged`, is a Deep Forge sentry in its own crate:
-  `quickCrate` in `EntranceForge`; what it fires meanwhile leaves as the crate opens), slime splits are flung out, the Mirror Image
+  turret's crate drops and bursts (every turret is a Deep Forge sentry in its own crate since 2027-01-02, the Ancient Automaton's too:
+  `DRAWN_AS`, `quickCrate` in `EntranceForge`; what it fires meanwhile leaves as the crate opens; the old one is in `docs/_archive/old-look`), slime splits are flung out, the Mirror Image
   slides off the Archmage, the Dire Alpha's pack runs in, the Wildheart's dryads
   rise from flowers). Same rules as MotionFx/SpellFx. The sim only stamps
   `Unit.spawnedBy` (the spawner's uid) in `flushSpawns`, for every kit

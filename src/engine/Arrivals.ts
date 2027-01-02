@@ -33,7 +33,7 @@ export const DROP_Y = 34;
 /** Seconds from "this one is coming" to standing in front of the far gate. */
 const GATE_SEC = 1.5;
 /** A side gate shows only the last stretch of the wait. */
-const SIDE_SHOW_SEC = 1.2;
+export const SIDE_SHOW_SEC = 1.2;
 /** The side gates' own height on the field, and how far in one stops. */
 const SIDE_Y = 334;
 const SIDE_IN = 70;

@@ -30,7 +30,7 @@ export const OTHER_BODIES: Readonly<Record<string, readonly string[]>> = {
 const inSuit = (suit: string | undefined): string => (suit && suit !== "silver" ? `mimic_${suit}` : "mimic");
 /** Whoever might come out of these chests of a treasure room. */
 export const guestBodies = (chests: readonly ChestTier[]): string[] => ["treasure_goblin", ...new Set(chests.map((t) => inSuit(suitOf(t))))];
-/** Whoever the units of a warband call up on another's strips (the Engineer: a sentry of the Deep Forge). */
+/** Whoever the units of a warband call up on another's strips (the Engineer's turret: a sentry of the Deep Forge). */
 export const CALLED_BODIES = ["sentry"] as const;
 /** Only Hard and Elite have chests like that. */
 export const RICH_SUITS = ["mimic_arcane", "mimic_dragon"] as const;
@@ -44,7 +44,7 @@ export const bodiesOf = (id: string, easy: boolean): readonly string[] => (easy 
  *  fights in a warband. */
 export const isVaultMage = (u: Unit): boolean => u.defId === "archmage_double" || !!u.asBig || (u.defId === "archmage" && !!u.rare);
 /** How many times the usual size it is on the field (1 for ordinary units). */
-export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : u.bulk ?? getUnitDef(u.defId).battleScale ?? 1);
+export const bigness = (u: Unit): number => u.shrunk ?? (isVaultMage(u) ? 1.5 : u.bulk ?? getUnitDef(u.defId).battleScale ?? 1);
 
 /** Whose strips its body is on: the Abomination wears what it has sewn on, and each
  *  of its pieces is a picture of its own. The Eclipse Warden comes apart into a golden and
@@ -52,8 +52,8 @@ export const bigness = (u: Unit): number => (isVaultMage(u) ? 1.5 : u.bulk ?? ge
  *  goes without the plates that have burst (one that is put together again counts once it
  *  is most of one). The rares: the Slime swells with what it has taken in, the Apex Beast
  *  has red eyes while it rages (its moves are drawn once, as it is), and the vault has an
- *  Archmage of its own. The mimic is of the metal of the chest that was none. An Engineer's
- *  turrets are sentries of the Deep Forge, and a mirror image or a Mage's ghost has nothing of its own. Whoever
+ *  Archmage of its own. The mimic is of the metal of the chest that was none. Every
+ *  turret is a sentry of the Deep Forge (DRAWN_AS), and a mirror image or a Mage's ghost has nothing of its own. Whoever
  *  has been promoted wears the look of the quality it fights at. */
 export function bodyOf(unit: Unit): string {
   if (unit.warden?.half) return `eclipse_warden_${unit.warden.half}`;
@@ -62,7 +62,6 @@ export function bodyOf(unit: Unit): string {
   if ((unit.rare?.grown ?? 0) >= 2) return "slime_grown";
   if (unit.rare?.rage && !unit.bossMove) return "apex_beast_rage";
   if (unit.limb) return `sewn_limb_${unit.limb}`;
-  if (unit.forged) return "sentry";
   if (unit.raised) return lookOf(unit.defId, unit.raised.to);
   if (unit.defId === "mirror_image") return "archmage";
   if (DRAWN_AS[unit.defId]) return DRAWN_AS[unit.defId];

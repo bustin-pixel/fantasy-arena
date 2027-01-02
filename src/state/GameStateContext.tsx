@@ -15,6 +15,7 @@ import {
   type ReactNode,
 } from "react";
 import { wear } from "@/assets/wardrobe";
+import { BORN_LEGENDARY } from "@/data/feuds";
 import type { Qualities } from "@/data/promotions";
 import { addDeeds, promotable, promoteFold, roadOf } from "@/meta/promotion";
 import { trialQualities } from "./trial";
@@ -75,8 +76,6 @@ import {
   withWelcomeQuest,
 } from "@/meta/guides";
 import {
-  questForUnlock,
-  QUEST_LOCKED_UNITS,
   DUNGEON_IDS,
 } from "@/data/dungeons";
 import {
@@ -165,6 +164,8 @@ interface GameStateValue {
   readBook: () => void;
   /** The Fallen King has told his story on this difficulty. */
   hearKing: (tier: TierId, what: "kingHeard" | "kingLast") => void;
+  /** Somebody was found in a dungeon and heard out (data/survivors). */
+  meet: (who: string) => void;
   /** Replace the ACTIVE warband (sanitized; `save.deck` mirrors it). */
   setDeck: (deck: string[]) => void;
   /** Switch to saved warband `index` (0..WARBAND_COUNT-1); no-op otherwise. */
@@ -321,6 +322,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
   const takeLoot = (lineId: string) => setSave((s) => takeLootFold(s, lineId));
   const endRound = () => setSave(endRoundFold);
   const readBook = () => setSave(readBookFold);
+  const meet = (who: string) => setSave((s) => (s.met.includes(who) ? s : { ...s, met: [...s.met, who] }));
   const hearKing = (tier: TierId, what: "kingHeard" | "kingLast") => setSave((s) => (s[what].includes(tier) ? s : { ...s, [what]: [...s[what], tier] }));
 
   // Belt-and-braces: the deck ⊆ unlocked invariant is enforced at the state
@@ -368,12 +370,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setSave((s) => {
       const def = UNITS[unitId];
       if (!def || s.unlockedUnits.includes(unitId)) return s;
-      // Quest-locked units can't be bought until their rare-spawn quest is done,
-      // and then only at the quest's discounted price. Everything else uses the
-      // standard rarity price.
-      const quest = questForUnlock(unitId);
-      if (quest && !s.questUnlocks.includes(unitId)) return s;
-      const price = quest ? quest.price : UNLOCK_PRICES[def.rarity];
+      // (No gold buys one of the ten: they are won, data/feuds.)
+      if (BORN_LEGENDARY.has(unitId)) return s;
+      const price = UNLOCK_PRICES[def.rarity];
       if (s.gold < price) return s;
       return {
         ...s,
@@ -576,7 +575,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           setSave((s) => ({
             ...s,
             unlockedUnits: [...new Set([...s.unlockedUnits, ...DECKABLE_UNIT_IDS])],
-            questUnlocks: [...new Set([...s.questUnlocks, ...QUEST_LOCKED_UNITS])],
           })),
         addGold: (amount) =>
           setSave((s) => ({ ...s, gold: Math.max(0, s.gold + amount) })),
@@ -653,6 +651,7 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         endRound,
         readBook,
         hearKing,
+        meet,
         setDeck,
         setActiveWarband,
         setUsername,

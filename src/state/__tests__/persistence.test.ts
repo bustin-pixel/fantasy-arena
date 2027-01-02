@@ -17,7 +17,8 @@ import {
   type PlayerSave,
 } from "@/state/persistence";
 import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
-import { DUNGEONS, QUEST_LOCKED_UNITS } from "@/data/dungeons";
+import { DUNGEONS } from "@/data/dungeons";
+import { BORN_LEGENDARY } from "@/data/feuds";
 import { DEFAULT_AVATAR_ID } from "@/meta/avatars";
 import { BESTIARY_REWARDS, STARTER_UNIT_IDS } from "@/meta/economy";
 import {
@@ -33,9 +34,9 @@ type LegacySave = Partial<PlayerSave> & {
   depths?: { highestClearedFloor?: number };
 };
 
-/** Deckables minus quest-locked units — the grandfather grant withholds those. */
+/** Deckables minus the ten born Legendary: the grandfather grant withholds those. */
 const GRANDFATHERED_UNITS = DECKABLE_UNIT_IDS.filter(
-  (id) => !QUEST_LOCKED_UNITS.has(id)
+  (id) => !BORN_LEGENDARY.has(id)
 );
 
 /** A realistic pre-economy (v2) save, as written by the Compendium slice. */
@@ -80,7 +81,6 @@ describe("migrateSave", () => {
     expect(save.gold).toBe(0);
     expect(save.dungeons.depths.highestClearedFloor).toBe(0);
     expect(save.dungeons.bonefields.highestClearedFloor).toBe(0);
-    expect(save.questUnlocks).toEqual([]);
     expect(save.endless.bestWave).toBe(0);
     expect(save.unitXp).toEqual({});
     expect([...save.unlockedUnits].sort()).toEqual(
@@ -89,14 +89,13 @@ describe("migrateSave", () => {
     expect(save.deck).toEqual(DEFAULT_SAVE.deck);
   });
 
-  it("grandfathers a v2 save: all deckable units EXCEPT quest-locked ones", () => {
+  it("grandfathers a v2 save: all deckable units EXCEPT the ten who are won", () => {
     const save = migrateSave(v2Save());
     expect([...save.unlockedUnits].sort()).toEqual([...GRANDFATHERED_UNITS].sort());
-    // Quest-locked units must still be earned via their quest, even here.
-    for (const id of QUEST_LOCKED_UNITS) {
+    // (They must be won, even here: data/feuds.)
+    for (const id of BORN_LEGENDARY) {
       expect(save.unlockedUnits).not.toContain(id);
     }
-    expect(save.questUnlocks).toEqual([]);
     // Gold is NOT 0: this v2 fixture already had the Bloater (a dungeon boss)
     // defeated, so the v16 bestiary retro-grant pays that page once — boss
     // encounter + boss defeat + its shard. See the retro spec below.
@@ -105,31 +104,6 @@ describe("migrateSave", () => {
     );
     expect(save.soulShards).toBe(BESTIARY_REWARDS.bossDefeatShards);
     expect(save.dungeons.depths.highestClearedFloor).toBe(0);
-  });
-
-  it("keeps valid questUnlocks and drops junk / non-quest ids", () => {
-    const questUnit = [...QUEST_LOCKED_UNITS][0];
-    const save = migrateSave({
-      version: 5,
-      questUnlocks: [questUnit, "ogre", "not_a_unit"],
-    });
-    expect(save.questUnlocks).toEqual([questUnit]);
-  });
-
-  it("v13: a completed Sealed Vault quest retroactively unlocks the Archmage", () => {
-    // Aegis Knight buyable (quest done, not yet bought) → Archmage buyable too.
-    const buyable = migrateSave({ version: 12, questUnlocks: ["aegis_knight"] });
-    expect(buyable.questUnlocks).toContain("archmage");
-    // Aegis Knight already OWNED (quest done and bought) → same grandfather.
-    const owned = migrateSave({
-      version: 12,
-      unlockedUnits: ["aegis_knight"],
-    });
-    expect(owned.questUnlocks).toContain("archmage");
-    // Untouched quest → no free Archmage; and the grant is idempotent.
-    expect(migrateSave({ version: 12 }).questUnlocks).not.toContain("archmage");
-    const again = migrateSave(buyable);
-    expect(again.questUnlocks.filter((id) => id === "archmage").length).toBe(1);
   });
 
   it("keeps a grandfathered deck untouched (sanitize is a no-op)", () => {
@@ -976,5 +950,18 @@ describe("sanitizeAvatarId", () => {
     expect(sanitizeAvatarId(undefined, DECKABLE_UNIT_IDS)).toBe(
       DEFAULT_AVATAR_ID
     );
+  });
+});
+
+describe("who has been met on the way (data/survivors, data/rivals)", () => {
+  it("is kept over a reload, and nonsense is left out", () => {
+    const saved = { ...DEFAULT_SAVE, met: ["ogre", "assassin:1", "nobody"], ambushes: ["wilds", "wilds", "nowhere"] };
+    const back = migrateSave(JSON.parse(JSON.stringify(saved)));
+    expect([back.met, back.ambushes]).toEqual([["ogre", "assassin:1"], ["wilds"]]);
+  });
+
+  it("is nobody in a save from before, and in a new one", () => {
+    const { met: _m, ambushes: _a, ...old } = DEFAULT_SAVE;
+    for (const save of [migrateSave(old as PlayerSave), migrateSave(null)]) expect([save.met, save.ambushes]).toEqual([[], []]);
   });
 });

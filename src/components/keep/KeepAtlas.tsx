@@ -10,10 +10,11 @@ import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type
 import type { Vec2 } from "@/types";
 import { playSfx } from "@/audio/sfx";
 import { dungeonFirst } from "@/boot/dungeonArt";
-import { advisedLevel, LOCKED_FLOOR, lockedWords, marginNotes, openQuest, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
+import { advisedLevel, LOCKED_FLOOR, lockedWords, marginNotes, owedUnlocks, warbandLevel } from "@/components/atlas/atlasRules";
 import { markAllSeen } from "@/components/atlas/atlasSeen";
 import { floorNodes, hash01, markerNodeId, trailSamples, worldNodes, type TrailNode } from "@/data/atlasLayout";
 import { getDungeon, type Dungeon } from "@/data/dungeons";
+import { openFeud } from "@/data/feuds";
 import { RIFT } from "@/data/rift";
 import type { TierId } from "@/data/tiers";
 import { useGameState } from "@/state/GameStateContext";
@@ -536,7 +537,8 @@ function Land({ dungeon, page, head, floor, walk, hero, shaking, card, onFloor, 
     const spots = floorsAt(dungeon.id, dungeon.floors);
     return { nodes: floorNodes(dungeon, cleared), spots, runs: trailSamples(spots) };
   }, [dungeon, cleared]);
-  const quest = openQuest(dungeon, save);
+  // (Where the rare one may be, as long as there is somebody to be won from it.)
+  const quest = openFeud(dungeon.id, save.unlockedUnits) ? dungeon.rare : null;
   const line = (to: number) => (to >= floor ? runs.slice(floor - 1, to - 1).flat() : runs.slice(to - 1, floor - 1).flat().reverse());
 
   // It comes in by the road from below.

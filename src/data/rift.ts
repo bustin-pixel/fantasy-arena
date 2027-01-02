@@ -66,7 +66,7 @@ export const RIFT: Dungeon = {
   levels: { normal: 39, hard: 61, elite: 85 },
   might: { normal: 1, hard: 1, elite: 1 },
   // (He is met on the way down, alone, and never in the King's own room; and he unlocks nobody.)
-  quest: { floor: PRINCES_HALL, spawnId: "demon_prince", chance: 0, requires: [], unlocks: [], price: 0, hint: "" },
+  rare: { floor: PRINCES_HALL, spawnId: "demon_prince", chance: 0 },
   quarryAlone: true,
   won: {
     normal: { title: "The King Falls", say: "His own fire took him, and nothing came back up." },

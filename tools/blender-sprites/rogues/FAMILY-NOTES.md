@@ -282,3 +282,9 @@ The same lines are in `rogue.py`, `rogue.before-stab.py` and `moves/rogue.py`. L
 How it works: `tuck()` (before `pose()`) holds every arm vertex that would leave through the cloth just inside it (0.022), from 95 degrees round
 from the front; the near forearms seen from behind (ne, n, nw) only from 110, or they vanish. Attack clips only. `TUCK_UNDER`: rogue and trickster
 cloak + mantle, outlaw the mantle only (his coat has sleeves), assassin nothing (his narrow cape leaves the arms free; tucked they went thin).
+
+## The Outlaw dodges, 2027-01-02
+
+The owner: "animate the outlaw rogue dodging the silencer as well so its not just his body jumping side to side". `dodge/dodge.py` adds a layer on
+top of the locked family (nothing shared is changed): `dodge_l`, `dodge_r` (a deep lean with the far foot out) and `duck`, eight views each, feet on
+the spot. Installed with `check/install_moves.cjs outlaw <folder> dodge_l dodge_r duck`. Only his scene in the Rogue's Den uses them.

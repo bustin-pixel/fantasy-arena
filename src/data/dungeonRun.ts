@@ -19,6 +19,8 @@ import type { Dungeon } from "@/data/dungeons";
 import type { EncounterKind, Omen, OmenArrow } from "@/data/encounters";
 import type { TierId } from "@/data/tiers";
 import type { FormationMark } from "@/types";
+import { givesIn, holdsUpBoss, NOBODY_THERE, type RivalId, type WhoIsThere } from "@/data/rivals";
+import { isHoard } from "@/data/encounters";
 
 /** XOR salt so the boss-depth roll is its own stream, distinct from OMEN_SALT
  *  and every wave/reward stream. */
@@ -100,6 +102,20 @@ export interface DungeonRun {
   /** Whether one of them had a mimic in it. That is the end of treasure rooms for this
    *  run (the user, 2026-12-27). */
   mimicMet: boolean;
+  /** Who of this dungeon's survivors has still to be found (data/survivors), who has been and
+   *  walks along, and who is in trouble in this very room. */
+  lost: string[];
+  along: string[];
+  found: string | null;
+  /** Who of them cannot be helped with this warband. */
+  stuck: readonly string[];
+  /** Who still lies in wait on this way (data/rivals), beaten how often before, and who does in this very room. */
+  rival: RivalId | null;
+  before: number;
+  facing: RivalId | null;
+  /** The rare one of this dungeon has company (data/feuds): then it is in its own room, if anywhere, and
+   *  not at the boss's. */
+  feud: boolean;
   /** The previous floor's deploy-time marks, carried forward so the next floor
    *  fields the warband automatically (the march-in). Set as the player leaves a
    *  floor; unset on floor 1 (manual placement). Transient App state — never
@@ -119,7 +135,9 @@ export function makeRun(
   dungeon: Dungeon,
   runSeed: number,
   tier: TierId = "normal",
-  key = 0
+  key = 0,
+  /** Whom they will come upon. */
+  who: WhoIsThere = NOBODY_THERE
 ): DungeonRun {
   return {
     dungeonId,
@@ -133,6 +151,14 @@ export function makeRun(
     rareSpawned: false,
     rooms: 0,
     mimicMet: false,
+    lost: [...who.lost],
+    along: [],
+    found: null,
+    stuck: who.stuck,
+    rival: who.rival,
+    before: who.before,
+    facing: null,
+    feud: who.feud,
   };
 }
 
@@ -155,20 +181,41 @@ export function bossNearness(run: DungeonRun): 0 | 1 | 2 {
   return far === 1 || far === 2 ? far : 0;
 }
 
+/** Who walks along once the room this run is in lies behind it. `outdone`: the Orc had more kills. */
+export function alongAfter(run: Pick<DungeonRun, "along" | "found" | "stuck" | "facing" | "before">, outdone = false): string[] {
+  const { along, found, stuck, facing, before } = run;
+  return [...along, ...(found && !stuck.includes(found) ? [found] : []), ...(facing && givesIn(facing, before) && !outdone ? [facing] : [])];
+}
+/** In a room with a fight of its own, one a room. A boss waits until everybody lost is found:
+ *  `depth` is the room just entered, and there must be one left for each of them. (Nobody waits for a
+ *  rival but the Orc: that one comes after them, if there is a room for it.) */
+function findNext(run: DungeonRun, depth: number, kind: EncounterKind, bossDepth: number, outdone = false): Pick<DungeonRun, "lost" | "along" | "found" | "rival" | "facing" | "bossDepth"> {
+  const room = depth < bossDepth && kind !== "rare_spawn" && !isHoard(kind);
+  const found = room ? run.lost[0] ?? null : null;
+  const facing = room && !found ? run.rival : null;
+  const lost = found ? run.lost.slice(1) : run.lost;
+  const rival = facing ? null : run.rival;
+  const still = lost.length + (holdsUpBoss(rival) ? 1 : 0);
+  return {
+    lost, along: alongAfter(run, outdone), found, facing, rival,
+    bossDepth: still > 0 ? Math.max(bossDepth, depth + still + 1) : bossDepth,
+  };
+}
+
 /** One floor further down, by the path taken. With the goblin's map in hand
  *  (`map`) a boss that would have been next waits one floor longer; `mimic`: the floor being
- *  left had one; `fell`: somebody of the warband fell on it. */
+ *  left had one; `fell`: somebody of the warband fell on it; `outdone`: the Orc was there and had more kills. */
 export function goDeeper(
   run: DungeonRun,
   way: OmenArrow,
-  opts: { formation?: FormationMark[] | null; map?: boolean; mimic?: boolean; fell?: boolean } = {}
+  opts: { formation?: FormationMark[] | null; map?: boolean; mimic?: boolean; fell?: boolean; outdone?: boolean } = {}
 ): DungeonRun {
-  const { formation, map, mimic, fell } = opts;
+  const { formation, map, mimic, fell, outdone } = opts;
   const boss = map ? Math.max(run.bossDepth, run.depth + 2) : run.bossDepth;
   return {
     ...run,
     depth: run.depth + 1,
-    bossDepth: bossAfter(boss, run.depth, way.omen),
+    ...findNext(run, run.depth + 1, way.kind, bossAfter(boss, run.depth, way.omen), outdone),
     encounter: way.kind,
     // One rare per run: entering its floor marks it as met.
     rareSpawned: run.rareSpawned || way.kind === "rare_spawn",

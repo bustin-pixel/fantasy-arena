@@ -31,7 +31,6 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   xpBoost: {},
   commanderXp: 0,
   dungeons: {},
-  questUnlocks: [],
   endless: { bestWave: 0 },
   quests: { day: -1, refreshes: 0, taken: [], active: [] },
   itemPity: 0,
@@ -45,6 +44,7 @@ const baseSave = (over: Partial<BattleGrantSlice> = {}): BattleGrantSlice => ({
   hearts: { held: 0, pieces: 0, won: 0 },
   unitQuality: {},
   seals: freshSeals(),
+  ambushes: [],
   ...over,
 });
 
@@ -79,6 +79,19 @@ const ctx = (over: Partial<BattleGrantCtx> = {}): BattleGrantCtx => ({
   dungeonId: "depths",
   cycles: { week: 2900, month: 24318 },
   ...over,
+});
+
+describe("whoever joins in a fight (data/rivals, data/survivors)", () => {
+  it("is unlocked on the spot, once, and an ambush is remembered by its dungeon", () => {
+    const save = baseSave({ unlockedUnits: ["knight"], ambushes: ["wilds"] });
+    const grant = (over: object) => applyBattleGrant(save, noRewards({}), { ...ctx(), ...over });
+    expect(grant({ recruits: ["orc", "orc"] }).unlockedUnits).toEqual(["knight", "orc"]);
+    expect(grant({}).unlockedUnits).toEqual(["knight"]);
+    expect(grant({ beaten: "assassin", dungeonId: "overgrowth" }).ambushes).toEqual(["wilds", "overgrowth"]);
+    expect(grant({ beaten: "assassin", dungeonId: "wilds" }).ambushes).toEqual(["wilds"]);
+    expect(grant({ beaten: "warlock", dungeonId: "overgrowth" }).ambushes).toEqual(["wilds"]);
+    expect(save.ambushes).toEqual(["wilds"]);
+  });
 });
 
 describe("applyBattleGrant purity", () => {
@@ -187,7 +200,7 @@ describe("applyBattleGrant currency + XP", () => {
 });
 
 describe("applyBattleGrant chest contents", () => {
-  it("folds chest gold/shards/units/items on top of the flat battle pay", () => {
+  it("folds chest gold/shards/items on top of the flat battle pay", () => {
     const out = applyBattleGrant(
       baseSave(),
       noRewards({
@@ -195,14 +208,12 @@ describe("applyBattleGrant chest contents", () => {
         chest: chest([
           { kind: "gold", amount: 25 },
           { kind: "shards", amount: 4 },
-          { kind: "unit", unitId: "rogue" },
         ]),
       }),
       ctx()
     );
     expect(out.gold).toBe(135); // 100 + 10 flat + 25 chest
     expect(out.soulShards).toBe(9);
-    expect(out.unlockedUnits).toContain("rogue");
   });
 
   it("steps item pity on an itemless chest and resets it on an item", () => {
@@ -467,18 +478,6 @@ describe("applyBattleGrant endless + quest unlocks", () => {
       ctx({ mode: "depths", wavesSurvived: 9 })
     );
     expect(out.endless.bestWave).toBe(4);
-  });
-
-  it("adds quest unlocks without duplicating an existing one", () => {
-    const out = applyBattleGrant(
-      baseSave({ questUnlocks: ["slime_knight"] }),
-      noRewards({ questUnlocks: ["slime_knight", "aegis_knight"] }),
-      ctx()
-    );
-    expect([...out.questUnlocks].sort()).toEqual([
-      "aegis_knight",
-      "slime_knight",
-    ]);
   });
 });
 

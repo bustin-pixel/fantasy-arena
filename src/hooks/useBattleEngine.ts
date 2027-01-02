@@ -28,6 +28,13 @@ import { battleDeeds, type BattleEnd, type DeedLog } from "@/engine/Deeds";
 import { MatchController, battleEnemyLedger } from "@/engine/MatchController";
 import type { BoonSum } from "@/engine/BoonSums";
 import type { BoonOffer, BoonTally } from "@/engine/EndlessController";
+import type { Feud } from "@/data/feuds";
+import { foundScene, lastScene } from "@/hooks/scenes";
+import { feudScene, settledScene } from "@/hooks/scenesFeuds";
+import { beatenScene, countedScene, raceScene, rivalScene } from "@/hooks/scenesRivals";
+import { givesIn, metAs, RIVALS, type RivalId } from "@/data/rivals";
+import type { KillRace } from "@/engine/KillRace";
+import type { Talk, TalkScene } from "@/hooks/TalkScene";
 import { CHEST_POINT, dismissSummons, OutroCinematic, settleField, type OutroDir } from "@/hooks/OutroCinematic";
 import { renderBattle } from "@/engine/Renderer";
 import { shownAs } from "@/engine/StatusEffectSystem";
@@ -126,6 +133,25 @@ export interface HandCard {
   selected: boolean;
 }
 
+/** Whoever was found on the way through a dungeon (data/survivors), or lies in wait there
+ *  (data/rivals), for one room. */
+export interface RoomSurvivors {
+  along: readonly string[];
+  found: string | null;
+  /** …who cannot be helped by this warband. */
+  stuck: boolean;
+  met: boolean;
+  /** Who comes to light with the boss's fall. */
+  freed: string | null;
+  /** Who lies in wait, and how often it has been beaten before. */
+  facing: RivalId | null;
+  before: number;
+  /** Who is fighting the rare one of this room already. */
+  feud: Feud | null;
+  /** Found, and heard out. */
+  onFound: (who: string) => void;
+}
+
 export interface BattleUiState {
   phase: MatchPhase;
   tick: number;
@@ -180,6 +206,11 @@ export interface BattleUiState {
   /** The Fallen King has something to say (data/kingStory): all of it, and nothing moves until he is
    *  heard out, or one line while he wakes. */
   king: "tells" | "mutters" | Hold | "cries" | null;
+  /** Somebody speaks in a scripted scene (hooks/TalkScene): nothing goes on until it is read, or,
+   *  at the fire, it is only said (`waits` false). */
+  talk: (Talk & { waits: boolean }) | null;
+  /** The Orc's contest (engine/KillRace): who has killed how many. */
+  race: Pick<KillRace, "ours" | "his"> | null;
   /** Which of the player's own have come in, in the order of the warband, and LOOSE once
    *  there has been a pet that is none of theirs. */
   party: string;
@@ -215,6 +246,19 @@ export interface UseBattleEngine {
   answerDeal: (answer: DealAnswer) => void;
   /** The Fallen King has been heard out: he gets up; or on the edge, he slips. */
   heardKing: () => void;
+  /** What was said in the scene has been read. */
+  talkOn: () => void;
+  /** The boss is down: whoever was found on the way, and `freed`, who comes to light now, have their
+   *  scene before the chest. False: there is none. */
+  startFarewell: (freed: string | null, onOver: () => void) => boolean;
+  /** Whoever lay in wait has lost: it gets up, and has something to say. False: there is nobody. */
+  startBeaten: (who: RivalId, before: number, onOver: () => void) => boolean;
+  /** The rare one is down: whoever fought it all this time comes along. False: there is nobody. */
+  startSettled: (feud: Feud, onOver: () => void) => boolean;
+  /** The Orc's contest in this room (engine/KillRace), once he is there. */
+  raceNow: () => Pick<KillRace, "ours" | "his"> | null;
+  /** One of them says something, and nobody waits for it. */
+  aside: (who: string, says: string, ms: number) => void;
   selectCard: (index: number) => void;
   speed: number;
   setSpeed: (s: number) => void;
@@ -363,10 +407,15 @@ export function useBattleEngine(
   /** The Fallen King has his story to tell, and waits until he is heard out. Presentation only. */
   kingHasStory = false,
   /** And on the edge of the hole, before what comes up after him: his last words, and he hangs on for them. */
-  kingHasLast = false
+  kingHasLast = false,
+  /** Who has been found on the way through the dungeon and walks along, and who is found in this
+   *  room: for the second time (`met`), or the first. Frozen at mount: a match input. */
+  survivors: RoomSurvivors | null = null
 ): UseBattleEngine {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const controllerRef = useRef<MatchController | null>(null);
+  const sceneRef = useRef<TalkScene | null>(null);
+  const asideRef = useRef<{ who: string; says: string; until: number } | null>(null);
   const rafRef = useRef<number>(0);
   const accRef = useRef<number>(0);
   const lastRef = useRef<number>(0);
@@ -396,6 +445,19 @@ export function useBattleEngine(
   const hangsNow = (c: MatchController): Hold | null => {
     const next = KING_HOLDS[hungRef.current];
     return kingHasLast && next && c.phase === "battle" && (kingDown(c.state) ?? 0) >= next[1] ? next[0] : null;
+  };
+  /** The Orc has stormed in and been heard out; and what he has called out since. */
+  const bargedRef = useRef(false);
+  const calledRef = useRef(new Set<string>());
+  const bargesNow = (c: MatchController): boolean => c.phase === "battle" && !bargedRef.current && !!c.state.race?.on;
+  const callsOut = (c: MatchController): void => {
+    const { race, units } = c.state;
+    if (c.phase !== "battle" || !race || !units.some((u) => u.uid === race.who && u.state !== "dead")) return;
+    const { counts, behind } = RIVALS.orc.race!;
+    const says = race.his >= counts.at ? counts.says : race.ours - race.his >= behind.by ? behind.says : null;
+    if (!says || calledRef.current.has(says) || performance.now() < (asideRef.current?.until ?? 0)) return;
+    calledRef.current.add(says);
+    asideRef.current = { who: "orc", says, until: performance.now() + 2600 };
   };
   const hushedRef = useRef(new Set<string>());
   /** From the first of them to the last. */
@@ -462,6 +524,8 @@ export function useBattleEngine(
       tapping: false,
       deal: null,
       king: null,
+      talk: null,
+      race: null,
       party: marchIn ? playerDeck.slice(0, 4).join() : "",
     };
   });
@@ -498,6 +562,9 @@ export function useBattleEngine(
         bossRise,
         // Depths floors 2+: field on the previous floor's marks (the march-in).
         formation: formation ?? undefined,
+        survivors: survivors ? [...survivors.along, ...(survivors.found && !survivors.stuck ? [survivors.found] : [])] : undefined,
+        rival: survivors?.facing,
+        feud: !!survivors?.feud,
         slayerBonuses,
         commanderMods,
         commanderSpell,
@@ -538,7 +605,8 @@ export function useBattleEngine(
     const { enemyDeck: rivals, enemyQuality } = controllerRef.current;
     const foes = mode === "depths" ? dungeonBestiaryIds(getDungeon(dungeonId)) : rivals.map((id) => lookOf(id, enemyQuality[id]));
     // (In the pictures they wear here: hooks/useWardrobe.)
-    const band = playerDeck.slice(0, 4).map(wornBody);
+    const others = [...(survivors?.along ?? []), survivors?.found, survivors?.freed, survivors?.facing, survivors?.feud?.unit, survivors?.feud?.too].filter((id) => !!id) as string[];
+    const band = [...playerDeck.slice(0, 4).map(wornBody), ...others];
     // The walks and blows of whoever fights here come before anybody else's, but
     // not before the room. (Anybody may turn into a sheep at any moment, and
     // nobody deploys it.)
@@ -567,6 +635,8 @@ export function useBattleEngine(
         );
     heardRef.current = false;
     hungRef.current = 0;
+    bargedRef.current = false;
+    calledRef.current.clear();
     hushedRef.current.clear();
     kingHushed();
     kingForgets();
@@ -574,6 +644,8 @@ export function useBattleEngine(
     guestRef.current = null;
     introRef.current = null;
     braceRef.current = null;
+    sceneRef.current = null;
+    asideRef.current = null;
     // Treasure room: no fight — stand the hoard up RIGHT HERE, in lockstep with
     // the controller. Doing this in a separate BattleScreen effect raced the
     // init: StrictMode's double-mount re-ran this effect and nulled outroRef
@@ -590,7 +662,29 @@ export function useBattleEngine(
     // here in lockstep with the controller (same StrictMode reasoning as the
     // treasure-room block above).
     const mc = controllerRef.current;
-    if (mc?.isIntroHeld()) {
+    // Somebody is found in this room: that is a scene of its own (hooks/scenes), and lets go of them too.
+    if (mc?.isIntroHeld() && survivors?.found) {
+      const { found, met, stuck, onFound } = survivors;
+      sceneRef.current = foundScene(mc.state, found, met, stuck, () => {
+        mc.releaseIntroHold();
+        onFound(found);
+      });
+    }
+    if (mc?.isIntroHeld() && survivors?.facing) {
+      const { facing, before, met, onFound } = survivors;
+      sceneRef.current = rivalScene(mc.state, facing, before, met, () => {
+        mc.releaseIntroHold();
+        onFound(metAs(facing, before));
+      });
+    }
+    if (mc?.isIntroHeld() && survivors?.feud) {
+      const { feud, met, onFound } = survivors;
+      sceneRef.current = feudScene(mc.state, feud, met, () => {
+        mc.releaseIntroHold();
+        onFound(feud.unit);
+      });
+    }
+    if (mc?.isIntroHeld() && !sceneRef.current) {
       const intro = new OutroCinematic(mc.state);
       intro.walkIn(() => {
         mc.releaseIntroHold();
@@ -633,15 +727,25 @@ export function useBattleEngine(
       let steps = 0;
       while (accRef.current >= TICK_MS && steps < 8) {
         // (He has lifted his head: he talks, and only then goes on. The same when he hangs on the edge.)
-        if (tellsNow(c.state) || hangsNow(c)) {
+        if (tellsNow(c.state) || hangsNow(c) || bargesNow(c)) {
           accRef.current = 0;
           break;
         }
+        if (c.phase === "battle") sceneRef.current?.settles();
         c.tick();
         accRef.current -= TICK_MS;
         steps++;
       }
 
+      // (The Orc has stormed in: first he says what this is about.)
+      if (bargesNow(c) && (!sceneRef.current || sceneRef.current.over())) {
+        sceneRef.current = raceScene(c.state, !!survivors?.met, () => {
+          bargedRef.current = true;
+          survivors?.onFound("orc");
+        });
+        if (!sceneRef.current) bargedRef.current = true;
+      }
+      if (bargedRef.current) callsOut(c);
       kingTells(tellsNow(c.state));
       kingHangs(hangsNow(c), clock());
       if (hangsNow(c)) for (const ft of c.state.floatingTexts) hushedRef.current.add(ft.id);
@@ -650,7 +754,10 @@ export function useBattleEngine(
       // victory outro, and the floor-entry march-in. At most one is ever active.
       const over = c.phase === "victory" || c.phase === "defeat" || c.phase === "draw";
       overFor = over ? overFor + dt : 0;
-      if (over && (!outroRef.current || outroRef.current.handedOver())) settleField(c.state, dt, overFor);
+      const scene = sceneRef.current;
+      // (Whoever a scene directs is left to it.)
+      const staged = !!scene && !scene.over();
+      if (over && (!outroRef.current || outroRef.current.handedOver())) settleField(staged ? { ...c.state, units: [] } : c.state, dt, overFor);
       // A room won in a dungeon: the summons go before the chest comes.
       let fading =
         mode === "depths" && c.phase === "victory" && !outroRef.current
@@ -680,6 +787,7 @@ export function useBattleEngine(
       }
       outroRef.current?.step(dt);
       introRef.current?.step(dt);
+      scene?.step(dt);
 
       // Boss brace: when the engine freezes for a boss/rare entrance, stand up the
       // retreat cinematic. If the engine's
@@ -701,7 +809,11 @@ export function useBattleEngine(
       // Render + sound. The SfxObserver diffs consecutive snapshots to voice
       // deaths/attacks/casts/deploys — render-side, never touching the sim.
       const canvas = canvasRef.current;
-      const frameSnap = c.snapshot();
+      const plain = c.snapshot();
+      const frameSnap = scene && scene.actors.length + scene.vfx.length + scene.arrivals.length + scene.shots.length > 0
+        ? { ...plain, ...(scene.shots.length > 0 && { staged: true as const, projectiles: [...plain.projectiles, ...scene.shots] }), units: [...plain.units, ...scene.actors], vfx: [...plain.vfx, ...scene.vfx], arrivals: [...(plain.arrivals ?? []), ...scene.arrivals] }
+        : plain;
+      const show = scene?.show() ?? null;
       // Low graphics paints 30 times a second (every other frame at 60Hz).
       // Only the painting: the simulation above and the sounds below keep
       // their own pace.
@@ -717,7 +829,7 @@ export function useBattleEngine(
             entrances: entrancesRef.current,
             // Held ticks (a brace, a boon pick) leave the entrances standing still.
             tickFrac:
-              c.isBraceHeld() || c.endlessStatus()?.intermission
+              staged || (scene && c.phase === "deployment") || c.isBraceHeld() || c.endlessStatus()?.intermission
                 ? 0
                 : Math.min(1, accRef.current / TICK_MS),
             leaving: leaving ? GATE_OF[leaving] : null,
@@ -726,9 +838,11 @@ export function useBattleEngine(
             hero: playerDeck[0],
             seal: sealRef.current,
             placing: c.canDeploy("player") && !!c.nextCard("player"),
-            campfire: outroRef.current?.campfire() ?? null,
+            campfire: outroRef.current?.campfire() ?? show?.fire ?? null,
+            dark: show?.dark,
+            props: show?.props,
             chests: outroRef.current?.chests() ?? null,
-            facings: (outroRef.current ?? introRef.current)?.facings() ?? null,
+            facings: (outroRef.current ?? introRef.current)?.facings() ?? scene?.headings ?? null,
           });
       }
       sfxRef.current.observe(frameSnap);
@@ -751,7 +865,7 @@ export function useBattleEngine(
           hand: c.playerHand(),
           startCountdownSec: c.startCountdownSec(),
           deploySecLeft: c.deploySecLeft(),
-          canRegroup: c.canRegroup(),
+          canRegroup: c.canRegroup() && !staged,
           banner: bannerShown(snap),
           waveNumber: est ? est.wave : null,
           intermission: est?.intermission ?? null,
@@ -769,6 +883,8 @@ export function useBattleEngine(
           tapping: c.phase === "battle" && tappable(c.state.units).length > 0,
           deal: dealShown(c),
           king: tellsNow(c.state) ? "tells" : hangsNow(c) ?? (c.phase !== "battle" ? null : !kingHasStory && kingMutters(c.state) ? "mutters" : !kingHasLast && kingCries(c.state) ? "cries" : null),
+          talk: talkNow(c),
+          race: c.phase === "battle" ? raceNow() : null,
           party: boxesOf(partyNow(), looseRef),
         });
       }
@@ -787,10 +903,45 @@ export function useBattleEngine(
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerDeck.join(","), seedOverride, mode, floor, dungeonId]);
 
+  const raceNow = useCallback((): Pick<KillRace, "ours" | "his"> | null => {
+    const race = controllerRef.current?.state.race;
+    return race?.on ? { ours: race.ours, his: race.his } : null;
+  }, []);
   const heardKing = useCallback(() => {
     if (controllerRef.current && hangsNow(controllerRef.current)) hungRef.current++;
     else heardRef.current = true;
     setUi((prev) => ({ ...prev, king: null }));
+  }, []);
+  const talkNow = (c: MatchController): BattleUiState["talk"] => {
+    const said = sceneRef.current?.talk();
+    if (said) return { ...said, waits: true };
+    const one = asideRef.current;
+    const at = one && performance.now() < one.until ? c.state.units.find((u) => u.team === "player" && u.defId === one.who)?.pos : undefined;
+    return one && at ? { id: "aside", who: one.who, says: one.says, at: { ...at }, waits: false } : null;
+  };
+  const talkOn = useCallback(() => {
+    sceneRef.current?.next();
+    const c = controllerRef.current;
+    if (c) setUi((prev) => ({ ...prev, talk: talkNow(c) }));
+  }, []);
+  const startFarewell = useCallback((freed: string | null, onOver: () => void): boolean => {
+    const c = controllerRef.current;
+    sceneRef.current = c ? lastScene(c.state, dungeonId, freed, onOver) : null;
+    return !!sceneRef.current;
+  }, [dungeonId]);
+  const startBeaten = useCallback((who: RivalId, before: number, onOver: () => void): boolean => {
+    const c = controllerRef.current;
+    const race = who === "orc" && raceNow();
+    sceneRef.current = !c ? null : race ? countedScene(c.state, race, onOver) : beatenScene(c.state, who, before, givesIn(who, before), onOver);
+    return !!sceneRef.current;
+  }, []);
+  const startSettled = useCallback((feud: Feud, onOver: () => void): boolean => {
+    const c = controllerRef.current;
+    sceneRef.current = c ? settledScene(c.state, feud, onOver) : null;
+    return !!sceneRef.current;
+  }, []);
+  const aside = useCallback((who: string, says: string, ms: number) => {
+    asideRef.current = { who, says, until: performance.now() + ms };
   }, []);
   const answerDeal = useCallback((answer: DealAnswer) => {
     if (controllerRef.current?.answerDeal(answer)) setUi((prev) => ({ ...prev, deal: null }));
@@ -1138,6 +1289,12 @@ export function useBattleEngine(
     deedLedger,
     layOut,
     breakSeal,
+    talkOn,
+    startFarewell,
+    startBeaten,
+    startSettled,
+    raceNow,
+    aside,
     pickBoon,
     rerollBoons,
     skipBoon,

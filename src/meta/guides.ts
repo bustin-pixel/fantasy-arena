@@ -373,7 +373,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 350,
     steps: () => [
       {
-        text: "A <b>Legendary</b>: the rarest of units. Gold alone won't buy it. Each must be earned first.",
+        text: "A <b>Legendary</b>: the rarest of units. No gold buys it. Each must be won.",
         anchor: TAPPED_LEGENDARY,
       },
       {
@@ -453,7 +453,7 @@ export const GUIDES: readonly GuideDef[] = [
         fallback: ".book-page .comp-card",
       },
       {
-        text: "Last come the <b>Rare Sighting</b> and the <b>Boss</b>. The rare one's page names the unit it unlocks.",
+        text: "Last come the <b>Rare Sighting</b> and the <b>Boss</b>. The rare one's page names the <b>Legendary</b> you can win there.",
         anchor: ".book-page .book-bossbox",
         all: true,
         seek: NEXT_PAGES,
@@ -471,10 +471,15 @@ export const GUIDES: readonly GuideDef[] = [
       {
         text: "Every hero in the game, from Uncommon to Legend. You meet them as rivals in the <b>Arena</b>.",
         anchor: ".book-page .book-cards",
+        // (The list of the lost may lie before them.)
+        seek: NEXT_PAGES,
+        settle: 1100,
       },
       {
         text: "Defeat one there and I record its page. Tap it then to read its stats and abilities before you recruit it.",
         anchor: ".book-page .comp-card",
+        seek: NEXT_PAGES,
+        settle: 1100,
       },
     ],
   },
@@ -604,7 +609,7 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".atlas-enemies",
       },
       {
-        text: "What the boss is worth: its chest, and new recruits the first time. The last line is a rumor: a secret this dungeon keeps.",
+        text: "What the boss is worth: its chest. Then who was lost down there, if anybody was. The last line is a rumor: a secret this dungeon keeps.",
         anchor: ".atlas-rewards, .atlas-quest-hint",
         all: true,
       },
