@@ -1,0 +1,92 @@
+{
+  "engineer": {
+    "attack_alts": [
+      {
+        "s": {
+          "file": "blender/engineer_s_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/engineer_se_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/engineer_e_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/engineer_ne_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/engineer_n_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/engineer_nw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/engineer_w_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/engineer_sw_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ],
+    "walk_attack_alts": [
+      {
+        "s": {
+          "file": "blender/engineer_s_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "se": {
+          "file": "blender/engineer_se_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "e": {
+          "file": "blender/engineer_e_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "ne": {
+          "file": "blender/engineer_ne_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "n": {
+          "file": "blender/engineer_n_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "nw": {
+          "file": "blender/engineer_nw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "w": {
+          "file": "blender/engineer_w_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        },
+        "sw": {
+          "file": "blender/engineer_sw_walk_attack2.png",
+          "frames": 8,
+          "hit": 3
+        }
+      }
+    ]
+  }
+}

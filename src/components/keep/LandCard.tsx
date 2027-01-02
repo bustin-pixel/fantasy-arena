@@ -15,7 +15,7 @@ import { highestUnlockedTier, type PlayerSave } from "@/state/persistence";
 import { button, icon, ICONS, rect, text, textWidth, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { CARD_PAD, CARD_W, cardPlan } from "./atlasPlan";
+import { CARD_PAD, CARD_W, cardPlan, whyFace } from "./atlasPlan";
 import { lines, MARK } from "./panelArt";
 import { foeBox, iron, SHEET_MARK } from "./sheetArt";
 import { knob, nails } from "./ui";
@@ -43,6 +43,8 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
     const key = dungeonFacts(save, dungeon, "key", warbandLv);
     return key.tiers.some((t) => t.id === "key" && t.open) && !key.underleveled ? "key" : highestUnlockedTier(save, dungeon.id);
   });
+  // Why one of them is shut, once it has been tapped: in the place of the level, till another is.
+  const [shut, setShut] = useState<string | null>(null);
   const epoch = useSpriteEpoch();
   const f = dungeonFacts(save, dungeon, tier, warbandLv);
   const p = cardPlan(f, warbandLv);
@@ -77,7 +79,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
         <h3 className="px-sr">{f.conquered ? "Cleared: " : ""}{dungeon.name}</h3>
       </Box>
 
-      <div className="px-box atlas-tier-pills" role="group" aria-label="Difficulty" style={boxStyle({ x: X, y: at.tiers, w: inner, h: 15 })}>
+      {f.tiers.length > 0 && <div className="px-box atlas-tier-pills" role="group" aria-label="Difficulty" style={boxStyle({ x: X, y: at.tiers, w: inner, h: 15 })}>
         {f.tiers.map(({ id, label, open, done, why }) => {
           const on = id === tier;
           const mark = done ? MARK.check : !open ? ICONS.lock : id === "key" ? KEY : null;
@@ -88,6 +90,7 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
             <Tap
               key={id} className="atlas-tier-pill keep-act" x={px} y={0} w={pw} h={15} pressed={on} title={why} label={`${id === "key" && open ? `Key ${label}` : label}${done ? ", cleared" : open ? "" : `, locked. ${why ?? ""}`}`}
               onTap={() => {
+                setShut(why ?? null);
                 if (!open) return playSfx("uiDeny");
                 if (!on) playSfx("uiSelect");
                 setTier(id);
@@ -106,25 +109,30 @@ export function LandCard({ x, y, dungeon, save, warbandLv, onEnter, onClose }: P
             </Tap>
           );
         })}
-      </div>
+      </div>}
 
       <Box className="atlas-info-sub" x={X} y={at.level} w={inner} h={p.level.length * 9}>
         <PixelCanvas
-          w={inner} h={p.level.length * 9} deps={[p.level.join(), f.underleveled]}
+          w={inner} h={p.level.length * 9} deps={[p.level.join(), f.underleveled, shut]}
           draw={(g) => {
+            if (shut) {
+              icon(g, ICONS.lock, 0, 0);
+              text(g, shut, 11, 0, "E", { face: whyFace(shut) });
+              return;
+            }
             if (f.underleveled) icon(g, SHEET_MARK.warn, 0, 0);
             lines(g, p.level, f.underleveled ? 11 : 0, 0, f.underleveled ? "E" : "C");
           }}
         />
-        <p className="px-sr">{p.level.join(" ")}</p>
+        <p className="px-sr" aria-live="polite">{shut ?? p.level.join(" ")}</p>
       </Box>
 
-      <div className="px-box atlas-enemies" role="list" style={boxStyle({ x: X, y: at.foes - 4, w: inner, h: p.foe + 14 })}>
+      <div className="px-box atlas-enemies" role="list" style={boxStyle({ x: X, y: at.foes - 4, w: inner, h: Math.ceil(f.foes.length / p.abreast) * (p.foe + 14) })}>
         {f.foes.map((foe, i) => {
           const name = foe.known ? getUnitDef(foe.id).name : "Not met yet";
           const [edge, ink, tagInk] = KIND_INK[foe.kind];
           return (
-            <div key={`${foe.id}${i}`} role="listitem" className="px-box" title={foe.known ? name : "???"} style={boxStyle({ x: i * (p.foe + 3) - 2, y: 0, w: p.foe + 4, h: p.foe + 14 })}>
+            <div key={`${foe.id}${i}`} role="listitem" className="px-box" title={foe.known ? name : "???"} style={boxStyle({ x: (i % p.abreast) * (p.foe + 3) - 2, y: Math.floor(i / p.abreast) * (p.foe + 14), w: p.foe + 4, h: p.foe + 14 })}>
               <PixelCanvas
                 w={p.foe + 4} h={p.foe + 14} deps={[foe.id, foe.known, foe.level, epoch]}
                 draw={(g) => {

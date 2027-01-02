@@ -5,6 +5,7 @@
 // names are what the guides look for.
 // ============================================================================
 
+import { wornQuality, wornRarity } from "@/assets/wardrobe";
 import { Fragment, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ItemLoadout, ItemLoadouts, ItemSlot } from "@/types";
 import { playSfx } from "@/audio/sfx";
@@ -14,6 +15,7 @@ import { getUnitDef } from "@/data/units";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { holdersOf } from "@/meta/inventory";
+import type { LookRoad } from "@/meta/promotion";
 import { deckOffer, unitFacts, wearable, type UnitFacts } from "@/meta/unitFacts";
 import { MAX_DECK } from "@/utils/constants";
 import { button, clipped, dim, dither, dot, ellipse, icon, ICONS, nails, plate, RARITY_INK, rect, stars, stoneWall, text, textWidth, wrapText, type ButtonKind } from "@/components/pixel/kit";
@@ -24,14 +26,15 @@ import { piece, usePieces, type Pieces } from "@/components/forge/art";
 import { useStoneArt } from "@/components/shop/stones";
 import type { StoneId } from "@/meta/economy";
 import { FPS, paintAlcove, useAlcove } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { Overlay, Scroll } from "./Overlay";
 import { boxed, capital, drawList, drawPick, drawRole, drawSkill, drawStarred, drawStat, drawXp, frame, heading, levelTag, LINE, lines, listed, listHeight, MARK, PICK_BUTTON, pickPlan, roleLines, skillPlan, SLOT_MARK, starred, STAT_H, tag, XP_H } from "./panelArt";
 import { BODY, COL, infoFit, nicheFor, PLATE_H } from "./panelFit";
 import { ALCOVE } from "./panelSheets";
+import { lookBlocks, RiseSheet, roadBlocks, type RiseStore } from "./KeepRise";
 import { stoneBlocks, StoneSheet, type StoneStore } from "./KeepStones";
 import { Paper, usePage } from "./parts";
-import { drawUnit, heightOf } from "./sprites";
+import { drawUnit, heightOf, paceOf, sunk } from "./sprites";
 import { knob, wornPlate } from "./ui";
 
 export interface UnitDetailProps {
@@ -49,11 +52,8 @@ export interface UnitDetailProps {
   locked?: boolean;
   gold?: number;
   onBuy?: () => void;
-  /** Overrides the unlock price (e.g. a rare-spawn quest discount). Defaults
-   *  to the unit's rarity price. */
-  unlockPrice?: number;
-  /** When a locked unit isn't purchasable yet (its unlock quest isn't done),
-   *  this hint replaces the Unlock button and explains how to earn it. */
+  /** A locked unit no gold can buy: this hint replaces the Unlock button and
+   *  says where it is to be won. */
   lockHint?: string;
   /** The unit's total battle XP. Enables the level chip, the XP bar, and the
    *  leveled Health/Damage readouts. Omit (Compendium monsters, locked units)
@@ -68,6 +68,11 @@ export interface UnitDetailProps {
   onUnequip?: (slot: ItemSlot) => void;
   /** The XP Stones owned, to be used on it. Omit (Compendium, locked units) for none. */
   stones?: StoneStore;
+  /** The way to its next quality. Omit (Compendium, locked units, in a dungeon) for none. */
+  rise?: RiseStore;
+  /** A Legendary's spare looks and how far it is towards each (meta/promotion looksOf). None,
+   *  or omitted: it has no more milestones. */
+  looks?: readonly LookRoad[];
 }
 
 export function KeepUnit(p: UnitDetailProps) {
@@ -83,13 +88,18 @@ export function KeepUnit(p: UnitDetailProps) {
   // The XP Stone being held up to it.
   const [stone, setStone] = useState<StoneId | null>(null);
   const stones = p.readonly || p.locked ? undefined : p.stones;
+  // Its two pages: what it is and does, or its way to the next quality.
+  const [side, setSide] = useState<Side>("him");
+  // Looking at what it would be one quality up.
+  const [rise, setRise] = useState<RiseStore | null>(null);
   // What the slot held when its list was opened: that piece stays on top of the list,
   // so taking it off and putting it back are the same spot.
   const [first, setFirst] = useState<ItemKey | undefined>();
   const panel = useRef<HTMLDivElement>(null);
   const gear = !p.readonly && !p.locked && items && loadouts && onEquip && onUnequip ? { items, loadouts, onEquip, onUnequip } : null;
   const loadout = gear?.loadouts[defId];
-  const facts = useMemo(() => unitFacts(defId, p.totalXp, loadout), [defId, p.totalXp, loadout]);
+  const quality = p.locked ? null : wornQuality(defId);
+  const facts = useMemo(() => unitFacts(defId, p.totalXp, loadout, quality), [defId, p.totalXp, loadout, quality]);
 
   const wear = (key: ItemKey) => {
     playSfx("uiEquip");
@@ -107,7 +117,7 @@ export function KeepUnit(p: UnitDetailProps) {
   };
   // A piece is dragged onto the unit to wear it, and off it to take it away.
   const carry = useCarry<Lug>({
-    enabled: !!gear && !reading && !stone,
+    enabled: !!gear && !reading && !stone && !rise,
     over: (x, y) => {
       const r = panel.current?.getBoundingClientRect();
       if (!r) return null;
@@ -124,11 +134,17 @@ export function KeepUnit(p: UnitDetailProps) {
 
   const foot = footPlan(p);
   const about = aboutBlocks({ defId, facts, gear, slot, first, pieces, grab: carry.grab, onRead: (key) => { playSfx("uiTap"); setReading(key); }, onWear: wear, onTakeOff: takeOff, stones: stones && stoneBlocks(defId, stones, stoneArt, (id) => { playSfx("uiTap"); setStone(id); }) });
+  const miles = p.rise ? stack(roadBlocks(defId, p.rise, () => { playSfx("uiOpen"); setRise(p.rise!); }), 7, 0)
+    : p.looks?.length ? stack(lookBlocks(p.looks), 7, 0) : null;
+  const onRoad = !!miles && side === "road" && !slot;
+  const tabs = miles ? TABS_H : 0;
   const skills = skillBlocks(facts);
   useSpriteEpoch();
-  const niche = nicheFor(heightOf(defId));
-  const at = infoFit(page, about.h, skills.h, foot.h, niche);
+  const niche = nicheFor(heightOf(defId) - sunk(defId));
+  // (The two buttons stand under the part they change: all of it, or the second column.)
+  const at = infoFit(page, about.h, skills.h + tabs, foot.h, niche);
   const { body } = at;
+  const down = at.two ? 0 : tabs;
 
   return (
     <Overlay pageRef={pageRef} className="detail-overlay" onClose={p.onClose}>
@@ -138,9 +154,9 @@ export function KeepUnit(p: UnitDetailProps) {
         </Tap>
         <Box className="keep-back px-label" x={-1} y={-1} w={at.w + 2} h={at.h + 2}>
           <PixelCanvas
-            w={at.w + 2} h={at.h + 2} deps={[def.rarity, at.two]}
+            w={at.w + 2} h={at.h + 2} deps={[wornRarity(defId), at.two]}
             draw={(g) => {
-              frame(g, 1, 1, at.w, at.h, def.rarity);
+              frame(g, 1, 1, at.w, at.h, wornRarity(defId));
               const wall = (x: number, y: number, h: number, seed: number) => {
                 clipped(g, x, y, COL, h, () => {
                   stoneWall(g, x, y, COL, h, seed);
@@ -169,11 +185,26 @@ export function KeepUnit(p: UnitDetailProps) {
           />
         ))}
         <NamePlate x={at.left} y={3 + niche} id={defId} level={facts.xp ? facts.level : null} inDeck={p.readonly || !p.onToggle ? null : p.deck.length} />
-        <Scroll x={at.left} y={body.y} w={COL} h={body.h} tall={about.h + (at.two ? 0 : skills.h)} from={slot} inner={carry.list}>
-          {about.show(0)}
-          {!at.two && skills.show(about.h)}
+        <Scroll x={at.left} y={body.y} w={COL} h={body.h - down} tall={onRoad && !at.two ? miles.h : about.h + (at.two ? 0 : skills.h)} from={`${slot} ${side}`} inner={carry.list}>
+          {onRoad && !at.two ? miles.show(0) : (
+            <>
+              {about.show(0)}
+              {!at.two && skills.show(about.h)}
+            </>
+          )}
         </Scroll>
-        {at.two && <Scroll x={at.right} y={3} w={COL} h={at.h - 6} tall={skills.h}>{skills.show(0)}</Scroll>}
+        {at.two && (
+          <Scroll x={at.right} y={3} w={COL} h={at.h - 6 - tabs} tall={onRoad ? miles.h : skills.h} from={side}>
+            {onRoad ? miles.show(0) : skills.show(0)}
+          </Scroll>
+        )}
+        {miles && (
+          <Pages
+            x={at.two ? at.right : at.left} y={at.two ? at.h - 3 - tabs : body.y + body.h - down}
+            on={onRoad ? "road" : "him"} ready={!!p.rise?.road.ready}
+            onPick={(s) => { playSfx("uiTap"); setSlot(null); setReading(null); setSide(s); }}
+          />
+        )}
         <Foot {...p} plan={foot} x={at.left} y={body.y + body.h} />
       </div>
       {held && <Lugged lug={held} carry={carry} pieces={pieces} />}
@@ -186,7 +217,36 @@ export function KeepUnit(p: UnitDetailProps) {
         />
       )}
       {stones && stone && <StoneSheet id={stone} defId={defId} store={stones} art={stoneArt} page={page} onClose={() => { playSfx("uiClose"); setStone(null); }} />}
+      {rise && <RiseSheet {...rise} defId={defId} level={facts.level} skills={unitFacts(defId, p.totalXp, loadout, rise.road.to).skills} page={page} onClose={() => { playSfx("uiClose"); setRise(null); }} />}
     </Overlay>
+  );
+}
+
+// --- its two pages ----------------------------------------------------------
+
+type Side = "him" | "road";
+const SIDES: readonly { side: Side; label: string; say: string }[] = [
+  { side: "him", label: "ABILITIES", say: "Stats and abilities" },
+  { side: "road", label: "MILESTONES", say: "Milestones" },
+];
+const TABS_H = 22;
+/** Which of them is open; the milestones shine once the next quality can be had. */
+function Pages({ x, y, on, ready, onPick }: { x: number; y: number; on: Side; ready: boolean; onPick: (s: Side) => void }) {
+  const w = (COL - 9) >> 1;
+  return (
+    <Box className="detail-pages" x={x} y={y} w={COL} h={TABS_H}>
+      <Box className="keep-back px-label" x={0} y={0} w={COL} h={TABS_H}>
+        <PixelCanvas w={COL} h={TABS_H} deps={[]} draw={(g) => plate(g, 0, 0, COL, TABS_H, "b", "d", "a")} />
+      </Box>
+      {SIDES.map(({ side, label, say }, i) => {
+        const shines = side === "road" && ready;
+        return (
+          <Tap key={side} className="keep-act" x={3 + i * (w + 3)} y={2} w={w} h={18} label={shines ? `${say}: ready` : say} pressed={on === side} onTap={() => onPick(side)}>
+            <PixelCanvas w={w} h={18} deps={[on === side, shines]} draw={(g) => button(g, 0, 0, w, 17, label, on === side ? "ember" : shines ? "gold" : "iron")} />
+          </Tap>
+        );
+      })}
+    </Box>
   );
 }
 
@@ -237,14 +297,14 @@ function Stage({ id, x, grey, niche }: { id: string; x: number; grey: boolean; n
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useAlcove();
   const epoch = useSpriteEpoch();
-  const { life, weather } = useMotion();
-  const q = RARITY_INK[getUnitDef(id).rarity];
+  const weather = useWeather();
+  const q = RARITY_INK[wornRarity(id)];
   useClock(
-    ref, life ? FPS : 0,
+    ref, paceOf(FPS, [grey ? null : id]),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
-      const [cx, foot] = [FEET.x, footing(heightOf(id))];
+      const [cx, foot] = [FEET.x, footing(heightOf(id) - sunk(id)) + sunk(id)];
       const more = niche - ALCOVE.h;
       paintAlcove(g, art, weather ? t : 0, more);
       clipped(g, cx - 32, 22 + more, 65, 66, () => {
@@ -311,13 +371,13 @@ function Slot({ slot, x, worn: key, open, away, calls, pieces, grab, onTap }: {
 /** Its name, its rarity, its level, and how full the warband is. */
 function NamePlate({ x, y, id, level, inDeck }: { x: number; y: number; id: string; level: number | null; inDeck: number | null }) {
   const def = getUnitDef(id);
-  const q = RARITY_INK[def.rarity];
+  const q = RARITY_INK[wornRarity(id)];
   const count = inDeck === null ? "" : `${inDeck}/${MAX_DECK} in deck`;
   return (
     <Box className="detail-head px-label" x={x} y={y} w={COL} h={PLATE_H}>
-      <h2 className="px-sr">{`${def.name}, ${def.rarity}${level === null ? "" : `, level ${level}`}. ${count}`}</h2>
+      <h2 className="px-sr">{`${def.name}, ${wornRarity(id)}${level === null ? "" : `, level ${level}`}. ${count}`}</h2>
       <PixelCanvas
-        w={COL} h={PLATE_H} deps={[id, level, count]}
+        w={COL} h={PLATE_H} deps={[id, level, count, wornRarity(id)]}
         draw={(g) => {
           wornPlate(g, 0, 0, COL, PLATE_H, true);
           text(g, def.name, 6, 5, "D", { shadow: "k" });
@@ -377,7 +437,7 @@ export function pickOrder(all: ItemKey[], worn?: ItemKey, first?: ItemKey): Item
   return [...all.filter((k) => k === top), ...all.filter((k) => k !== top)];
 }
 
-/** What it wears (or the open slot's list), who it is, how far it has come. */
+/** What it wears (or the open slot's list), who it is, what level it is. */
 export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onRead, onWear, onTakeOff, stones }: {
   defId: string; facts: UnitFacts; gear: Gear | null; slot: ItemSlot | null; pieces: Pieces | null; grab: Grab;
   /** The piece that stays on top of the list: what the slot held when it was opened. */
@@ -436,6 +496,16 @@ export function aboutBlocks({ defId, facts, gear, slot, first, pieces, grab, onR
   const blurb = wrapText(t.blurb, w);
   blocks.push({ key: "role", className: "detail-role px-label", h: role.h, gap: 1, say: `${def.role}. ${t.name}.`, deps: [defId], draw: (g) => drawRole(g, def.role, t.name, role.beside) });
   blocks.push({ key: "blurb", className: "detail-tendency-blurb px-label", h: blurb.length * LINE, gap: 4, say: t.blurb, deps: [defId], draw: (g) => lines(g, blurb, 0, 0, "B") });
+  // (What it does by nature goes with that, not with what it has learned.)
+  if (def.nature) {
+    const { name, text: does } = def.nature;
+    const L = wrapText(`${name}: ${does}`, w);
+    blocks[blocks.length - 1].gap = 2;
+    blocks.push({ key: "nature", className: "detail-nature px-label", h: L.length * LINE, gap: 4, say: L.join(" "), deps: [defId], draw: (g) => {
+      lines(g, L, 0, 0, "B");
+      text(g, `${name}:`, 0, 0, "E", { shadow: "K" });
+    } });
+  }
   if (facts.xp) {
     const { into, need } = facts.xp;
     blocks.push({
@@ -480,7 +550,7 @@ export function footPlan(p: UnitDetailProps): FootPlan {
 }
 
 function Foot({ plan: { h, hint }, x, y, ...p }: UnitDetailProps & { plan: FootPlan; x: number; y: number }) {
-  const price = p.unlockPrice ?? UNLOCK_PRICES[getUnitDef(p.defId).rarity];
+  const price = UNLOCK_PRICES[getUnitDef(p.defId).rarity];
   const alone = !!p.readonly || !p.onToggle || hint.length > 0;
   const [bx, bw] = [60, COL - 63];
   const offer = deckOffer(p.deck, p.defId);

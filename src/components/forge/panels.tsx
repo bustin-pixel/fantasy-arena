@@ -16,6 +16,7 @@ import { BASE_LINES_BY_SLOT, describeItemKey, ITEM_LINES, makeItemKey, nextItemK
 import { getUnitDef } from "@/data/units";
 import { canMend, canSalvage, COMMISSION_QUALITY, COMMISSION_STAR, crackedCopies, mendPrice, salvageValue, takesStarmetal, type ForgeAllPlan } from "@/meta/blacksmith";
 import { COMMISSION_PRICE, STARMETAL_PRICE } from "@/meta/economy";
+import { STARMETAL_WORDS } from "@/meta/materials";
 import { availableCount, bestFound, canCombine, holdersOf, mergeCostFor, unitsLosingFuel, type FoundGear } from "@/meta/inventory";
 import { smithMods } from "@/meta/smith";
 import type { PlayerSave } from "@/state/persistence";
@@ -31,8 +32,13 @@ const PAD = 9;
 // --- shared pieces ----------------------------------------------------------
 
 /** The face of a two-line button, and of the two services under the forge. */
-export function ServiceFace({ w, label, n, kind, anvil, coin = "gold" }: { w: number; label: string; n: string; kind: ButtonKind; anvil?: boolean; coin?: Price["kind"] | null }) {
-  return <PixelCanvas w={w} h={26} deps={[label, n, kind, coin]} draw={(g) => tallButton(g, 0, 0, w, 25, label, kind, coin ? { n, kind: coin } : n, anvil ? ICONS.anvil : undefined)} />;
+export function ServiceFace({ w, label, n, kind, anvil, coin = "gold", gold = "" }: {
+  w: number; label: string; n: string; kind: ButtonKind; anvil?: boolean; coin?: Price["kind"] | null;
+  /** Gold on top of a price in another coin. */
+  gold?: string;
+}) {
+  const price = !coin ? n : gold ? [{ n, kind: coin }, { n: gold, kind: "gold" as const }] : { n, kind: coin };
+  return <PixelCanvas w={w} h={26} deps={[label, n, kind, coin, gold]} draw={(g) => tallButton(g, 0, 0, w, 25, label, kind, price, anvil ? ICONS.anvil : undefined)} />;
 }
 function Small({ x, y, w, h = 19, label, say, kind = "iron", className = "", disabled, onTap }: {
   x: number; y: number; w: number; h?: number; label: string; say: string; kind?: ButtonKind; className?: string; disabled?: boolean; onTap: () => void;
@@ -92,20 +98,31 @@ function note(g: Ctx, lines: string[], w: number, y: number): void {
 
 const TEXT_X = 62;
 
+interface Offer {
+  ok: boolean;
+  label: string;
+  price: string;
+  coin: Price["kind"] | null;
+  /** The gold on top of the shards, if it takes both. */
+  gold: string;
+}
 /** What the Forge button says and asks for this stack. */
-export function forgeOffer(save: PlayerSave, key: string): { ok: boolean; label: string; price: string; coin: Price["kind"] | null } {
+export function forgeOffer(save: PlayerSave, key: string): Offer {
   // What THIS player pays: nothing for the pair the smith gave away.
   const cost = mergeCostFor(save, key);
   const check = canCombine(save, key);
   const shards = (cost?.shards ?? 0) > 0;
   const coin = shards ? "gem" : "gold";
   const price = cost ? amount(shards ? cost.shards : cost.gold) : "";
-  if (check.ok) return cost && cost.gold === 0 && cost.shards === 0 ? { ok: true, label: "FORGE 2 \u2192 1", price: "Free", coin: null } : { ok: true, label: "FORGE 2 \u2192 1", price, coin };
-  if (check.reason === "copies") return { ok: false, label: "NEED 2 COPIES", price, coin };
-  if (check.reason === "gold") return { ok: false, label: "NOT ENOUGH GOLD", price, coin };
-  if (check.reason === "shards") return { ok: false, label: "NOT ENOUGH SHARDS", price, coin };
-  return { ok: false, label: "FULLY UPGRADED", price: "", coin: null };
+  const gold = cost && shards && cost.gold > 0 ? amount(cost.gold) : "";
+  if (check.ok) return cost && cost.gold === 0 && cost.shards === 0 ? { ok: true, label: "FORGE 2 \u2192 1", price: "Free", coin: null, gold } : { ok: true, label: "FORGE 2 \u2192 1", price, coin, gold };
+  if (check.reason === "copies") return { ok: false, label: "NEED 2 COPIES", price, coin, gold };
+  if (check.reason === "gold") return { ok: false, label: "NOT ENOUGH GOLD", price, coin, gold };
+  if (check.reason === "shards") return { ok: false, label: "NOT ENOUGH SHARDS", price, coin, gold };
+  return { ok: false, label: "FULLY UPGRADED", price: "", coin: null, gold };
 }
+
+const inWords = (o: Offer): string => `${o.price}${o.coin === "gem" ? " shards" : o.coin ? " gold" : ""}${o.gold ? ` and ${o.gold} gold` : ""}`;
 
 export function DetailPanel({ itemKey, save, busy, art, k, onForge, onMend, onSalvage, onBuy, onClose }: {
   itemKey: string; save: PlayerSave;
@@ -242,9 +259,9 @@ export function DetailPanel({ itemKey, save, busy, art, k, onForge, onMend, onSa
       {next && (
         <Tap
           className="smith-forge-btn" x={PAD - 1} y={goY} w={inner + 2} h={26} disabled={!offer.ok} onTap={() => onForge(using)}
-          label={busy ? "The smith is at work" : offer.ok ? `Forge 2 into 1, ${offer.price}${offer.coin === "gem" ? " shards" : offer.coin ? " gold" : ""}` : `${offer.label.toLowerCase()}, costs ${offer.price}${offer.coin === "gem" ? " shards" : " gold"}`}
+          label={busy ? "The smith is at work" : offer.ok ? `Forge 2 into 1, ${inWords(offer)}` : `${offer.label.toLowerCase()}, costs ${inWords(offer)}`}
         >
-          <ServiceFace w={inner + 2} label={offer.label} n={offer.price} kind={offer.ok ? "ember" : "off"} coin={offer.coin} anvil />
+          <ServiceFace w={inner + 2} label={offer.label} n={offer.price} kind={offer.ok ? "ember" : "off"} coin={offer.coin} gold={offer.gold} anvil />
         </Tap>
       )}
       <Small x={PAD - 1} y={meltY} w={58} h={26} label="CLOSE" say="Close" onTap={onClose} />
@@ -439,7 +456,7 @@ export function BuyPanel({ shards, k, onClose, onGo }: { shards: number; k: numb
   return (
     <AskPanel
       name="Buy Starmetal" title="BUY STARMETAL?" k={k} cancel="CANCEL" onClose={onClose} onGo={onGo}
-      words={`A glowing lump of metal from a fallen star. Melt one into the forge and a Legendary piece can't fail. Dungeon bosses carry one, very rarely.`}
+      words={STARMETAL_WORDS.join(" ")}
       care={`This spends ${cost} of your ${amount(shards)} Soul Shards.`}
       go={{ className: "smith-star-go", label: "BUY 1", say: `Buy one Starmetal for ${cost} Soul Shards`, price: { n: cost, kind: "gem" }, ok: shards >= STARMETAL_PRICE }}
     />

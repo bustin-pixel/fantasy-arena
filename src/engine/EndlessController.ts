@@ -17,12 +17,16 @@
 // warband units; nothing here runs a per-unit defId branch in the combat core.
 // ============================================================================
 
+import { clamp, dist } from "@/utils/math";
+import { boonSums, type BoonSum } from "./BoonSums";
 import { RNG } from "@/utils/rng";
 import { FIELD_HEIGHT, FIELD_WIDTH, TICK_RATE, secToTicks } from "@/utils/constants";
 import { createUnit } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
-import { steadyGrowth } from "@/meta/leveling";
-import type { Unit, WaveBanner } from "@/types";
+import { TWISTS, twistsOf, type TwistId } from "@/data/keys";
+import { broughtBy } from "@/data/promotions";
+import { RIFT } from "@/data/rift";
+import type { Unit, Vec2, WaveBanner } from "@/types";
 import {
   metaHeal,
   reviveUnit,
@@ -35,10 +39,12 @@ import { applyEffect, makeEffect } from "./StatusEffectSystem";
 import { buildFodderQueue } from "./WaveController";
 import { entersOnTelegraph, sendIn, SPAWN_Y, stepArrivals } from "./Arrivals";
 import { sendAsRare } from "./kits/rares";
+import { strengthen } from "./BossStrength";
+import { harden } from "./Horde";
+import { sendEndlessGuards } from "./Twists";
 import {
   BOSS_BANNER_SEC,
   BOSS_TELEGRAPH_SEC,
-  WAVE_SPAWN_INTERVAL_SEC,
 } from "@/data/depths";
 import {
   BOONS,
@@ -49,6 +55,8 @@ import {
   boonSlotsUsed,
   boonStackStep,
   rollBoonOffers,
+  FOLDS,
+  type BandTraits,
   type BoonDef,
   type BoonRarity,
   type BoonStackStep,
@@ -56,6 +64,7 @@ import {
 } from "@/data/boons";
 import {
   ENDLESS_INTERMISSION_HEAL,
+  ENDLESS_MOMENTUM_MAX,
   ENDLESS_MOMENTUM_PER_WAVE,
   ENDLESS_RARE_POOL,
   ENDLESS_RHYTHM_MAX,
@@ -68,13 +77,23 @@ import {
   ENDLESS_STALL_TIME_SEC,
   ENDLESS_WAVE_HARD_CAP_SEC,
   ENDLESS_WAVE_TIME_SEC,
+  ENDLESS_DEMONS,
+  ENDLESS_DEMONS_FROM,
+  ENDLESS_DEMONS_SHARE,
   dungeonForCycle,
-  endlessBoonDefenseScale,
-  endlessBoonOffenseScale,
   endlessCycle,
   endlessEnemyActive,
+  endlessGroup,
+  ENDLESS_EACH,
+  ENDLESS_GROUP_GAP_SEC,
+  endlessFodder,
+  endlessPauses,
+  endlessRiftFloor,
+  endlessStage,
+  endlessStep,
   endlessWaveBudget,
   endlessWaveKind,
+  endlessBigOneMult,
   endlessWaveStatMultipliers,
   endlessWaveToughness,
   themedRareFor,
@@ -84,6 +103,25 @@ import {
  *  straight to "spawning". A wave clears (→ "intermission") once its queue is
  *  spent AND the field is empty. */
 type WavePhase = "telegraph" | "spawning" | "clearing" | "intermission";
+
+/** So long a boss or a rare takes to go down. (The King hangs on for longer: `Unit.demon.gone`.) */
+const BIG_ONE_FALLS_SEC = 1.7;
+/** …and between two waves that follow one on the other. */
+const BREATH_SEC = 1.2;
+/** So long the fallen lie there under Phoenix Pact and Undying Legion. */
+const RISES_AFTER_SEC = 3;
+/** …and has so long to get back to its place. */
+const RUNS_BACK_SEC = 7;
+
+/** Who calls others to their side. */
+const CALLERS = new Set(["summoner", "necromancer", "warlock", "engineer"]);
+/** Its name in the middle of a line. */
+const IN_THE_RIFT = RIFT.name.replace(/^The /, "the ");
+/** A companion, against the average of the warband: this much of its life and of its damage a second.
+ *  `drops`: it comes down in a crate beside one of them, and rolls along with them at this speed. */
+const PET: Record<string, { life: number; blow: number; drops?: number }> = { wolf: { life: 0.68, blow: 0.9 }, turret: { life: 0.75, blow: 1.25, drops: 75 } };
+/** A place at somebody's side, left and right in turn, on the field. */
+const beside = (at: Vec2, n: number): Vec2 => ({ x: clamp(at.x + (n % 2 ? 42 : -42), 40, FIELD_WIDTH - 40), y: clamp(at.y + 14, 40, FIELD_HEIGHT - 40) });
 
 /** A boon offer surfaced to the UI. `description` is this RANK's own share of the
  *  boon, not the completed thing — what you are buying, not what you'd end up
@@ -111,8 +149,7 @@ export interface BoonTally {
 export interface EndlessStatus {
   wave: number;
   wavesCleared: number;
-  /** `grown`: how far the warband is past 30 (the boons' flat numbers go with it). */
-  intermission: { wave: number; grown: number; offers: BoonOffer[] } | null;
+  intermission: { wave: number; offers: BoonOffer[]; ahead: string[] } | null;
   boonsPicked: BoonTally[];
   /** Momentum stacks banked (clean waves since picking it), or null if the boon
    *  isn't owned — drives the HUD chip. */
@@ -145,6 +182,10 @@ export class EndlessController {
   private wavesCleared = 0;
 
   private phase: WavePhase = "spawning";
+  /** Ticks until the pause: somebody big has just fallen, and goes down in full first. */
+  private settles: number | null = null;
+  /** Where each of the band took its stand at the start: there it stands again in a new room. */
+  private stands = new Map<string, Vec2>();
   private queue: string[] = [];
   private telegraphTicks = 0;
   private spawnCooldown = 0;
@@ -155,23 +196,11 @@ export class EndlessController {
 
   // -- Persistent run modifiers, accumulated from boon picks. ----------------
   //
-  // NOTE two different disciplines live here, and mixing them up is the easy bug:
-  //   * most boons FOLD ONCE into state.teamMods at pick time (applyBoon), and
-  //   * the wave-scaled ones store an UNSCALED BASE here and are REBUILT from it
-  //     at every wave start (applyWaveStartBoons), so their live value tracks the
-  //     current wave's curve. applyWaveStartBoons is their single writer — never
-  //     fold these into teamMods at pick time or they'll double-apply.
-  private intermissionHealPct = ENDLESS_INTERMISSION_HEAL;
-  /** Unscaled Mending Aura HP/sec (see endlessBoonDefenseScale). */
-  private regenPerSecBase = 0;
-  /** Unscaled Bulwark shield. */
-  private shieldPerWaveBase = 0;
-  /** Unscaled Bloodfeast heal-per-kill. */
-  private killHealBase = 0;
-  /** Unscaled on-hit riders (Venom Coating's damagePerTick is wave-scaled; the
-   *  status riders like Thunderclap's stun carry no flat number and ride along
-   *  unchanged). */
-  private riderBase: TeamRider[] = [];
+  // Most boons FOLD ONCE into state.teamMods at pick time (applyBoon); what has to be handed out
+  // afresh every wave is kept here (applyWaveStartBoons).
+  /** Mending Aura a second, and Bulwark at a wave's start: parts of each one's max HP. */
+  private regenPct = 0;
+  private shieldPct = 0;
   /** Berserker's Rhythm active + its live ramp (ticks since this wave began). */
   private rhythmActive = false;
   private rhythmTicks = 0;
@@ -200,10 +229,16 @@ export class EndlessController {
   private spellRechargeOwned = false;
   /** Phoenix Pact revive fraction (0 = unowned). */
   private phoenixHpPct = 0;
-  /** Undying Legion: raise EVERY corpse each wave, not just the first to fall. */
-  private phoenixAll = false;
-  /** Siege Train ramp per 30s of wave (0 = unowned). */
-  private siegePctPer30Sec = 0;
+  /** So many may rise in one wave, and so many have. */
+  private phoenixTimes = 0;
+  private risen = 0;
+  /** How many ticks each of the fallen has lain there. */
+  private lying = new Map<string, number>();
+  /** For the box at a computer's side (sums): the warband's numbers before its first boon, and its max HP against then. */
+  private before: TeamMods | null = null;
+  private life = 1;
+  /** Siege Train, if owned. */
+  private siege: { pctPer10Sec: number; cap: number } | null = null;
   /** Soul Harvest damage per kill for the rest of the wave (0 = unowned). */
   private killStackPct = 0;
   /** uids of the pets summoned last wave, cleared + respawned each wave. */
@@ -219,6 +254,10 @@ export class EndlessController {
    *  and comparing against a watermark rather than the previous frame means a boss
    *  that heals back everything you land never registers, while chipping one does. */
   private damageProgress = 0;
+  /** How many of them have stood here in this wave, the dead included. */
+  private foesSeen = 0;
+  /** How many of the group that is coming in are still to come. */
+  private groupLeft = 0;
   /** Corpses counted this wave (reset each wave; enemy dead bodies persist until
    *  the intermission prune, so this is monotone within a wave). */
   private killsThisWave = 0;
@@ -238,21 +277,14 @@ export class EndlessController {
    *  its own side. */
   private slainLog: string[] = [];
 
-  /** Whether the commander brought a battle spell — gates Warlord's Horn out of
-   *  the pool entirely when there is no spell for it to recharge. */
-  private hasSpell: boolean;
+  /** What the warband can make use of, for the cards it is dealt. */
+  private band: BandTraits = {};
 
-  /** Past STEADY_FROM the horde grows as the warband does (steadyGrowth), and so do the
-   *  boons that give a fixed amount, and the pets: a best wave means the same at 40 and at
-   *  99. Below it the climb still carries a band further, as it always did. */
-  private grown: number;
-
-  constructor(seed: number, hasSpell = false, warbandLevel = 1) {
-    this.grown = steadyGrowth(warbandLevel);
+  constructor(seed: number, hasSpell = false) {
     // Own stream, xor-mixed so it never shares draws with the sim RNG.
     this.rng = new RNG((seed ^ 0xe17d1e55) >>> 0);
     this.rotation = this.rng.shuffle(ENDLESS_ROTATION_BASE);
-    this.hasSpell = hasSpell;
+    this.band.spell = hasSpell;
   }
 
   // -- Public read model ------------------------------------------------------
@@ -283,11 +315,35 @@ export class EndlessController {
   get completedFinalWave(): boolean {
     return this.wavesCleared >= ENDLESS_FINAL_WAVE;
   }
+  /** What the next wave brings that the last one had not: a harder horde, a key's twists, the rift. */
+  private ahead(): string[] {
+    const next = this.wave + 1, step = endlessStep(next);
+    const into = endlessRiftFloor(next) === 1 ? [`Ahead: ${IN_THE_RIFT}`] : [];
+    if (!step) return into;
+    return [...into, `${into.length ? "And" : "Ahead:"} ${step}`, ...this.twistsAt(next).map((t) => `${TWISTS[t].name}: ${TWISTS[t].says}`)];
+  }
+
   /** The run's compendium ledger: everything encountered (`seen`) and the subset
    *  that died to you (`slain`). Accumulated as we spawn + prune, so it survives
    *  corpse pruning that a live-unit scan would miss. */
   ledger(): { seen: string[]; slain: string[] } {
     return { seen: [...this.bestiary], slain: [...this.slainLog] };
+  }
+
+  /** What its boons come to, all together (BoonSums). */
+  sums(state: SimState): BoonSum[] {
+    if (!this.before) return [];
+    return boonSums({
+      now: state.teamMods.player,
+      before: this.before,
+      life: this.life,
+      regen: this.regenPct,
+      shield: this.shieldPct,
+      climbs: { damage: this.momentumActive || !!this.siege || this.killStackPct > 0, speed: this.rhythmActive },
+      companions: this.summons,
+      rises: this.phoenixHpPct > 0 ? this.phoenixTimes : 0,
+      spell: this.spellRechargeOwned,
+    });
   }
 
   status(): EndlessStatus {
@@ -299,13 +355,10 @@ export class EndlessController {
         this.phase === "intermission" && this.offers
           ? {
               wave: this.wavesCleared,
-              grown: this.grown,
-              // Described against the wave this pick OPENS, so a scaled boon's
-              // card quotes what it will actually be worth. BoonOffer.description
-              // is already a plain string, so no UI change is needed.
               offers: this.offers.map((id) =>
-                toOffer(id, this.wave + 1, boonCopiesOwned(this.picks, id), this.grown)
+                toOffer(id, boonCopiesOwned(this.picks, id))
               ),
+              ahead: this.ahead(),
             }
           : null,
       boonsPicked: this.boonTally(),
@@ -353,6 +406,8 @@ export class EndlessController {
 
     stepArrivals(state);
     this.trackProgress(state);
+    this.raise(state);
+    this.back(state);
 
     // Berserker's Rhythm: ramp the live attack-speed bonus up over the wave.
     if (this.rhythmActive) {
@@ -364,12 +419,8 @@ export class EndlessController {
     }
     // Siege Train: outgoing damage climbs with the wave's elapsed time, and Soul
     // Harvest with its body count (killsThisWave is maintained by trackProgress
-    // just above). Both are uncapped by design — they are the deep game's answer
-    // to a wave that would otherwise become an unwinnable slog.
-    if (this.siegePctPer30Sec > 0) {
-      state.teamMods.player.siegeBonus =
-        this.siegePctPer30Sec * (this.waveTicks / TICK_RATE / 30);
-    }
+    // just above).
+    if (this.siege) state.teamMods.player.siegeBonus = Math.min(this.siege.cap, (this.siege.pctPer10Sec * this.waveTicks) / TICK_RATE / 10);
     if (this.killStackPct > 0) {
       state.teamMods.player.killStackBonus = this.killStackPct * this.killsThisWave;
     }
@@ -389,7 +440,14 @@ export class EndlessController {
           this.spawnCooldown--;
           return;
         }
-        if (this.enemiesAlive(state) >= state.activeCaps.enemy) return;
+        // (The next group once there is room for all of it; whatever one of them calls up counts as well.)
+        const group = endlessGroup(this.wave), alive = this.enemiesAlive(state);
+        if (this.groupLeft <= 0) {
+          if (alive > state.activeCaps.enemy - group) return;
+          this.groupLeft = group;
+        }
+        if (alive >= state.activeCaps.enemy) return;
+        this.groupLeft--;
         this.spawnMonster(state, this.queue.shift()!);
         return;
       }
@@ -397,8 +455,16 @@ export class EndlessController {
     }
 
     if (this.phase === "clearing") {
-      if (this.enemiesAlive(state) > 0) return;
-      this.enterIntermission(state);
+      state.waveWon = this.enemiesAlive(state) === 0;
+      if (!state.waveWon) return;
+      if (this.settles === null) this.lastOneDown(state);
+      if (this.settles!-- > 0) return;
+      this.closeWave(state);
+      if (endlessPauses(this.wave)) this.enterIntermission(state);
+      else {
+        this.wave++;
+        this.startWave(state);
+      }
     }
   }
 
@@ -420,11 +486,18 @@ export class EndlessController {
 
     let kills = 0;
     let removed = 0;
+    let seen = 0;
     for (const u of state.units) {
       if (u.team !== "enemy") continue;
+      seen++;
       if (u.state === "dead" && !u.growth) kills++;
       removed += u.maxHp - u.hp;
     }
+
+    // Somebody new stands there: from here on it counts anew. (The Eclipse Warden who becomes two is
+    // whole again, and the blows on both of them were no progress until all he had lost was made up.)
+    if (seen > this.foesSeen) this.damageProgress = Math.min(this.damageProgress, removed);
+    this.foesSeen = seen;
 
     const progressed =
       kills > this.killsThisWave ||
@@ -445,11 +518,37 @@ export class EndlessController {
 
   // -- Wave lifecycle ---------------------------------------------------------
 
+  /** The wave is won. Nothing of it hurts anybody any more while its master goes down. */
+  private lastOneDown(state: SimState): void {
+    const gone = Math.max(0, ...state.units.map((u) => (u.demon?.gone ?? 0) - state.tick));
+    this.settles = Math.max(gone, secToTicks(endlessWaveKind(this.wave) === "fodder" ? BREATH_SEC : BIG_ONE_FALLS_SEC));
+    state.fires = [];
+    for (const u of state.units) if (u.team === "player") u.effects = u.effects.filter((e) => e.type !== "burn" && e.type !== "poison");
+  }
+
+  /** On into another room: everybody stands where they stood at the start, those they have called close by. */
+  private walkOn(state: SimState): void {
+    state.projectiles = [];
+    state.fires = [];
+    let n = 0;
+    for (const u of state.units) {
+      if (u.team !== "player") continue;
+      u.pos = { ...(this.stands.get(u.uid) ?? this.startPlace(n++)) };
+      u.targetUid = null;
+      if (u.runsBack) u.post = u.runsBack = undefined;
+    }
+  }
+
   private startWave(state: SimState): void {
     const wave = this.wave;
     state.clockTicks = secToTicks(ENDLESS_WAVE_TIME_SEC); // fresh per-wave backstop
     state.waveBanner = null;
+    this.settles = null;
+    state.waveWon = false;
+    this.risen = 0;
     this.spawnCooldown = 0;
+    this.groupLeft = 0;
+    if (wave > 1 && endlessRiftFloor(wave) !== endlessRiftFloor(wave - 1)) this.walkOn(state);
     // The horde THICKENS with depth as well as hardening. Read at every spawn
     // (see the cap check in step), so re-stamping it here is all it takes.
     // This is half the deep-run difficulty — see ENDLESS_ENEMY_ACTIVE_DEEP for
@@ -459,24 +558,27 @@ export class EndlessController {
     // pruned at the intermission, so every counter genuinely restarts at zero.
     this.waveTicks = 0;
     this.damageProgress = 0;
+    this.foesSeen = 0;
     this.killsThisWave = 0;
     this.lastQueueLen = Infinity;
 
     const dungeon = dungeonForCycle(this.rotation, endlessCycle(wave));
     const kind = endlessWaveKind(wave);
+    state.twists = this.twistsAt(wave);
 
     if (kind === "fodder") {
-      this.queue = buildFodderQueue(
-        this.rng,
-        dungeon.tiers[0].monsters,
-        endlessWaveBudget(wave)
-      );
+      const budget = endlessWaveBudget(wave), pool = endlessFodder(dungeon, wave);
+      const demons = wave >= ENDLESS_DEMONS_FROM && !endlessRiftFloor(wave) ? Math.round(budget * ENDLESS_DEMONS_SHARE) : 0;
+      this.queue = buildFodderQueue(this.rng, pool, budget - demons);
+      if (demons) this.queue = this.rng.shuffle([...this.queue, ...buildFodderQueue(this.rng, ENDLESS_DEMONS, demons)]);
       this.phase = "spawning";
       this.setBanner(state, "wave", `Wave ${wave}`);
+      const step = endlessStep(wave), rift = endlessRiftFloor(wave) === 1;
+      if (step || rift) state.waveBanner!.news = rift ? `Into ${IN_THE_RIFT}` : `${step} from here on`;
     } else {
       const id =
         kind === "rare"
-          ? themedRareFor(dungeon) ?? this.rng.pick(ENDLESS_RARE_POOL)
+          ? themedRareFor(dungeon, endlessCycle(wave)) ?? this.rng.pick(ENDLESS_RARE_POOL)
           : dungeon.tiers[0].boss;
       this.queue = [id];
       this.telegraphTicks = secToTicks(BOSS_TELEGRAPH_SEC);
@@ -489,7 +591,14 @@ export class EndlessController {
     this.applyWaveStartBoons(state);
   }
 
-  private enterIntermission(state: SimState): void {
+  /** (Nobody stands beside the King: he is not short of company.) */
+  private twistsAt(wave: number): TwistId[] {
+    const { key } = endlessStage(wave);
+    return key > 0 ? twistsOf(dungeonForCycle(this.rotation, endlessCycle(wave)), key).filter((t) => t !== "bodyguards" || !endlessRiftFloor(wave)) : [];
+  }
+
+  /** The wave is won: what the boons pay for it, and a moment to recover. */
+  private closeWave(state: SimState): void {
     this.wavesCleared = this.wave;
     this.pruneDeadEnemies(state);
 
@@ -500,6 +609,7 @@ export class EndlessController {
     // Checked before the heal so a dead unit still counts as a death this wave.
     if (
       this.momentumActive &&
+      (this.momentumStacks + 1) * ENDLESS_MOMENTUM_PER_WAVE <= ENDLESS_MOMENTUM_MAX + 1e-9 &&
       this.warbandUnits(state).every((u) => u.state !== "dead")
     ) {
       // ADDITIVE stacking: total bonus is +5% × stacks, not ×1.05^stacks — the
@@ -512,35 +622,31 @@ export class EndlessController {
         (1 + ENDLESS_MOMENTUM_PER_WAVE * (this.momentumStacks - 1));
     }
 
-    // Phoenix Pact: one fallen ally comes back as the wave closes. Ordered
-    // deliberately — AFTER the Momentum check, so a death still breaks Momentum
-    // (you were saved, not spared), and BEFORE the heal so the returned unit gets
-    // topped up with everyone else. It also lands before rollBoonOffers, so a
-    // phoenixed warband correctly stops forcing Second Chance into the offer.
-    if (this.phoenixHpPct > 0) {
-      if (this.phoenixAll) {
-        for (const u of this.warbandUnits(state)) {
-          if (u.state === "dead") reviveUnit(state, u, this.phoenixHpPct);
-        }
-      } else {
-        this.reviveLowest(state, this.phoenixHpPct);
-      }
+    // Whoever still lay there under Phoenix Pact or Undying Legion gets up now. Ordered deliberately:
+    // AFTER the Momentum check (you were saved, not spared), BEFORE the heal, and before the
+    // offers are rolled, so that a warband that is whole again is not offered a Second Chance.
+    for (const u of this.warbandUnits(state)) {
+      if (u.state !== "dead" || this.phoenixHpPct <= 0 || this.risen >= this.phoenixTimes) continue;
+      this.risen++;
+      this.getsUp(state, u, this.phoenixHpPct);
     }
 
-    // Baseline (+ Field Medicine) recovery on the living warband.
+    // Recovery on the living warband.
     for (const u of this.warbandUnits(state)) {
       if (u.state === "dead") continue;
       const missing = u.maxHp - u.hp;
-      if (missing > 0) metaHeal(state, u, Math.round(missing * this.intermissionHealPct));
+      if (missing > 0) metaHeal(state, u, Math.round(missing * ENDLESS_INTERMISSION_HEAL));
     }
+  }
 
+  private enterIntermission(state: SimState): void {
     const hasDead = this.warbandUnits(state).some((u) => u.state === "dead");
     this.offers = rollBoonOffers(
       this.wave,
       this.rng,
       hasDead,
       this.picks,
-      this.hasSpell
+      this.traits()
     );
     this.phase = "intermission";
   }
@@ -569,7 +675,7 @@ export class EndlessController {
       this.rng,
       hasDead,
       this.picks,
-      this.hasSpell
+      this.traits()
     );
     return true;
   }
@@ -621,6 +727,7 @@ export class EndlessController {
    *  bounded total is not worth the arithmetic; boonStackSummary mirrors the same
    *  folds so the panel and the sim never disagree about what you own. */
   private applyBoon(state: SimState, boon: BoonDef, step: BoonStackStep): void {
+    this.before ??= { ...state.teamMods.player };
     const f = step.frac;
     for (const eff of boon.effects) {
       switch (eff.type) {
@@ -630,19 +737,14 @@ export class EndlessController {
         case "maxHp":
           this.applyMaxHp(state, eff.pct * f);
           break;
-        case "intermissionHeal":
-          this.intermissionHealPct = Math.min(
-            0.9,
-            this.intermissionHealPct + eff.addPct * f
-          );
-          break;
-        // The wave-scaled family: record the UNSCALED base; applyWaveStartBoons
-        // rebuilds the live value against the current wave's curve.
         case "regen":
-          this.regenPerSecBase += eff.hpPerSec * f;
+          this.regenPct += eff.pctPerSec * f;
           break;
         case "waveShield":
-          this.shieldPerWaveBase += eff.amount * f;
+          this.shieldPct += eff.pct * f;
+          break;
+        case "tapShield":
+          state.teamMods.player.tapShield += eff.pct * f;
           break;
         case "revive":
           // Never rank-scaled: half a revive is not a thing, and the boon that
@@ -650,14 +752,11 @@ export class EndlessController {
           this.reviveLowest(state, eff.hpPct);
           break;
         // --- slice-2 proc / mechanic boons ---
-        case "execute":
-          state.teamMods.player.executeBonus += eff.bonus * f;
-          break;
         case "thorns":
           state.teamMods.player.thornsFrac += eff.frac * f;
           break;
         case "killHeal":
-          this.killHealBase += eff.amount * f; // wave-scaled at wave start
+          state.teamMods.player.killHealPct += eff.pct * f;
           break;
         case "bounty":
           // Bounty Hunter grants PERMANENT max HP per kill, so it is the one flat
@@ -668,17 +767,12 @@ export class EndlessController {
           // dealDamage (the per-wave cap alone is still an exponential).
           state.teamMods.player.bountyPct += eff.pctOfMax * f;
           break;
-        case "overheal":
-          state.teamMods.player.overheal = true;
-          break;
         case "lastBreath":
           state.teamMods.player.lastBreath = true;
+          state.teamMods.player.lastBreathAt = eff.hpPct;
           break;
         case "crit":
           state.teamMods.player.critEveryNth = eff.everyNth;
-          break;
-        case "rangedLifesteal":
-          state.teamMods.player.rangedLifesteal += eff.frac * f;
           break;
         case "rhythm":
           this.rhythmActive = true;
@@ -687,27 +781,12 @@ export class EndlessController {
           this.momentumActive = true;
           break;
         case "onHitRider": {
-          // Base only — applyWaveStartBoons rebuilds teamMods.onHitRiders so a
-          // rider's flat damagePerTick tracks the wave. A second RANK deepens the
-          // rider it already owns rather than pushing a duplicate: two entries
-          // with the same cadence would fire twice per proc, which is a different
-          // (and much stronger) boon than the card describes.
-          const existing = this.riderBase.find(
-            (r) => r.effectType === eff.effectType && r.everyNth === eff.everyNth
-          );
-          if (existing && eff.damagePerTick != null) {
-            existing.damagePerTick = (existing.damagePerTick ?? 0) + eff.damagePerTick * f;
-          } else if (!existing) {
-            this.riderBase.push({
-              effectType: eff.effectType,
-              everyNth: eff.everyNth,
-              durationSec: eff.durationSec,
-              magnitude: eff.magnitude,
-              damagePerTick:
-                eff.damagePerTick == null ? undefined : eff.damagePerTick * f,
-              tickIntervalSec: eff.tickIntervalSec,
-            });
-          }
+          // A second RANK deepens the rider it already owns rather than pushing a duplicate: two
+          // entries with the same cadence would fire twice per proc.
+          const { onHitRiders } = state.teamMods.player;
+          const own = onHitRiders.find((r) => r.effectType === eff.effectType);
+          if (own) own.ofBlow = (own.ofBlow ?? 0) + (eff.ofBlow ?? 0) * f;
+          else onHitRiders.push({ effectType: eff.effectType, everyNth: eff.everyNth, durationSec: eff.durationSec, elseAgain: eff.elseAgain, ofBlow: eff.ofBlow === undefined ? undefined : eff.ofBlow * f });
           break;
         }
         case "waveSummon": {
@@ -737,13 +816,13 @@ export class EndlessController {
           break;
         case "phoenix":
           this.phoenixHpPct = Math.max(this.phoenixHpPct, eff.hpPct);
-          if (eff.all) this.phoenixAll = true;
+          this.phoenixTimes = Math.max(this.phoenixTimes, eff.times ?? Infinity);
           break;
         case "maxHpRend":
           state.teamMods.player.maxHpRend += eff.frac * f;
           break;
         case "siege":
-          this.siegePctPer30Sec = eff.pctPer30Sec;
+          this.siege = eff;
           break;
         case "killStack":
           this.killStackPct += eff.dmgPct * f;
@@ -755,6 +834,7 @@ export class EndlessController {
   /** Bump every warband unit's max HP (living AND dead, so a later revive isn't
    *  weaker) and heal the living the gain. */
   private applyMaxHp(state: SimState, pct: number): void {
+    this.life *= 1 + pct;
     for (const u of this.warbandUnits(state)) {
       const diff = Math.round(u.maxHp * pct);
       u.maxHp += diff;
@@ -762,27 +842,73 @@ export class EndlessController {
     }
   }
 
+  /** Phoenix Pact and Undying Legion: who has lain there long enough gets up again, in the middle of
+   *  the wave, if there is still somebody on their feet. */
+  private raise(state: SimState): void {
+    for (const u of this.warbandUnits(state)) {
+      if (u.state !== "dead") {
+        // (A Seraph has raised it.)
+        if (this.lying.has(u.uid)) this.sentBack(state, u);
+        continue;
+      }
+      const lain = (this.lying.get(u.uid) ?? 0) + 1;
+      this.lying.set(u.uid, lain);
+      if (this.phoenixHpPct <= 0 || lain < secToTicks(RISES_AFTER_SEC) || this.risen >= this.phoenixTimes) continue;
+      this.risen++;
+      this.getsUp(state, u, this.phoenixHpPct);
+    }
+  }
+
+  /** Mending Aura, for as long as a wave can last. */
+  private mends(u: Unit): void {
+    if (this.regenPct > 0) applyEffect(u, makeEffect("regen", { source: u.uid, healPerTick: u.maxHp * this.regenPct, tickIntervalSec: 1, durationSec: ENDLESS_WAVE_HARD_CAP_SEC }));
+  }
+
+  /** Whoever is raised runs back to where it took its stand at the start, and fights on from there
+   *  (the user, 2027-01-01): not where it fell, in the middle of those who killed it. */
+  private getsUp(state: SimState, u: Unit, hpFrac: number): void {
+    reviveUnit(state, u, hpFrac);
+    this.sentBack(state, u);
+  }
+
+  private sentBack(state: SimState, u: Unit): void {
+    this.lying.delete(u.uid);
+    this.mends(u);
+    const mark = this.stands.get(u.uid);
+    if (!mark) return;
+    u.post = { ...mark };
+    u.runsBack = state.tick + secToTicks(RUNS_BACK_SEC);
+  }
+
+  /** There, held up too long, or fallen again: it is its own master once more. (Whoever the King has put
+   *  his brand on has somewhere else to be.) */
+  private back(state: SimState): void {
+    for (const u of state.units) {
+      if (!u.runsBack || (!u.branded && u.state !== "dead" && state.tick < u.runsBack && u.post && dist(u.pos, u.post) > 20)) continue;
+      if (!u.branded) u.post = undefined;
+      u.runsBack = undefined;
+    }
+  }
+
+  /** (Somebody who was no help before is one with wolves about.) */
+  private traits(): BandTraits {
+    return { ...this.band, helpers: this.band.helpers || this.summons.length > 0 };
+  }
+
   private reviveLowest(state: SimState, hpFrac: number): void {
     const dead = this.warbandUnits(state)
       .filter((u) => u.state === "dead")
       .sort((a, b) => (a.uid < b.uid ? -1 : 1));
-    if (dead.length > 0) reviveUnit(state, dead[0], hpFrac);
+    if (dead.length > 0) this.getsUp(state, dead[0], hpFrac);
   }
 
   /** Wave-start boons on the living warband: refresh shields, (re)apply the regen
    *  HoT, and arm the Last Breath charge. Also re-arms the units' own once-per-
    *  battle one-shots, resets the rhythm ramp and summons fresh pets. Called at
    *  the top of every wave.
-   *
-   *  Also the SINGLE WRITER for the wave-scaled boon family (see the base fields
-   *  above): their live values are rebuilt here from the unscaled bases against
-   *  this wave's curve, so a Bulwark taken at wave 5 is still worth taking at
-   *  wave 50 and the "don't pick the flat ones early" trap is gone. */
+   */
   private applyWaveStartBoons(state: SimState): void {
     const lastBreath = state.teamMods.player.lastBreath;
-    const defScale = endlessBoonDefenseScale(this.wave) * this.grown;
-    const shieldPerWave = Math.round(this.shieldPerWaveBase * defScale);
-    const regenPerSec = this.regenPerSecBase * defScale;
 
     // Ascendant: the compounding tick. Applied every wave, so owning it raises
     // the warband's growth RATE rather than its level — but only until it has
@@ -806,18 +932,6 @@ export class EndlessController {
     state.teamMods.player.siegeBonus = 0;
     state.teamMods.player.killStackBonus = 0;
 
-    // Rebuild (never accumulate) the scaled team mods for this wave.
-    state.teamMods.player.killHeal = Math.round(this.killHealBase * defScale);
-    if (this.riderBase.length > 0) {
-      const offScale = endlessBoonOffenseScale(this.wave) * this.grown;
-      state.teamMods.player.onHitRiders = this.riderBase.map((r) => ({
-        ...r,
-        damagePerTick:
-          r.damagePerTick == null
-            ? undefined
-            : Math.round(r.damagePerTick * offScale),
-      }));
-    }
     for (const u of this.warbandUnits(state)) {
       if (u.state === "dead") continue;
       if (lastBreath) u.cheatDeathReady = true;
@@ -831,6 +945,7 @@ export class EndlessController {
       u.lastStandUsed = false;
       u.stealthTriggerUsed = false;
       u.resurrectionUsed = false;
+      if (u.raised) u.raised.spent = {};
       // Fresh Bounty Hunter allowance, measured against this wave's opening max HP.
       u.bountyWaveGain = 0;
       u.bountyBaseHp = u.maxHp;
@@ -844,54 +959,42 @@ export class EndlessController {
           makeEffect("stealth", { source: u.uid, durationSec: ENDLESS_WAVE_TIME_SEC })
         );
       }
-      if (shieldPerWave > 0) {
-        u.shieldHp = Math.max(u.shieldHp, shieldPerWave);
-        u.shieldHpMax = Math.max(u.shieldHpMax, shieldPerWave);
+      if (this.shieldPct > 0) {
+        u.shieldHp = Math.max(u.shieldHp, Math.round(u.maxHp * this.shieldPct));
+        u.shieldHpMax = Math.max(u.shieldHpMax, u.shieldHp);
       }
-      if (regenPerSec > 0) {
-        applyEffect(
-          u,
-          makeEffect("regen", {
-            source: u.uid,
-            healPerTick: regenPerSec,
-            tickIntervalSec: 1,
-            durationSec: ENDLESS_WAVE_TIME_SEC,
-          })
-        );
-      }
+      this.mends(u);
     }
     // Fresh rhythm ramp for the new wave.
     this.rhythmTicks = 0;
     if (this.rhythmActive) state.teamMods.player.rhythmBonus = 0;
-    // Summon this wave's pets (clearing last wave's survivors first).
     this.spawnPets(state);
   }
 
-  /** Summon the boon pets for this wave (Kennel Master wolves, War Machine turret),
-   *  clearing any that survived the last wave so they never accumulate. Pet HP
-   *  scales with the wave curve so they keep soaking; damage stays base + team
-   *  boons. */
+  /** The companions of this wave (Kennel Master's wolves, War Machine's turrets). Whoever of them
+   *  still stands goes on, mended and as strong as the warband has grown; for each that fell another
+   *  comes. A wolf where the warband takes its stand at the start, a turret in its crate beside one
+   *  of them, as an Engineer's - only that these roll along with everybody (user, 2027-01-01). */
   private spawnPets(state: SimState): void {
     if (this.summons.length === 0) return;
-    if (this.petUids.size > 0) {
-      state.units = state.units.filter((u) => !this.petUids.has(u.uid));
-      this.petUids.clear();
-    }
-    // Same HP/mitigation split the horde gets, so a wolf stays as durable
-    // relative to the wave as it always was without carrying a millionaire's
-    // health bar around the field.
-    const tough = endlessWaveToughness(this.wave);
+    state.units = state.units.filter((u) => !this.petUids.has(u.uid) || u.state !== "dead");
+    const here = state.units.filter((u) => this.petUids.has(u.uid));
+    this.petUids = new Set(here.map((u) => u.uid));
+    const band = this.warbandUnits(state), up = band.filter((u) => u.state !== "dead");
+    const mean = (f: (u: Unit) => number): number => band.reduce((s, u) => s + f(u), 0) / Math.max(1, band.length);
+    const [life, blows] = [mean((u) => u.maxHp), mean((u) => u.damage / u.attackSpeed)];
+    const more = 1 + state.teamMods.player.summonStatPct;
+    let n = 0;
     for (const order of this.summons) {
-      for (let i = 0; i < order.count; i++) {
-        const x = this.rng.float(80, FIELD_WIDTH - 80);
-        const y = this.rng.float(FIELD_HEIGHT - 90, FIELD_HEIGHT - 40);
-        const unit = createUnit(order.defId, "player", { x, y });
-        unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult * this.grown);
-        unit.hp = unit.maxHp;
-        unit.damage = Math.round(unit.damage * this.grown);
-        unit.damageTakenMult = tough.damageTakenMult;
-        unit.carryDamage = true;
+      const pet = PET[order.defId];
+      for (let i = 0; i < order.count; i++, n++) {
+        const k = here.findIndex((u) => u.defId === order.defId);
+        const unit = k >= 0 ? here.splice(k, 1)[0] : createUnit(order.defId, "player", pet.drops && up.length ? beside(up[i % up.length].pos, n) : this.startPlace(n));
+        unit.maxHp = unit.hp = Math.round(life * pet.life * more);
+        unit.damage = Math.max(1, Math.round(blows * unit.attackSpeed * pet.blow * more));
+        if (this.petUids.has(unit.uid)) continue;
         unit.boonPet = true;
+        if (pet.drops) unit.moveSpeed = pet.drops;
         getKit(order.defId)?.onSpawn?.(unit);
         state.units.push(unit);
         this.petUids.add(unit.uid);
@@ -899,9 +1002,22 @@ export class EndlessController {
     }
   }
 
+  /** Beside where one of the band took its stand at the start. */
+  private startPlace(n: number): Vec2 {
+    const marks = [...this.stands.values()];
+    return beside(marks[n % Math.max(1, marks.length)] ?? { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT - 120 }, n);
+  }
+
   // -- Helpers ----------------------------------------------------------------
 
   private captureWarband(state: SimState): void {
+    for (const u of state.units) {
+      if (u.team !== "player") continue;
+      this.stands.set(u.uid, { ...u.pos });
+      this.band[u.range > 80 ? "ranged" : "melee"] = true;
+      if (getUnitDef(u.defId).school === "magic") this.band.magic = true;
+      if (CALLERS.has(u.defId) || broughtBy(u.defId, u.raised?.to).length > 0) this.band.helpers = true;
+    }
     this.warbandUids = new Set(
       state.units.filter((u) => u.team === "player").map((u) => u.uid)
     );
@@ -933,21 +1049,18 @@ export class EndlessController {
   private spawnMonster(state: SimState, defId: string): void {
     const x = this.rng.float(60, FIELD_WIDTH - 60);
     const unit = createUnit(defId, "enemy", { x, y: SPAWN_Y });
-    const mult = endlessWaveStatMultipliers(this.wave);
-    // Most of a deep monster's toughness rides as MITIGATION rather than HP, so
-    // the bar stays readable while the fight is unchanged (endlessWaveToughness).
-    const tough = endlessWaveToughness(this.wave);
-    unit.maxHp = Math.round(unit.maxHp * tough.shownHpMult * this.grown);
-    unit.hp = unit.maxHp;
-    unit.damageTakenMult = tough.damageTakenMult;
-    // Mitigated this heavily, rounded damage would round to nothing — see the
-    // carry note in dealDamage. Set together with the mitigation, always.
-    unit.carryDamage = true;
-    unit.damage = Math.round(unit.damage * mult.dmg * this.grown);
-    if (endlessWaveKind(this.wave) === "rare") sendAsRare(unit, "normal");
+    const kind = endlessWaveKind(this.wave);
+    const tough = endlessWaveToughness(this.wave), big = endlessBigOneMult(this.wave), part = kind === "fodder" ? ENDLESS_EACH : { hp: big, dmg: big };
+    harden(unit, { hp: tough.shownHpMult * part.hp, dmg: endlessWaveStatMultipliers(this.wave).dmg * part.dmg, taken: tough.damageTakenMult });
+    // The difficulty this wave belongs to decides which big moves they have.
+    const { tier } = endlessStage(this.wave);
+    if (kind !== "fodder") strengthen(unit, tier);
+    if (kind === "boss") unit.bossTier = tier;
+    if (kind === "rare") sendAsRare(unit, tier);
     sendIn(state, unit, x);
+    if (kind === "boss" && state.twists.includes("bodyguards")) sendEndlessGuards(state, unit, dungeonForCycle(this.rotation, endlessCycle(this.wave)));
     this.bestiary.add(defId);
-    this.spawnCooldown = secToTicks(WAVE_SPAWN_INTERVAL_SEC);
+    this.spawnCooldown = secToTicks(ENDLESS_GROUP_GAP_SEC);
   }
 
   private setBanner(state: SimState, kind: WaveBanner["kind"], name: string): void {
@@ -958,33 +1071,19 @@ export class EndlessController {
 /** Fold a boon's team modifier into the player's mod set (multiplicative, so
  *  repeats stack). `value` is the buff magnitude; each field knows its direction. */
 function foldTeamMod(mods: TeamMods, field: TeamModField, value: number): void {
-  switch (field) {
-    case "dmgMult":
-      mods.dmgMult *= 1 + value;
-      break;
-    case "moveSpeedMult":
-      mods.moveSpeedMult *= 1 + value;
-      break;
-    case "atkDelayMult":
-      mods.atkDelayMult *= 1 / (1 + value); // +attack speed → shorter delay
-      break;
-    case "damageTakenMult":
-      mods.damageTakenMult *= 1 - value; // damage reduction
-      break;
-    case "lifestealBonus":
-      mods.lifestealBonus += value; // additive fraction
-      break;
-  }
+  const how = FOLDS[field];
+  if (how === "sum") mods[field] += value;
+  else mods[field] *= how === "up" ? 1 + value : how === "down" ? 1 - value : 1 / (1 + value);
 }
 
-function toOffer(id: string, wave: number, copiesOwned: number, grown: number): BoonOffer {
+function toOffer(id: string, copiesOwned: number): BoonOffer {
   const b = BOONS[id];
   const maxRank = boonMaxStacks(b);
   return {
     id,
     name: b.name,
     rarity: b.rarity,
-    description: boonDescription(id, wave, { ...boonStackStep(b, copiesOwned), grown }),
+    description: boonDescription(id, boonStackStep(b, copiesOwned)),
     // Clamped because Second Chance is force-offered and deliberately repeatable,
     // so its copy count can outrun its (nominal) single rank.
     rank: Math.min(copiesOwned + 1, maxRank),

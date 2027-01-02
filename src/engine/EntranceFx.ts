@@ -45,6 +45,12 @@ import { grow, heart, rootNet, sprout, tumble, unroll, weave, type RootNet } fro
 import { crash, craterArt, craterAt, images, portal, shade, sparks } from "@/engine/EntranceVault";
 import { SCRAP_LANDS, CORE_AT, CORE_IN, GateMelt, PARTS, STANDS_AT, STRIDES, THROWN, chain, core, corePart, crate, crateArt, crateOpen, goldTrail, golem, golemAt, scrap, thrown } from "@/engine/EntranceForge";
 import { HALF_FROM, HALF_GAP, MET, PRAYED, PRAY_FROM, arrows, beam, half, halves, pray, smoke } from "@/engine/EntranceSpire";
+import { COAL_FIRE, prints, swoop, wakes } from "@/engine/EntranceRift";
+import { PRINCE_FLICKS } from "@/assets/princePoints";
+import { cloaked, outOfRift } from "@/engine/EntranceHand";
+import { batCloud, bloodDrop, fireWall, hellPortal, tallFlame } from "@/engine/EntrancePrince";
+import { giantClimbs, lavaPool, overEdge, riftSparks, twoFists } from "@/engine/EntranceGiant";
+import { fireBefore, onTheLip, overEdgeNow, part } from "@/engine/RiftFx";
 import { DOORS, descend, glide, plunge, slammed, storm, wail } from "@/engine/EntranceCathedral";
 import { BRUISER_WALKS, Doorway, GUARD_AHEAD, GUARD_FROM, GUARD_STOPS, KICKED, KING_AHEAD, KING_STANDS, KING_STEPS, KING_TALL, THUMP, behind, bruiserFrame, guardArt, guardAt, guardLies, guardWalk, kicked, king, kingAt, kingLooms, rooftop, ropeDown } from "@/engine/EntranceDen";
 import { canvas, clamp01, css, dust, ease, grit, hash, inPixels, lit, picture, seedOf, shadow, slab, TAU, type Ctx, type Rgb } from "@/engine/EntrancePixels";
@@ -144,10 +150,22 @@ const ENTRANCES = [
   "bandit_king_s_door",
   "bandit_king_s_door_in",
 ];
+/** The Fallen King's and his demons': only fetched by whoever goes there (data/rift). */
+/** The far end of a room of the rift: what nobody called comes from deeper down. */
+const WAY_DOWN = { x: FIELD_WIDTH / 2, y: 30 };
+const HEADINGS = ["s", "se", "e", "ne", "n", "nw", "w", "sw"];
+const RIFT = ["demon_king_s_throne", "demon_king_throne", "demon_king_s_cling", "demon_king_sword_fall", "rift_imp_s_portal", "hellhound_print", "hellhound_s_enter", "hellhound_se_enter", "hellhound_sw_enter", "ash_crawler_s_enter", "lost_soul_s_enter", "lost_soul_burst", "pit_brute_s_enter", "pit_brute_hole", "lava_spitter_s_enter", "lava_spitter_pool"];
+/** …and the Fallen Prince's and his court's. */
+const PRINCE = ["demon_prince_s_rise", "prince_portal", "prince_portal_front", "prince_portal_fire", "prince_portal_fire_front", "blood_priestess_s_enter", "shield_bearer_s_enter", "blood_bat_s_enter", "court_jester_s_enter", "father_shadow", "flame_a", "flame_b", "flame_c", "champion_crown", "crown_flies", "crown_piece", "jester_bomb", "jester_blast"];
+/** …and what the King's Hand does (engine/rareFx/hand). */
+const HAND = ["hand_shadow", "hand_mark", "hand_rift", "hand_chains_back", "hand_chains", "hand_ring_back", "hand_ring_front", "seal_ninth", "seal_fly", "seal_light", "seal_in"];
 /** Fetch the pictures a dungeon's entrances need before they are needed. */
 export const preloadEntrances = (): void => ENTRANCES.forEach(picture);
 /** Are those of these monsters here? (The Bandit King comes with his guards.) */
 export const entrancesHere = (ids: readonly string[]): boolean =>
+  (!ids.includes("demon_king") || RIFT.map(picture).every((p) => p !== null)) &&
+  (!ids.includes("kings_hand") || HAND.map(picture).every((p) => p !== null)) &&
+  (!ids.includes("demon_prince") || PRINCE.map(picture).every((p) => p !== null)) &&
   ENTRANCES.every((n) => !ids.some((id) => n.startsWith(id) || (id === "bandit_king" && n.startsWith("den_guard"))) || picture(n) !== null);
 
 // -- broken floor -----------------------------------------------------------
@@ -274,6 +292,8 @@ const STIR_MS = 420;
 const HOLE_STAY = 9;
 const HOLE_FADE = 1.2;
 const MAX_HOLES = 10;
+/** How much of the Pit Brute's hole is still to be seen, picture by picture, as it closes. */
+const SETTLES = [1, 1, 1, 0.8, 0.45, 0.6];
 
 interface Hole {
   /** Middle of the hole, on the field. */
@@ -419,6 +439,10 @@ export class EntranceFx {
   private doorway: Doorway | null = null;
   /** The Dire Alpha's claw marks, as far as he has got with them. */
   private rips = new Map<string, { list: Rip[]; tones: Rgb[]; t: number; leftAt: number; at: Vec2 }>();
+  /** What the Pit Brute and the Lava Spitters came out of. */
+  /** Where the Fallen Prince's portal has shut: the floor is black there for a while. */
+  private scorched: { p: Vec2; at: number } | null = null;
+  private closes = new Map<string, { strip: string; p: Vec2; foot: number; leftAt: number }>();
   /** Bruisers who found the gate open: nothing to kick. */
   private openFor = new Map<string, boolean>();
 
@@ -471,6 +495,8 @@ export class EntranceFx {
         case "charge":
         case "streak":
         case "wake":
+        case "throne":
+        case "prints":
         case "roll":
         case "sprout":
         case "grow":
@@ -501,6 +527,18 @@ export class EntranceFx {
         case "kick":
         case "behind":
         case "retinue":
+        case "climb":
+        case "over_edge":
+        case "rift_sparks":
+        case "two_fists":
+        case "lava_pool":
+        case "hell_portal":
+        case "bat_cloud":
+        case "fire_wall":
+        case "blood_drop":
+        case "tall_flame":
+        case "cloaked":
+        case "out_of_rift":
           this.beast(out, a, t, total, now, k, drawUnit);
           break;
         default:
@@ -509,6 +547,7 @@ export class EntranceFx {
     }
     this.oldHoles(out, busy, now, k);
     this.oldRips(out, now, k);
+    this.closing(out, busy, now, k);
     // The Bloater is out: the wall stays as he left it, and the way open.
     if (this.wall && !this.scars && !arrivals.some((a) => a.kind === "squeeze")) this.keepScars();
     if (this.scars) out.ground.unshift((ctx) => this.blitScene(ctx, this.scars!));
@@ -784,6 +823,85 @@ export class EntranceFx {
       case "wake":
         stand(wake(t, tone, seed));
         break;
+      case "throne":
+        stand(wakes(t, tone, seed));
+        break;
+      // What climbs out of the hole the King fell into, and his own (engine/EntranceGiant).
+      case "climb": {
+        const lip = onTheLip() ?? at;
+        out.bodies.push({ y: at.y, way: null, draw: (ctx) => inPixels(ctx, { x: lip.x, y: lip.y + FEET }, k, (c) => part(c, "climb", giantClimbs(t))) });
+        out.bodies.push({ y: at.y + (overEdgeNow("climb", giantClimbs(t)) ? -0.01 : 0.01), way: null, draw: (ctx) => fireBefore(ctx, k) });
+        break;
+      }
+      case "over_edge":
+        stand(overEdge(t, ((onTheLip()?.y ?? at.y) - at.y) / px));
+        break;
+      case "rift_sparks": {
+        // (Where there is no rift in the floor they come in by the way that leads to it.)
+        const lip = onTheLip() ?? (a.off ? at : WAY_DOWN);
+        stand(riftSparks(t, { x: (lip.x + (hash(seed) - 0.5) * 120 - at.x) / px, y: (lip.y - at.y) / px - 14 }, seed));
+        break;
+      }
+      case "two_fists":
+        stand(twoFists(t, tone, seed));
+        this.closes.set(a.unit.uid, { strip: "pit_brute_hole", p: feet, foot: 8, leftAt: now });
+        break;
+      case "lava_pool":
+        stand(lavaPool(t));
+        this.closes.set(a.unit.uid, { strip: "lava_spitter_pool", p: feet, foot: 4, leftAt: now });
+        break;
+      // The Fallen Prince and his court (engine/EntrancePrince).
+      case "hell_portal":
+        stand(hellPortal(t, tone, seed));
+        this.scorched = { p: feet, at: now };
+        break;
+      case "bat_cloud":
+        stand(batCloud(t));
+        break;
+      case "fire_wall": {
+        // (Two of them come through one line of flames.)
+        const half = a.off && at.x > a.off.x ? 1 : -1;
+        stand(fireWall(t, half, 34 / px, seed));
+        break;
+      }
+      case "blood_drop": {
+        const by = a.off ?? at;
+        const [bx, bh] = PRINCE_FLICKS[dir8Index(at.x - by.x, at.y - by.y)];
+        stand(bloodDrop(t, total, { x: (by.x - at.x) / px + bx, y: (by.y - at.y) / px + bh }));
+        break;
+      }
+      case "tall_flame":
+        stand(tallFlame(t, seed));
+        break;
+      // The King's Hand, and what climbs out of his seal (engine/EntranceHand).
+      case "cloaked":
+        stand(cloaked(t, tone, seed));
+        break;
+      case "out_of_rift": {
+        const rift = a.off ?? at;
+        const o = outOfRift(t, total, rift, at);
+        out.bodies.push({ y: o.pos.y, way: null, draw: (ctx) => {
+          ctx.save();
+          if (o.inside) {
+            // Not over the edge of the rift, as long as it is in there.
+            ctx.beginPath();
+            ctx.ellipse(rift.x, rift.y + FEET - 22 * px, 21 * px, 34 * px, 0, 0, Math.PI * 2);
+            ctx.clip();
+          }
+          drawUnit(ctx, { ...a.unit, pos: o.pos }, 0, { dir: "n", dark: o.dark, alpha: 1 });
+          ctx.restore();
+        } });
+        break;
+      }
+      case "prints": {
+        // From the foot of the throne, on the side it is going; or else out of the way ahead.
+        const from = a.off ? { x: (240 + Math.sign(at.x - 240) * 46 - feet.x) / px, y: (190 - at.y) / px } : { x: (WAY_DOWN.x + Math.sign(at.x - 240) * 12 - feet.x) / px, y: (WAY_DOWN.y - at.y) / px };
+        const r = prints(t, total, from, `hellhound_${HEADINGS[dir8Index(-from.x, -from.y)]}_enter`);
+        const p = { x: feet.x + r.at.x * px, y: feet.y + r.at.y * px };
+        out.ground.push((ctx) => inPixels(ctx, feet, k, r.under));
+        out.bodies.push({ y: at.y + r.at.y * px, way: null, draw: (ctx) => inPixels(ctx, p, k, r.body) });
+        break;
+      }
       case "roll": {
         st.open(dir, now, 7, 34, 1000);
         const trees = st.grown(dir);
@@ -848,7 +966,7 @@ export class EntranceFx {
         stand(sparks(t, seed));
         break;
       case "portal":
-        stand(portal(t, seed));
+        stand(a.unit.defId === "rift_imp" ? portal(t, seed, COAL_FIRE, "rift_imp_s_portal") : portal(t, seed));
         break;
       case "shade": {
         const from = st.edge(dir === "w" ? -1 : 1, feet.y - 18);
@@ -981,7 +1099,8 @@ export class EntranceFx {
         stand(wail(t, seed));
         break;
       case "glide":
-        stand(glide(t, tone, seed));
+        if (a.unit.defId === "winged_fiend") stand(swoop(t, tone, seed, (clip, phase) => getPixelFrame("winged_fiend", 0, clip, phase)));
+        else stand(glide(t, tone, seed));
         break;
       case "plunge":
         stand(plunge(t, tone, seed));
@@ -1368,6 +1487,36 @@ export class EntranceFx {
   }
 
   /** Holes nobody is in any more stay a while, then the floor settles. */
+  /** The holes some leave behind have pictures of their own, in which they close. */
+  private closing(out: EntranceLayers, busy: Set<string>, now: number, k: number): void {
+    const old = this.scorched;
+    if (old && now - old.at > 0.1) {
+      const fade = 1 - (now - old.at - 6) / 3;
+      if (fade <= 0) this.scorched = null;
+      else out.ground.push((ctx) => inPixels(ctx, old.p, k, (c) => {
+        const img = picture("prince_portal");
+        c.globalAlpha = Math.min(1, fade);
+        if (img) c.drawImage(img, 19 * 224, 0, 224, 112, -112, -60, 224, 112);
+      }));
+    }
+    for (const [uid, h] of this.closes) {
+      if (busy.has(uid)) continue;
+      const f = Math.floor((now - h.leftAt - 0.7) / 0.28);
+      const fade = f < 6 ? 1 : 1 - (now - h.leftAt - 0.7 - 6 * 0.28) / 0.9;
+      if (fade <= 0) {
+        this.closes.delete(uid);
+        continue;
+      }
+      out.ground.push((ctx) =>
+        inPixels(ctx, h.p, k, (c) => {
+          // (The stones he has pushed up settle into the floor and take its colour.)
+          c.globalAlpha = fade * (h.strip === "pit_brute_hole" ? SETTLES[Math.max(0, Math.min(5, f))] : 1);
+          cell(c, h.strip, Math.max(0, Math.min(5, f)), 0, 0, h.foot);
+        })
+      );
+    }
+  }
+
   private oldHoles(out: EntranceLayers, busy: Set<string>, now: number, k: number): void {
     let over = this.holes.size - MAX_HOLES;
     const inUse = (id: string) => busy.has(id) || busy.has(id.split(":")[0]);

@@ -13,14 +13,14 @@
 //                  interrupt burns it — killing the Seraph mid-prayer is real
 //                  counterplay. Discriminated on completion by castTargetUid
 //                  (set = Resurrection, null = Divine Light).
-//   Divine Light — a 1.5s cast (10s cooldown) that pours 100 HP into EVERY
+//   Divine Light — a 1.5s cast (10s cooldown) that pours 35 HP into EVERY
 //                  living teammate (self included) and then blankets them all
-//                  in the renewing glow (6 HP/s for 6s = 36 more each — the old
+//                  in the renewing glow (2 HP/s for 6s = 12 more each — the old
 //                  standalone Renewal, now folded into this one prayer). Only
 //                  begins when someone on the team is actually hurt.
-//   Sanctuary    — instant (11s cooldown): a +55 absorb bubble on EVERY living
+//   Sanctuary    — instant (11s cooldown): a +20 absorb bubble on EVERY living
 //                  ally (self included), stacking on any existing shield and
-//                  capped at 150/ally (the Holy Knight's Blessing rule). Reuses
+//                  capped at 40/ally (what somebody else gave stays). Reuses
 //                  the shieldHp pool. Never fires mid-cast; stun/silence block it.
 // Its niche vs the Priest/Cleric: those heal ONE ally; the Seraph blankets the
 // WHOLE deployed side — and once a battle it undoes a kill. Squishy with a token
@@ -33,13 +33,18 @@ import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectS
 import { secToTicks } from "@/utils/constants";
 import { grownHeal, rankWait } from "../Growth";
 
-const DIVINE_LIGHT_AMOUNT = 100;
+// Until 2027-01-02 it was 100 and 6, and a bubble of 55 up to 150: either of the two alone kept a whole
+// warband up, and Elite bosses fell 97 times in 100 without a single tap (the user: "Tone it down").
+// Now 37 to 63 times, and still 95 and more for whoever taps.
+const DIVINE_LIGHT_AMOUNT = 35;
 
-const SANCTUARY_SHIELD = 55;
-const SANCTUARY_CAP = 150; // per-ally absorb ceiling (matches the Holy Knight)
+interface Bubble { gives: number; upTo: number }
+const SANCTUARY: Bubble = { gives: 20, upTo: 40 };
+/** Seraphiel's, as it always was: his fight is tuned with it. */
+export const FORSWORN_SANCTUARY: Bubble = { gives: 55, upTo: 150 };
 
-// The renewing glow Divine Light leaves behind: 6 HP every 1s for 6s (36 total).
-const RENEWING_HEAL_PER_TICK = 6;
+// The renewing glow Divine Light leaves behind: 2 HP every 1s for 6s (12 total).
+const RENEWING_HEAL_PER_TICK = 2;
 const RENEWING_TICK_SEC = 1;
 const RENEWING_DURATION_SEC = 6;
 
@@ -114,7 +119,7 @@ function seraphCast(unit: Unit, ctx: KitCtx, prays: boolean): void {
           healVfx(ctx, corpse, true);
         }
       } else {
-        // Divine Light: 100 HP into every living teammate, then the renewing
+        // Divine Light: 35 HP into every living teammate, then the renewing
         // glow on each (re-evaluated at completion — the team may have changed).
         for (const ally of team(ctx)) {
           ctx.heal(ally, grownHeal(unit, DIVINE_LIGHT_AMOUNT));
@@ -165,14 +170,14 @@ function seraphCast(unit: Unit, ctx: KitCtx, prays: boolean): void {
 }
 
 /** One turn of its magic. `prays`: with Divine Light (Seraphiel has a prayer of his own:
- *  kits/fallenSeraph). */
-export function seraphTurn(unit: Unit, ctx: KitCtx, prays = true): void {
+ *  kits/fallenSeraph, and a `bubble`). */
+export function seraphTurn(unit: Unit, ctx: KitCtx, prays = true, bubble = SANCTUARY): void {
   // Sanctuary — proactive team-wide bubble; top up whenever it's ready. Never
   // mid-cast (matches the old behavior), and a silence/stun blocks it.
   if (unit.castTicks <= 0 && !isStunned(unit) && !isSilenced(unit)) {
     if (unit.sanctuaryCooldown <= 0) {
       for (const ally of team(ctx)) {
-        ally.shieldHp = Math.min(grownHeal(unit, SANCTUARY_CAP), ally.shieldHp + grownHeal(unit, SANCTUARY_SHIELD));
+        ally.shieldHp = Math.max(ally.shieldHp, Math.min(grownHeal(unit, bubble.upTo), ally.shieldHp + grownHeal(unit, bubble.gives)));
         ally.shieldHpMax = Math.max(ally.shieldHpMax, ally.shieldHp);
         healVfx(ctx, ally);
       }

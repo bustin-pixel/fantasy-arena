@@ -7,9 +7,15 @@ import { useHomeStatus } from "@/screens/useHomeStatus";
 import { KeepCommander } from "@/components/keep/KeepCommander";
 import { KeepHome, type HotKey } from "@/components/keep/KeepHome";
 import { KeepProfile } from "@/components/keep/KeepProfile";
+import { KeepKept } from "@/components/keep/KeepKept";
+import { KeepStranger } from "@/components/keep/KeepStranger";
+import { lootOwed, nextSeal, strangerDeals, strangerWaits } from "@/meta/seals";
+import { getDungeon } from "@/data/dungeons";
 
 interface Props {
   onBattle: (mode: BattleMode, floor?: number, dungeonId?: string) => void;
+  /** Fight the stranger beside the gate for the ninth seal (data/yard). */
+  onFightStranger: () => void;
   /** Open the Blacksmith's forge — the items home (a full-screen App view). */
   onOpenBlacksmith: () => void;
   /** Open Grubbins' shop (a full-screen App view). */
@@ -42,6 +48,7 @@ interface Spot {
  */
 export function HomeScreen({
   onBattle,
+  onFightStranger,
   onOpenBlacksmith,
   onOpenShop,
   onOpenQuests,
@@ -50,8 +57,11 @@ export function HomeScreen({
 }: Props) {
   const { save } = useGameState();
   const st = useHomeStatus();
+  const seal = nextSeal(save.seals);
   const [editingProfile, setEditingProfile] = useState(false);
   const [showCommander, setShowCommander] = useState(false);
+  const [talking, setTalking] = useState(false);
+  const [looting, setLooting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number | null>(null);
 
@@ -114,14 +124,14 @@ export function HomeScreen({
     {
       key: "endless",
       label: !st.endlessUnlocked
-        ? "Endless: clear Depths floor 5 to unlock"
+        ? "Endless: defeat the last boss to open it"
         : st.bestWave > 0
           ? `Endless: best wave ${st.bestWave}`
           : "Endless: survive the endless horde",
       blocked: !st.ready
         ? NEED_WARBAND
         : !st.endlessUnlocked
-          ? "Clear Depths floor 5 to unlock Endless"
+          ? "Defeat the last boss to open Endless"
           : undefined,
       go: () => {
         playSfx("uiConfirm");
@@ -129,6 +139,27 @@ export function HomeScreen({
       },
     },
   ];
+  // (He leans there until the last word is said: paid, he is out of the save at once.)
+  if (strangerWaits(save.seals) || talking) {
+    spots.push({
+      key: "stranger",
+      label: "Talk to the stranger beside the gate",
+      go: () => {
+        playSfx("uiOpen");
+        setTalking(true);
+      },
+    });
+  } else if (lootOwed(save.seals)) {
+    // Nobody leans there any more: his chest stands there until something is taken out of it.
+    spots.push({
+      key: "loot",
+      label: "Open the chest beside the gate",
+      go: () => {
+        playSfx("chestOpen");
+        setLooting(true);
+      },
+    });
+  }
 
   const tap = (spot: Spot) => {
     if (spot.blocked) {
@@ -151,6 +182,22 @@ export function HomeScreen({
     <>
       {editingProfile && <KeepProfile onClose={() => setEditingProfile(false)} />}
       {showCommander && <KeepCommander onClose={() => setShowCommander(false)} />}
+      {talking && (
+        <KeepStranger
+          onFight={onFightStranger}
+          onRift={() => {
+            setTalking(false);
+            onOpenAtlas();
+          }}
+          onLoot={() => {
+            playSfx("chestOpen");
+            setTalking(false);
+            setLooting(true);
+          }}
+          onClose={() => setTalking(false)}
+        />
+      )}
+      {looting && <KeepKept onClose={() => setLooting(false)} />}
     </>
   );
 
@@ -158,6 +205,8 @@ export function HomeScreen({
     quests: st.questAlert ? "!" : undefined,
     shop: st.newStock ? "!" : undefined,
     forge: st.forgeable > 0 ? String(st.forgeable) : undefined,
+    stranger: strangerDeals(save.seals) ? "!" : undefined,
+    loot: "!",
   };
   const title = titleLabel(save.title);
   return (
@@ -172,6 +221,7 @@ export function HomeScreen({
         gold={save.gold}
         shards={save.soulShards}
         endless={{ open: st.endlessUnlocked, best: st.bestWave }}
+        nextSeal={seal ? getDungeon(seal).name.replace(/^The /, "") : undefined}
         notice={toast ?? (st.ready ? "" : NO_WARBAND_HINT)}
         onProfile={openProfile}
         onCommander={openCommander}

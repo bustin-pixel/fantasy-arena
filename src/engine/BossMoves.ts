@@ -19,7 +19,7 @@
 // ============================================================================
 
 import type { BossMove, FloorMark, Unit, Vec2 } from "@/types";
-import { getUnitDef, standsFirm } from "@/data/units";
+import { CALLED_DEMONS, getUnitDef, GROUND_GIVEN, holdsGround, standsFirm } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
 import { shown } from "./BossStrength";
@@ -29,6 +29,10 @@ import { BRAMBLES_LIT } from "./kits/elderTreantBeats";
 import { eclipseNow, SAFE } from "./kits/eclipseWardenBeats";
 import { PRAYER_KNEELS } from "./kits/fallenSeraphBeats";
 import { LAVA_R } from "./kits/forgeGolemBeats";
+import { BRAND_BURNS, BRAND_NOTICED, BRAND_R } from "./kits/demonKingBeats";
+import { SWEEP_DRAGS } from "./kits/demonGiantBeats";
+import { backFrom, riftMark } from "./Rift";
+import { unstoppable } from "./StatusEffectSystem";
 
 /** The floor is seen at a slant: a mark is this much less deep than wide. */
 export const MARK_DEPTH = 0.8;
@@ -49,8 +53,10 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
   const out: FloorMark[] = [];
   for (const u of units) {
     const mv = u.bossMove;
+    if (u.demon?.opens) out.push(riftMark(u, units));
     if (u.state === "dead") continue;
-    const slow = NOTICE[u.bossTier ?? u.rare?.tier ?? "normal"];
+    // (Nobody taps a monster out of the way: it sees a called demon coming as late as ours do on Elite.)
+    const slow = NOTICE[CALLED_DEMONS[u.defId] ? "elite" : u.bossTier ?? u.rare?.tier ?? "normal"];
     if (u.brambles) {
       const { step, lit, since } = brambleStep(u.brambles);
       const taken = (n: number, t: number, at: number, notice: number): void => {
@@ -62,6 +68,9 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
     }
     // So has lava.
     u.forge?.pools.forEach((p, i) => out.push({ kind: "lava", pos: p, r: LAVA_R, stays: true, at: 0, key: `${u.uid}:lava:${i}`, ownerUid: u.uid, team: u.team, t: 0, notice: AT_ONCE }));
+    // The Fallen King's mark goes about with whoever wears it.
+    const b = u.demon?.brand;
+    if (b) out.push({ kind: "brand", pos: b.pos, r: BRAND_R, follows: b.uid, at: BRAND_BURNS, key: `${u.uid}:brand:${Math.floor(b.t / 8)}`, ownerUid: u.uid, team: u.team, t: b.t, notice: BRAND_NOTICED });
     // Half the floor: it is as bad while it burns.
     const sky = u.warden?.sky && eclipseNow(u.warden.sky);
     if (sky) {
@@ -74,7 +83,7 @@ export function marksOf(units: readonly Unit[]): FloorMark[] {
       if (mv.t < since || mv.t >= m.at) return;
       // One that goes about: they pick a new way out now and again.
       const key = `${u.uid}:${i}${m.follows || m.sweeps ? `:${Math.floor((mv.t - since) / 8)}` : ""}`;
-      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since, notice: slow, done: OVER_THEM[m.kind]?.(mv.struck ?? [], i) });
+      out.push({ ...m, at: m.at - since, key, ownerUid: u.uid, team: u.team, t: mv.t - since, notice: m.now ? AT_ONCE : slow, done: OVER_THEM[m.kind]?.(mv.struck ?? [], i) });
     });
   }
   return out;
@@ -85,6 +94,7 @@ const all = (struck: string[]): string[] => struck;
 const OVER_THEM: Partial<Record<FloorMark["kind"], (struck: string[], i: number) => string[]>> = {
   thorns: all,
   sweep: all,
+  arm: all,
   breath: all,
   light: (struck, i) => struck.flatMap((s) => (s.startsWith(`${i}:`) ? [s.slice(`${i}:`.length)] : [])),
 };
@@ -126,8 +136,9 @@ const inOrBy = (m: FloorMark, p: Vec2): boolean => inMark(m, p, comfort(m));
 export const itself = (m: FloorMark): string => (m.follows || m.sweeps ? m.key.slice(0, m.key.lastIndexOf(":")) : m.key);
 const noticed = (m: FloorMark, unit: Unit): boolean => m.t >= m.notice || !!unit.knows?.includes(itself(m));
 /** Whom it is meant for. (Brambles hurt none of his own, but they keep out of them all
- *  the same: nobody could get at them in there.) */
-const minds = (m: FloorMark, team: Unit["team"]): boolean => m.team !== team || m.kind === "brambles";
+ *  the same: nobody could get at them in there. And what a Warlock's demons do on our side moves no
+ *  boss and no rare an inch.) */
+const minds = (m: FloorMark, unit: Unit): boolean => (m.team !== unit.team ? !standsFirm(unit) || !!CALLED_DEMONS[unit.defId] : m.kind === "brambles");
 
 /** The mark `unit` has to get out of, if any: the one that goes off first. (`told`: seen or
  *  not, but only what it really stands in and what is still to come.) */
@@ -135,7 +146,7 @@ export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false):
   if (unit.moveSpeed <= 0 || unit.homeAnchor || unit.brambles) return null;
   let worst: FloorMark | null = null;
   for (const m of marks) {
-    if (!minds(m, unit.team) || m.follows === unit.uid) continue;
+    if (!minds(m, unit) || m.follows === unit.uid || (told && m.kind === "rift")) continue;
     if (told ? m.done?.includes(unit.uid) || !inMark(m, unit.pos) : !noticed(m, unit) || !inOrBy(m, unit.pos)) continue;
     if (!worst || m.at - m.t < worst.at - worst.t) worst = m;
   }
@@ -144,13 +155,18 @@ export function threatTo(unit: Unit, marks: readonly FloorMark[], told = false):
 
 /** Would going from `from` to `to` be walking into a mark? */
 export const stepsInto = (unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2): boolean =>
-  marks.some((m) => minds(m, unit.team) && noticed(m, unit) && !inOrBy(m, from) && inOrBy(m, to));
+  marks.some((m) => minds(m, unit) && noticed(m, unit) && !inOrBy(m, from) && inOrBy(m, to));
 
 /** One step round whatever stays in the way between `from` and `to` (a step towards
  *  `goal`): along its edge, by the shorter side. Nothing if it has to wait instead. */
 export function wayRound(unit: Unit, marks: readonly FloorMark[], from: Vec2, to: Vec2, goal: Vec2): Vec2 | null {
-  const m = marks.find((q) => q.stays && minds(q, unit.team) && inOrBy(q, to));
+  const m = marks.find((q) => q.stays && minds(q, unit) && inOrBy(q, to));
   if (!m) return null;
+  // Along the edge of the rift, if that gets it anywhere.
+  if (m.but) {
+    const on = { x: to.x, y: from.y };
+    return Math.abs(on.x - from.x) > 0.3 && !stepsInto(unit, marks, from, on) ? on : null;
+  }
   const [px, py] = [from.x - m.pos.x, (from.y - m.pos.y) / MARK_DEPTH];
   const far = Math.hypot(px, py) || 1;
   const step = dist(from, to);
@@ -173,6 +189,7 @@ export function runClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[
 /** Where the shortest way out of `mark` ends: `past` its edge, no nearer to the wall at
  *  the top than `top`. */
 function wayOut(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[], past = CLEAR, top = unit.radius): Vec2 {
+  if (mark.kind === "rift") return backFrom(mark, unit.pos);
   if (mark.but) return wayIn(mark.but, unit.pos, unit.radius + past);
   const others = marks.filter((m) => m.key !== mark.key && m.team !== unit.team);
   // Lava stays, so a way out that ends under a boss would be pushed at for ever.
@@ -217,11 +234,44 @@ const LEAP_MOST = 150;
 /** Tapped: off the floor this tick, and down again beside the mark. It has seen now what
  *  lies there, and does not walk back into it. */
 export function leapClear(unit: Unit, mark: FloorMark, marks: readonly FloorMark[], units: readonly Unit[]): void {
+  if (mark.kind === "arm" && mark.sweeps) return hopsOver(unit, mark);
   const out = mark.sweeps ? overBeam(unit, mark) : wayOut(unit, mark, marks, units, LEAP_PAST, LEAP_TOP);
   const far = mark.but ? Math.max(1, dist(unit.pos, out) / LEAP_MOST) : 1;
   leapTo(unit, { x: unit.pos.x + (out.x - unit.pos.x) / far, y: unit.pos.y + (out.y - unit.pos.y) / far });
-  unit.knows = marks.filter((m) => minds(m, unit.team)).map(itself);
+  unit.knows = marks.filter((m) => minds(m, unit)).map(itself);
 }
+
+/** Straight up, and down again when the Chained Giant's arm has gone by under it. */
+function hopsOver(unit: Unit, m: FloorMark): void {
+  const to = Math.atan2((unit.pos.y - m.pos.y) / MARK_DEPTH, unit.pos.x - m.pos.x);
+  const arm = m.arc!.way - m.sweeps! * m.arc!.half;
+  const by = (Math.abs(to - arm) / Math.PI) * SWEEP_DRAGS;
+  leapTo(unit, { x: unit.pos.x, y: unit.pos.y }, 40);
+  unit.thrown!.ticks = Math.max(LEAP_TICKS + 2, Math.ceil(by) + 5);
+}
+
+/** Tapped, whoever wears the Fallen King's mark carries it off: one leap, and on from there to where it is
+ *  farthest from all the others. It stays there until it has gone off (his kit takes the post away again). */
+export function carryClear(unit: Unit, units: readonly Unit[], marks: readonly FloorMark[]): void {
+  const rest = units.filter((u) => u !== unit && u.team === unit.team && u.state !== "dead");
+  const others = marks.filter((m) => m.follows !== unit.uid && m.team !== unit.team);
+  let best = -Infinity;
+  let to = at(unit.pos);
+  for (let y = LEAP_TOP + 30; y <= FIELD_HEIGHT - 60; y += 40) {
+    for (let x = 48; x <= FIELD_WIDTH - 48; x += 32) {
+      const p = { x, y };
+      const clear = Math.min(170, ...rest.map((u) => Math.hypot(u.pos.x - x, (u.pos.y - y) / MARK_DEPTH)));
+      // Well clear is enough: then the nearer, the better.
+      const good = clear * 3 - dist(unit.pos, p) - (others.some((m) => inMark(m, p, 10)) ? 500 : 0);
+      if (good > best + 0.01) [best, to] = [good, p];
+    }
+  }
+  const far = Math.max(1, dist(unit.pos, to) / LEAP_MOST);
+  leapTo(unit, { x: unit.pos.x + (to.x - unit.pos.x) / far, y: unit.pos.y + (to.y - unit.pos.y) / far });
+  unit.post = to;
+  unit.branded = { ...unit.branded!, ran: true };
+}
+const at = (p: Vec2): Vec2 => ({ x: p.x, y: p.y });
 
 /** Not away from what swings round, where it would catch up with him, but over it: the near
  *  edge of what lights up is where it is. With a wall close behind it, on round until there
@@ -265,12 +315,11 @@ function outOfLane(m: FloorMark, p: Vec2, dx: number, dy: number, past: number):
 export const THROW_TICKS = secToTicks(0.55);
 
 /** Straight away from `from`, `far` from there: or as near to straight as there is floor. */
-function landing(unit: Unit, from: Vec2, far: number): Vec2 | null {
+function landing(unit: Unit, from: Vec2, far: number, top = LEAP_TOP): Vec2 | null {
   const x = unit.pos.x - from.x;
   const y = unit.pos.y - from.y;
   const away = x === 0 && y === 0 ? Math.PI / 2 : Math.atan2(y, x);
-  // Nobody lands on the wall at the top.
-  const top = 100;
+  // Nobody lands on the wall at the top (nor in the rift: `top`).
   for (let i = 0; i <= 30; i++) {
     // Straight, then a little to the one side, a little to the other, and on round.
     const a = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (Math.PI / 15);
@@ -281,14 +330,23 @@ function landing(unit: Unit, from: Vec2, far: number): Vec2 | null {
 }
 
 /** Blow `unit` off its feet, to land `far` from `from`. It can do nothing on the way. */
-export function throwClear(unit: Unit, from: Vec2, far: number, high = 0): void {
-  const to = landing(unit, from, far);
+export function throwClear(unit: Unit, from: Vec2, far: number, high = 0, top?: number, ticks = THROW_TICKS): void {
+  const to = unstoppable(unit) ? null : landing(unit, from, far, top);
   if (!to) return;
-  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks: THROW_TICKS, high };
+  unit.thrown = { from: { x: unit.pos.x, y: unit.pos.y }, to, t: 0, ticks, high };
   unit.heldBy = undefined;
   unit.runTo = undefined;
   unit.chargeTicks = 0;
   unit.chargeTargetUid = null;
+}
+
+/** A blow that throws back whoever it hits: a knight who holds his ground flies only a part of the way, and is
+ *  back on his feet the sooner for it (`GROUND_GIVEN`). Not for letting go of somebody who was held: him one has to
+ *  put down somewhere (`throwClear`). */
+export function pushBack(unit: Unit, from: Vec2, far: number, high = 0, top?: number): void {
+  if (!holdsGround(unit)) return throwClear(unit, from, far, high, top);
+  const near = dist(unit.pos, from);
+  throwClear(unit, from, near + (far - near) * GROUND_GIVEN, high * GROUND_GIVEN, top, Math.max(1, Math.round(THROW_TICKS * Math.sqrt(GROUND_GIVEN))));
 }
 
 /** One tick of its flight, or a part of one. */
@@ -365,6 +423,20 @@ export function stillTied(unit: Unit, byUid: Map<string, Unit>): boolean {
   const to = unit.tiedTo ? byUid.get(unit.tiedTo) : undefined;
   return !!to?.bossMove && to.state !== "dead" && !to.bossMove.over && !!to.bossMove.ties?.includes(unit.uid);
 }
+
+/** Could a tap have kept this from `unit`: does somebody hold it, or does it stand in floor `by` had marked? */
+function warned(unit: Unit, by: Unit): boolean {
+  if (unit.heldBy || unit.tiedTo === by.uid) return true;
+  if (unit.moveSpeed <= 0 || unit.homeAnchor) return false;
+  // (What goes off this very tick is no mark any more: marksOf has let go of it.)
+  const mv = by.bossMove;
+  if ((mv?.marks ?? (mv?.mark ? [mv.mark] : [])).some((m) => mv!.t >= (m.since ?? 0) && inMark(m, unit.pos))) return true;
+  return marksOf([by]).some((m) => m.follows !== unit.uid && inMark(m, unit.pos));
+}
+/** What a kit's blow comes to: a boss's or a rare's is dearer to whoever was not tapped out of its way.
+ *  Their plain blows, their poison and what flies from them never come through here. */
+export const dearer = (target: Unit, amount: number, source: Unit): number =>
+  source.missed !== undefined && source.missed !== 1 && amount > 0 && source.team !== target.team && warned(target, source) ? Math.round(amount * source.missed) : amount;
 
 /** The spot whose mark would catch the most of `foes`: on one of them, no farther
  *  than `reach`. Ties go to the nearer one, then by uid. */

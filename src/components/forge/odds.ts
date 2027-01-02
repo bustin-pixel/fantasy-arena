@@ -39,7 +39,10 @@ export function forgeOdds(slice: InventorySlice, key: string, starmetal: boolean
 function lossWords(slice: InventorySlice, key: string): string {
   const cost = mergeCostFor(slice, key)!;
   const lost = feeLost(slice, key);
-  if (cost.shards > 0) return `${amount(lost.shards)} of the ${amount(cost.shards)} shards are lost`;
+  if (cost.shards > 0) {
+    const gold = cost.gold === 0 ? "" : lost.gold === cost.gold ? ` and all ${amount(cost.gold)} gold` : ` and ${amount(lost.gold)} of the ${amount(cost.gold)} gold`;
+    return `${amount(lost.shards)} of the ${amount(cost.shards)} shards${gold} are lost`;
+  }
   return lost.gold === cost.gold ? "the fee is lost" : `${amount(lost.gold)} of the ${amount(cost.gold)} gold is lost`;
 }
 

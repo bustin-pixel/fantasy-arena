@@ -14,11 +14,12 @@ import { gearFor } from "./sweepKit";
 import { tapper } from "./tapper";
 
 const DECK = ["knight", "berserker", "fire_mage", "healer"];
-const fight = (dungeonId: string, key: number, opts: { boss?: boolean; seed?: number; twists?: TwistId[] } = {}): MatchController => {
+const fight = (dungeonId: string, key: number, opts: { boss?: boolean; seed?: number; twists?: TwistId[]; raised?: boolean } = {}): MatchController => {
   const mc = new MatchController(opts.seed ?? 11, DECK, [], {
     mode: "depths", dungeonId, tier: "elite", key, floor: opts.boss ? 6 : 4, isBoss: !!opts.boss, suppressQuestRare: true,
     unitLevels: Object.fromEntries(DECK.map((u) => [u, Math.min(99, keyLevel(Math.max(1, key)) + 3)])),
     itemLoadouts: gearFor(DECK, "leg3"),
+    ...(opts.raised ? { unitQuality: Object.fromEntries(DECK.map((u) => [u, "legendary" as const])) } : {}),
   });
   if (opts.twists) mc.state.twists = opts.twists;
   DECK.forEach((u, i) => mc.deploy("player", u, { x: 90 + i * 100, y: 620 }));
@@ -223,7 +224,8 @@ describe("Iron Grip", () => {
     for (const id of DUNGEON_IDS) {
       let held = false;
       for (let seed = 1; seed <= 3 && !held; seed++)
-        play(fight(id, 1, { boss: true, seed }), (mc) => (held = mc.state.units.some((u) => u.team === "player" && u.state !== "dead" && gripOn(u, new Map(mc.state.units.map((o) => [o.uid, o]))))));
+        // (Raised, as a band is by then: the Bandit King takes his hostage only once he is badly hurt.)
+        play(fight(id, 1, { boss: true, seed, raised: true }), (mc) => (held = mc.state.units.some((u) => u.team === "player" && u.state !== "dead" && gripOn(u, new Map(mc.state.units.map((o) => [o.uid, o]))))));
       expect(held, id).toBe(!!getDungeon(id).bossGrips);
     }
   }, 60_000);

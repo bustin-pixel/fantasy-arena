@@ -19,7 +19,8 @@ import { dist } from "@/utils/math";
 import { grownHit } from "../Growth";
 
 const DETONATE = 28; // burst damage when a target reaches 3 stacks
-const CHAIN_RADIUS = 130; // Dark form's chain reach around the primary target
+export const CHAIN_RADIUS = 130; // Dark form's chain reach around the primary target
+export const MARKS = 3; // stacks that set a target off
 
 export const mysticArcherKit: UnitKit = {
   roleClass: "ranged",
@@ -70,7 +71,7 @@ export const mysticArcherKit: UnitKit = {
         maxLife: secToTicks(0.25),
         color: "#fcd34d",
       });
-      if (target.lightStacks >= 3) {
+      if (target.lightStacks >= MARKS) {
         // Detonate this target, clear its light stacks, flip to Dark.
         ctx.dealDamage(target, grownHit(unit, DETONATE), unit);
         target.lightStacks = 0;
@@ -102,7 +103,7 @@ export const mysticArcherKit: UnitKit = {
           maxLife: secToTicks(0.25),
           color: "#7c3aed",
         });
-        if (e.darkStacks >= 3) {
+        if (e.darkStacks >= MARKS) {
           ctx.dealDamage(e, grownHit(unit, DETONATE), unit);
           e.darkStacks = 0;
           flipped = true;

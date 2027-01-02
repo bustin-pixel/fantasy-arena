@@ -1,23 +1,41 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import type { FormationMark, ItemLoadouts } from "@/types";
-import { useBattleEngine, type BattleMode } from "@/hooks/useBattleEngine";
+import { useBattleEngine, type BattleMode, type RoomSurvivors } from "@/hooks/useBattleEngine";
 import { CHEST_POINT, type OutroDir } from "@/hooks/OutroCinematic";
+import { GIANT_GONE } from "@/engine/RiftFx";
+import { NINTH_SIGN, sealBeats, sealSec } from "@/engine/SealFx";
+import { BOSS_LINES, STRANGER } from "@/data/sealStory";
+import { getUnitDef } from "@/data/units";
+import { lootOwed, sealAtStake, sealNews, wonOn, type SealNews } from "@/meta/seals";
+import { KING_ON_HIS_SON, kingRise, RIFT, riftWay } from "@/data/rift";
+import { kingLast, kingSays } from "@/data/kingStory";
+import { YARD } from "@/data/yard";
 import { ExitChoiceOverlay } from "@/components/ExitChoiceOverlay";
 import { preloadPathSigns } from "@/assets/arenaArt";
 import { DelveGuide } from "@/components/guide/DelveGuide";
-import { prefersReducedMotion } from "@/utils/motion";
 import { getSettings, lowGraphics } from "@/state/settings";
 import { useWakeLock } from "@/hooks/useWakeLock";
 import { WAR_MARK } from "@/components/battle/art";
 import { useWarFit, WarScale } from "@/components/battle/parts";
 import { ownsGear, WarBagButton, WarBagSheet } from "@/components/battle/WarBag";
 import { KeepUnit } from "@/components/keep/KeepUnit";
+import { KeepKept } from "@/components/keep/KeepKept";
+import { RiseOver } from "@/components/keep/KeepRise";
+import { amount } from "@/components/pixel/page";
+import { addPieces, filledBy, type HeartSave } from "@/meta/promotion";
 import { KeepScale } from "@/components/keep/parts";
 import { WarBar } from "@/components/battle/WarBar";
 import { WarBoons } from "@/components/battle/WarBoons";
 import { WarFloorLoot } from "@/components/battle/WarFloorLoot";
-import { WarHud, WarLair, WarNews } from "@/components/battle/WarHud";
+import { WarHud, WarLair, WarNews, WarWords } from "@/components/battle/WarHud";
 import { WarAsk } from "@/components/battle/WarAsk";
+import { WarDeal } from "@/components/battle/WarDeal";
+import { WarKing } from "@/components/battle/WarKing";
+import { WarTalk } from "@/components/battle/WarTalk";
+import { FEUD_CHANCE, FEUDS, wonBy } from "@/data/feuds";
+import { givesIn, metAs, rivalOf, type RivalId } from "@/data/rivals";
+import { raceWon } from "@/engine/KillRace";
+import { survivorOf, underBoss } from "@/data/survivors";
 import { WarResult, type WayOn } from "@/components/battle/WarResult";
 import { WarTip } from "@/components/battle/WarTip";
 import { WarSides } from "@/components/battle/WarSides";
@@ -72,18 +90,21 @@ import { averageDeckLevel, levelFromXp } from "@/meta/leveling";
 import { payUnits } from "@/meta/stones";
 import { paysDouble } from "@/meta/battleGrant";
 import { buildSlayerBonusTable } from "@/meta/slayer";
+import { arenaQualities, type Qualities } from "@/data/promotions";
+import { useWardrobe } from "@/hooks/useWardrobe";
 import {
   addCommanderXp,
-  resolveCommanderMods,
+  commanderInBattle,
   type CommanderMods,
 } from "@/meta/commander";
 import { generateSeed } from "@/utils/rng";
 import { monthIndexLocal, weekIndexLocal } from "@/meta/shop";
 import { playStinger, setMusicTrack } from "@/audio/music";
-import { playSfx } from "@/audio/sfx";
+import { playSfx, type SfxKey } from "@/audio/sfx";
 
 /** The least a finger covers, CSS pixels across. */
 const FINGER_PX = 48;
+const NOBODY: readonly string[] = [];
 /** A long press: so long, and the finger no farther from where it came down. */
 const HOLD_MS = 420;
 const HOLD_SLIP_PX = 14;
@@ -130,6 +151,15 @@ interface Props {
   mimicMet?: boolean;
   /** How near the run's boss is (data/dungeonRun: bossNearness). */
   bossNear?: BossNear;
+  /** Who has been found on the way down and walks along (data/survivors), and who is found in this room. */
+  along?: readonly string[];
+  found?: string | null;
+  /** …but cannot be helped; who lies in wait in it instead (data/rivals), beaten how often before. */
+  stuck?: boolean;
+  facing?: RivalId | null;
+  /** The rare one of this dungeon has company (data/feuds). */
+  feud?: boolean;
+  before?: number;
   /** Post-victory "continue deeper" (depths, non-boss floor): the warband
    *  gathers, the player picks an exit archway (its OMEN sets the next floor's
    *  encounter) or enters the lair, the band walks out, and App advances the
@@ -137,14 +167,16 @@ interface Props {
    *  `formation` is this floor's deploy marks, carried forward for the march-in;
    *  `map`: the goblin's map was won here, so a boss who was next waits a floor;
    *  `mimic`: there was one here, so this run has had its last treasure room;
-   *  `fell`: somebody of the warband fell here. */
+   *  `fell`: somebody of the warband fell here; `outdone`: who was met here does not come along after
+   *  all (the Orc had more kills). */
   onContinueDeeper?: (
     dungeonId: string,
     way: OmenArrow,
     formation: FormationMark[] | null,
     map: boolean,
     mimic: boolean,
-    fell: boolean
+    fell: boolean,
+    outdone: boolean
   ) => void;
   /** The boss on THIS floor was defeated — the dungeon is cleared. Shown after
    *  the Dungeon-Cleared beat; App ends the run and returns to the atlas. */
@@ -169,10 +201,16 @@ export function BattleScreen({
   roomsSeen = 0,
   mimicMet = false,
   bossNear = 0,
+  along = NOBODY,
+  found = null,
+  stuck = false,
+  facing = null,
+  feud = false,
+  before = 0,
   onContinueDeeper,
   onDungeonCleared,
 }: Props) {
-  const { save, recordResult, grantBattleRewards, grantChest, markGuidesSeen, equipItem, unequipItem, spendStone, dropKey } = useGameState();
+  const { save, qualities, recordResult, grantBattleRewards, grantChest, markGuidesSeen, equipItem, unequipItem, spendStone, dropKey, hearKing, meet } = useGameState();
   // Frozen at mount (useState initializers): the pre-battle XP snapshot and
   // the level map the match runs at. MUST NOT re-derive from live `save` —
   // the post-battle XP grant would change them and re-create the match under
@@ -184,6 +222,16 @@ export function BattleScreen({
   const [unitLevels] = useState<Record<string, number>>(() =>
     Object.fromEntries(deck.map((id) => [id, levelFromXp(save.unitXp[id] ?? 0)]))
   );
+  // Who of them has been promoted, and is so here. (Its own rule for the arena is the
+  // engine's too: MatchController.)
+  const [unitQuality] = useState<Qualities>(() => (mode === "solo" ? arenaQualities(deck, qualities) : mode === "pvp" ? {} : qualities));
+  useWardrobe(unitQuality);
+  // What the Fallen King has to say, the first time on each difficulty: all of it. And on the edge, before what comes up after him.
+  const [inThroneRoom] = useState(() => mode === "depths" && dungeonId === RIFT.id && floor === RIFT.floors);
+  const [kingStory] = useState(() => inThroneRoom && !save.kingHeard.includes(tier));
+  const [lastWords] = useState(() => (inThroneRoom ? kingLast(tier, save.kingLast.includes(tier), wonOn(save.dungeons, RIFT.id, tier)) : null));
+  const [kingWords] = useState(() => kingSays(tier, !kingStory, wonOn(save.dungeons, RIFT.id, tier), suppressQuestRare ? KING_ON_HIS_SON : undefined));
+  const [bossRise] = useState(() => (mode === "depths" && dungeonId === RIFT.id ? kingRise(save.hearts.won, tier) : 0));
   // Equipped items, frozen at mount like unitLevels — a match input. Only the
   // fielded deck's entries matter; the sim resolves + bakes them at deploy.
   const [itemLoadouts] = useState<ItemLoadouts>(() =>
@@ -204,10 +252,10 @@ export function BattleScreen({
   // Commander talents resolved once at mount (a match input like the levels —
   // XP earned this battle levels the commander for the NEXT one).
   const [commanderMods] = useState<CommanderMods | null>(() =>
-    resolveCommanderMods(save.talents)
+    commanderInBattle(save).mods
   );
   // The equipped commander spell, frozen at mount (its cast is a logged input).
-  const [commanderSpell] = useState(() => save.equippedSpell);
+  const [commanderSpell] = useState(() => commanderInBattle(save).spell);
   // Omens for the three exit arrows — what each path leads to on the NEXT floor.
   // Seeded once (a meta stream), so re-renders can't reshuffle them; only
   // meaningful in the depths continue-deeper flow, harmless elsewhere. The goblin's
@@ -221,39 +269,79 @@ export function BattleScreen({
   const [leaving, setLeaving] = useState(false);
   const lairNext = nextIsBoss && !mapWon;
   // What this treasure room is hiding, if anything: frozen at mount, a match input. A
-  // player's first one is always honest, and so is one without the chest scene.
+  // player's first one is always honest.
   const [secret] = useState<RoomSecret | null>(() =>
-    mode === "depths" && encounter === "treasure_room" && !prefersReducedMotion() && !firstHoardOwed(save)
+    mode === "depths" && encounter === "treasure_room" && !firstHoardOwed(save)
       ? roomSecret(roomTurn, floor, roomsSeen)
       : null
   );
   // One mimic, and this run has seen its last treasure room. (Nobody gets to the signs of a
   // room before all of its chests are open, so one that hides here will have been met.)
   const mimicHad = mimicMet || secret?.kind === "mimic";
+  // The rift has no paths to choose from.
+  const inRift = mode === "depths" && dungeonId === RIFT.id;
   const omens = useMemo(() => {
+    if (inRift) {
+      const on = riftWay(omenSeed, floor + 1);
+      return { up: on, left: on, right: on };
+    }
     const plain = showcase
       ? showcaseOmens(omenSeed)
       // No further rare quarry once this run has already met its rare.
-      : assignOmens(omenSeed, getDungeon(dungeonId), floor + 1, lairNext, !suppressQuestRare, !mimicHad);
+      : assignOmens(omenSeed, getDungeon(dungeonId), floor + 1, lairNext, !suppressQuestRare, !mimicHad, feud ? FEUD_CHANCE : undefined);
     return mapWon ? withMap(omenSeed, plain) : plain;
-  }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad]);
-  // 2x and 3x: only where the dungeon has been beaten on this difficulty before.
+  }, [omenSeed, showcase, mapWon, lairNext, dungeonId, floor, suppressQuestRare, mimicHad, inRift]);
+  // The Nine Seals: what this band would find under the boss of this room, and what he says.
+  const [stake] = useState(() =>
+    mode === "depths" ? sealAtStake(save, { dungeonId, tier, boss: isBoss, deck }) : null
+  );
+  const [spoken, setSpoken] = useState<{ who?: string; says: string } | null>(null);
+  const [sealed, setSealed] = useState<SealNews | null>(null);
+  /** His hero goes up to Legendary, right here. */
+  // The ninth seal has made a Legendary of the hero: not looked at yet, now, or done.
+  const [rising, setRising] = useState<"yet" | "now" | "done">("yet");
+  // The King's Hand lies in the yard, and his chest is open: what he took from the warbands before.
+  const [looting, setLooting] = useState(false);
+  const loot = dungeonId === YARD.id && lootOwed(save.seals);
+  const [filled, setFilled] = useState<ReturnType<typeof filledBy>>([]);
+  const [hearts, setHearts] = useState<HeartSave | null>(null);
+  // 2.5x: only where the dungeon has been beaten on this difficulty before.
   const [fast] = useState(() => speedsOpen(save, mode, dungeonId, tier));
+  // Survivors (data/survivors): who walks along, who is found in this room, who comes to light with the boss's fall.
+  const [survivors] = useState<RoomSurvivors | null>(() => {
+    if (mode !== "depths") return null;
+    const freed = isBoss && tier === "normal" ? underBoss(dungeonId, save.unlockedUnits) : null;
+    const atIt = feud && encounter === "rare_spawn" ? FEUDS[dungeonId] ?? null : null;
+    const known = found ?? (facing && metAs(facing, before)) ?? atIt?.unit;
+    return along.length > 0 || known || freed ? { along, found, stuck, met: !!known && save.met.includes(known), freed, facing, before, feud: atIt, onFound: meet } : null;
+  });
   // A battle plays itself: keep the phone from dimming or locking mid-fight.
   useWakeLock(getSettings().keepAwake);
   const {
     canvasRef,
     ui,
     deployAt,
+    answerDeal,
+    heardKing,
+    talkOn,
+    startFarewell,
+    startBeaten,
+    startSettled,
+    raceNow,
+    aside,
     selectCard,
     speed,
     setSpeed,
     tapAt,
     tapsNow,
+    hurryStart,
     pickUnitAt,
     inspectUnit,
     partyNow,
     enemyLedger,
+    deedLedger,
+    layOut,
+    breakSeal,
     pickBoon,
     rerollBoons,
     skipBoon,
@@ -292,7 +380,12 @@ export function BattleScreen({
     secret,
     bossNear,
     keystone,
-    fast
+    fast,
+    unitQuality,
+    bossRise,
+    kingStory,
+    !!lastWords?.tips.length,
+    survivors
   );
   const wrapRef = useRef<HTMLDivElement>(null);
   // How many screen pixels one of the panels' pixels takes.
@@ -332,7 +425,6 @@ export function BattleScreen({
     isBoss,
     isTreasureRoom: false,
     hasChest: false,
-    reducedMotion: false,
   });
   // The single reward chest's lid has landed and its loot is floating up.
   const [chestRevealed, setChestRevealed] = useState(false);
@@ -384,7 +476,8 @@ export function BattleScreen({
         const start = () => {
           if (!aliveRef.current) return;
           startOutroChest(
-            tier,
+            // (His own is the best there is, whatever else lies in it.)
+            dungeonId === YARD.id && stake ? "legendary" : tier,
             () => {
               /* band gathered at the chest; the tap opens it (handleTap). */
             },
@@ -419,7 +512,7 @@ export function BattleScreen({
         // Carry this floor's deploy marks forward so the next floor's warband
         // marches in on the same spots. Single advance point → uniform capture
         // across every path (normal/cursed/vault/rare/treasure/lair).
-        onContinueDeeper?.(dungeonId, fx.way, playerFormation(), mapWon, mimicHad, bandFell());
+        onContinueDeeper?.(dungeonId, fx.way, playerFormation(), mapWon, mimicHad, bandFell(), !!facing && !staysRef.current);
         break;
     }
   };
@@ -429,6 +522,11 @@ export function BattleScreen({
     stageRef.current = step.stage;
     setOutroStage(step.stage);
     for (const fx of step.effects) performCeremony(fx);
+  };
+
+  const openLoot = () => {
+    playSfx("itemReveal");
+    setLooting(true);
   };
 
   const continueDeeper = () => {
@@ -455,7 +553,7 @@ export function BattleScreen({
       const contents = isTreasureRoom
         ? treasureChests?.[index]?.contents
         : rewards?.chest?.contents;
-      if (contents?.some((e) => e.kind === "item" || e.kind === "unit")) {
+      if (contents?.some((e) => e.kind === "item")) {
         playSfx("itemReveal");
       }
       if (isTreasureRoom) {
@@ -491,7 +589,7 @@ export function BattleScreen({
     }, ms);
   };
 
-  /** A tap on 2x or 3x where they are still locked. (Short: one line on every phone.) */
+  /** A tap on 2.5x where it is still locked. (Short: one line on every phone.) */
   const sayShut = () => tell(`Beat this dungeon on ${TIER_LABEL[tier]} first`);
 
   /** The chest that was none, or had somebody in it (data/roomSecrets). */
@@ -520,7 +618,7 @@ export function BattleScreen({
           // What he took, what he had, and the way to where he keeps the rest: his all at
           // once, shown one by one (sackGone goes on from here).
           const loot = treasureChests![hidden.chest].contents;
-          const his = sackChest(treasureChests![0].seed, tier, save.unlockedUnits);
+          const his = sackChest(treasureChests![0].seed, tier);
           payChest(loot);
           payChest(his.contents);
           playSfx("goldLands");
@@ -559,6 +657,28 @@ export function BattleScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ui.phase, isBoss, lairNext, preloadNextRoom]);
 
+  const lair = stake ? getDungeon(dungeonId) : null;
+  const lairBoss = lair?.tiers[lair.tiers.length - 1].boss ?? "";
+  // (In front of the keep there is none in the floor: he has it in his pocket.)
+  const [sign, lines] = dungeonId === YARD.id ? [NINTH_SIGN, STRANGER[tier]] : [stake?.broke ?? null, BOSS_LINES[tier][dungeonId]];
+  useEffect(() => {
+    layOut(stake && lairBoss ? { boss: lairBoss, sign, hero: stake.hero } : null);
+  }, [layOut, stake, lairBoss, sign]);
+  /** A line of his, for so long. */
+  const speak = (line: { who?: string; says: string }, ms: number) => {
+    setSpoken(line);
+    window.setTimeout(() => {
+      if (aliveRef.current) setSpoken((now) => (now === line ? null : now));
+    }, ms);
+  };
+  const metRef = useRef(false);
+  const arrives = ui.phase === "battle" && ui.banner?.kind === "boss";
+  useEffect(() => {
+    if (!stake || !arrives || metRef.current) return;
+    metRef.current = true;
+    speak({ says: lines.meets }, 4600);
+  }, [stake, arrives, lines]);
+
   // It is behind the next gate, and can be heard through it: as they come in, and again
   // as they are about to go on.
   const stirs = bossNear === 1 && lairNext && (outroStage === "idle" ? "in" : outroStage === "choice" ? "on" : null);
@@ -572,6 +692,25 @@ export function BattleScreen({
       stop();
     };
   }, [stirs, mode, dungeonId]);
+
+  // Whoever was found in this room, or has changed sides in it, has a word to say at the fire.
+  const staysRef = useRef(false);
+  const byFire = outroStage === "camp" || outroStage === "choice";
+  useEffect(() => {
+    if (!byFire || !survivors) return;
+    const { found, met, stuck, facing, feud: atIt } = survivors;
+    const who = found && !met && !stuck ? survivorOf(found) : facing && staysRef.current ? rivalOf(facing) : atIt ?? undefined;
+    const word = who?.fire;
+    if (!who || !word) return;
+    // (In the Vault there are two of them, and the other one has an answer to that.)
+    const then = who === atIt && atIt?.too && atIt.then ? [atIt.too, atIt.then] : null;
+    const timers = [window.setTimeout(() => aside(who.unit, word, then ? 5000 : 7000), 1400)];
+    if (then) timers.push(window.setTimeout(() => aside(then[0], then[1], 6000), 6800));
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      aside(then?.[0] ?? who.unit, "", 0); // the path is taken: nobody goes on talking on the way out
+    };
+  }, [byFire, survivors, aside]);
 
   // The campfire crackles while the band rests at it.
   useEffect(() => {
@@ -591,13 +730,11 @@ export function BattleScreen({
 
   // Whether the reward chest opens ON the arena floor rather than as the result
   // card's pop-up — true for both the non-boss "continue deeper" chest and the
-  // boss's Dungeon-Cleared chest (full motion, chest present). When true, the
-  // result card hides its own chest so the reward isn't shown twice. Reduced
-  // motion keeps the pop-up (its only reveal).
+  // boss's Dungeon-Cleared chest (where there is a chest). When true, the
+  // result card hides its own chest so the reward isn't shown twice.
   const chestOpenedOnFloor =
     mode === "depths" &&
     ui.phase === "victory" &&
-    !prefersReducedMotion() &&
     !!rewards?.chest &&
     (isBoss || !!onContinueDeeper);
 
@@ -673,6 +810,16 @@ export function BattleScreen({
         else if (outcome === "defeat") recordResult(false);
       }
       const { seen, slain } = enemyLedger();
+      // Whoever lay in wait here and has had enough, and whoever the boss's fall sets free besides the dungeon's own.
+      // (The Orc comes along if he has been out-counted. Won before he was there, it was no contest.)
+      const race = raceNow();
+      const foe = outcome === "victory" && (survivors?.facing !== "orc" || race) ? survivors?.facing ?? null : null;
+      const stays = !!foe && givesIn(foe, survivors!.before) && !(race && !raceWon(race));
+      staysRef.current = stays;
+      const ended = outcome === "victory" ? survivors?.feud ?? null : null;
+      const recruits = [...(stays ? [foe] : []), ...(ended ? wonBy(ended) : []), ...(outcome === "victory" && mode === "depths" && isBoss ? along : [])].filter((id) => !save.unlockedUnits.includes(id));
+      const deeds = isTreasureRoom ? {} : deedLedger({ won: outcome === "victory", boss: mode === "depths" && isBoss });
+      setFilled(filledBy(save, deeds));
       // Grant-then-reveal: rewards are rolled (drop-time seed) and committed
       // to the save NOW; the overlay's chest ceremony is pure presentation,
       // so leaving early can't lose anything. The Compendium reveal rides the
@@ -685,7 +832,6 @@ export function BattleScreen({
         outcome,
         unlockedUnits: save.unlockedUnits,
         chestSeed: generateSeed(),
-        // Rare-spawn quest check: the fielded warband + which enemies died.
         deck,
         slain,
         // Bestiary payouts: the PRE-battle Compendium snapshots + this
@@ -693,7 +839,6 @@ export function BattleScreen({
         seen,
         priorBestiary: save.bestiary,
         priorKills: save.monsterKills,
-        questUnlocks: save.questUnlocks,
         wavesSurvived: survived,
         bestWave: endlessBestWave(save),
         itemLoadouts, // Lucky Coin: gold boost + seeded chest-tier upgrade
@@ -718,37 +863,83 @@ export function BattleScreen({
         dungeonId,
         wavesSurvived: survived,
         deck,
+        recruits,
+        beaten: foe,
         // Quest-board progress facts (accepted quests tick in the grant fold).
         outcome,
         slain,
+        deeds,
         // Compendium reveals fold here too (see the grant's bestiary branch).
         seen,
         tier,
+        boss: isBoss,
         // Weekly/monthly cycle indices — the clock is read HERE (the impure
         // edge) so every fold downstream stays pure and testable.
         cycles: { week: weekIndexLocal(), month: monthIndexLocal() },
       });
+      bundle.recruits = recruits;
       setRewards(bundle);
+      setHearts(bundle.heartPieces ? addPieces(save.hearts, bundle.heartPieces, tier) : null);
       rewardsRef.current = bundle;
-      // Freeze the facts the ceremony branches on, THEN hand the resolution to
-      // the machine: a won lair with a chest opens it ON the arena floor (the
-      // band gathers, the player taps, the loot reveals, and only then does the
-      // "Dungeon Cleared!" card appear). Everything else — a loss, a chestless
-      // replay, reduced motion, an ordinary floor — routes to the result card.
-      // The grant already happened, so leaving mid-cinematic is safe.
-      ceremonyCtxRef.current = {
-        isBoss: mode === "depths" && outcome === "victory" && isBoss,
-        isTreasureRoom,
-        hasChest: !!bundle.chest,
-        reducedMotion: prefersReducedMotion(),
+      const goOn = (heard: boolean) => {
+        // His last words, and what he lay on: it shows when he is gone, and the chest waits.
+        setSealed(mode === "depths" ? sealNews(save, { dungeonId, tier, boss: isBoss, won: outcome === "victory", deck }) : null);
+        const showsIn = stake && outcome === "victory" ? breakSeal() : null;
+        if (stake && showsIn !== null) {
+          for (const [sec, sound] of sealBeats(sign, !!stake.hero)) window.setTimeout(() => aliveRef.current && playSfx(sound), showsIn + sec * 1000);
+          window.setTimeout(() => aliveRef.current && speak({ who: getUnitDef(lairBoss).name, says: lines.falls }, Math.max(3800, showsIn + 400)), 500);
+        }
+        // Freeze the facts the ceremony branches on, THEN hand the resolution to
+        // the machine: a won lair with a chest opens it ON the arena floor (the
+        // band gathers, the player taps, the loot reveals, and only then does the
+        // "Dungeon Cleared!" card appear). Everything else — a loss, a chestless
+        // replay, an ordinary floor — routes to the result card.
+        // The grant already happened, so leaving mid-cinematic is safe.
+        // The Fallen Prince leaves a piece of his crown, and his father will feel it (data/rift).
+        const sonDown = dungeonId === RIFT.id && outcome === "victory" && slain.includes("demon_prince");
+        ceremonyCtxRef.current = {
+          isBoss: mode === "depths" && outcome === "victory" && isBoss,
+          // The Chained Giant burns to ash, and his skull has to have come to rest.
+          bossDownMs:
+            // (On Normal there is no Giant, and the King is gone before the room is won.)
+            dungeonId === RIFT.id ? (tier === "normal" ? 700 : GIANT_GONE * 1000)
+            : stake && showsIn !== null ? showsIn + sealSec(sign, !!stake.hero) * 1000
+            : heard ? 400
+            : undefined,
+          lastDownMs: sonDown ? 4600 : undefined,
+          isTreasureRoom,
+          hasChest: !!bundle.chest,
+        };
+        if (sonDown) window.setTimeout(() => aliveRef.current && tell("A piece of his crown. The King will be weaker.", WAR_MARK.crown, 3300), 1300);
+        // (Among the chests there is only one way for a fight to end the floor.)
+        dispatchCeremony({ kind: isTreasureRoom ? "fell" : "resolved" });
       };
-      // (Among the chests there is only one way for a fight to end the floor.)
-      dispatchCeremony({ kind: isTreasureRoom ? "fell" : "resolved" });
+      // Whoever was found on the way down has a last scene first, and whoever comes to light now.
+      const last = survivors && mode === "depths" && outcome === "victory" && isBoss ? survivors : null;
+      if (foe)
+        window.setTimeout(() => {
+          if (!aliveRef.current) return;
+          setInspectedUid(null);
+          if (!startBeaten(foe, survivors!.before, () => goOn(true))) goOn(false);
+        }, 900);
+      else if (ended)
+        window.setTimeout(() => {
+          if (!aliveRef.current) return;
+          setInspectedUid(null);
+          if (!startSettled(ended, () => goOn(true))) goOn(false);
+        }, 1100);
+      else if (!last) goOn(false);
+      else window.setTimeout(() => {
+        if (!aliveRef.current) return;
+        setInspectedUid(null);
+        if (!startFarewell(last.freed, () => goOn(true))) goOn(false);
+      }, 700);
     }
   }, [
     ui.phase,
     recordResult,
     enemyLedger,
+    deedLedger,
     grantBattleRewards,
     wavesSurvived,
     mode,
@@ -779,20 +970,12 @@ export function BattleScreen({
     setTreasureChests(bundle.chests);
     setEntryXp(bundle.xp);
     if (encounter === "treasure_room") markGuidesSeen([DELVE.hoard]);
-    const still = prefersReducedMotion();
-    // The floor clear + XP. Without the chest scene (reduced motion) there is nothing to
-    // tap, so all three are paid here, in one.
+    // The floor clear + XP.
     grantBattleRewards(
       {
         gold: 0,
         xp: bundle.xp,
-        chest: still
-          ? {
-              tier: bundle.chests[0].tier,
-              seed: bundle.chests[0].seed,
-              contents: bundle.chests.flatMap((c) => c.contents),
-            }
-          : null,
+        chest: null,
         shards: 0,
         // A treasure room is mid-run loot, never the boss — it must not mark the
         // dungeon cleared (completion is the first boss kill only).
@@ -823,7 +1006,6 @@ export function BattleScreen({
       isBoss: false,
       isTreasureRoom: true,
       hasChest: true,
-      reducedMotion: still,
     };
     dispatchCeremony({ kind: "treasureGranted" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -869,6 +1051,12 @@ export function BattleScreen({
           return;
         }
       }
+    }
+
+    // While the battle counts down a tap brings on the next number.
+    if (hurryStart()) {
+      setInspectedUid(null);
+      return;
     }
 
     // Whoever a tap can help comes first.
@@ -935,7 +1123,8 @@ export function BattleScreen({
   }, [ui.intermission]);
 
   // --- the results screen ---
-  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired, key: rewards?.key });
+  const words = resultWords({ mode, phase: ui.phase, isBoss, waves: endlessWaves, best: bestAtStart, retired, key: rewards?.key, won: isBoss ? getDungeon(dungeonId).won?.[tier] : undefined });
+  const rises = sealed?.risen && rising === "yet";
   const outcome = ui.phase === "victory" ? ui.phase : "defeat";
   const paid = payUnits(
     { ...xpAtStart, unitXp: payUnits(xpAtStart, deck, entryXp, false).unitXp },
@@ -954,9 +1143,11 @@ export function BattleScreen({
     dungeonId,
     tier,
     // The chest opens ON the arena floor (non-boss continue-deeper AND the
-    // boss's Dungeon-Cleared beat), so the panel leaves its own out. Reduced
-    // motion keeps it (its only reveal).
+    // boss's Dungeon-Cleared beat), so the panel leaves its own out.
     hideChest: chestOpenedOnFloor,
+    seal: sealed,
+    filled,
+    hearts,
     // Grant-then-reveal: the save already holds the new XP; the panel animates
     // the frozen pre-grant snapshot forward with the SAME payUnits, so the
     // preview matches what persisted.
@@ -971,7 +1162,12 @@ export function BattleScreen({
     wonFloor && isBoss
       ? // The boss is down — the dungeon is cleared. One button ends the run;
         // App returns to the atlas (world map + unlock ceremony).
-        [{ label: "Return Victorious", main: true, go: () => (onDungeonCleared ? onDungeonCleared(dungeonId) : onExit()) }]
+        // (After the King's end there is nothing new on it: home, where the book has something to say.)
+        [
+          ...(rises ? [{ label: "Rise to Legendary", main: true, go: () => { playSfx("uiConfirm"); setRising("now"); } }] : []),
+          ...(loot ? [{ label: "See What He Kept", main: !rises, go: openLoot }] : []),
+          { label: "Return Victorious", main: !rises && !loot, go: () => (onDungeonCleared && !sealed?.king ? onDungeonCleared(dungeonId) : onExit()) },
+        ]
       : wonFloor && onContinueDeeper
         ? [
             { label: "Continue Deeper", main: true, go: continueDeeper },
@@ -1040,10 +1236,11 @@ export function BattleScreen({
         )}
         {/* Out of the way of what a chest opened early holds. */}
         {treasureBanner && treasureRevealed.size === 0 && <WarNews at={0.18} mark={WAR_MARK.chest}>{encounter === "hideout" ? "The goblin's hideout" : "Treasure Room"}</WarNews>}
+        {spoken && <WarWords key={spoken.says} {...spoken} />}
         {news && <WarNews key={news.say} at={0.18} mark={news.mark}>{news.say}</WarNews>}
         {resting &&
-          (lairNext ? (
-            <WarLair onEnter={() => chooseExit("up")} />
+          (lairNext || inRift ? (
+            <WarLair onEnter={() => chooseExit("up")} deeper={!lairNext} />
           ) : (
             <ExitChoiceOverlay omens={omens} spots={signSpots} onChoose={chooseExit} />
           ))}
@@ -1051,10 +1248,11 @@ export function BattleScreen({
         {outroStage === "chest" && chestRevealed && rewards?.chest && (
           <WarFloorLoot
             contents={rewards.chest.contents}
-            anchor={{ x: CHEST_POINT.x, y: CHEST_POINT.y - 34 }}
+            anchor={{ x: CHEST_POINT.x, y: (outroChestPoints()[0]?.point.y ?? CHEST_POINT.y) - 34 }}
             {...buffer}
             onDismiss={() => {
               setChestRevealed(false);
+              if (loot) return openLoot();
               // The lair ends the run ("Dungeon Cleared!"); an ordinary floor
               // walks on to the campfire. The machine owns which.
               dispatchCeremony({ kind: "revealDismissed" });
@@ -1130,8 +1328,8 @@ export function BattleScreen({
       {mode === "endless" && ui.phase === "battle" && ui.intermission && (
         <WarBoons
           wave={ui.intermission.wave}
-          grown={ui.intermission.grown}
           offers={ui.intermission.offers}
+          ahead={ui.intermission.ahead}
           boonsPicked={ui.boonsPicked}
           onPick={(i) => { playSfx("boonPick"); pickBoon(i); }}
           rerollsLeft={ui.rerollsLeft}
@@ -1163,6 +1361,51 @@ export function BattleScreen({
           rewards={rewards}
           ways={ways}
           {...payout}
+        />
+      )}
+      {rising === "now" && sealed?.hero && (
+        <KeepScale.Provider value={keep}>
+          <RiseOver
+            defId={sealed.hero} from={unitQuality[sealed.hero] ?? null} totalXp={save.unitXp[sealed.hero] ?? 0} loadout={save.loadouts[sealed.hero]}
+            onClose={() => setRising("done")}
+          />
+        </KeepScale.Provider>
+      )}
+      {looting && (
+        <KeepScale.Provider value={keep}>
+          <KeepKept
+            onClose={() => {
+              setLooting(false);
+              // (Out of the chest on the floor: on to the result card.)
+              if (stageRef.current === "chest") dispatchCeremony({ kind: "revealDismissed" });
+            }}
+          />
+        </KeepScale.Provider>
+      )}
+      {ui.king && (
+        <WarKing
+          key={ui.king}
+          says={ui.king === "tells" || ui.king === "mutters" ? kingWords : (ui.king === "tips" ? lastWords?.tips : lastWords?.edge) ?? []}
+          on={ui.king === "tells" || ui.king === "mutters" ? "throne" : ui.king === "tips" ? "tips" : "edge"}
+          waits={ui.king !== "mutters" && ui.king !== "cries"}
+          sides={sides}
+          {...buffer}
+          onHeard={() => {
+            if (ui.king !== "edge") hearKing(tier, ui.king === "tips" ? "kingLast" : "kingHeard");
+            heardKing();
+          }}
+        />
+      )}
+      {ui.talk && (
+        <WarTalk key={ui.talk.id + ui.talk.says} {...ui.talk} sides={sides} {...buffer} onNext={talkOn} />
+      )}
+      {ui.deal && (
+        <WarDeal
+          deal={ui.deal}
+          onAnswer={(answer) => {
+            playSfx(answer === "blood" ? "takesDeal" : "giantLives");
+            answerDeal(answer);
+          }}
         />
       )}
       {leaving && drops && (

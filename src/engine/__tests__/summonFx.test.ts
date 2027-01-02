@@ -9,11 +9,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MatchController } from "@/engine/MatchController";
 import { observeMotion, resetMotion, unitMotion } from "@/engine/MotionFx";
+import { bodyOf } from "@/assets/bodies";
+import { QUICK_CRATE } from "@/engine/EntranceForge";
 import {
+  drawCrated,
   drawSummonBack,
   drawSummonGround,
   drawSummonOverlay,
   entranceOf,
+  inCrate,
   observeSummons,
   resetSummons,
   unitSummon,
@@ -86,10 +90,11 @@ describe("SummonFx", () => {
   it("each summon has its entrance; a wave's dire wolves and dryads do not", () => {
     const kinds: [string, Entrance][] = [
       ["skeleton", "grave"],
+      ["raised_archer", "grave"],
       ["void_imp", "rift"],
       ["wolf", "spirit"],
       ["boar", "charge"],
-      ["turret", "crate"],
+      ["turret", "forged"],
       ["slime_clone", "goo"],
       ["bloatling", "goo"],
       ["slime_squire", "goo"],
@@ -167,10 +172,8 @@ describe("SummonFx", () => {
     expect(landed.lift).toBe(0);
   });
 
-  it("a crate hides the turret until it bursts; a flower hides the dryad", () => {
+  it("a flower hides the dryad", () => {
     const { spawn, at } = arrive("engineer", "turret", 40, 0);
-    expect(unitSummon(spawn, at + 0.1).hidden).toBe(true);
-    expect(unitSummon(spawn, at + 0.3).hidden).toBe(false);
     const dryad = createUnit("dryad", "enemy", { x: 500, y: 300 });
     const heart = createUnit("wildheart", "enemy", { x: 474, y: 286 });
     observeSummons(snap(3, [spawn, heart]), at + 0.05);
@@ -179,6 +182,34 @@ describe("SummonFx", () => {
     expect(unitSummon(dryad, at + 0.2).hidden).toBe(true);
     expect(unitSummon(dryad, at + 0.5).sink).toBeGreaterThan(0);
     expect(unitSummon(dryad, at + 1).sink).toBe(0);
+  });
+
+  it("a turret comes in the Deep Forge's crate, and is out of it in less than a second", () => {
+    const eng = createUnit("engineer", "player", { x: 300, y: 400 });
+    observeSummons(snap(1, [eng]), T);
+    const turret = createUnit("turret", "player", { x: 340, y: 400 });
+    turret.spawnedBy = eng.uid;
+    const at = T + 0.05;
+    observeSummons(snap(2, [eng, turret]), at);
+    expect(entranceOf(turret, "battle")).toBe("forged");
+    expect(bodyOf(turret)).toBe("sentry");
+    expect([unitSummon(turret, at + 0.1).hidden, unitSummon(turret, at + 0.6).hidden]).toEqual([true, true]);
+    expect([inCrate(turret.uid, at + 0.1), inCrate(turret.uid, at + 0.5)]).toEqual([true, false]);
+    expect(QUICK_CRATE.out).toBeLessThan(900);
+    const there = unitSummon(turret, at + QUICK_CRATE.out / 1000 + 0.01);
+    expect([there.hidden, there.bars]).toEqual([false, true]);
+    // Everybody's does: the Ancient Automaton's, and a boon's, which nobody made.
+    expect(bodyOf(createUnit("turret", "enemy", { x: 0, y: 0 }))).toBe("sentry");
+    const { ctx, calls } = fakeCtx();
+    (ctx as unknown as { getTransform: unknown }).getTransform = () => ({ a: 1, d: 1, e: 0, f: 0 });
+    for (let s = 0; s < 2; s += 0.05) {
+      observeSummons(snap(3, [eng, turret]), at + s);
+      expect(drawCrated(ctx, turret, at + s, 1, 1, 0)).toBe(true);
+      drawSummonGround(ctx, at + s);
+    }
+    expect(calls.filter((c) => c === "save").length).toBe(calls.filter((c) => c === "restore").length);
+    observeSummons(snap(4, [eng, turret]), at + 2.2);
+    expect(drawCrated(ctx, turret, at + 2.2, 1, 1, 0)).toBe(false);
   });
 
   it("a summon killed mid-entrance gets no entrance on its body", () => {
@@ -285,12 +316,13 @@ describe("spawnedBy (the sim's tag)", () => {
       for (const u of mc.state.units) {
         if (defOf.has(u.uid)) continue;
         defOf.set(u.uid, u.defId);
-        if (["skeleton", "void_imp", "boar", "turret"].includes(u.defId)) made.push(u);
+        if (["skeleton", "raised_archer", "void_imp", "boar", "turret"].includes(u.defId)) made.push(u);
       }
     }
     expect(made.length).toBeGreaterThan(0);
     const makerOf: Record<string, string[]> = {
       skeleton: ["necromancer"],
+      raised_archer: ["necromancer"],
       void_imp: ["warlock"],
       boar: ["hunter"],
       turret: ["engineer"],

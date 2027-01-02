@@ -107,6 +107,7 @@ function stepParting(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     u.damage = unit.damage;
     u.bossTier = unit.bossTier;
     u.fierce = unit.fierce;
+    u.missed = unit.missed;
     u.bossStacks = 1;
     u.momentumStacks = unit.momentumStacks;
     u.mysticForm = "dark";

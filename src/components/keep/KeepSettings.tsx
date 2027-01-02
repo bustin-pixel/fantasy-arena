@@ -18,6 +18,7 @@ import { usePage } from "./parts";
 import { REPLAY, segSpots, settingsFit, settingsPlan, SLIDER, titleFace, TOGGLE, WORKS_H, type ButtonId, type Control, type Line } from "./settingsPlan";
 import { head, iron, SHEET_MARK } from "./sheetArt";
 import { knob, wornPlate } from "./ui";
+import { SPEEDS } from "@/state/settings";
 
 export function KeepSettings({ onClose }: { onClose: () => void }) {
   const p = useSettings(onClose);
@@ -49,7 +50,7 @@ export function KeepSettings({ onClose }: { onClose: () => void }) {
     }
     if (c.id === "defaultSpeed") {
       playSfx("uiSelect", 1 + v * 0.1);
-      return p.set({ defaultSpeed: (v + 1) as 1 | 2 | 3 });
+      return p.set({ defaultSpeed: SPEEDS[v] });
     }
     playSfx("uiSelect");
     // Choosing either one answers the "running slowly?" offer.

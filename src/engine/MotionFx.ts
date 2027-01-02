@@ -16,10 +16,9 @@
 // ============================================================================
 
 import { bigness } from "@/assets/bodies";
-import { getUnitDef, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
+import { getUnitDef, GROUND_GIVEN, holdsGround, standsFirm, SUMMONED_UNIT_IDS } from "@/data/units";
 import { entranceOf } from "@/engine/SummonFx";
 import type { BattleSnapshot, Unit } from "@/types";
-import { prefersReducedMotion } from "@/utils/motion";
 
 // --- tuning (seconds / world px) --------------------------------------------
 /** Hit-stop: the struck unit (and a melee attacker) hold their pose. */
@@ -72,6 +71,8 @@ interface Track {
   hold: number;
   kx: number;
   ky: number;
+  /** So much of the push, and of the hop, it takes: a boss none, a knight on his feet a part. */
+  gives: number;
   /** Latest flash of any kind, and its strength. */
   flashAt: number;
   flashPeak: number;
@@ -92,8 +93,6 @@ let lastWall = -Infinity;
 let baseline = true;
 let shakeAt = -Infinity;
 let shakeAmp = 0;
-/** prefers-reduced-motion, read once per frame: no shake, hops or drop-ins. */
-let reduced = false;
 const seenTexts = new Set<string>();
 
 interface Burst {
@@ -118,7 +117,6 @@ function reset(): void {
 }
 
 function addShake(now: number, amp: number): void {
-  if (reduced) return;
   const left = now - shakeAt;
   if (left < SHAKE_GAP && amp <= shakeAmp) return;
   shakeAt = now;
@@ -144,6 +142,7 @@ function newTrack(u: Unit): Track {
     hitAt: -Infinity,
     kill: false,
     hold: 0,
+    gives: 1,
     kx: 0,
     ky: 0,
     flashAt: -Infinity,
@@ -197,9 +196,19 @@ function registerHit(
 
   // Spark on the side that was struck, at chest height.
   sparks.push({ x: u.pos.x - t.kx * 10, y: u.pos.y - 4 - t.ky * 6, at: now });
-  // A boss takes it standing: no slide (and no hop, in unitMotion).
-  if (standsFirm(u)) t.kx = t.ky = 0;
+  // A boss takes it standing (no slide, no hop), a knight who holds his ground half of it, for as long as he lives.
+  t.gives = standsFirm(u) ? 0 : holdsGround(u) && !kill ? GROUND_GIVEN : 1;
+  t.kx *= t.gives;
+  t.ky *= t.gives;
   if (kill) addShake(now, SHAKE_KILL);
+}
+
+/** Struck for show, in a scene before the fight: nothing in the simulation knows of it. */
+export function strikeForShow(u: Unit, by: Unit, now: number): void {
+  const t = tracks.get(u.uid);
+  if (!t || u.state === "dead") return;
+  registerHit({ ...u, attackedByUid: by.uid }, t, new Map([[by.uid, by]]), now, false);
+  t.flashPeak = FLASH_DOT; // (Somebody is reading.)
 }
 
 /**
@@ -216,7 +225,6 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
   const advanced = snap.tick !== lastTick;
   lastTick = snap.tick;
 
-  reduced = prefersReducedMotion();
   const byUid = new Map<string, Unit>();
   for (const u of snap.units) byUid.set(u.uid, u);
 
@@ -229,7 +237,7 @@ export function observeMotion(snap: BattleSnapshot, now: number, entrances = fal
       // imps through a rift, ...) arrive that way instead; what a boss grows comes
       // up as engine/TreantFx draws it, and the second Warden steps out of the first.
       const seenIn = entrances && u.entered;
-      if (!baseline && u.state !== "dead" && !reduced && !seenIn && !u.growth && !u.warden?.half && !entranceOf(u, snap.phase)) {
+      if (!baseline && u.state !== "dead" && !seenIn && !u.growth && !u.warden?.half && !entranceOf(u, snap.phase)) {
         t.spawnAt = now;
         // Any other summon appears beside its summoner with a small pop;
         // anything deployed (or a wave's arrival) drops in from above.
@@ -334,14 +342,20 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
     else if (k < KNOCK_OUT + KNOCK_BACK) push = KNOCK_PX * (1 - ease((k - KNOCK_OUT) / KNOCK_BACK));
     out.dx = t.kx * push;
     out.dy = t.ky * push;
-    if (k < HOP_SEC && !reduced && !standsFirm(u)) {
-      lift += (t.kill ? HOP_KILL_PX : HOP_PX) * Math.sin((Math.PI * k) / HOP_SEC);
+    if (k < HOP_SEC && t.gives > 0) {
+      lift += (t.kill ? HOP_KILL_PX : HOP_PX) * t.gives * Math.sin((Math.PI * k) / HOP_SEC);
     }
   }
 
   const fl = now - t.flashAt;
   if (fl < FLASH_FULL) out.white = t.flashPeak;
   else if (fl < FLASH_FULL + FLASH_FADE) out.white = t.flashPeak * (1 - (fl - FLASH_FULL) / FLASH_FADE);
+
+  // (So much of him in white all the time would be all there is to see.)
+  if (u.defId === "demon_king") out.white *= 0.4;
+  if (u.defId === "demon_prince") out.white *= 0.5;
+  if (u.defId === "kings_hand") out.white *= 0.3;
+  if (u.defId === "demon_giant") out.white *= 0.12;
 
   if (dead) {
     const d = t.deadAt === null ? Infinity : now - t.deadAt;
@@ -367,7 +381,10 @@ export function unitMotion(u: Unit, dir8: number, animPhase: number, now: number
 }
 
 const isBig = (u: Unit): boolean => bigness(u) > 1;
-const lingerOf = (u: Unit): number => (isBig(u) ? BIG_LINGER : DEATH_LINGER);
+const lingerOf = (u: Unit): number => (u.rival || u.yields || stays !== null && u.defId === stays && u.team === "player" && !u.spawnedBy ? Infinity : isBig(u) ? BIG_LINGER : DEATH_LINGER);
+let stays: string | null = null;
+/** One of the band whose body does not fade (engine/SealFx). (Nor does a rival's: it gets up again, hooks/scenesRivals.) */
+export const keepsLying = (defId: string | null): void => void (stays = defId);
 
 /** How far through its fall a dead unit is, 0..1. On the wall clock and not the
  *  sim's `deathFade`: the sim stops on the killing blow that ends a fight, and

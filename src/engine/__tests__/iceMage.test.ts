@@ -3,7 +3,7 @@
 // a 0.8s cast that hurls a damaging + slowing projectile.
 import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 import type { Unit } from "@/types";
 
 // The on-hit effectType of each basic shot the mage fires, in order (null = plain).
@@ -30,7 +30,7 @@ function riderTypes(s: SimState, mage: Unit, want: number): (string | null)[] {
 describe("Ice Mage — Frostbite rider + Frost Blast", () => {
   it("carries a Freeze (stun) rider on every second basic shot", () => {
     const s = battleState(1);
-    const mage = place(s, "ice_mage", "player", 240, 400);
+    const mage = raise(place(s, "ice_mage", "player", 240, 400), "rare");
     mage.moveSpeed = 0;
     mage.attackSpeed = 0.2; // rapid basics
     mage.abilityCooldown = 99999; // suppress Frost Blast to isolate the basic shots
@@ -41,7 +41,7 @@ describe("Ice Mage — Frostbite rider + Frost Blast", () => {
 
   it("casts Frost Blast — a projectile — on cooldown", () => {
     const s = battleState(2);
-    const mage = place(s, "ice_mage", "player", 240, 400);
+    const mage = raise(place(s, "ice_mage", "player", 240, 400), "rare");
     mage.moveSpeed = 0;
     makeDummy(place(s, "skeleton", "enemy", 240, 280));
 

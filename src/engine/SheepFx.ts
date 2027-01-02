@@ -11,20 +11,22 @@
 
 import { bigness } from "@/assets/bodies";
 import { getUnitDef } from "@/data/units";
-import type { BattleSnapshot, Unit } from "@/types";
+import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { isPolymorphed } from "@/engine/StatusEffectSystem";
 import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
 
-const PUFF_SEC = 0.85;
+export const PUFF_SEC = 0.85;
 /** The smoke is thickest now (and it is when the sound pops). */
-const SWAP_SEC = 0.14;
+export const SWAP_SEC = 0.14;
 const BLOBS = 22;
 const CORE = 6;
 /** The smoke from its shade to its light. (Tones PixelPass leaves as they are;
  *  it rounds others, and a pale violet comes out pink.) */
-const SMOKE = ["#555571", "#71718e", "#8e8eaa", "#c6c6c6", "#e3e3e3"];
+const SMOKE: readonly string[] = ["#555571", "#71718e", "#8e8eaa", "#c6c6c6", "#e3e3e3"];
+/** …and out of something that has burst: soot. */
+export const SOOT: readonly string[] = ["#1c1c1c", "#393939", "#4b4b55", "#555571", "#71717c"];
 
 interface Turn {
   sheep: boolean;
@@ -66,23 +68,26 @@ export function isSheep(uid: string): boolean {
 export function puffArea(u: Unit): Area | null {
   const t = turns.get(u.uid);
   if (!t || clock - t.at >= PUFF_SEC) return null;
-  const s = sizeOf(u);
-  return around(null, u.pos.x, u.pos.y, 58 * s, 68 * s, 50 * s);
+  return cloudArea(u.pos, sizeOf(u));
 }
+export const cloudArea = (at: Vec2, size: number): Area => around(null, at.x, at.y, 58 * size, 68 * size, 50 * size);
 /** Enough to hide an Ogre; more for whoever is drawn larger. */
-const sizeOf = (u: Unit) => 1.12 * bigness(u);
+export const CLOUD = 1.12;
+const sizeOf = (u: Unit) => CLOUD * bigness(u);
 
 const rnd = (i: number) => {
   const x = Math.sin(i * 127.1 + 3.7) * 43758.5453;
   return x - Math.floor(x);
 };
 
-/** The smoke itself: one cloud that bursts open, then rises and falls apart. */
 export function drawPuff(ctx: Ctx, u: Unit): void {
   const t = turns.get(u.uid);
-  const s = t ? (clock - t.at) / PUFF_SEC : 1;
+  if (t) drawCloud(ctx, u.pos, sizeOf(u), clock - t.at);
+}
+/** The smoke itself, so many seconds old: one cloud that bursts open, then rises and falls apart. */
+export function drawCloud(ctx: Ctx, at: Vec2, size: number, age: number, tones = SMOKE): void {
+  const s = age / PUFF_SEC;
   if (s >= 1) return;
-  const size = sizeOf(u);
   const open = 1 - (1 - Math.min(1, s * 1.7)) ** 3;
   const thin = Math.max(0, (s - 0.34) / 0.66);
   const balls: [number, number, number][] = [];
@@ -95,13 +100,13 @@ export function drawPuff(ctx: Ctx, u: Unit): void {
     const left = 1 - thin ** 1.4 * (core ? 1.5 : 0.75 + 0.5 * rnd(i + 40));
     if (r * left < 0.8) continue;
     const up = 26 * s * (0.3 + rnd(i + 80));
-    balls.push([u.pos.x + Math.cos(a) * far * size, u.pos.y + (Math.sin(a) * far * 0.9 - up) * size, r * left * size]);
+    balls.push([at.x + Math.cos(a) * far * size, at.y + (Math.sin(a) * far * 0.9 - up) * size, r * left * size]);
   }
   // Layer over layer, each a little smaller and nearer the light, so that it is
   // one cloud with folds in it and not a heap of balls.
   ctx.save();
   ctx.globalAlpha = 1 - thin ** 1.5;
-  SMOKE.forEach((color, layer) => {
+  tones.forEach((color, layer) => {
     ctx.fillStyle = color;
     ctx.beginPath();
     for (const [x, y, r] of balls) {

@@ -1,20 +1,23 @@
 """The dungeon map: the nine lands from high up, by night, and each of them close up. In the game (export_atlas.cjs packs them).
-RUN  bash keep.sh lands world        195 wide, the phone's page under its header; rows -110..470, the approved picture is rows 0..396
+RUN  bash keep.sh lands world        195 wide, the phone's page under its header; rows -182..470, the approved picture is rows 0..396
      bash keep.sh lands world_w      540 wide, the same map with more country either side
+     bash keep.sh lands rift_<n>     134 x 120, the mountain of the Burning Rift on that map: 0 whole, 1 to 3 as it tears, 4..10 the demon castle (castle.py) coming up in it, 11..16 it stands there, its fire in six pictures
      bash keep.sh lands floor_<id>   540 x 564, one land close up with its own trail; columns 173..368 are a phone's"""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from keng import *
+import castle as dc
 ELEV = 50.0
 # src/data/atlasLayout.ts: where the nodes are, 0..1
 PTS = dict(depths=(.5, .94), bonefields=(.24, .83), wilds=(.68, .72), overgrowth=(.3, .61), sealed_vault=(.62, .5), deep_forge=(.28, .39), eclipse_spire=(.52, .28), fallen_cathedral=(.24, .12), rogues_den=(.78, .12))
-IDS = list(PTS)
+NINE = list(PTS); PTS["rift"] = (.24, -34 / 396); IDS = list(PTS)                  # the Burning Rift: above the nine, by a road of its own round the Cathedral's left side
+BENDS = [(15, 33), (8, 6), (14, -20)]
 def mild(h): c = np.array(rgb(h), float); g = c.mean(); return "%02x%02x%02x" % tuple(int(v) for v in np.clip((c * .84 + g * .16) * np.array([.80, .90, 1.10]), 0, 255))
-GR = dict(depths="544e4b", bonefields="7c765e", wilds="3e5530", overgrowth="2f6129", sealed_vault="4b465e", deep_forge="64402f", eclipse_spire="3b385a", fallen_cathedral="65635e", rogues_den="5f4431")
-mats({**{"g_" + k: (ladder(v), ladder(mild(v), 0)) for k, v in GR.items()}, "track": (ladder("8a7452"), ladder(mild("7d6f58"), 0)), "peak": (ladder("5b5660"), ladder("4b5266", 0)), "snow": (ladder("b9bcc4"), ladder("a3b0c6", 0)),
+GR = dict(depths="544e4b", bonefields="7c765e", wilds="3e5530", overgrowth="2f6129", sealed_vault="4b465e", deep_forge="64402f", eclipse_spire="3b385a", fallen_cathedral="65635e", rogues_den="5f4431", rift="3c3336")
+mats({**{"g_" + k: (ladder(v), ladder(mild(v), 0)) for k, v in GR.items()}, "track": (ladder("8a7452"), ladder(mild("7d6f58"), 0)), "peak": (ladder("5b5660"), ladder("4b5266", 0)), "basalt": (ladder("553430"), ladder("3b3a4a", 0)), "soot": (ladder("6e3426"), ladder("3a3746", 0)), "obsid": (ladder("41262a"), ladder("282530", 0)), "hornb": (ladder("8a6a4c"), ladder("6b6470", 0)), "snow": (ladder("b9bcc4"), ladder("a3b0c6", 0)),
       "needle": (ladder("2f4a2c"), ladder("26402f", 0)), "leaf": (ladder("3c6a2a"), ladder("2d5a30", 0)), "bark": (ladder("4c3627"), ladder("3b3334", 0)), "dusk": (ladder("6b4a94"), ladder("5a4a94", 0)), "sunny": (ladder("b98a3c"), ladder("a08450", 0)), "tentr": (ladder("7c2c24"), ladder("6c3238", 0)), "tentb": (ladder("6b5238"), ladder("5a5048", 0)),
       "tarn": ("060b14 0b1626 132640 1e3b5c 356083 6f9dba", None), "toxic": ("123c14 1f6a1e 3aa02c 78d63c c0f56a f0ffc0", None), "teal": ("0c2f30 12524f 1d827b 3fbcab 8fe8d2 dcfff2", None), "rune": ("12264c 1d4585 2f74c4 5fb0ee a9deff eafaff", None),
-      "glassy": ("3a1430 7a2348 c23f52 e8a03c 6fc4c0 fff0c0", None)}, ("tarn", "toxic", "teal", "rune", "glassy"))
+      "glassy": ("3a1430 7a2348 c23f52 e8a03c 6fc4c0 fff0c0", None), "blaze": ("4e1109 8c200b c8440f ee7a1c ffb23e ffdc86", None)}, ("tarn", "toxic", "teal", "rune", "glassy", "blaze"))
 
 
 def road(P, n=56):
@@ -28,10 +31,11 @@ def road(P, n=56):
 
 
 class Land:
+    open = 1.0; big = 1.0; lair = (0, 0)                                              # the rift: how far it is torn, how much bigger than on the map, where it is close up
     """ground coordinates are the picture's: column c (0 = the phone page's left edge), row r"""
-    def __init__(s, sc, H, nodes, roads, waters=(), one=None, c0=0, c1=195, amp=9.0, up=0, down=0, wet="tarn"):
+    def __init__(s, sc, H, nodes, roads, waters=(), one=None, c0=0, c1=195, amp=9.0, up=0, down=0, wet="tarn", top=None):
         s.sc, s.H, s.nodes, s.one, s.c0, s.c1, s.amp = sc, H, nodes, one, c0, c1, amp; s.roads = np.vstack(roads); s.waters = waters; s.up, s.down, s.wet = up, down, wet            # up, down: more rows above and below, in fours
-        sc.R0 = H; s.N = np.array([p for _, p in nodes], float); s.keep = []
+        sc.R0 = H; s.N = np.array([p for _, p in nodes], float); s.keep = []; s.top = top        # top: north of this row it is all the last land
     def rd(s, c, r): c, r = np.atleast_1d(c).astype(float), np.atleast_1d(r).astype(float); return np.min(np.hypot(c[:, None] - s.roads[None, :, 0], (r[:, None] - s.roads[None, :, 1])), axis=1)
     def wd(s, c, r):
         """how far inside water: > 0 is wet"""
@@ -44,7 +48,8 @@ class Land:
         c, r = np.atleast_1d(c).astype(float), np.atleast_1d(r).astype(float)
         if s.one is not None: return np.full(len(c), s.one)
         a = c + (vnoise(c / 19, r / 19, 3) - .5) * 26 + (vnoise(c / 6, r / 6, 5) - .5) * 9; b = r + (vnoise(c / 19, r / 19, 13) - .5) * 26 + (vnoise(c / 6, r / 6, 15) - .5) * 9
-        return np.argmin(np.hypot(a[:, None] - s.N[None, :, 0], (b[:, None] - s.N[None, :, 1] + 12) * 1.25), axis=1)
+        far = lambda N: np.argmin(np.hypot(a[:, None] - N[None, :, 0], (b[:, None] - N[None, :, 1] + 12) * 1.25), axis=1)
+        return far(s.N) if s.top is None else np.where(r + (b - r) * .55 < s.top, len(s.N) - 1, far(s.N[:-1]))
     def z(s, c, r):
         c, r = np.atleast_1d(c).astype(float), np.atleast_1d(r).astype(float); f = np.clip((s.rd(c, r) - 4) / 16, 0, 1); n = np.min(np.hypot(c[:, None] - s.N[None, :, 0], r[:, None] - s.N[None, :, 1] + 14), axis=1); f = np.minimum(f, np.clip((n - 20) / 16, 0, 1))
         h = (vnoise(c / 27, r / 22, 7) * .7 + vnoise(c / 11, r / 9, 17) * .3) * s.amp * 1.6 * f; return np.where(s.wd(c, r) > -3, h * np.clip(-s.wd(c, r) / 3, 0, 1) - np.clip(s.wd(c, r) + 1, 0, 2), h)
@@ -52,7 +57,7 @@ class Land:
     def ground(s):
         st = 4.0; cs, rs = np.arange(s.c0 - 8, s.c1 + 12, st), np.arange(-40 - s.up, s.H + 28 + s.down, st); C, R_ = np.meshgrid(cs, rs, indexing="ij"); z = s.z(C.ravel(), R_.ravel()); x, y = C.ravel() - 97.5, (s.H - R_.ravel()) / s.sc.se; n = len(rs)
         V = np.column_stack([x, y, z]); F = [q for i in range(len(cs) - 1) for j in range(n - 1) for a, b in ((i * n + j, (i + 1) * n + j),) for q in ((a, b + 1, b), (a, a + 1, b + 1))]
-        mi = np.array([MI["g_" + k] for k, _ in s.nodes]) if s.one is None else np.array([MI["g_" + IDS[k]] for k in range(9)])
+        mi = np.array([MI["g_" + k] for k, _ in s.nodes]) if s.one is None else np.array([MI["g_" + k] for k in IDS])
         def fn(R, N, P):
             c, r = R[:, 0] + 97.5, s.H - R[:, 1] * s.sc.se; pc, pr = np.floor(P[:, 0] + 97.5), np.floor(s.sc.R0 - (P[:, 1] * s.sc.se + P[:, 2] * s.sc.ce)); b = s.biome(c, r); m = mi[b]; k = np.array([IDS.index(q) for q, _ in s.nodes])[b] if s.one is None else b
             big = vnoise(c / 17, r / 11, 9) * .65 + vnoise(c / 6, r / 4, 19) * .35; a = np.where(big > .60, .10, np.where(big < .38, -.12, 0.0))
@@ -61,9 +66,12 @@ class Land:
             i, j = np.floor((pc + np.floor(pr / 7) * 4) / 9), np.floor(pr / 7); lx, ly = pc + j * 4 - i * 9 - np.floor(h1(i * 3.3 + j * 5.9) * 6) - 1, pr - j * 7 - np.floor(h1(i * 7.1 + j * 2.3) * 4) - 1; green = np.isin(k, (2, 3)) | (np.isin(k, (1, 7, 8)) & (h1(i * 1.7 + j * 9.1) > .62))
             a += np.where(green & (((ly == 0) & (lx == 0)) | ((ly == -1) & (np.abs(lx) == 1))), .20, np.where(green & (ly == 1) & (np.abs(lx) <= 1), -.13, 0))
             # cracks in dry ground; the forge's glow
-            w = np.abs(vnoise(c / 13, r / 10, 31) * .7 + vnoise(c / 5, r / 4, 33) * .3 - .5); dry = np.isin(k, (0, 4, 5, 6)); a += np.where(dry & (w < .016), -.24, 0); fk = IDS.index("deep_forge"); hot = np.zeros(len(c), bool)
+            w = np.abs(vnoise(c / 13, r / 10, 31) * .7 + vnoise(c / 5, r / 4, 33) * .3 - .5); dry = np.isin(k, (0, 4, 5, 6, 9)); a += np.where(dry & (w < .016), -.24, 0); fk = IDS.index("deep_forge"); hot = np.zeros(len(c), bool)
             if s.one is None or s.one == fk:
                 nf = dict(s.nodes).get("deep_forge", (97, 40)); near = np.hypot(c - nf[0], (r - nf[1] + 16) * 1.2); hot = (k == fk) & (w < .030 * np.clip(1 - near / 58, 0, 1) + .002) & (near < 56); m = np.where(hot, MI["lava"], m); a = np.where(hot, np.where(near < 30, .1, -.12), a)
+            rk = IDS.index("rift")
+            if s.one is None or s.one == rk:                                                # the fire under the rift's own ground
+                nf = dict(s.nodes).get("rift", (-999, -999)) if s.one is None else s.lair; near = np.hypot(c - nf[0], (r - nf[1] + 14) * 1.25) / s.big; g_ = (k == rk) & (near < 60) & (w < (.034 * np.clip(1 - near / 60, 0, 1) + .002) * (.35 + .65 * min(1, s.open))); hot |= g_; m = np.where(g_, MI["lava"], m); a = np.where(g_, np.where(near < 34, .1, -.12), a)
             # broken flags round the cathedral and the vault
             fl = bricks(6.2, 9, up="y", seed=6, ce=1.0, rough=1.2)(R, N, P); on = np.isin(k, (4, 7)) & (vnoise(c / 9, r / 7, 41) > .56); a = np.where(on, fl["add"] - np.where(fl["mat"] == MI["mortar"], .22, 0), a)
             # the road, and planks where it crosses water
@@ -215,8 +223,39 @@ def l_rogues_den(sc, p, s=1.0):
     for i in range(7): q = -27 + i * 3.2 if i < 4 else 12 + i * 3.2; sc.add(move(loft([(0, 1.3, 1.3, 0, 0, 2), (8, 1.2, 1.2, 0, 0, 2), (11, .1, .1, 0, 0, 2)], 7), x + q, y - 6 - (i % 2), z, R=rot("y", (i % 3 - 1) * 5)), "wood", f"stake{i}", "s", False, ink=True, boost=.05)
     for q in (-9, 9): sc.add(tube([(x + q, y - 4, z), (x + q, y - 4, z + 13)], .7, 6, bend=False), "wood", f"lp{q}", "p", ink=True, boost=.06); fire(sc, (x + q, y - 4.4, z + 12), 1.0, f"r{q}", .58, 15)
     sc.add(box(x - 4, x + 4, y - 7, y - 2, z, z + 5), "wood", "loot", "chest", False, lambda R, N, P: dict(mat=np.where(np.abs(np.abs(R[:, 0] - x) - 2.6) < .6, MI["gold"], MI["wood"])), ink=True, boost=.08); sc.add(ball(x, y - 4.5, z + 5, 3.8, 2.4, 1.8, 1, 10, 6), "coin", "loot", "gold", True, coins(1.6), ink=True, boost=.12)
-PLACE = dict(depths=l_depths, bonefields=l_bonefields, wilds=l_wilds, overgrowth=l_overgrowth, sealed_vault=l_sealed_vault, deep_forge=l_deep_forge, eclipse_spire=l_eclipse_spire, fallen_cathedral=l_fallen_cathedral, rogues_den=l_rogues_den)
-GROWS = dict(depths=("rock", "rock", "peak", "dead"), bonefields=("tomb", "tomb", "dead", "rock"), wilds=("pine", "pine", "pine", "pine", "rock"), overgrowth=("bush", "bush", "bush", "mush"), sealed_vault=("shard", "rock", "shard", "peak"), deep_forge=("peak", "rock", "peak"), eclipse_spire=("dead", "rock", "shard2", "dead"), fallen_cathedral=("dead", "pillar", "rock", "tomb"), rogues_den=("rock", "dead", "bushr", "peak"))
+OPEN = [1.0]; UP = [1.0]; RISE = ((0, 0), (.33, 0), (.68, 0), (1, 0), (1, .14), (1, .28), (1, .41), (1, .54), (1, .67), (1, .80), (1, .92), (1, 1))      # the rift's pictures: the last goes on for dc.FIRES
+def l_rift(sc, p, s=1.0):
+    """a black mountain torn in two from its top to its foot, with fire in the gap; OPEN 0 = whole, one red crack down its face.
+    Then the halves are pushed apart and sink, and the demon castle comes up between them; UP 0 = not yet"""
+    x, y, z = p; o = OPEN[0]; u_ = UP[0]; Y = y + 27; ph = PH[0]; gap = lambda t: .5 + o * (5.5 + 15 * t ** 1.1) + u_ * (13 + 9 * t); Vn = 22; U = 13; C = 7; zig = lambda t: (3.0 * np.sin(t * 19 + 1) + 1.9 * np.sin(t * 47)) * (1 - .45 * o) * np.clip((1.02 - t) * 6, 0, 1)
+    for q, H_, sd in ((-1, 92, 3), (1, 78, 8)):
+        H_ *= 1 - .30 * u_; V, F, cut = [], [], []; n = U + C
+        for j in range(Vn + 1):
+            t = j / Vn; rad = 1.2 + 40 * (1 - t) ** 1.02; zz = z - 2 + (H_ + 2) * t; cx = x + float(zig(t)) + q * gap(t) + q * o * 7 * t * t
+            for i in range(U): a = -math.pi / 2 + math.pi * i / (U - 1); k = rad * (1 + .22 * (1 - t * .5) * math.sin(i * 2.3 + sd) + .13 * (float(h1(i * 3.3 + j * 7.1 + sd)) - .5)); V.append((cx + q * k * math.cos(a), Y + k * .78 * math.sin(a), zz + 2.2 * (float(h1(i * 5.1 + j * 3.7 + sd)) - .5) * (j > 0)))
+            top, bot = V[-1], V[-U]
+            for i in range(C): u = (i + 1) / (C + 1); w = (float(h1(j * 4.3 + 1.7)) - .5) * 5 + (float(h1(i * 2.9 + j * 1.3)) - .5) * 3; V.append((cx + w * (1 - t) * min(1, .35 + o), top[1] + (bot[1] - top[1]) * u, zz))
+        for j in range(Vn):
+            for i in range(n): a, b = j * n + i, j * n + (i + 1) % n; (F if i < U - 1 else cut).extend([(a, b, b + n), (a, b + n, a + n)])
+        k0 = Vn * n; F += [(k0 + i, k0 + i + 1, k0 + U) for i in range(U - 1)]
+        def skin(R, N, P):
+            zz = P[:, 2] - z; edge = np.abs(P[:, 0] - x - zig(np.clip(zz / H_, 0, 1))) - np.array([gap(v) for v in np.clip(zz / H_, 0, 1)]) - o * 7 * np.clip(zz / H_, 0, 1) ** 2; w = np.abs(vnoise(P[:, 0] / 8, zz / 10, 21 + sd) * .7 + vnoise(P[:, 0] / 3, zz / 4, 23) * .3 - .5); hot = (w < .022 * np.clip(1 - edge / (4 + 20 * o), 0, 1)) & (P[:, 1] < Y + 4) | (edge < .45) & (P[:, 1] < Y)
+            return dict(mat=np.where(hot, MI["lava"], MI["soot"]), add=np.where(hot, .02 - .16 * np.clip(edge / 14, 0, 1), np.where(h1(np.floor(P[:, 0] / 2.6) * 3.3 + np.floor(zz / 3.4) * 9.1 + sd) > .84, -.13, np.where(h1(np.floor(P[:, 0] / 3) * 7.3 + np.floor(zz / 2) * 2.1 + sd) > .93, .12, 0))))
+        sc.add((V, F), "soot", "riftmt%d" % q, "m", False, skin, ink=True, boost=.03)
+        def inner(R, N, P): zz = (P[:, 2] - z) / H_; v = vnoise(P[:, 1] / 5, P[:, 2] / 6, 41) * .6 + vnoise(P[:, 1] / 2.4, P[:, 2] / 2.6, 43) * .4; rock_ = v > .24 + .58 * (1 - zz) ** 1.5; return dict(mat=np.where(rock_, MI["soot"], MI["lava"]), add=np.where(rock_, .06 - zz * .1, .16 - zz * .5))
+        sc.add((V, cut), "lava", "riftmt%d" % q, "cut", False, inner, cast=False, boost=.02)
+    if o < .05: return
+    # the floor of the gap, white in the middle, and what burns in it
+    sc.add(ball(x, Y - 6, z + .4, 4 + 8.5 * o, 28, 1.6, 1, 18, 6), "lava", "riftpit", "pit", True, lambda R, N, P: dict(mat=np.where(np.abs(R[:, 0] - x) < 1.4 + 3.4 * o - np.abs(R[:, 1] - Y + 6) * .06, MI["hot"], MI["lava"]), add=np.where(vnoise(R[:, 0] / 2, R[:, 1] / 3, 3 + ph) > .55, .14, -.06)), cast=False)
+    if u_ > 0: dc.blaze(sc, x, y, z, u_, ph); dc.castle(sc, x, y, z, u_, ph)
+    for i, (a, b, f) in enumerate(((0, 17, 2.1), (-6.4, 8, 1.35), (7.0, 5, 1.5), (.4, -5, 1.5), (-5.2, -13, 1.0), (5.0, -17, 1.05), (-.6, -25, .8)) if u_ <= 0 else ()):
+        f *= .3 + .7 * o; k = float(h1(i * 3.7 + ph * 5.3)); l = (float(h1(i * 5.9 + ph * 2.9)) - .5) * 5 * f; hh = (15 + 9 * k) * f; px, py = x + a * (.3 + .7 * o), Y + b
+        sc.add(loft([(z, 2.5 * f, 2.2 * f, px, py, 2), (z + hh * .28, 2.9 * f, 2.4 * f, px + l * .1, py, 2), (z + hh * .62, 1.7 * f, 1.5 * f, px + l * .5, py, 2), (z + hh, .15, .15, px + l, py, 2)], 10), "flame", f"riftfl{i}", "flame", True, lambda R, N, P, hh=hh, px=px, l=l, f=f: dict(add=np.clip(.34 - (R[:, 2] - z) / hh * .62 - np.abs(R[:, 0] - px - l * .4) / (3.2 * f) * .34, -.42, .34)), cast=False, line=.4)
+    for i in range(9):                                                                     # sparks over the gap
+        k = float(h1(i * 7.7 + ph * 1.9)); sc.add(ball(x + (float(h1(i * 2.3 + ph)) - .5) * (16 + 30 * o), Y - 6, z + 40 + 52 * k * o, .75, .75, .8, 1, 5, 4), "hot" if i % 3 else "flame", f"spk{i}", "flame", True, cast=False, line=9)
+    sc.lamp((x, y - 14, z + 12), .50 * o, 34); sc.lamp((x - 4, Y - 26, z + 40), .62 * o, 36, True, False); sc.lamp((x, Y + 6, z + 88), .66 * o, 40, True, False)
+PLACE = dict(rift=l_rift, depths=l_depths, bonefields=l_bonefields, wilds=l_wilds, overgrowth=l_overgrowth, sealed_vault=l_sealed_vault, deep_forge=l_deep_forge, eclipse_spire=l_eclipse_spire, fallen_cathedral=l_fallen_cathedral, rogues_den=l_rogues_den)
+GROWS = dict(rift=("peak", "peak", "rock", "peak", "dead"), depths=("rock", "rock", "peak", "dead"), bonefields=("tomb", "tomb", "dead", "rock"), wilds=("pine", "pine", "pine", "pine", "rock"), overgrowth=("bush", "bush", "bush", "mush"), sealed_vault=("shard", "rock", "shard", "peak"), deep_forge=("peak", "rock", "peak"), eclipse_spire=("dead", "rock", "shard2", "dead"), fallen_cathedral=("dead", "pillar", "rock", "tomb"), rogues_den=("rock", "dead", "bushr", "peak"))
 
 
 HIGH = dict(peak=16, pine=17, bush=12, bushr=9, dead=16, tomb=9, mush=8, shard=10, shard2=9, pillar=14, rock=5); WIDE = dict(peak=8, pine=4, bush=5, bushr=4, dead=4, rock=4)
@@ -227,13 +266,14 @@ def scatter(sc, L, gap=17.0, clear=30, dens=.80, size=1.0, more=None, see=False)
         r = -14 - L.up * (more is not None)
         while r < L.H + 22 + L.down * (more is not None):
             n += 1; j = lambda k: float(h1(n * 3.17 + k * 7.77)); C, R_ = c + j(1) * gap * .8, r + j(2) * gap * .7; r += gap * .82
+            if L.top is not None and R_ < L.top - 4: continue                                # the mountains have their own
             if more is not None and more[0] - 6 < C < more[1] + 6 and more[2] - 14 < R_ < more[3] + 22: continue
             if j(3) > dens or L.rd(C, R_)[0] < 7.5 * size or L.wd(C, R_)[0] > -5: continue
             if any(abs(C - a) < w and u < R_ < d for a, w, u, d in L.keep): continue
             k = L.nodes[0][0] if L.one is not None else L.nodes[int(L.biome(C, R_)[0])][0]; G_ = GROWS[k]; q = G_[int(j(4) * len(G_)) % len(G_)]; p = L.at(C, R_); s = (.72 + j(5) * .5) * size; sd = 300 + n
             if see and min(L.rd(np.full(4, C), R_ - s * HIGH.get(q, 8) * np.array([.35, .6, .8, 1]))) < 3.4 + s * WIDE.get(q, 3): continue
-            if q == "rock": rock(sc, p, s, sd, "peak" if k in ("depths", "wilds", "sealed_vault") else "g_" + k)
-            elif q == "peak": mount(sc, p, 11 * s, 20 * s, sd, "peak" if k != "deep_forge" and k != "rogues_den" else "g_" + k, 2 if k in ("deep_forge", "rogues_den", "depths") else .62)
+            if q == "rock": rock(sc, p, s, sd, "basalt" if k == "rift" else "peak" if k in ("depths", "wilds", "sealed_vault") else "g_" + k)
+            elif q == "peak": mount(sc, p, 11 * s, 20 * s, sd, "basalt" if k == "rift" else "peak" if k != "deep_forge" and k != "rogues_den" else "g_" + k, 2 if k in ("deep_forge", "rogues_den", "depths", "rift") else .62)
             elif q == "pine": pine(sc, p, s * .95, sd)
             elif q == "bush": bush(sc, p, s, sd)
             elif q == "bushr": bush(sc, p, s * .8, sd, "g_rogues_den")
@@ -248,15 +288,26 @@ def scatter(sc, L, gap=17.0, clear=30, dens=.80, size=1.0, more=None, see=False)
 
 WH = 396
 def world(sc, c0=0, c1=195):
-    sc.amb, sc.key_i = .17, .50; sc.key = unit((-.62, -.30, .72)); N_ = [(k, (x * 195, y * WH)) for k, (x, y) in PTS.items()]; q = dict(N_); trunk = [q[k] for k in IDS[:7]]
-    L = Land(sc, WH, N_, [road(trunk), road([q["eclipse_spire"], q["fallen_cathedral"]]), road([q["eclipse_spire"], q["rogues_den"]])],
-             [("run", [(330, 60), (262, 92), (205, 92), (172, 106), (160, 130), (176, 158), (172, 190), (188, 222), (182, 252), (214, 276), (270, 282), (330, 320)], 4.4), ("pool", (17, 196), (19, 13)), ("pool", (163, 344), (22, 14)), ("pool", (-70, 260), (48, 26)), ("pool", (-120, 90), (40, 24))], c0=c0, c1=c1, up=112, down=76)
+    sc.amb, sc.key_i = .17, .50; sc.key = unit((-.62, -.30, .72)); N_ = [(k, (x * 195, y * WH)) for k, (x, y) in PTS.items()]; q = dict(N_); trunk = [q[k] for k in NINE[:7]]
+    L = Land(sc, WH, N_, [road(trunk), road([q["eclipse_spire"], q["fallen_cathedral"]]), road([q["eclipse_spire"], q["rogues_den"]]), road([q["fallen_cathedral"], *BENDS, q["rift"]])],
+             [("run", [(330, 60), (262, 92), (205, 92), (172, 106), (160, 130), (176, 158), (172, 190), (188, 222), (182, 252), (214, 276), (270, 282), (330, 320)], 4.4), ("pool", (17, 196), (19, 13)), ("pool", (163, 344), (22, 14)), ("pool", (-70, 260), (48, 26)), ("pool", (-120, 90), (40, 24))], c0=c0, c1=c1, up=112, down=76, top=-5); L.open = OPEN[0]
     for k, (c, r) in N_: tall = dict(eclipse_spire=78, deep_forge=58, overgrowth=52).get(k, 48); L.keep.append((c, 37 if k != "eclipse_spire" else 22, r - tall * .80, r + 25)); L.keep.append((c, 44, r + 5, r + 25))
-    L.ground()
-    for k, (c, r) in N_: PLACE[k](sc, L.at(c, r - 9))
-    scatter(sc, L); scatter(sc, L, more=(-999, 999, 0, WH))
+    L.up = 184; L.ground(); L.up = 112
+    for k, (c, r) in N_: PLACE[k](sc if k != "rift" else Near(sc, L.at(c, r - 9), .92), L.at(c, r - 9))
+    scatter(sc, L); scatter(sc, L, more=(-999, 999, 0, WH)); mountains(sc, L)
 
 
+def mountains(sc, L):
+    """the range north of the nine: rows of black peaks, the higher ones behind; the same whichever width is drawn"""
+    c, r = dict(L.nodes)["rift"]; n = 0
+    for row, (R_, size, gap) in enumerate(((-12, .74, 17), (-27, 1.0, 21), (-45, 1.25, 25), (-66, 1.45, 28), (-90, 1.6, 30), (-116, 1.7, 32), (-143, 1.8, 33), (-170, 1.8, 33))):
+        C = -190 + row * 9
+        while C < 390:
+            n += 1; j = lambda k: float(h1(n * 5.17 + k * 3.77)); a, b, s = C + j(1) * gap * .6, R_ + j(2) * 9, size * (.8 + .45 * j(3)); C += gap * (.75 + .4 * j(4))
+            if not L.c0 - 40 < a < L.c1 + 40 or L.rd(a, b)[0] < 8 + 9 * s or L.rd(a, b - 8 * s)[0] < 4 + 6 * s or abs(a - c) < 47 + 6 * s and r - 60 < b < r + 26: continue
+            if j(5) < .16: dead(sc, L.at(a, b), .9, 7000 + n)
+            elif j(5) < .30: rock(sc, L.at(a, b), 1.1, 7000 + n, "basalt")
+            else: mount(sc, L.at(a, b), 12.5 * s, 25 * s, 7000 + n, "basalt", 2)
 class Near:
     """a scene seen `s` times as big round the point p: a landmark drawn for the map, close up"""
     def __init__(n, sc, p, s): n.sc, n.p, n.s = sc, np.array(p, float), s
@@ -282,13 +333,14 @@ CLOSE = dict(
     deep_forge=(76, 174, 1.24, [((172, 128), (19, 11)), ((-60, 100), (46, 22)), ((268, 84), (44, 22)), ((286, 230), (40, 20)), ((26, 320), (36, 18))], "lava"),
     eclipse_spire=(92, 176, 1.0, [((174, 146), (17, 10)), ((-80, 90), (44, 22)), ((272, 130), (46, 22)), ((40, 360), (30, 16))], "soul"),
     fallen_cathedral=(74, 172, 1.30, [((176, 122), (17, 10)), ((-78, 160), (44, 22)), ((280, 90), (44, 22)), ((30, 350), (36, 18))], "tarn"),
-    rogues_den=(74, 172, 1.30, [((-88, 130), (44, 22)), ((284, 150), (44, 22)), ((40, 380), (30, 16))], "tarn"))
+    rogues_den=(74, 172, 1.30, [((-88, 130), (44, 22)), ((284, 150), (44, 22)), ((40, 380), (30, 16))], "tarn"),
+    rift=(104, 182, .82, [((22, 132), (16, 10)), ((-66, 150), (46, 24)), ((282, 104), (44, 22)), ((296, 250), (50, 24)), ((30, 350), (36, 18))], "lava"))
 def floor_land(sc, k):
     """the land close up, its five floors climbing to the lair"""
     top, foot, big, pools, wet = CLOSE[k]; sc.amb, sc.key_i = .17, .50; sc.key = unit((-.62, -.30, .72)); N_ = [(k, (x * 195, top + (y - .1) / .8 * (foot - top))) for x, y in FLOOR[k]]
     L = Land(sc, FH, N_, [road([p for _, p in N_])], [("pool", *q) for q in pools], one=IDS.index(k), c0=-172, c1=367, amp=12, down=DOWN, wet=wet)
     for i, (_, (c, r)) in enumerate(N_): L.keep.append((c, 17, r - 16, r + 14))
-    c, r = N_[-1][1]; L.keep.append((c, 42 if k == "bonefields" else 34 * big, r - 62, r + 10)); L.ground(); p = L.at(c, r - 10); PLACE[k](Near(sc, p, big), p, 1.12); in_ = L.c0, L.c1, L.H, L.down
+    c, r = N_[-1][1]; L.keep.append((c, 42 if k == "bonefields" else 50 if k == "rift" else 34 * big, r - 62, r + 10)); L.lair = (c, r); L.big = 1.35; L.ground(); p = L.at(c, r - 10); PLACE[k](Near(sc, p, big), p, 1.12); in_ = L.c0, L.c1, L.H, L.down
     see = k != "bonefields"
     if k == "rogues_den":                                                                # lit posts all along the way in
         for i, (a, b, lit) in enumerate(((84, 92, .7), (152, 104, .7), (40, 116, .7), (118, 138, .6), (48, 156, .7), (146, 164, .7), (22, 200, .5), (112, 214, .5), (172, 226, .5), (-40, 170, .5), (230, 110, .5), (250, 210, .5), (-96, 60, .5))):
@@ -303,6 +355,8 @@ FLOOR = {k: [(min(.85, max(.15, (.32 if i % 2 == 0 else .68) + (h01(f"{k}:x{i}")
 
 if __name__ == "__main__":
     A = sys.argv
-    if "world_w" in A: bands(lambda sc, ph=0: world(sc, -173, 367), 540, WH + 74, -270, "world_w", ELEV, -110)
-    elif "world" in A: bands(lambda sc, ph=0: world(sc), 195, WH + 74, -98, "world", ELEV, -110)
+    TOP_ = -182
+    if "world_w" in A: bands(lambda sc, ph=0: world(sc, -173, 367), 540, WH + 74, -270, "world_w", ELEV, TOP_)
+    elif "world" in A: bands(lambda sc, ph=0: world(sc), 195, WH + 74, -98, "world", ELEV, TOP_)
+    elif any(a.startswith("rift_") for a in A): n_ = int(next(a for a in A if a.startswith("rift_"))[5:]); OPEN[0], UP[0] = RISE[min(n_, len(RISE) - 1)]; PH[0] = n_; bands(lambda sc, ph=0: world(sc, -20, 114), 134, -20, -118, f"rift_{n_}", ELEV, -140)
     else: q = next(a for a in A if a.startswith("floor_")); bands(lambda sc, ph=0: floor_land(sc, q[6:]), 540, FH + DOWN - 2, -270, q, ELEV)

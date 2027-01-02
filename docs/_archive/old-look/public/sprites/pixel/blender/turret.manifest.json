@@ -1,0 +1,189 @@
+{
+ "cell": 80,
+ "anchor": [
+  40,
+  72
+ ],
+ "version": 1798123474,
+ "keep": 8,
+ "dirs": [
+  "s",
+  "se",
+  "e",
+  "ne",
+  "n",
+  "sw",
+  "w",
+  "nw"
+ ],
+ "mirrored": [
+  "sw",
+  "w",
+  "nw"
+ ],
+ "still": {
+  "s": "blender/turret_s.png",
+  "se": "blender/turret_se.png",
+  "e": "blender/turret_e.png",
+  "ne": "blender/turret_ne.png",
+  "n": "blender/turret_n.png",
+  "nw": "blender/turret_nw.png",
+  "w": "blender/turret_w.png",
+  "sw": "blender/turret_sw.png"
+ },
+ "idle": {
+  "s": {
+   "file": "blender/turret_s_idle.png",
+   "frames": 8
+  },
+  "se": {
+   "file": "blender/turret_se_idle.png",
+   "frames": 8
+  },
+  "e": {
+   "file": "blender/turret_e_idle.png",
+   "frames": 8
+  },
+  "ne": {
+   "file": "blender/turret_ne_idle.png",
+   "frames": 8
+  },
+  "n": {
+   "file": "blender/turret_n_idle.png",
+   "frames": 8
+  },
+  "nw": {
+   "file": "blender/turret_nw_idle.png",
+   "frames": 8
+  },
+  "w": {
+   "file": "blender/turret_w_idle.png",
+   "frames": 8
+  },
+  "sw": {
+   "file": "blender/turret_sw_idle.png",
+   "frames": 8
+  }
+ },
+ "walk": {
+  "s": {
+   "file": "blender/turret_s_walk.png",
+   "frames": 8
+  },
+  "se": {
+   "file": "blender/turret_se_walk.png",
+   "frames": 8
+  },
+  "e": {
+   "file": "blender/turret_e_walk.png",
+   "frames": 8
+  },
+  "ne": {
+   "file": "blender/turret_ne_walk.png",
+   "frames": 8
+  },
+  "n": {
+   "file": "blender/turret_n_walk.png",
+   "frames": 8
+  },
+  "nw": {
+   "file": "blender/turret_nw_walk.png",
+   "frames": 8
+  },
+  "w": {
+   "file": "blender/turret_w_walk.png",
+   "frames": 8
+  },
+  "sw": {
+   "file": "blender/turret_sw_walk.png",
+   "frames": 8
+  }
+ },
+ "attack": {
+  "s": {
+   "file": "blender/turret_s_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "se": {
+   "file": "blender/turret_se_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "e": {
+   "file": "blender/turret_e_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "ne": {
+   "file": "blender/turret_ne_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "n": {
+   "file": "blender/turret_n_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "nw": {
+   "file": "blender/turret_nw_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "w": {
+   "file": "blender/turret_w_attack.png",
+   "frames": 8,
+   "hit": 3
+  },
+  "sw": {
+   "file": "blender/turret_sw_attack.png",
+   "frames": 8,
+   "hit": 3
+  }
+ },
+ "walk_attack": {},
+ "death": {
+  "s": {
+   "file": "blender/turret_s_death.png",
+   "frames": 8
+  },
+  "se": {
+   "file": "blender/turret_se_death.png",
+   "frames": 8
+  },
+  "e": {
+   "file": "blender/turret_e_death.png",
+   "frames": 8
+  },
+  "ne": {
+   "file": "blender/turret_ne_death.png",
+   "frames": 8
+  },
+  "n": {
+   "file": "blender/turret_n_death.png",
+   "frames": 8
+  },
+  "nw": {
+   "file": "blender/turret_nw_death.png",
+   "frames": 8
+  },
+  "w": {
+   "file": "blender/turret_w_death.png",
+   "frames": 8
+  },
+  "sw": {
+   "file": "blender/turret_sw_death.png",
+   "frames": 8
+  }
+ },
+ "corpse": {
+  "s": "blender/turret_corpse_s.png",
+  "se": "blender/turret_corpse_se.png",
+  "e": "blender/turret_corpse_e.png",
+  "ne": "blender/turret_corpse_ne.png",
+  "n": "blender/turret_corpse_n.png",
+  "nw": "blender/turret_corpse_nw.png",
+  "w": "blender/turret_corpse_w.png",
+  "sw": "blender/turret_corpse_sw.png"
+ }
+}

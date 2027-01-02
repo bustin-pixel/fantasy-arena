@@ -12,6 +12,7 @@ const VOICES: Readonly<Record<string, readonly [sound: SfxKey, rate: number]>> =
   eclipse_warden: ["himParts", 0.9],
   fallen_seraph: ["deadSong", 1],
   bandit_king: ["kingLaughs", 0.95],
+  demon_king: ["whispered", 0.8],
 };
 const STEP_MS = 640;
 

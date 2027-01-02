@@ -6,7 +6,7 @@
 // over it as real buttons, under the names the guides know.
 // ============================================================================
 
-import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { playSfx } from "@/audio/sfx";
 import type { BookDef } from "@/components/compendium/books";
@@ -16,9 +16,9 @@ import { Box, boxStyle, Tap, type Place } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import type { PlayerSave } from "@/state/persistence";
-import { prefersReducedMotion } from "@/utils/motion";
 import { usePicture } from "./art";
-import { layBook, spotsOf, type Spot } from "./bookPages";
+import type { Spot } from "./bookInk";
+import { layBook, spotsOf } from "./bookPages";
 import { airborne, bindBook, bookFit, drawClosing, drawOpening, drawReading, MARGIN, pageAt, printBook, shaken, type Flight, type Halfway } from "./bookShow";
 import { CLOSING, during, OPENING, swing, TURN_MS } from "./bookStage";
 import { KeepItem } from "./KeepItem";
@@ -33,6 +33,8 @@ export interface BookProps {
   keysSuspended?: boolean;
   onOpenUnit: (defId: string) => void;
   onClose: () => void;
+  /** What moves on a page of its own accord, over the printed one (Spot.own). */
+  own?: (spot: Spot) => ReactNode;
 }
 
 /** Coming up off the shelf, its cover opening, open to be read, going back. */
@@ -43,7 +45,7 @@ const TURN_GAP = 130;
 /** How far a finger must travel, mostly sideways, to turn a page. */
 const SWIPE_PX = 44;
 
-export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClose }: BookProps) {
+export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClose, own }: BookProps) {
   const pageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const k = useContext(KeepScale);
@@ -51,19 +53,21 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
   const { cols, tall } = size;
   const pieces = usePieces();
   const scenes = usePicture("scenes");
+  const nine = usePicture("nine");
   const epoch = useSpriteEpoch();
 
   const fit = useMemo(() => bookFit(size), [size]);
   const leaves = useMemo(() => layBook(book, save, fit.room, MARGIN.spine), [book, save, fit]);
   // Bound once a size: `book` itself is rebuilt whenever the save changes.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const still = useMemo(() => bindBook(book, fit), [book.id, fit]);
+  const still = useMemo(() => bindBook(book, fit, nine), [book.id, book.locks?.join(), fit, nine]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const art = useMemo(() => printBook(book, still, fit, leaves, { pieces, scenes }), [still, leaves, pieces, scenes, epoch]);
+  const art = useMemo(() => printBook(book, still, fit, leaves, { pieces, scenes, nine }), [still, leaves, pieces, scenes, nine, epoch]);
   const artRef = useRef(art);
   artRef.current = art;
   const motes = useMemo(() => shaken(fit), [fit]);
   const spreads = leaves.length >> 1;
+  const wanted = book.leadsTo ? leaves.findIndex((l) => l.heading === book.leadsTo) >> 1 : 0;
 
   const [stage, setStage] = useState<Stage>("rise");
   const [idx, setIdx] = useState(0);
@@ -130,52 +134,56 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
     playSfx("pageFlip");
     at.current = to;
     setIdx(to);
-    if (prefersReducedMotion()) flights.current = [];
-    else {
-      flights.current = [...air, { n: dir === 1 ? to - 1 : to, dir, t0: now }];
-      setTurning(true);
-      after(TURN_MS + 10, () => {
-        if (flights.current.some(airborne(performance.now()))) return;
-        setTurning(false);
-        artRef.current.warm(at.current);
-      });
-    }
+    flights.current = [...air, { n: dir === 1 ? to - 1 : to, dir, t0: now }];
+    setTurning(true);
+    after(TURN_MS + 10, () => {
+      if (flights.current.some(airborne(performance.now()))) return;
+      setTurning(false);
+      artRef.current.warm(at.current);
+    });
     wake();
   };
   const turnRef = useRef(turn);
   turnRef.current = turn;
 
+  /** On from the first pages to where something new stands, a leaf after another. */
+  const leaf = useRef(() => {});
+  leaf.current = () => {
+    const to = book.openAt ? leaves.findIndex((l) => l.heading === book.openAt) >> 1 : 0;
+    if (at.current >= to) return setStage("open");
+    turn(1);
+    after(TURN_GAP + 10, () => leaf.current());
+  };
+
   // --- opening and closing ---
 
-  /** Straight to the first pages. */
+  const news = useRef(1);
+  news.current = Math.max(1, book.openAt ? leaves.findIndex((l) => l.heading === book.openAt) >> 1 : 1);
+  /** Straight to the first pages, or to what is new. */
   const settle = useCallback(() => {
     timers.current.forEach(clearTimeout);
     act.current = { is: "reading", t0: 1 };
     flights.current = [];
-    at.current = 1;
-    setIdx(1);
+    const to = news.current;
+    at.current = to;
+    setIdx(to);
     setStage("open");
     wake();
   }, [wake]);
 
   useEffect(() => {
     shelf.current = coverOnShelf(book.id, k);
-    if (prefersReducedMotion()) {
+    act.current = { is: "opening", t0: performance.now() };
+    wake();
+    after(OPENING.cover[0], () => {
       playSfx("bookOpen");
-      settle();
-    } else {
-      act.current = { is: "opening", t0: performance.now() };
-      wake();
-      after(OPENING.cover[0], () => {
-        playSfx("bookOpen");
-        setStage("opening");
-      });
-      after(OPENING.first[0], () => {
-        act.current = { is: "reading", t0: 1 };
-        turnRef.current(1);
-      });
-      after(OPENING.first[1], () => setStage("open"));
-    }
+      setStage("opening");
+    });
+    after(OPENING.first[0], () => {
+      act.current = { is: "reading", t0: 1 };
+      turnRef.current(1);
+    });
+    after(OPENING.first[1], () => leaf.current());
     return () => {
       timers.current.forEach(clearTimeout);
       cancelAnimationFrame(raf.current);
@@ -191,15 +199,14 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
     const now = performance.now();
     const ms = now - a.t0;
     const from: Halfway = a.is === "reading" ? { cover: 1, lift: 1, idx: at.current } : { cover: swing(during(ms, OPENING.cover)), lift: during(ms, OPENING.lift), idx: -1 };
-    const still = prefersReducedMotion();
     // Not open yet: it only has to go back.
     const head = from.cover > 0 ? 0 : CLOSING.drop[0];
     act.current = { is: "closing", t0: now - head, from };
     setStage("closing");
-    if (still || !from.cover) playSfx("bookClose");
+    if (!from.cover) playSfx("bookClose");
     else after(CLOSING.cover[1] - 60, () => playSfx("bookClose"));
-    after(still ? 0 : CLOSING.drop[1] - head, onClose);
-    if (!still) wake();
+    after(CLOSING.drop[1] - head, onClose);
+    wake();
   };
 
   // --- keys ---
@@ -312,7 +319,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
                     return (
                       <Box key={side} className={`book-page ${side}`} x={p.x - tome.x} y={p.y - top} w={room.w} h={room.h}>
                         {leaf?.words && <p className="px-sr">{leaf.words}</p>}
-                        {leaf && spotsOf(leaf).map((s, n) => <SpotBox key={`${idx} ${n}`} spot={s} onTap={tapped} />)}
+                        {leaf && spotsOf(leaf).map((s, n) => (s.own && own ? stage === "open" && !turning && <Fragment key={s.own}>{own(s)}</Fragment> : <SpotBox key={`${idx} ${n}`} spot={s} onTap={tapped} />))}
                       </Box>
                     );
                   })}
@@ -332,7 +339,7 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
                     />
                     <span className="px-sr" aria-live="polite">{`Pages ${count}`}</span>
                   </Box>
-                  <Arrow x={row.w - 34} label="Next pages" flip off={idx === spreads - 1 || stage !== "open"} onTap={() => turn(1)} />
+                  <Arrow x={row.w - 34} label="Next pages" flip off={idx === spreads - 1 || stage !== "open"} lit={idx < wanted} onTap={() => turn(1)} />
                 </Box>
               </div>
             )}
@@ -347,14 +354,14 @@ export function KeepBook({ book, save, keysSuspended = false, onOpenUnit, onClos
 
 const CROSS = ["66...66", "666.666", ".66666.", "..666..", ".66666.", "666.666", "66...66"];
 const ARROW = ["....DD", "...DDk", "..DDk.", ".DDk..", "..DD..", "...DD.", "....DD"];
-function drawArrow(g: Ctx, flip: boolean, off: boolean): void {
-  button(g, 0, 0, 34, 19, "", off ? "off" : "iron");
-  ARROW.forEach((r, j) => [...r].forEach((c, i) => c !== "." && dot(g, 14 + (flip ? 5 - i : i), 6 + j, (off ? (c === "D" ? "4" : "2") : c) as Ink)));
+function drawArrow(g: Ctx, flip: boolean, off: boolean, lit: boolean): void {
+  button(g, 0, 0, 34, 19, "", off ? "off" : lit ? "gold" : "iron");
+  ARROW.forEach((r, j) => [...r].forEach((c, i) => c !== "." && dot(g, 14 + (flip ? 5 - i : i), 6 + j, (off ? (c === "D" ? "4" : "2") : lit ? (c === "D" ? "k" : "H") : c) as Ink)));
 }
-function Arrow({ x, label, flip = false, off, onTap }: { x: number; label: string; flip?: boolean; off: boolean; onTap: () => void }) {
+function Arrow({ x, label, flip = false, off, lit = false, onTap }: { x: number; label: string; flip?: boolean; off: boolean; lit?: boolean; onTap: () => void }) {
   return (
-    <Tap className="book-arrow" x={x} y={0} w={34} h={20} label={label} disabled={off} onTap={onTap}>
-      <PixelCanvas w={34} h={20} deps={[off]} draw={(g) => drawArrow(g, flip, off)} />
+    <Tap className={`book-arrow${lit ? " lit" : ""}`} x={x} y={0} w={34} h={20} label={label} disabled={off} onTap={onTap}>
+      <PixelCanvas w={34} h={20} deps={[off, lit]} draw={(g) => drawArrow(g, flip, off, lit)} />
     </Tap>
   );
 }

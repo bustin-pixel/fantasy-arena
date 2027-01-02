@@ -13,12 +13,14 @@ import {
   isDungeonUnlocked,
   type Dungeon,
 } from "@/data/dungeons";
-import { questUnlockIds } from "@/data/depths";
+import { FEUDS, wonBy } from "@/data/feuds";
 import { DECKABLE_UNIT_IDS, UNIT_IDS, getUnitDef } from "@/data/units";
-import { TENDENCIES, type TendencyId } from "@/data/tendencies";
+import { NATURES, TENDENCIES, type TendencyId } from "@/data/tendencies";
 import { ALL_BOON_IDS, BOONS, type BoonRarity } from "@/data/boons";
 import { rarityRank } from "@/data/rarities";
 import { ITEM_LINES, ITEM_SLOTS } from "@/data/items";
+import { heardOf } from "@/data/rivals";
+import { SURVIVORS } from "@/data/survivors";
 import { bestFound } from "@/meta/inventory";
 import type { ItemSlot } from "@/types";
 import {
@@ -64,8 +66,28 @@ export interface BookPage {
   knownReveal?: boolean;
   /** Boss showcase page: one big framed portrait instead of the card grid. */
   boss?: { defId: string };
-  /** The rare-spawn page tags its entry with the legendary it unlocks. */
+  /** The rare one's page names who of the ten is won there. */
   rareTag?: string;
+  /** A seal's page in the black book: its lock and its guard over the note. */
+  seal?: SealPage;
+  /** Somebody's last words, under the note. */
+  quote?: string;
+  /** The Archivist's list: units that are lost somewhere (data/survivors), and where they were heard of last. */
+  lost?: readonly string[];
+  /** The page on which the lamp is given, or stands with whoever has it. */
+  lamp?: boolean;
+  /** Always on the left, whatever comes before it. */
+  left?: boolean;
+}
+
+export interface SealPage {
+  /** The dungeon it lies under. */
+  id: string;
+  boss: string;
+  /** Whole; there no more, because it was sold; broken. */
+  state: "whole" | "sold" | "broken";
+  /** Broken since the book was last read: its lock springs open before the reader's eyes. */
+  fresh?: boolean;
 }
 
 export interface BookSpread {
@@ -87,6 +109,12 @@ export interface BookDef {
    *  (items book). Absent on locked books (the plaque is hidden anyway). */
   progress?: { done: number; total: number };
   kind: "bestiary" | "items";
+  /** The nine locks on its cover, in dungeon order: true for one that is broken. */
+  locks?: boolean[];
+  /** The heading it is leafed through to as it opens: what is new in it. */
+  openAt?: string;
+  /** The heading the reader is wanted at: until then the arrow for the next pages is lit. */
+  leadsTo?: string;
 }
 
 // ---------------------------------------------------------------------------
@@ -164,17 +192,15 @@ function dungeonBook(dungeon: Dungeon, save: PlayerSave): BookDef {
     { heading: dungeon.name, entries: [], art: dungeon.id, note: dungeon.entryHint },
     ...headed("Denizens", chunk(fodder.map((defId) => ({ kind: "monster", defId }) as PageEntry), PER_PAGE)),
   ];
-  const quest = dungeon.quest;
+  const rare = dungeon.rare;
+  const feud = FEUDS[dungeon.id];
   // The rare gets the same big showcase frame as the boss facing it.
-  const rarePage: BookPage = quest
+  const rarePage: BookPage = rare
     ? {
         heading: "Rare Sighting",
         entries: [],
-        boss: { defId: quest.spawnId },
-        rareTag: `Unlocks ${questUnlockIds(quest)
-          .map((id) => getUnitDef(id).name)
-          .join(" & ")}`,
-        note: quest.hint,
+        boss: { defId: rare.spawnId },
+        ...(feud && { rareTag: `On Hard: ${wonBy(feud).map((id) => getUnitDef(id).name).join(" & ")}`, note: feud.clue }),
       }
     : { heading: "", entries: [] };
   const bossPage: BookPage = {
@@ -211,7 +237,7 @@ function dungeonBook(dungeon: Dungeon, save: PlayerSave): BookDef {
 }
 
 function heroesBook(save: PlayerSave): BookDef {
-  // Rarity order (rare → legendary), stable within a rarity; grouped so page
+  // Rarity order (uncommon → legendary), stable within a rarity; grouped so page
   // headings stay honest.
   const byRarity = [...DECKABLE_UNIT_IDS].sort(
     (a, b) => rarityRank(getUnitDef(a).rarity) - rarityRank(getUnitDef(b).rarity)
@@ -231,9 +257,12 @@ function heroesBook(save: PlayerSave): BookDef {
       art: "heroes",
       note: "Rival champions of the sand. Defeat each in the Arena to complete their pages.",
     },
+    // (The Archivist begins his list when the first of them turns up alive.)
+    ...(save.met.length ? [{ heading: "The Lost Warbands", entries: [], sub: "They went down with a lamp. Nobody came back.", lost: Object.values(SURVIVORS).flat().map((s) => s.unit) },
+      { heading: "Not Lost at All", entries: [], sub: "Nobody has to look for these. They will come.", lost: heardOf(save) }] : []),
   ];
   for (const [rarity, ids] of groups) {
-    const label = rarity === "rare" ? "Rare Champions" : rarity === "epic" ? "Epic Champions" : "Legends";
+    const label = rarity === "legendary" ? "Legends" : "Champions";
     pages.push(...headed(label, chunk(ids.map((defId) => ({ kind: "monster", defId }) as PageEntry), PER_PAGE)));
   }
   return {
@@ -250,11 +279,13 @@ function heroesBook(save: PlayerSave): BookDef {
   };
 }
 
-/** All units bearing `id`, deckables first (rare → legendary), then monsters
+/** All units bearing `id`, deckables first (uncommon → legendary), then monsters
  *  (stable by defId). Summons ride with the deckables' sort tail — the wolf
  *  and boar ARE the pack pages' whole point. */
 function bearersOf(id: TendencyId): string[] {
-  const bearers = UNIT_IDS.filter((u) => getUnitDef(u).tendency === id);
+  return inOrder(UNIT_IDS.filter((u) => getUnitDef(u).tendency === id));
+}
+function inOrder(bearers: string[]): string[] {
   const deckable = (u: string) => (DECKABLE_UNIT_IDS.includes(u) ? 0 : 1);
   return bearers.sort(
     (a, b) =>
@@ -299,6 +330,17 @@ function tendenciesBook(): BookDef {
       }))
     );
   }
+  // And what a whole family is by nature, besides.
+  for (const [name, note] of Object.entries(NATURES)) {
+    const family = inOrder(DECKABLE_UNIT_IDS.filter((u) => getUnitDef(u).nature?.name === name));
+    pages.push({
+      heading: name,
+      sub: getUnitDef(family[0]).nature!.text,
+      entries: family.map((defId) => ({ kind: "monster", defId })),
+      knownReveal: true,
+      note,
+    });
+  }
   return {
     id: "tendencies",
     title: "The Book of Tendencies",
@@ -329,7 +371,7 @@ function boonsBook(): BookDef {
       entries: [],
       art: "boons",
       note:
-        "Every wave survived in the Endless deep, the horde pauses and three boons are offered — take one, and it blesses the whole warband for the rest of the run. Boons stack, and the deeper you descend the rarer the offers: the legendary and mythic blessings will not show themselves at all until the horde has taken your measure. Spend a reroll if the offer displeases you, or decline it entirely and let your warband bind its wounds instead. Marked boons come only once; a fallen ally calls forth a Second Chance.",
+        "Whenever a rare or a boss falls in the Endless deep, the horde pauses and three boons are offered — take one, and it blesses the whole warband for the rest of the run. Choose with care: there are far more than you can ever take, and one made complete is worth more than three begun. The deeper you descend the rarer the offers: the legendary and mythic blessings will not show themselves at all until the horde has taken your measure. Spend a reroll if the offer displeases you, or decline it entirely and let your warband bind its wounds instead. Marked boons come only once; a fallen ally calls forth a Second Chance.",
     },
   ];
   // Derived from BOON_CHAPTER, NOT a literal list. This loop used to be

@@ -113,9 +113,9 @@ export interface SpellPlan {
   none: string[];
   h: number;
 }
-export function spellPlan(open: readonly SpellId[], w: number): SpellPlan {
+export function spellPlan(open: readonly SpellId[], w: number, without = NO_SPELL): SpellPlan {
   if (!open.length) {
-    const none = wrapText(NO_SPELL, w);
+    const none = wrapText(without, w);
     return { chips: [], none, h: 11 + none.length * LINE + 2 };
   }
   let [x, y] = [0, 11];

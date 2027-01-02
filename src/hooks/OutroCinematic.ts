@@ -36,6 +36,7 @@ import type { FloorChest } from "@/engine/Renderer";
 import { stepThrown } from "@/engine/BossMoves";
 import { OPEN_AT, RATTLE_MS } from "@/assets/chestPixels";
 import { dir8Index } from "@/assets/imageSprites";
+import { BORN_LEGENDARY } from "@/data/feuds";
 
 /** Presentational stroll speed (field px/s) — unhurried victors. */
 const WALK_SPEED = 120;
@@ -72,6 +73,9 @@ const LEAVE_FAILSAFE_MS = 9000;
  *  on until out of sight. From engine/ArenaStage. */
 export type WayPath = (lane: number) => { mouth: Vec2; beyond: Vec2 };
 
+/** How many more there are than a warband (whoever was found on the way): they take more room. */
+const more = (n: number): number => Math.max(0, n - 4);
+
 /** Mimics AnimationSystem's pose bookkeeping for one presentational unit. */
 function setPose(u: Unit, state: "idle" | "moving", dtMs: number): void {
   u.state = state;
@@ -94,6 +98,9 @@ export interface OutroScene {
 /** A swing still under way when the fight ended is finished within this. */
 const LAST_SWING_MS = 450;
 
+/** Won in this room, and on the way to the keep: back the way the band came in (data/feuds: `fire`). */
+const goesHome = (u: Unit): boolean => !!u.survivor && BORN_LEGENDARY.has(u.defId);
+
 /** The moments between the last blow and whatever comes next. The sim has
  *  stopped, so without this the standing freeze mid-swing under numbers that
  *  hang in the air. Once a frame; `sinceMs` counts from the end of the fight. */
@@ -104,6 +111,7 @@ export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): v
     for (let i = list.length - 1; i >= 0; i--) if (list[i].life <= 0) list.splice(i, 1);
   }
   scene.projectiles.length = 0;
+  const king = scene.units.find((u) => u.defId === "demon_king" && u.state === "dead");
   for (const u of scene.units) {
     if (u.state === "dead") continue;
     // Whoever is in the air comes down.
@@ -111,10 +119,26 @@ export function settleField(scene: OutroScene, dtMs: number, sinceMs: number): v
     if (u.animState === "attacking" && sinceMs < LAST_SWING_MS && u.attackCooldown > ticks) {
       u.attackCooldown -= ticks;
       u.animTime += dtMs / 1000;
-    } else {
+    } else if (!backsOff(u, king, dtMs, sinceMs)) {
       setPose(u, "idle", dtMs);
     }
   }
+}
+
+/** The floor is about to give way under the Fallen King (engine/DemonFx): whoever stands where
+ *  the hole will be, or his hands on its edge, gets out of there while he kneels. */
+const HOLE = { x: 150, y: 172, from: 700, speed: 80 };
+function backsOff(u: Unit, king: Unit | undefined, dtMs: number, sinceMs: number): boolean {
+  if (!king || u.thrown || sinceMs < HOLE.from) return false;
+  const out = { x: (u.pos.x - king.pos.x) / HOLE.x, y: (u.pos.y - king.pos.y) / HOLE.y };
+  if (Math.hypot(out.x, out.y) >= 1) return false;
+  // The shortest way out; from right in front of him, straight back.
+  const way = { x: out.x / HOLE.x, y: (out.y || 0.01) / HOLE.y };
+  const far = Math.hypot(way.x, way.y);
+  const step = (HOLE.speed * dtMs) / 1000 / far;
+  u.pos = { x: Math.min(FIELD_WIDTH - 40, Math.max(40, u.pos.x + way.x * step)), y: u.pos.y + way.y * step };
+  setPose(u, "moving", dtMs);
+  return true;
 }
 
 /** Who the player fielded, each in the body they have now: the Slime Knight
@@ -224,13 +248,20 @@ export class OutroCinematic {
     this.bandOnly();
     this.sweepStaleVfx();
     if (reviveFallen) this.reviveFallen();
-    this.chestList = [makeChestState({ ...CHEST_POINT }, tier)];
-    this.facePoint = CHEST_POINT;
+    const spot = this.chestSpot();
+    this.chestList = [makeChestState(spot, tier)];
+    this.facePoint = spot;
     // Only the living walk when the fallen stay down; the arc spreads over them.
     const movers = reviveFallen
       ? this.units
       : this.units.filter((u) => u.state !== "dead");
-    this.begin(this.arcBefore(CHEST_POINT, 46, movers), onSettled, movers);
+    this.begin(this.arcBefore(spot, 46 + more(movers.length) * 15, movers), onSettled, movers);
+  }
+
+  /** Up-field in the middle; where the floor broke under the Fallen King, clear of the hole. */
+  private chestSpot(): Vec2 {
+    const king = this.scene.units.find((u) => u.defId === "demon_king" && u.state === "dead");
+    return { x: CHEST_POINT.x, y: king ? Math.min(FIELD_HEIGHT * 0.7, Math.max(CHEST_POINT.y, king.pos.y + 142)) : CHEST_POINT.y };
   }
 
   /** Treasure room: materialize N chests spread across the up-field and gather
@@ -341,7 +372,7 @@ export class OutroCinematic {
     this.begin(this.beforeHoard(), () => {});
   }
   private beforeHoard(): Vec2[] {
-    return this.arcBefore({ x: CHEST_POINT.x, y: CHEST_POINT.y + 20 }, 60);
+    return this.arcBefore({ x: CHEST_POINT.x, y: CHEST_POINT.y + 20 }, 60 + more(this.units.length) * 8);
   }
 
   /** Chest world points + open state, for tap hit-testing. (None can be opened while
@@ -398,7 +429,7 @@ export class OutroCinematic {
     this.healing = true;
     this.fire = "lit";
     this.facePoint = CAMP_POINT;
-    this.begin(this.ringAround(CAMP_POINT, 38), onDone);
+    this.begin(this.ringAround(CAMP_POINT, 38 + more(this.units.length) * 7), onDone);
   }
 
   /** Pixel-sprite facings for the units this scene is directing: the way they
@@ -436,6 +467,7 @@ export class OutroCinematic {
       return;
     }
     const slots = this.units.map((u): Vec2 => {
+      if (goesHome(u)) return { x: u.pos.x, y: FIELD_HEIGHT + OFFSCREEN };
       if (dir === "up") return { x: u.pos.x, y: -OFFSCREEN };
       if (dir === "left") return { x: -OFFSCREEN, y: u.pos.y };
       return { x: FIELD_WIDTH + OFFSCREEN, y: u.pos.y };
@@ -461,29 +493,37 @@ export class OutroCinematic {
   private leaveBy(dir: OutroDir, path: WayPath, onDone: () => void): void {
     const near = (u: Unit) => (dir === "up" ? u.pos.y : dir === "left" ? u.pos.x : -u.pos.x);
     const order = this.units
-      .filter((u) => u.state !== "dead")
+      .filter((u) => u.state !== "dead" && !goesHome(u))
       .sort((a, b) => near(a) - near(b) || a.pos.x - b.pos.x);
     this.legs.clear();
     let len = 0;
     order.forEach((u, i) => {
       const { mouth, beyond } = path(i % 2 ? 1 : -1);
-      const pts = [{ ...u.pos }, mouth, beyond];
-      let at = LEAVE_AFTER_MS + i * LEAVE_APART_MS;
-      this.legs.set(
-        u.uid,
-        [0, 1].map((k) => {
-          const [from, dest] = [pts[k], pts[k + 1]];
-          const to = at + (Math.hypot(dest.x - from.x, dest.y - from.y) / LEAVE_SPEED) * 1000;
-          const leg = { at, to, from, dest, dir8: dir8Index(dest.x - from.x, dest.y - from.y) };
-          at = to;
-          return leg;
-        })
-      );
-      this.headings.set(u.uid, this.legs.get(u.uid)![0].dir8);
-      len = Math.max(len, at);
+      len = Math.max(len, this.walks(u, [mouth, beyond], LEAVE_AFTER_MS + i * LEAVE_APART_MS));
+    });
+    // (Nobody waits for whoever goes the other way.)
+    this.units.filter((u) => u.state !== "dead" && goesHome(u)).forEach((u, i) => {
+      this.walks(u, [{ x: u.pos.x + (FIELD_WIDTH / 2 - u.pos.x) * 0.5, y: FIELD_HEIGHT - 120 }, { x: FIELD_WIDTH / 2 + (i ? 30 : -14), y: FIELD_HEIGHT + OFFSCREEN }], 120 + i * 500);
     });
     this.onDone = null;
     this.exit = { dir, clock: 0, len: Math.min(LEAVE_FAILSAFE_MS, len), onDone };
+  }
+
+  /** …by these two spots, from `at` on. When it will be there. */
+  private walks(u: Unit, by: readonly [Vec2, Vec2], at: number): number {
+    const pts = [{ ...u.pos }, ...by];
+    this.legs.set(
+      u.uid,
+      [0, 1].map((k) => {
+        const [from, dest] = [pts[k], pts[k + 1]];
+        const to = at + (Math.hypot(dest.x - from.x, dest.y - from.y) / LEAVE_SPEED) * 1000;
+        const leg = { at, to, from, dest, dir8: dir8Index(dest.x - from.x, dest.y - from.y) };
+        at = to;
+        return leg;
+      })
+    );
+    this.headings.set(u.uid, this.legs.get(u.uid)![0].dir8);
+    return at;
   }
 
   private stepExit(dtMs: number): void {
@@ -617,8 +657,8 @@ export class OutroCinematic {
     if (allArrived || this.elapsed >= FAILSAFE_MS) this.finish();
   }
 
-  /** Snap everyone to their marks and fire the pending callback (reduced
-   *  motion, impatient taps, or the failsafe). Safe to call repeatedly. */
+  /** Snap everyone to their marks and fire the pending callback (everybody is
+   *  there, or the failsafe). Safe to call repeatedly. */
   finish(): void {
     const cb = this.onDone;
     if (!cb) return;
@@ -676,7 +716,7 @@ export class OutroCinematic {
   private arcBefore(center: Vec2, radius: number, movers: Unit[] = this.units): Vec2[] {
     const n = movers.length;
     if (n <= 1) return [{ x: center.x, y: center.y + radius }];
-    const spread = Math.PI * 0.82; // arc width, centered on due south (+y)
+    const spread = Math.PI * (0.82 + 0.04 * more(n)); // arc width, centered on due south (+y)
     const start = Math.PI / 2 - spread / 2;
     return movers.map((_, i) => {
       const a = start + (i / (n - 1)) * spread;

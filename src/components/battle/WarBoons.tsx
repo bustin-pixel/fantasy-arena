@@ -26,9 +26,9 @@ const PAD = 9;
 
 interface BoonPickProps {
   wave: number;
-  /** How far the warband has grown past 30. */
-  grown: number;
   offers: BoonOffer[];
+  /** What the next wave brings that is new. */
+  ahead: string[];
   boonsPicked: BoonTally[];
   onPick: (index: number) => void;
   /** Rerolls still banked this run (0 disables the button). */
@@ -50,8 +50,12 @@ interface BoonPickProps {
   mythicSlotUsed: boolean;
 }
 
+/** Columns of the panel: the offers beside each other, if the window has the room. */
+export const boonsWide = (view: number, n: number): number => (sideBySide(view, n) ? Math.max(NARROW, n * (CARD + 4) - 4 + PAD * 2) : NARROW);
+const sideBySide = (view: number, n: number): boolean => view >= n * (CARD + 4) + PAD * 2 + 8 && n > 1;
+
 export function WarBoons(p: BoonPickProps) {
-  const { wave, grown, offers, boonsPicked } = p;
+  const { wave, offers, boonsPicked } = p;
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
   const [infoId, setInfoId] = useState<string | null>(null);
@@ -63,8 +67,8 @@ export function WarBoons(p: BoonPickProps) {
 
   // Side by side where they fit, one under the other on a phone.
   const n = Math.max(1, offers.length);
-  const beside = view >= n * (CARD + 4) + PAD * 2 + 8 && n > 1;
-  const W = beside ? Math.max(NARROW, n * (CARD + 4) - 4 + PAD * 2) : NARROW;
+  const beside = sideBySide(view, n);
+  const W = boonsWide(view, n);
   const IN = W - PAD * 2;
   const f = new Flow(IN, 8);
   const press = (key: string, x: number, w: number, label: string, kind: ButtonKind, go: () => void, extra: { art?: readonly string[]; off?: boolean; cls?: string } = {}) => (
@@ -106,7 +110,8 @@ export function WarBoons(p: BoonPickProps) {
     f.say("on", "\u2026or take a boon below and see how far this goes.", "B");
   } else {
     f.say("wave", `Wave ${wave} cleared`, "H").gap(1).say("title", "Choose a Boon", "F", { face: "bold" }).gap(1);
-    f.say("sub", "Your warband recovers between waves.", "B", { face: "narrow" });
+    if (p.ahead.length === 0) f.say("sub", "Your warband recovers between waves.", "B", { face: "narrow" });
+    p.ahead.forEach((s, i) => f.say(`ahead${i}`, s, i ? "C" : "E", i ? { face: "narrow" } : {}));
   }
   if (p.legendarySlotUsed) f.gap(2).say("leg", "Legendary claimed \u2014 one per run", BOON_INK.legendary[0], { face: "narrow" });
   if (p.mythicSlotUsed) f.gap(2).say("myth", "Mythic claimed \u2014 one per run", BOON_INK.mythic[0], { face: "narrow" });
@@ -166,7 +171,7 @@ export function WarBoons(p: BoonPickProps) {
       const [light, dark] = BOON_INK[info.rarity];
       const what = wrapText(BOONS[info.id].description, IN - 14);
       // The next wave's numbers: that is the one this pick opens.
-      const sums = boonStackSummary(info.id, info.count, wave + 1, grown).map((s) => wrapText(s, IN - 22));
+      const sums = boonStackSummary(info.id, info.count).map((s) => wrapText(s, IN - 22));
       const ih = 22 + (what.length + sums.reduce((m, l) => m + l.length, 0)) * LINE;
       f.gap(1).draw("info", ih, [info.id, info.count, wave], (g) => {
         plate(g, 0, 0, IN, ih, "1", light, dark);

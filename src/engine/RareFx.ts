@@ -23,6 +23,8 @@ import { heraldLook } from "@/engine/rareFx/herald";
 import { drawJar, lichDead, lichLook, shackle } from "@/engine/rareFx/lich";
 import { mimicLook } from "@/engine/rareFx/mimic";
 import { aloft, penitentLook } from "@/engine/rareFx/penitent";
+import { handLook, sunk } from "@/engine/rareFx/hand";
+import { calledLook, princeLook } from "@/engine/rareFx/prince";
 import { inSmoke, silencerLook } from "@/engine/rareFx/silencer";
 import { IN_BELLY, slimeLook } from "@/engine/rareFx/slime";
 import { wildheartLook } from "@/engine/rareFx/wildheart";
@@ -40,11 +42,17 @@ const LOOKS: Readonly<Record<string, RareLook>> = {
   eclipse_herald: heraldLook,
   penitent: penitentLook,
   silencer: silencerLook,
+  // (The rift's.)
+  demon_prince: princeLook,
+  // (The boss of the yard, who fights like one.)
+  kings_hand: handLook,
   // (Out of the chests of a treasure room: engine/RoomGuests.)
   mimic: mimicLook,
   treasure_goblin: goblinLook,
 };
 const lookOf = (u: Unit): RareLook | undefined => (u.rare ? LOOKS[u.defId] : undefined);
+/** …and whoever else has something to be drawn that is not on its own pictures. */
+const effectsOf = (u: Unit): Partial<RareLook> | undefined => lookOf(u) ?? (u.defId === "pact_jester" || u.defId === "pact_priestess" ? calledLook : undefined);
 const alive = (u: Unit): boolean => u.state !== "dead";
 const moveOf = (u: Unit): BossMove | undefined => (alive(u) ? u.bossMove : undefined);
 
@@ -61,8 +69,8 @@ export const rareFaces = (u: Unit): number | null => (u.bossMove && lookOf(u)?.f
 export const rareRim = (u: Unit, mv: BossMove): readonly number[] | undefined => lookOf(u)!.rim?.(mv);
 /** How it lies there, if it fell in the middle of a move and that has a picture of it. */
 export const rareDead = (u: Unit, mv: BossMove): [clip: string, frame: number] | null => (u.defId === "lich" ? lichDead(mv) : null);
-/** Not to be seen: up over the room, in the smoke, or only ever a picture. */
-export const rareHides = (u: Unit): boolean => (alive(u) ? !!u.rare && !!u.bossMove && (aloft(u.bossMove) || inSmoke(u.bossMove)) : u.defId === "archmage_double");
+/** Not to be seen: up over the room, in the smoke, down in his shadow, or only ever a picture. */
+export const rareHides = (u: Unit): boolean => (alive(u) ? !!u.rare && !!u.bossMove && (aloft(u.bossMove) || inSmoke(u.bossMove) || sunk(u.bossMove)) : u.defId === "archmage_double");
 
 // --- the others ----------------------------------------------------------------------
 
@@ -94,6 +102,7 @@ const was = new Map<string, boolean>();
 let baseline = true;
 let clock = 0;
 let ratio = 1;
+let over = false;
 
 /** Once a frame, before anything is drawn. */
 /** The fallen the Penitent kneels over: their bodies can be seen again, and get up the way
@@ -106,8 +115,8 @@ export function prayedFor(u: Unit, now: number): { see: number; up: number } | n
   return p ? { see: p.see * (1 - clamp01((now - p.at) / 0.4)), up: p.up } : null;
 }
 
-export function observeRares(units: readonly Unit[], now: number, px: number, fresh: boolean, tick: number, frac: number): void {
-  [ratio, clock] = [px, (tick + frac) / TICK_RATE];
+export function observeRares(units: readonly Unit[], now: number, px: number, fresh: boolean, tick: number, frac: number, decided: boolean): void {
+  [ratio, clock, over] = [px, (tick + frac) / TICK_RATE, decided];
   if (fresh) {
     left.length = 0;
     was.clear();
@@ -121,7 +130,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     const t = mv.t + frac;
     for (const uid of mv.ties!) prayed.set(uid, { at: now, see: clamp01(t / 14), up: clamp01((t - RITES_HEARD + GETS_UP) / GETS_UP) });
   }
-  for (const u of units) if (alive(u) && u.effects.length > 0 && byWhom(units, u)) cold.add(u.uid);
+  for (const u of units) if (!over && alive(u) && u.effects.length > 0 && byWhom(units, u)) cold.add(u.uid);
   const on = (u: Unit): Watch => {
     const turned = (key: string, is: boolean, to: boolean): boolean => {
       const before = was.get(u.uid + key) ?? !to;
@@ -130,6 +139,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     };
     return {
       units,
+      over,
       ratio,
       seed: seedOf(u.uid),
       once: (key, is, then) => void (turned(key, is, true) && then()),
@@ -142,7 +152,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
     };
   };
   for (const u of units) {
-    lookOf(u)?.watch?.(u, moveOf(u), on(u));
+    effectsOf(u)?.watch?.(u, moveOf(u), on(u));
     if (u.defId === "archmage_double") {
       const w = on(u);
       w.once("breaks", !alive(u), () => w.leave(u.pos, 0.8, { over: (c, s) => broken(c, s, w.seed) }));
@@ -154,7 +164,7 @@ export function observeRares(units: readonly Unit[], now: number, px: number, fr
 
 // --- drawing --------------------------------------------------------------------------------
 
-const scene = (ctx: Ctx, k: number, units: readonly Unit[], frac: number, room: Room): Scene => ({ ctx, k, units, frac, ratio, room, clock });
+const scene = (ctx: Ctx, k: number, units: readonly Unit[], frac: number, room: Room): Scene => ({ ctx, k, units, frac, ratio, room, clock, over });
 function leftovers(s: Scene, now: number, how: "ground" | "over"): void {
   for (const l of left) {
     const draw = l[how];
@@ -186,7 +196,7 @@ export function drawRareOver(ctx: Ctx, k: number, units: readonly Unit[], frac: 
   const s = scene(ctx, k, units, frac, room);
   for (const u of units) {
     const mv = moveOf(u);
-    lookOf(u)?.over?.(s, u, mv, mv ? mv.t + frac : 0);
+    effectsOf(u)?.over?.(s, u, mv, mv ? mv.t + frac : 0);
     if (cold.has(u.uid)) atFeet(s, u.pos, (c) => frozen(c, seedOf(u.uid)));
   }
   leftovers(s, now, "over");
@@ -200,7 +210,7 @@ export function rareStanding(ctx: Ctx, k: number, units: readonly Unit[], frac: 
     const mv = moveOf(u);
     const look = lookOf(u);
     if (look?.standing) out.push(...look.standing(s, u, mv, mv ? mv.t + frac : 0));
-    if (alive(u) && !u.growth && u.effects.some((e) => e.type === "snare"))
+    if (!over && alive(u) && !u.growth && u.effects.some((e) => e.type === "snare"))
       for (const front of [false, true]) out.push({ y: u.pos.y + (front ? 0.02 : -0.02), draw: () => atFeet(s, u.pos, (c) => shackle(c, front)) });
   }
   for (const l of left) {

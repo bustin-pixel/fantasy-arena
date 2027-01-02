@@ -20,6 +20,7 @@ import {
   sanitizeMonthlySaga,
   sanitizePendingPicks,
   sanitizeWeeklyQuests,
+  ROOM_IN_WAVES,
   SAGA_THEMES,
   sweepEarned,
   themeForMonth,
@@ -56,6 +57,7 @@ const facts = (over: Partial<CycleFacts> = {}): CycleFacts => ({
   slain: [],
   wavesSurvived: 0,
   tier: "normal",
+  tiersUnlocked: true,
   goldEarned: 0,
   ...over,
 });
@@ -139,15 +141,14 @@ describe("rollWeeklyBoard", () => {
     }
   });
 
-  it("weeklyCtx reuses the daily board's endless gate rather than re-deriving it", () => {
-    expect(weeklyCtx(makeSave()).endlessUnlocked).toBe(true);
-    const shallow = makeSave({ dungeons: { depths: { highestClearedFloor: 1 } } });
-    expect(weeklyCtx(shallow).endlessUnlocked).toBe(false);
-    // Any cleared dungeon at all is what opens the Hard/Elite ladder.
-    expect(weeklyCtx(shallow).tiersUnlocked).toBe(true);
-    expect(
-      weeklyCtx(makeSave({ dungeons: {} })).tiersUnlocked
-    ).toBe(false);
+  it("Endless and Hard open together: with the last boss of Normal, or as in an older save", () => {
+    const open = (dungeons: CycleSlice["dungeons"]) => {
+      const { endlessUnlocked, tiersUnlocked } = weeklyCtx(makeSave({ dungeons }));
+      return [endlessUnlocked, tiersUnlocked];
+    };
+    expect(open({ depths: { highestClearedFloor: 9 }, wilds: { highestClearedFloor: 9 } })).toEqual([false, false]);
+    expect(open({ rift: { highestClearedFloor: 5 } })).toEqual([true, true]);
+    expect(open({ depths: { highestClearedFloor: 9, open: "hard" } })).toEqual([true, true]);
   });
 });
 
@@ -198,6 +199,19 @@ describe("progress ticks", () => {
     w = tickWeeklyProgress(w, facts({ mode: "endless", wavesSurvived: 7 }));
     w = tickWeeklyProgress(w, facts({ mode: "endless", wavesSurvived: 3 }));
     expect(w.quests[0].progress).toBe(10);
+  });
+
+  it("leaves nobody stuck on a saga's Endless stage: until Endless is open, a dungeon floor won counts", () => {
+    const month = SAGA_THEMES.findIndex((t) => t.stages.some((s) => s.kind === "endless_waves"));
+    const at = SAGA_THEMES[month].stages.findIndex((s) => s.kind === "endless_waves");
+    expect(SAGA_THEMES[month].stages[at].desc).toContain(`counts as ${ROOM_IN_WAVES}`);
+    const saga = { month, stage: at, progress: 4 };
+    const after = (over: Partial<CycleFacts>) => tickSagaProgress(saga, facts(over)).progress - saga.progress;
+    expect(after({ mode: "depths", tiersUnlocked: false })).toBe(ROOM_IN_WAVES);
+    expect(after({ mode: "depths", tiersUnlocked: false, outcome: "defeat" })).toBe(0);
+    expect(after({ mode: "solo", tiersUnlocked: false })).toBe(0);
+    // Once it is open, only Endless counts.
+    expect([after({ mode: "depths" }), after({ mode: "endless", wavesSurvived: 12 })]).toEqual([0, 12]);
   });
 
   it("tier_wins ignores Normal and non-depths wins", () => {

@@ -6,6 +6,7 @@
 // row.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import type { ItemLoadout, ItemLoadouts, Rarity } from "@/types";
 import { getUnitDef } from "@/data/units";
@@ -15,16 +16,15 @@ import { MAX_DECK } from "@/utils/constants";
 import { fetchFirst } from "@/assets/imageSprites";
 import { playSfx } from "@/audio/sfx";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
-import { onlyTarget } from "@/meta/armoury";
 import { useCarry, type Carry } from "@/components/armoury/useCarry";
 import { button, clipped, ellipse, icon, ICONS, plate, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePanelsAhead, useRoom } from "./art";
-import { useClock, useMotion } from "./clock";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, sidestep, STAGE, type PageFit } from "./fit";
+import { useClock, useWeather } from "./clock";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, OFF, PED, placeUnder, PLATE, inView, sidestep, STAGE, type PageFit } from "./fit";
 import { KeepScale, Lane, Purses, usePage, useReveal } from "./parts";
-import { drawHeld, drawUnit, GRIP, heightOf, reachOf, SWING } from "./sprites";
+import { drawHeld, drawUnit, GRIP, heightOf, paceOf, reachOf, SWING } from "./sprites";
 import { ART, chip, chipWidth, fitted, gearMarks, glow, goldPrice, knob, stud, studWidth, pedestalName } from "./ui";
 
 export interface BarButton {
@@ -61,12 +61,13 @@ interface Props {
   /** The enlarged unit, on a pedestal or in the cards, and its bar. */
   selected: string | null;
   bar: BarSpec | null;
-  /** The card waiting for a pedestal, and the only one it may take. */
+  /** The card waiting for a pedestal. */
   placing: string | null;
-  onlyTarget: string | null;
   flash: string | null;
   loadouts: ItemLoadouts;
   unworn: number;
+  /** Whoever can go up a quality: marked, and its page says how. */
+  rising: readonly string[];
   gold: number;
   shards: number;
   /** Words for the lane: what to do next, or what just happened. */
@@ -169,7 +170,7 @@ export function KeepArmoury(p: Props) {
       <div className="keep-under" ref={carry.list} style={{ height: `calc(${at.under} * var(--u))` }}>
         {p.cards.map((c, i) => (
           <Card
-            key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} onTap={p.onTapCard}
+            key={c.id} {...c} {...at.at(i)} selected={p.selected === c.id} placing={p.placing === c.id} flash={p.flash === c.id} up={p.rising.includes(c.id)} onTap={p.onTapCard}
             grab={c.owned ? carry.grab : undefined} away={held?.id === c.id} landed={landed?.id === c.id ? landed : null}
             bar={p.selected === c.id && p.bar && !held ? <Bar {...p.bar} cx={CARD.w >> 1} y={CARD.h + 9} lo={2 - at.at(i).x} hi={view - 2 - at.at(i).x} /> : undefined}
           />
@@ -214,37 +215,36 @@ function LowerWall({ page: { cols, tall, mid }, from }: { page: PageFit; from: n
 
 function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<HTMLElement>; grab: Grab; held: Lifted | null; to: number; landed: Landed | null }) {
   const { deck, stageRef, held, to, landed, selected, page: { cols, view, mid } } = p;
+  useSpriteEpoch(); // (how far they reach is known once their pictures are here)
   const dragging = !!held;
   // A card in the hand is one waiting for a pedestal, too.
   const placing = held ? (held.from < 0 ? held.id : null) : p.placing;
-  const only = held && placing ? onlyTarget(deck, placing) : p.onlyTarget;
-  const legal = (id: string) => !!placing && (!only || only === id);
 
   return (
     <section ref={stageRef} style={{ height: `calc(${STAGE} * var(--u))` }} className={`keep-stage${p.pinned ? " pinned" : ""}${dragging ? " dragging" : ""}`} aria-label="Warband">
       <Hall
-        cols={cols} mid={mid} deck={deck}
-        lit={deck.map((id, i) => (held ? to === i && (!placing || legal(id)) : id === selected || legal(id) || p.flash === id))}
-        grey={deck.map((id) => !!placing && !legal(id))}
-        lifted={held ? (placing && !legal(deck[to]) ? -1 : to) : selected ? deck.indexOf(selected) : -1}
+        cols={cols} view={view} mid={mid} deck={deck}
+        lit={deck.map((id, i) => (held ? to === i : id === selected || !!placing || p.flash === id))}
+        lifted={held ? to : selected ? deck.indexOf(selected) : -1}
         away={held ? held.from : -1}
-        calls={held && placing && !only ? deck.length : -1} here={!!held && to === deck.length}
+        calls={held && placing ? deck.length : -1} here={!!held && to === deck.length}
         landed={landed}
       />
       <Purses left={0} right={view - 4} gold={p.gold} shards={p.shards} />
       <Names cols={cols} mid={mid} deck={deck} loadouts={p.loadouts} />
       {Array.from({ length: MAX_DECK }, (_, i) => {
         const id = deck[i];
-        const x = mid + PED(i);
+        const x = placeOf(mid, i, view, id);
         if (!id) return <Tap key={i} className="armoury-empty" x={x - 23} y={48} w={46} h={78} label="Empty warband slot" onTap={p.onTapEmpty}>{null}</Tap>;
         return (
           <div key={i} className="keep-slot">
             <button
-              type="button" className="px-tap armoury-stand" style={boxStyle({ x: x - (STAND.w >> 1), ...STAND })} aria-pressed={selected === id}
+              type="button" className="px-tap armoury-stand" data-unit={id} style={boxStyle({ x: x - (STAND.w >> 1), ...STAND })} aria-pressed={selected === id}
               aria-label={placing ? `Put ${getUnitDef(placing).name} in place of ${getUnitDef(id).name}` : `Select ${getUnitDef(id).name}`}
               {...p.grab({ id, from: i })}
               onClick={() => p.onTapUnit(id)}
             />
+            {p.rising.includes(id) && <Up x={x + 12} y={42} />}
             <Box className="armoury-plaque" x={x - 23} y={113} w={46} h={28}>
               {ITEM_SLOTS.map((slot, n) => {
                 const worn = p.loadouts[id]?.[slot];
@@ -264,9 +264,11 @@ function Stage(p: Props & { page: PageFit; pinned: boolean; stageRef: RefObject<
   );
 }
 
+/** The middle of whoever stands on that pedestal, or of the pedestal while it is free. */
+const placeOf = (mid: number, i: number, view: number, id?: string): number => inView(mid + PED(i), view, (id && reachOf(id)) || [0, 0]);
 /** The hall and the four who stand in it, breathing. */
-function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }: {
-  cols: number; mid: number; deck: string[]; lit: boolean[]; grey: boolean[]; lifted: number;
+function Hall({ cols, view, mid, deck, lit, lifted, away, calls, here, landed }: {
+  cols: number; view: number; mid: number; deck: string[]; lit: boolean[]; lifted: number;
   /** Whose unit is in the hand; the free place that waits for the one that is, and it is over it. */
   away: number; calls: number; here: boolean;
   landed: Landed | null;
@@ -274,18 +276,18 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }:
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("hall", cols);
   const epoch = useSpriteEpoch();
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const who = deck.join();
   useEffect(() => fetchFirst(who ? who.split(",") : []), [who]);
   useClock(
-    ref, life ? (landed ? FPS * 3 : FPS) : 0,
+    ref, paceOf(landed ? FPS * 3 : FPS, deck),
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
       paintRoom(g, "hall", art, { cols, rows: STAGE, mid, top: HALL_TOP }, weather ? t : 0);
       for (let i = 0; i < MAX_DECK; i++) {
-        const x = mid + PED(i);
         const id = deck[i];
+        const x = placeOf(mid, i, view, id);
         if (!id) {
           if (i === calls) {
             if (here) ellipse(g, x, FEET - 1, 15, 4, "E", 2);
@@ -300,11 +302,11 @@ function Hall({ cols, mid, deck, lit, grey, lifted, away, calls, here, landed }:
           continue;
         }
         ellipse(g, x, FEET - 1, 12, 3, "K", 2);
-        const up = i === lifted ? 3 : life && landed && id === landed.id ? fall(landed, t) : 0;
-        if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i], grey: grey[i] });
+        const up = i === lifted ? 3 : landed && id === landed.id ? fall(landed, t) : 0;
+        if (i !== away) drawUnit(g, id, x, FEET - up, t, { lag: i * 3, lit: lit[i] });
       }
     },
-    [art, cols, mid, who, lit.join(), grey.join(), lifted, away, calls, here, landed, life, epoch, weather]
+    [art, cols, view, mid, who, lit.join(), lifted, away, calls, here, landed, epoch, weather]
   );
   return <Box x={0} y={0} w={cols} h={STAGE}><canvas ref={ref} width={cols} height={STAGE} className="px-canvas" aria-hidden /></Box>;
 }
@@ -354,7 +356,6 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
   const ref = useRef<HTMLCanvasElement>(null);
   const k = useContext(KeepScale);
   const epoch = useSpriteEpoch();
-  const { life } = useMotion();
   // Bigger by whole screen pixels, so its own stay square.
   const dpr = window.devicePixelRatio || 1;
   const u = Math.max(k, Math.round(k * dpr * 1.25) / dpr);
@@ -383,7 +384,7 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
   const tag = textWidth("REMOVE", "bold") + 10;
   const swing = useRef({ x: NaN, lean: 0 });
   useClock(
-    ref, life ? 24 : 0,
+    ref, 24,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
@@ -394,9 +395,9 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
       s.lean += (Math.max(-15, Math.min(15, went * 2)) - s.lean) * 0.3;
       g.clearRect(0, 0, w, h);
       ellipse(g, half - Math.round(s.lean * 0.6), h - 5, 11, 3, "K", 2);
-      drawHeld(g, id, half, OVER + hold.by, t, life ? s.lean : 0, !life, hold.by);
+      drawHeld(g, id, half, OVER + hold.by, t, s.lean, hold.by);
     },
-    [id, w, h, life, epoch]
+    [id, w, h, epoch]
   );
   return (
     <div className="keep-ghost" ref={carry.ghost} aria-hidden>
@@ -417,7 +418,8 @@ function Ghost({ lifted: { id, from }, carry, off }: { lifted: Lifted; carry: Ca
 function Plate(p: Props & { page: PageFit }) {
   const { cols, mid } = p.page;
   const bagW = studWidth(String(p.unworn));
-  let x = 3;
+  // (Six of them side by side, on the narrowest phone too.)
+  let x = 1;
   const filters: { key: string; label: string; on: boolean; ink?: Ink; go: () => void }[] = [
     { key: "owned", label: "Owned", on: p.scope === "owned", go: () => p.onScope("owned") },
     { key: "all", label: "All", on: p.scope === "all", go: () => p.onScope("all") },
@@ -460,15 +462,15 @@ function Plate(p: Props & { page: PageFit }) {
       </Tap>
       <div role="group" aria-label="Filter units">
         {filters.map((f) => {
-          const w = chipWidth(f.label);
+          const w = chipWidth(f.label, true);
           const left = x;
-          x += w + 3;
+          x += w + 1;
           return (
             <button
               key={f.key} type="button" className="px-tap keep-chip" aria-pressed={f.on} aria-label={f.label}
               style={boxStyle({ x: mid + left, y: PLATE + 20, w, h: 13 })} onClick={f.go}
             >
-              <PixelCanvas w={w} h={13} deps={[f.on, f.label]} draw={(g) => chip(g, f.label, f.on, f.ink)} />
+              <PixelCanvas w={w} h={13} deps={[f.on, f.label]} draw={(g) => chip(g, f.label, f.on, f.ink, true)} />
             </button>
           );
         })}
@@ -476,7 +478,7 @@ function Plate(p: Props & { page: PageFit }) {
     </>
   );
 }
-const QUALITY: Record<Rarity, Ink> = { rare: "u", epic: "v", legendary: "H" };
+const QUALITY: Record<Rarity, Ink> = { uncommon: "l", rare: "u", epic: "v", legendary: "H" };
 
 // --- Info / Use, Equip / Remove ---------------------------------------------
 
@@ -521,6 +523,11 @@ function Bar({ prompt, buttons, cx, y, lo, hi }: BarSpec & { cx: number; y: numb
   );
 }
 
+/** An ember stud: something on its page waits for you. */
+const Up = ({ x, y }: { x: number; y: number }) => (
+  <Box className="keep-pip" x={x} y={y} w={11} h={11}><PixelCanvas w={11} h={11} deps={[]} draw={(g) => stud(g, 0, 0, "!")} /></Box>
+);
+
 // --- a card -----------------------------------------------------------------
 
 /** Room round a card on its canvas, for the ember line and to grow when chosen. */
@@ -534,6 +541,7 @@ interface CardProps extends CardView {
   placing: boolean;
   flash: boolean;
   onTap: (id: string) => void;
+  up: boolean;
   /** One you own can be picked up; `away`: it is in the hand, and its box is empty. */
   grab?: Grab;
   away: boolean;
@@ -541,7 +549,7 @@ interface CardProps extends CardView {
   landed: Landed | null;
   bar?: ReactNode;
 }
-function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, onTap, grab, away, landed, bar }: CardProps) {
+function Card({ id, owned, level, loadout, price, affordable, x, y, selected, placing, flash, up, onTap, grab, away, landed, bar }: CardProps) {
   const def = getUnitDef(id);
   const ref = useRef<HTMLCanvasElement>(null);
   const epoch = useSpriteEpoch();
@@ -565,13 +573,13 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
     return [
       sheet((g) => {
         if (selected || placing) glow(g, box.x, box.y, box.w, box.h);
-        rarityFrame(g, box.x, box.y, box.w, box.h, def.rarity);
+        rarityFrame(g, box.x, box.y, box.w, box.h, wornRarity(def.id));
         ellipse(g, cx, foot, 12, 3, "K", 2);
       }),
       sheet((g) => {
         const strip = box.y + box.h - 13;
         rect(g, box.x + 2, strip, box.w - 4, 11, "k");
-        rect(g, box.x + 2, strip, box.w - 4, 1, RARITY_INK[def.rarity].d);
+        rect(g, box.x + 2, strip, box.w - 4, 1, RARITY_INK[wornRarity(def.id)].d);
         text(g, name.s, cx, strip + 3, owned ? "D" : "6", { face: name.face, align: "center" });
         if (owned) {
           text(g, `Lv ${level}`, box.x + 4, box.y + 4, "H", { face: "narrow", outline: "k" });
@@ -586,15 +594,13 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
       }),
     ];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [id, owned, level, worn, price, affordable, selected, placing]);
+  }, [id, owned, level, worn, price, affordable, selected, placing, wornRarity(id)]);
 
   // Painted once: only the warband on its pedestals breathes. (Except while somebody
   // is pulled out of it, or drops back in.)
   const left = useRef(0);
-  const { life } = useMotion();
-  const drops = life ? landed : null;
   useClock(
-    ref, away ? 20 : drops ? 30 : 0,
+    ref, away ? 20 : landed ? 30 : 0,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g) return;
@@ -607,11 +613,11 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
         return;
       }
       left.current = 0;
-      const x = cx + sidestep(box.w, reachOf(id) ?? [0, 0]);
-      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (drops ? fall(drops, t) : 0), drops ? 0 : t, { grey: !owned }));
+      const x = cx + sidestep(box.w, reachOf(id, true) ?? [0, 0]);
+      clipped(g, box.x + 2, box.y + 2, box.w - 4, box.h - 4, () => drawUnit(g, id, x, foot - (landed ? fall(landed, t) : 0), landed ? 0 : t, { grey: !owned, boxed: true }));
       g.drawImage(above, 0, 0);
     },
-    [under, above, epoch, away, drops]
+    [under, above, epoch, away, landed]
   );
 
   return (
@@ -623,6 +629,7 @@ function Card({ id, owned, level, loadout, price, affordable, x, y, selected, pl
       <button type="button" className="px-tap" style={FULL} aria-pressed={selected} aria-label={cardLabel(def.name, owned, level, price)} {...grab?.({ id, from: -1 }, true)} onClick={() => onTap(id)}>
         <Box className="px-label" x={-PAD.x} y={-PAD.top} w={cw} h={ch}><canvas ref={ref} width={cw} height={ch} className="px-canvas" aria-hidden /></Box>
       </button>
+      {up && !away && <Up x={CARD.w - (selected ? 5 : 8)} y={selected ? -7 : -4} />}
       {!owned && price === null && <span className="lock-only" hidden />}
       {bar}
     </div>

@@ -80,7 +80,7 @@ describe("the gather never teleports anyone", () => {
     expect(settled).toBe(true);
   });
 
-  it("an explicit finish() is still allowed to snap (reduced motion / impatient tap)", () => {
+  it("an explicit finish() is still allowed to snap", () => {
     // finish() is the deliberate escape hatch — it SHOULD place everyone at
     // once. The specs above prove the normal walk never reaches it mid-stride.
     const s = scene();
@@ -163,6 +163,21 @@ describe("the band faces the way it walks", () => {
     outro.braceToRow(s.units.map((u, i) => ({ uid: u.uid, pos: { x: 100 + i * 80, y: 400 } })), () => {});
     outro.step(FRAME);
     expect(outro.facings().size).toBe(0);
+  });
+});
+
+describe("whoever was won in the room", () => {
+  it("goes ahead to the keep: out at the bottom, while the band takes its path", () => {
+    const s = scene();
+    const won = place(s, "seraph", "player", 200, 400);
+    won.survivor = true;
+    const outro = new OutroCinematic(s);
+    let out = false;
+    outro.walkOff("up", () => (out = true));
+    for (let i = 0; i < 900 && !out; i++) outro.step(FRAME);
+    expect(out).toBe(true);
+    expect(won.pos.y).toBeGreaterThan(720);
+    for (const u of s.units.filter((o) => o !== won)) expect(u.pos.y, u.defId).toBeLessThan(0);
   });
 });
 

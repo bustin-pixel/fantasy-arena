@@ -318,11 +318,27 @@ describe("the Abomination", () => {
       expect(s.units.filter((u) => u.eaten)).toHaveLength(0);
     });
 
+    it("the burst throws a knight who stands there only half the way", () => {
+      const s = battleState(6);
+      const b = stitched(s, "elite");
+      b.abilityCooldown = 100000;
+      const [knight, berserker] = ([["knight", 240, 264], ["berserker", 300, 180]] as const).map(([id, x, y]) => makeDummy(place(s, id, "player", x, y)));
+      berserker.damage = 22;
+      b.hp = 1;
+      until(s, doing(b, "comes_apart"));
+      const was = { ...knight.pos };
+      until(s, () => !!berserker.thrown, 12);
+      until(s, () => !berserker.thrown, 13);
+      expect(knight.thrown).toBeUndefined();
+      const off = (p: { x: number; y: number }): number => Math.hypot(p.x - b.pos.x, p.y - b.pos.y);
+      expect(off(knight.pos)).toBeCloseTo((off(was) + off(berserker.pos)) / 2, 0);
+    });
+
     it("the burst throws everybody near him back, clear of the pieces and onto the floor", () => {
       const s = battleState(6);
       const b = stitched(s, "elite");
       b.abilityCooldown = 100000;
-      const near = ([["knight", 240, 264], ["orc", 178, 214], ["berserker", 300, 180], ["turret", 240, 140]] as const)
+      const near = ([["warrior", 240, 264], ["orc", 178, 214], ["berserker", 300, 180], ["turret", 240, 140]] as const)
         .map(([id, x, y]) => makeDummy(place(s, id, "player", x, y)));
       near[2].damage = 22; // the blow that takes him apart
       const rat = makeDummy(place(s, "giant_rat", "enemy", 330, 260));

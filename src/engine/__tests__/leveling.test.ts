@@ -10,6 +10,7 @@ import { WaveController } from "@/engine/WaveController";
 import { STRENGTH } from "@/engine/BossStrength";
 import { createUnit, resetUidCounter } from "@/entities/createUnit";
 import { getUnitDef } from "@/data/units";
+import { CALLED_LIFE } from "@/engine/Called";
 import {
   floorStatMultipliersIn,
   getDungeon,
@@ -93,7 +94,7 @@ describe("summon inheritance (both spawn-queue paths)", () => {
     const mult = levelStatMultipliers(5);
     for (const skel of raised) {
       expect(skel.level).toBe(5);
-      expect(skel.maxHp).toBe(Math.round(skelDef.hp * mult.hp));
+      expect(skel.maxHp).toBe(Math.round(Math.round(skelDef.hp * mult.hp) * CALLED_LIFE));
       expect(skel.damage).toBe(Math.round(skelDef.damage * mult.dmg));
     }
   });

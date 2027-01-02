@@ -1,8 +1,9 @@
 // ============================================================================
 // Music
 // Procedural Web Audio chiptune — every track is synthesized from note-pattern
-// data at runtime; there are no audio assets. Presentation-only: nothing here
-// touches the simulation, and scheduling runs on wall-clock AudioContext time.
+// data at runtime, but for the last fight's, which are sound files
+// (audio/recordings). Presentation-only: nothing here touches the simulation,
+// and scheduling runs on wall-clock AudioContext time.
 //
 // A tiny module-level "director" owns one AudioContext and at most one playing
 // track. Screens declare what should be playing via setMusicTrack(); the
@@ -22,6 +23,7 @@
 // ============================================================================
 
 import { DUNGEONS, isBossFloorIn } from "@/data/dungeons";
+import { RIFT } from "@/data/rift";
 import {
   getAudioContext,
   getNoiseBuffer,
@@ -30,8 +32,10 @@ import {
   onAudioUnlocked,
 } from "@/audio/context";
 import { getSettings, subscribeSettings } from "@/state/settings";
+import { dropRecordings, fetchRecordings, isRecording, playLoop, sound, type RecordingId } from "@/audio/recordings";
 
-export type MusicTrackId =
+/** What is made up as it plays. */
+type SynthTrackId =
   | "emberfall"
   | "blackblade"
   | "longDark"
@@ -64,6 +68,7 @@ export type MusicTrackId =
   | "kingsRansom"
   | "shopTheme"
   | "blacksmithTheme";
+export type MusicTrackId = SynthTrackId | RecordingId;
 
 interface TrackDef {
   bpm: number;
@@ -1051,7 +1056,7 @@ const kingsRansom: TrackDef = {
   },
 };
 
-const TRACKS: Record<MusicTrackId, TrackDef> = {
+const TRACKS: Record<SynthTrackId, TrackDef> = {
   emberfall,
   blackblade,
   longDark,
@@ -1095,7 +1100,11 @@ const FADE_IN_SEC = 1.2;
 const FADE_OUT_SEC = 0.8;
 
 let desired: MusicTrackId | null = null;
-let playing: { id: MusicTrackId; gain: GainNode; timer: number } | null = null;
+let playing: { id: MusicTrackId; gain: GainNode; stop: () => void } | null = null;
+/** A recording that could not be had: what is played in its place. */
+const STANDS_IN: Record<RecordingId, SynthTrackId> = { throneBelow: "votiveLight", noKingButMe: "theForsworn", outOfThePit: "theForsworn" };
+/** Begins on its first beat, at full strength. */
+const STRIKES: ReadonlySet<MusicTrackId> = new Set<MusicTrackId>(["noKingButMe", "outOfThePit"]);
 
 const musicVol = (): number => MASTER_VOL * getSettings().musicVol;
 
@@ -1117,12 +1126,34 @@ subscribeSettings((s) => {
 
 function startTrack(id: MusicTrackId): void {
   const c = ctx!;
-  const def = TRACKS[id];
   const gain = c.createGain();
   gain.gain.setValueAtTime(0.0001, c.currentTime);
-  gain.gain.linearRampToValueAtTime(Math.max(0.0001, musicVol()), c.currentTime + FADE_IN_SEC);
+  gain.gain.linearRampToValueAtTime(Math.max(0.0001, musicVol()), c.currentTime + (STRIKES.has(id) ? 0.03 : FADE_IN_SEC));
   gain.connect(c.destination);
+  if (!isRecording(id)) {
+    playing = { id, gain, stop: synth(c, TRACKS[id], gain) };
+    return;
+  }
+  const mine = { id, gain, stop: () => {} };
+  playing = mine;
+  sound(id).then(
+    (buf) => {
+      if (playing !== mine) return;
+      // (If it had to be waited for, it still comes in as it should.)
+      const now = c.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0001, musicVol()), now + (STRIKES.has(id) ? 0.03 : FADE_IN_SEC));
+      mine.stop = playLoop(c, buf, id, gain, now + 0.03);
+    },
+    () => {
+      if (playing === mine) mine.stop = synth(c, TRACKS[STANDS_IN[id]], gain);
+    }
+  );
+}
 
+/** Play a made-up track round and round. Gives back how to stop it. */
+function synth(c: AudioContext, def: TrackDef, gain: GainNode): () => void {
   const st = 60 / def.bpm / 4;
   const loopDur = st * def.steps;
   let nextT = c.currentTime + 0.08;
@@ -1140,18 +1171,19 @@ function startTrack(id: MusicTrackId): void {
       nextT += loopDur;
     }
   }, 100);
-
-  playing = { id, gain, timer };
+  return () => clearInterval(timer);
 }
 
 function stopCurrent(): void {
   if (!playing || !ctx) return;
-  const { gain, timer } = playing;
+  const { id, gain, stop } = playing;
   playing = null;
-  clearInterval(timer);
+  // (What is made up is written down ahead and runs out by itself; a recording has to be stopped, once it has faded.)
+  if (!isRecording(id)) stop();
   gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime);
   gain.gain.linearRampToValueAtTime(0.0001, ctx.currentTime + FADE_OUT_SEC);
   window.setTimeout(() => {
+    stop();
     try {
       gain.disconnect();
     } catch {
@@ -1175,6 +1207,16 @@ export function setMusicTrack(id: MusicTrackId | null): void {
   desired = id;
   installAudioUnlockListener();
   apply();
+}
+
+/** The music of the last fight is fetched as the band sets foot in the rift, and put away when it leaves. */
+export function riftMusic(near: boolean): void {
+  if (near) fetchRecordings(["throneBelow", "noKingButMe"]);
+  else dropRecordings();
+}
+/** Have it ready: it is about to be wanted to the beat. */
+export function readyTrack(id: RecordingId): void {
+  if (!getSettings().muted) sound(id).catch(() => {});
 }
 
 /** The track currently audible (null while muted/locked/silent). Debug aid. */
@@ -1207,7 +1249,12 @@ export const DUNGEON_TRACKS: Record<
  *  Math.random is fine here — this never touches the simulation). Unknown
  *  dungeon ids fall back to the Depths set. */
 export function pickDungeonTrack(dungeonId: string, floor: number): MusicTrackId {
-  const dungeon = DUNGEONS[dungeonId] ?? DUNGEONS.depths;
+  // (The rift borrows the music of the cathedral under it, up to the throne: there the King has his own,
+  // and audio/riftScore goes on from here. And the man before the gate bought his seal in the Den: he
+  // brings its boss's along.)
+  if (dungeonId === "yard") return DUNGEON_TRACKS.rogues_den.boss;
+  if (dungeonId === "rift" && isBossFloorIn(RIFT, floor)) return "throneBelow";
+  const dungeon = DUNGEONS[dungeonId === "rift" ? "fallen_cathedral" : dungeonId] ?? DUNGEONS.depths;
   const set = DUNGEON_TRACKS[dungeon.id] ?? DUNGEON_TRACKS.depths;
   if (isBossFloorIn(dungeon, floor)) return set.boss;
   return set.floors[Math.floor(Math.random() * set.floors.length)];

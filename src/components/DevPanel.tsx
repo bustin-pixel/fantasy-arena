@@ -4,6 +4,11 @@
 // production). So in the deployed Netlify build this whole module tree-shakes
 // away and nothing here can touch the live game.
 import { useState, type CSSProperties } from "react";
+import { getUnitDef } from "@/data/units";
+import { PROMOTIONS, STEPS } from "@/data/promotions";
+import { RARITIES } from "@/data/rarities";
+import { trialQualities, trialRift, tryQuality, tryRift } from "@/state/trial";
+import { readAtlasSeen, writeAtlasSeen } from "@/components/atlas/atlasSeen";
 import { useGameState } from "@/state/GameStateContext";
 
 const wrap: CSSProperties = {
@@ -52,6 +57,7 @@ const fab: CSSProperties = {
 export function DevPanel() {
   const { save, dev } = useGameState();
   const [open, setOpen] = useState(false);
+  const [who, setWho] = useState(() => Object.keys(trialQualities)[0] ?? "knight");
 
   // Belt-and-braces: even if this ever rendered in a prod build, the cheats
   // wouldn't exist. (It won't — App gates the mount on import.meta.env.DEV.)
@@ -83,12 +89,52 @@ export function DevPanel() {
           <button style={btn} onClick={dev.unlockAllDungeons}>
             Unlock all dungeons
           </button>
+          <button style={btn} onClick={dev.unlockAllModes}>
+            Unlock all dungeon modes
+          </button>
           <button style={btn} onClick={dev.revealBestiary}>
             Reveal full bestiary
           </button>
           <button style={btn} onClick={dev.grantAllItems}>
             Grant all items
           </button>
+          {/* Try a unit at a quality it has not earned (the page starts afresh), or give it what
+              earning it takes. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} role="group" aria-label={`${getUnitDef(who).name}'s quality`}>
+            <select value={who} onChange={(e) => setWho(e.target.value)} style={{ ...btn, flexBasis: "100%" }} aria-label="Whose quality">
+              {Object.keys(PROMOTIONS).map((id) => <option key={id} value={id}>{getUnitDef(id).name}{trialQualities[id] ? ` (${RARITIES[trialQualities[id]!].label})` : ""}</option>)}
+            </select>
+            {[null, ...STEPS.filter((q) => PROMOTIONS[who][q])].map((q) => {
+              const on = (trialQualities[who] ?? null) === q;
+              return (
+                <button
+                  key={q ?? "born"} aria-pressed={on} onClick={() => tryQuality(who, q)}
+                  style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11, textAlign: "center", ...(on ? { background: "#6d28d9", fontWeight: 700 } : {}) }}
+                >
+                  {q ? RARITIES[q].label : "As earned"}
+                </button>
+              );
+            })}
+            <button style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11 }} onClick={() => dev.addDeeds(who, 0.34)}>+1/3 of its milestones</button>
+            <button style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11 }} onClick={dev.addHeart}>+1 Demon Heart ({save.hearts.held})</button>
+          </div>
+          {/* The mountain opens again each time this is pressed, whatever has been won. */}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }} role="group" aria-label="The Burning Rift">
+            <span style={{ flexBasis: "100%", opacity: 0.8 }}>The Burning Rift:</span>
+            {([false, true] as const).map((open) => (
+              <button
+                key={String(open)} aria-pressed={trialRift === open}
+                onClick={() => {
+                  const { rift: _, ...seen } = readAtlasSeen() ?? {};
+                  if (Object.keys(seen).length) writeAtlasSeen(seen);
+                  tryRift(open);
+                }}
+                style={{ ...btn, flex: "1 1 auto", padding: "6px 4px", fontSize: 11, textAlign: "center", ...(trialRift === open ? { background: "#6d28d9", fontWeight: 700 } : {}) }}
+              >
+                {open ? "Let it open" : "As earned"}
+              </button>
+            ))}
+          </div>
           <button style={btn} onClick={dev.resetGuides}>
             Reset guides (and gifts)
           </button>

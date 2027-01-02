@@ -4,6 +4,7 @@
 // off and what would change.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useRef } from "react";
 import { describeItemKey, parseItemKey, type ItemKey, type ItemQuality } from "@/data/items";
 import { getUnitDef } from "@/data/units";
@@ -185,8 +186,8 @@ function drawRow(g: Ctx, id: string, w: number, h: number, { worn, now, empty, c
   const def = getUnitDef(id);
   rect(g, 1, h, w - 2, 1, "K");
   plate(g, 0, 0, w, h, worn ? "1" : "a", worn ? "3" : "c", "K");
-  rarityFrame(g, 3, 3, 42, 47, def.rarity);
-  clipped(g, 5, 5, 38, 43, () => drawUnit(g, id, 24, 58, 0, {}));
+  rarityFrame(g, 3, 3, 42, 47, wornRarity(id));
+  clipped(g, 5, 5, 38, 43, () => drawUnit(g, id, 24, 58, 0, { boxed: true }));
 
   const named = text(g, def.name, ROW_X, 4, "D", { face: "bold", shadow: "K" });
   text(g, `Lv ${level}`, ROW_X + named + LEVEL_GAP, 4, "H", { face: "narrow", shadow: "K" });

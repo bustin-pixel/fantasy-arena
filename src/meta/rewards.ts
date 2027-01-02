@@ -8,16 +8,13 @@
 
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import type { ItemLoadouts } from "@/types";
-import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
-import { questRequiredUnits, questUnlockIds } from "@/data/depths";
-import { RARITIES } from "@/data/rarities";
+import { PIECES_ON } from "@/data/milestones";
+import { RIFT } from "@/data/rift";
 import {
   bossChestTierFor,
   dungeonLevel,
   getDungeon,
   isCapstoneDungeon,
-  QUEST_LOCKED_UNITS,
-  questForFloorIn,
 } from "@/data/dungeons";
 import {
   richChestBump,
@@ -40,8 +37,8 @@ import {
   bumpChestTier,
   CHEST_TIER_ORDER,
   CHEST_GOLD_RANGE,
-  CHEST_UNIT_CHANCE,
-  DUPLICATE_GOLD,
+  CHEST_PURSE,
+  CHEST_PURSE_CHANCE,
   ENDLESS_GOLD,
   endlessMilestoneChestTier,
   freshMilestonesCrossed,
@@ -77,8 +74,6 @@ import { keyAfterLoss, keyAfterWin } from "@/data/keys";
  *  from merging, never from drops). */
 export type ChestContent =
   | { kind: "gold"; amount: number }
-  | { kind: "unit"; unitId: string }
-  | { kind: "duplicate"; unitId: string; gold: number }
   | { kind: "item"; lineId: string; quality: ItemQuality }
   | { kind: "shards"; amount: number }
   /** The Reliquary's relic: three lines (one per slot), the player keeps one.
@@ -95,6 +90,8 @@ export interface ChestResult {
 }
 
 export interface BattleRewards {
+  /** Who has joined with it, besides a dungeon's own gifts. */
+  recruits?: readonly string[];
   /** Flat battle gold (chest gold lives inside the chest contents). */
   gold: number;
   /** Battle XP, granted in full to EVERY unit in the fielded deck (the grant
@@ -110,14 +107,12 @@ export interface BattleRewards {
   /** Depths only: this victory beat the player's high-water floor. Drives
    *  the progress bump and the milestone unlock. */
   firstClear: boolean;
-  /** A rare-spawn quest was completed this battle: the unit id(s) whose
-   *  PURCHASE is now unlocked (discounted) — the Sealed Vault pays out two.
-   *  Present (non-empty) only the first time each is earned — left undefined
-   *  otherwise so exact reward comparisons stay stable. */
-  questUnlocks?: string[];
   /** Lumps of Starmetal the boss was carrying (STARMETAL_BOSS_CHANCE). Absent
-   *  when there was none, like questUnlocks. */
+   *  when there was none. */
   starmetal?: number;
+  /** Pieces of a Demon Heart, every time the Fallen King is beaten: more of them the harder he
+   *  was, and on Elite a whole one (data/milestones PIECES_ON). Absent for anybody else. */
+  heartPieces?: number;
   /** A run at a key (data/keys) has come to its end: the key it was, and what has become of
    *  it (`clean`: nobody fell on the way). Absent as long as the run goes on. */
   key?: { from: number; to: number; clean: boolean };
@@ -129,14 +124,11 @@ export interface BattleRewards {
   bestiary?: BestiaryRewardResult;
 }
 
-/** Roll a chest's contents. Pure: same (seed, tier, unlockedUnits, opts) →
- *  same contents. Unit drops roll from the FULL deckable pool weighted by
- *  rarity deckWeight — already-owned units convert to gold.
- *
- *  The item-era rolls (shard drip → item → dungeon signature) are APPENDED
- *  after the legacy gold/unit rolls, so any pre-items seed keeps its old
- *  gold/unit contents byte-identical. `opts.dungeonId` enables the extra
- *  signature-line roll (themed BOSS chests only — callers gate it).
+/** Roll a chest's contents. Pure: same (seed, tier, opts) → same contents.
+ *  Gold first (now and then with a purse on top), then shards, an item, the
+ *  dungeon's signature. No units: those are found (data/survivors).
+ *  `opts.dungeonId` enables the extra signature-line roll (themed BOSS chests
+ *  only — callers gate it).
  *
  *  `opts.forceItem` is the pity valve, and a boss's sure piece: the item roll still
  *  CONSUMES its rng.next() (so a non-forced roll from the same seed stays
@@ -146,22 +138,18 @@ export interface BattleRewards {
 export function rollChest(
   seed: number,
   tier: ChestTier,
-  unlockedUnits: readonly string[],
   opts?: { dungeonId?: string; forceItem?: boolean; itemChance?: number; noGreen?: boolean }
 ): ChestContent[] {
   const rng = new RNG(seed);
   const [min, max] = CHEST_GOLD_RANGE[tier];
-  const contents: ChestContent[] = [{ kind: "gold", amount: rng.int(min, max) }];
-
-  if (rng.next() < CHEST_UNIT_CHANCE[tier]) {
-    const unitId = pickWeightedUnit(rng);
-    if (unlockedUnits.includes(unitId)) {
-      const rarity = getUnitDef(unitId).rarity;
-      contents.push({ kind: "duplicate", unitId, gold: DUPLICATE_GOLD[rarity] });
-    } else {
-      contents.push({ kind: "unit", unitId });
-    }
+  let amount = rng.int(min, max);
+  // A purse on top, as often as a chest used to hold a unit: those are found in the dungeons
+  // (data/survivors). Which one it would have been is still drawn, so what follows stays put.
+  if (rng.next() < CHEST_PURSE_CHANCE[tier]) {
+    rng.next();
+    amount += CHEST_PURSE;
   }
+  const contents: ChestContent[] = [{ kind: "gold", amount }];
 
   // Repeatable Soul Shard drip (top tiers only — see SHARD_CHEST_DRIP).
   const drip = SHARD_CHEST_DRIP[tier];
@@ -220,25 +208,6 @@ function pickWeightedQuality(rng: RNG, tier: ChestTier): ItemQuality {
   return "rare";
 }
 
-/** Chest-droppable pool: deckables minus quest-locked units (those are earned
- *  by their rare-spawn quest and bought — they never drop). Stable order. */
-const CHEST_POOL = DECKABLE_UNIT_IDS.filter((id) => !QUEST_LOCKED_UNITS.has(id));
-
-/** Weighted pick over the chest pool (rare-heavy, like AI-deck rolls).
- *  Iterates CHEST_POOL in its stable declaration order. */
-function pickWeightedUnit(rng: RNG): string {
-  let total = 0;
-  for (const id of CHEST_POOL) {
-    total += RARITIES[getUnitDef(id).rarity].deckWeight;
-  }
-  let roll = rng.next() * total;
-  for (const id of CHEST_POOL) {
-    roll -= RARITIES[getUnitDef(id).rarity].deckWeight;
-    if (roll < 0) return id;
-  }
-  return CHEST_POOL[CHEST_POOL.length - 1];
-}
-
 /** XOR salt for whether the boss of a key drops the Reliquary: a stream of its own, so it
  *  never shifts what his chest holds. */
 const RELIC_SALT = 0x1e6e0d;
@@ -265,15 +234,14 @@ export function hoardTiers(kind: EncounterKind, tier: TierId = "normal"): ChestT
 /** What the goblin was carrying. */
 export function sackChest(
   chestSeed: number,
-  tier: TierId,
-  unlockedUnits: readonly string[]
+  tier: TierId
 ): ChestResult {
   const best = hoardTiers("treasure_room", tier).reduce((a, b) =>
     CHEST_TIER_ORDER.indexOf(b) > CHEST_TIER_ORDER.indexOf(a) ? b : a
   );
   const seed = (chestSeed ^ SACK_SALT) >>> 0;
   const t = bumpChestTier(best, SACK_BUMP);
-  return { tier: t, seed, contents: rollChest(seed, t, unlockedUnits, {}) };
+  return { tier: t, seed, contents: rollChest(seed, t, {}) };
 }
 
 /** The boss chest tier a dungeon pays at a difficulty tier: the chain grade
@@ -295,12 +263,10 @@ export interface BattleRewardInput {
   outcome: "victory" | "defeat" | "draw";
   unlockedUnits: readonly string[];
   chestSeed: number;
-  /** The warband fielded this battle — for rare-spawn quest `requires` checks. */
+  /** The warband fielded this battle (the Lucky Coin). */
   deck?: readonly string[];
   /** Enemy defIds that died this battle (the battle ledger's `slain`). */
   slain?: readonly string[];
-  /** Rare-spawn quests already completed, so a repeat kill doesn't re-announce. */
-  questUnlocks?: readonly string[];
   /** Endless: waves fully cleared this run (the score). */
   wavesSurvived?: number;
   /** Endless: the player's previous best wave, for the milestone-chest check. */
@@ -371,7 +337,6 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     chestSeed,
     deck = [],
     slain = [],
-    questUnlocks = [],
     wavesSurvived = 0,
     bestWave = 0,
     itemLoadouts,
@@ -409,7 +374,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     return {
       tier: t,
       seed: chestSeed,
-      contents: rollChest(chestSeed, t, unlockedUnits, {
+      contents: rollChest(chestSeed, t, {
         ...from,
         // (Rooms that seldom hold a piece do not count as bad luck.)
         forceItem: !!from.dungeonId || (from.itemChance === undefined && itemPity >= ITEM_PITY_THRESHOLD),
@@ -447,30 +412,6 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
 
   if (mode === "depths") {
     const dungeon = getDungeon(dungeonId);
-    // Rare-spawn "fusion" quest: clearing the rare enemy while fielding the
-    // required unit unlocks the reward's PURCHASE. Counts on a loss too — "clear
-    // it during the floor". Announced once: skip if already unlocked or owned.
-    // The fusion-quest rare appears on the boss floor OR a rare-quarry
-    // encounter floor — both count for the unlock. Off those, the legacy
-    // floor-number gate (questForFloorIn) still applies (keeps the specs, and
-    // any non-run caller, byte-stable). Slaying the rare is the real gate
-    // regardless — it only ever spawns where the dungeon intends.
-    const rareHere = encounter === "rare_spawn" || input.isBoss === true;
-    const quest = rareHere ? dungeon.quest : questForFloorIn(dungeon, floor);
-    const questDone =
-      quest != null &&
-      slain.includes(quest.spawnId) &&
-      questRequiredUnits(quest).some((id) => deck.includes(id));
-    // One kill can pay out several unlocks (the Sealed Vault); each id is
-    // announced only the first time — already-unlocked/owned ones drop out.
-    const newQuestUnlocks = questDone
-      ? questUnlockIds(quest).filter(
-          (id) => !questUnlocks.includes(id) && !unlockedUnits.includes(id)
-        )
-      : [];
-    const questUnlock =
-      newQuestUnlocks.length > 0 ? newQuestUnlocks : undefined;
-
     // XP scales with the floor fought AND the monsters' level, win or lose —
     // replays pay full (unlike gold) so fighting at your edge is always the
     // best XP. The loss fraction rounds off the rounded win.
@@ -485,7 +426,6 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         ...none,
         gold: boostGold(Math.round(GOLD_REWARDS.depthsLoss * tr.goldMult)),
         xp: Math.round(XP_REWARDS.lossFrac * winXp),
-        questUnlocks: questUnlock,
         ...turned(keyAfterLoss(key)),
       };
     }
@@ -497,6 +437,7 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
     const boss = input.isBoss ?? false;
     const bossCleared = input.bossCleared ?? false;
     const starmetal = boss && new RNG(chestSeed ^ STARMETAL_SALT).next() < STARMETAL_BOSS_CHANCE ? { starmetal: 1 } : {};
+    const heart = boss && dungeonId === RIFT.id ? { heartPieces: PIECES_ON[tier] } : {};
     if (boss && key > 0) {
       // A key pays every time, and the more the higher it was.
       return {
@@ -505,7 +446,6 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         xp: winXp,
         chest: makeChest(new RNG(chestSeed ^ RELIC_SALT).next() < relicChance(key) ? "legendary" : keyChest(key), { dungeonId }),
         shards: keyShards(key),
-        questUnlocks: questUnlock,
         ...starmetal,
         ...turned(keyAfterWin(key, anyFell)),
       };
@@ -532,8 +472,8 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         chest: makeChest(effectiveBossChestTier(dungeonId, tier), { dungeonId }),
         shards,
         firstClear: true,
-        questUnlocks: questUnlock,
         ...starmetal,
+        ...heart,
       };
     }
     if (boss) {
@@ -548,8 +488,8 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
         ),
         xp: winXp,
         chest: makeChest(BOSS_CHEST[tier], { dungeonId }),
-        questUnlocks: questUnlock,
         ...starmetal,
+        ...heart,
       };
     }
     // A non-boss floor within a run: a modest, repeatable clear reward — gold
@@ -570,7 +510,6 @@ function baseBattleRewards(input: BattleRewardInput): BattleRewards {
       ),
       xp: winXp,
       chest: makeChest(floorTier, tier === "normal" ? {} : { itemChance: ROOM_ITEM_CHANCE, noGreen: true }),
-      questUnlocks: questUnlock,
     };
   }
 
@@ -639,7 +578,7 @@ export function computeTreasureRewards(input: {
       contents:
         i === mimic
           ? []
-          : rollChest(seed, chestTier, unlockedUnits, one
+          : rollChest(seed, chestTier, one
               ? { itemChance: 0, forceItem: i === best }
               : { forceItem: i === insured && itemPity >= ITEM_PITY_THRESHOLD }),
     };
@@ -665,7 +604,6 @@ export interface ChestGrantSlice {
   gold: number;
   soulShards: number;
   items: Record<string, number>;
-  unlockedUnits: string[];
   /** Unresolved Reliquary relic choices, oldest first. (Save v18.) */
   pendingPicks: PendingPick[];
 }
@@ -681,12 +619,9 @@ export function foldChestContents<S extends ChestGrantSlice>(
   let gold = save.gold;
   let soulShards = save.soulShards;
   const items = { ...save.items };
-  const unlocked = new Set(save.unlockedUnits);
   const pendingPicks = [...save.pendingPicks];
   for (const entry of contents) {
     if (entry.kind === "gold") gold += entry.amount;
-    else if (entry.kind === "duplicate") gold += entry.gold;
-    else if (entry.kind === "unit") unlocked.add(entry.unitId);
     else if (entry.kind === "shards") soulShards += entry.amount;
     else if (entry.kind === "item_choice") {
       // Grant-then-reveal, one level up: what commits here is the ENTITLEMENT,
@@ -704,7 +639,6 @@ export function foldChestContents<S extends ChestGrantSlice>(
     gold,
     soulShards,
     items,
-    unlockedUnits: [...unlocked],
     pendingPicks,
   };
 }

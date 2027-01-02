@@ -6,9 +6,12 @@
 import { describe, expect, it } from "vitest";
 import { buildBooks } from "@/components/compendium/books";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
+import { lookOf } from "@/data/promotions";
+import { boxOf } from "../sprites";
+import { plateOf } from "../bookPages";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { DEFAULT_SAVE } from "@/state/persistence";
-import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, libraryLayout, OFF, PED, placeUnder, PLATE, sidestep, STAGE, TABS, W } from "../fit";
+import { armouryLayout, CARD, CARD_FOOT, HALL_TOP, inView, libraryLayout, OFF, PED, placeUnder, PLATE, sidestep, STAGE, TABS, W } from "../fit";
 import { hasMark } from "../marks";
 import { ARCHIVIST, MIST, PINNED, ROOMS, SIDE, TOMES, WING } from "../sheets";
 import { fitted, pedestalName } from "../ui";
@@ -56,6 +59,9 @@ describe("a unit let go in the Collection", () => {
   });
 });
 
+/** A unit as it is born, and in whatever a promotion dresses it in. */
+const looksOf = (id: string): string[] => [...new Set([id, ...(["rare", "epic", "legendary"] as const).map((q) => lookOf(id, q))])];
+
 describe("the Collection", () => {
   it("lays out every card inside the window, none over another", () => {
     for (const { name, page } of pages) {
@@ -75,14 +81,35 @@ describe("the Collection", () => {
   });
 
   it("stands every unit wholly inside its card", () => {
-    for (const id of DECKABLE_UNIT_IDS) {
-      const { up, left, right } = reach(id);
+    // …and in whatever a promotion dresses it in.
+    const looks = DECKABLE_UNIT_IDS.flatMap(looksOf);
+    expect(looks).toContain("archer_legendary");
+    for (const id of looks) {
+      const { up, left, right } = reach(boxOf(id));
       // The frame is two pixels thick; chosen, the card grows and they fit still.
       for (const [w, h] of [[CARD.w, CARD.h], [CARD.w + 6, CARD.h + 7]]) {
         const x = (w >> 1) + sidestep(w, [left, right]);
         expect(x - left, `${id}, left`).toBeGreaterThanOrEqual(2);
         expect(x + right, `${id}, right`).toBeLessThanOrEqual(w - 3);
         expect(h - CARD_FOOT - up, `${id}, top`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it("has a plate in the book tall enough for every look", () => {
+    for (const id of DECKABLE_UNIT_IDS) for (const look of looksOf(id)) expect(reach(boxOf(look)).up + 8, look).toBeLessThanOrEqual(plateOf(id, boxOf(look)) - 2);
+  });
+
+  it("shows whoever stands on a pedestal whole, long blade and all, a step aside at most", () => {
+    const looks = DECKABLE_UNIT_IDS.flatMap(looksOf);
+    for (const id of looks) {
+      const { left, right } = reach(id);
+      for (const i of [0, 1, 2, 3]) {
+        const x = inView(PED(i), W, [left, right]);
+        expect(x - left, id).toBeGreaterThanOrEqual(2); // (the line of light round it, and one more)
+        expect(x + right, id).toBeLessThanOrEqual(W - 3);
+        // (The biggest Ogre and the tails of a Legendary Trickster's cloak are broader than two pedestals are apart.)
+        expect(Math.abs(x - PED(i)), id).toBeLessThanOrEqual(i % 3 ? 0 : ["ogre_legendary", "trickster_legendary"].includes(id) ? 10 : 6);
       }
     }
   });

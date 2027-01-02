@@ -123,10 +123,10 @@ describe("Soft Landing", () => {
   it("Save the Scraps: a tenth of what was lost a rank, on top of a Legendary's half", () => {
     expect(feeLost(bag({}), R1)).toEqual({ gold: mergeCost(R1)!.gold, shards: 0 });
     expect(feeLost(bag({}, { save_the_scraps: 5 }), E1)).toEqual({ gold: mergeCost(E1)!.gold / 2, shards: 0 });
-    expect(feeLost(bag({}), E3)).toEqual({ gold: 0, shards: 500 });
-    expect(feeLost(bag({}, { save_the_scraps: 5 }), E3)).toEqual({ gold: 0, shards: 250 });
+    expect(feeLost(bag({}), E3)).toEqual({ gold: 5000, shards: 50 });
+    expect(feeLost(bag({}, { save_the_scraps: 5 }), E3)).toEqual({ gold: 2500, shards: 25 });
     const s = bag({ [E3]: 2 }, { save_the_scraps: 2 });
-    expect(s.soulShards - forgeFold(s, E3, "failed").soulShards).toBe(400);
+    expect(s.soulShards - forgeFold(s, E3, "failed").soulShards).toBe(40);
   });
   it("Soft Hammer: one crack in 4, then 6, then 8 failures; Nothing Cracks: none", () => {
     const share = (talents: SmithRanks) => {
@@ -167,7 +167,7 @@ describe("Soft Landing", () => {
 describe("Master's Work", () => {
   it("Haggler: 5% off the gold a rank, never off shards", () => {
     expect(mergeCostFor(bag({}, { haggler: 4 }), E1)).toEqual({ gold: mergeCost(E1)!.gold * 0.8, shards: 0 });
-    expect(mergeCostFor(bag({}, { haggler: 4 }), E3)).toEqual(mergeCost(E3));
+    expect(mergeCostFor(bag({}, { haggler: 4 }), E3)).toEqual({ gold: mergeCost(E3)!.gold * 0.8, shards: mergeCost(E3)!.shards });
     const s = bag({ [R1]: 4 }, { haggler: 2 });
     expect(planForgeAll(s).totalGold).toBe(0.9 * (2 * mergeCost(R1)!.gold + mergeCost(R2)!.gold));
     expect(s.gold - runForgeAll(s).end.gold).toBe(planForgeAll(s).totalGold);

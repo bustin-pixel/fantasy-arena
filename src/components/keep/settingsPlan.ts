@@ -4,7 +4,7 @@
 // window. What the switches do is in components/settings/useSettings.
 // ============================================================================
 
-import type { GameSettings } from "@/state/settings";
+import { SPEEDS, type GameSettings } from "@/state/settings";
 import { BACKUP_NOTE, GUIDES_NOTE, RESET_SURE, RESTORE_SURE, VERSION } from "@/components/settings/useSettings";
 import { textWidth, wrapText, type ButtonKind, type Ink } from "@/components/pixel/kit";
 import type { PageFit } from "./fit";
@@ -40,7 +40,7 @@ export function settingsFit({ view, rows }: Pick<PageFit, "view" | "rows">): Set
 
 // --- its lines --------------------------------------------------------------
 
-type Flag = "muted" | "damageNumbers" | "screenShake" | "keepAwake" | "reduceMotion";
+type Flag = "muted" | "damageNumbers" | "screenShake" | "keepAwake";
 type Volume = "musicVol" | "sfxVol";
 export type Control =
   | { kind: "toggle"; id: Flag; on: boolean }
@@ -132,7 +132,7 @@ export function settingsPlan(now: SettingsNow, fit: Pick<SettingsFit, "two" | "c
   slider("Effects", "sfxVol");
   gap();
   head("Battle");
-  set("Default speed", "in dungeons once beaten", { kind: "seg", id: "defaultSpeed", options: ["1\u00d7", "2\u00d7", "3\u00d7"], on: s.defaultSpeed - 1 });
+  set("Default speed", "2.5 in dungeons once beaten", { kind: "seg", id: "defaultSpeed", options: SPEEDS.map((v) => `${v}\u00d7`), on: SPEEDS.indexOf(s.defaultSpeed) });
   toggle("Damage numbers", "", "damageNumbers");
   toggle("Screen shake", "on kills and crits", "screenShake");
   toggle("Keep screen awake", "during battles", "keepAwake");
@@ -140,7 +140,6 @@ export function settingsPlan(now: SettingsNow, fit: Pick<SettingsFit, "two" | "c
   if (fit.two) [x, y, tall] = [fit.cols[1], 7, y];
   head("Visuals");
   set("Graphics", "Low runs smoother", { kind: "seg", id: "graphics", options: ["High", "Low"], on: s.graphics === "high" ? 0 : 1 });
-  toggle("Reduce motion", "stills the scenery", "reduceMotion");
   gap();
 
   head("Save backup");

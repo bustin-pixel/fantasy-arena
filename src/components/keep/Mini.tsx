@@ -10,7 +10,7 @@ import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
 import type { Vec2 } from "@/types";
 import { ellipse } from "@/components/pixel/kit";
 import { along, lengthOf } from "./atlasPlan";
-import { useClock, useMotion } from "./clock";
+import { useClock } from "./clock";
 import { drawMini } from "./miniature";
 
 /** Its canvas, and where its feet are in it. */
@@ -32,7 +32,6 @@ interface Props {
 }
 export function Mini({ id, at, walk }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { life } = useMotion();
   const epoch = useSpriteEpoch();
   const paint = (x: number, y: number, dir: number, state: "idle" | "walk", phase: number) => {
     const c = ref.current;
@@ -46,9 +45,9 @@ export function Mini({ id, at, walk }: Props) {
     drawMini(g, id, FOOT.x, FOOT.y, dir, state, phase);
     c.style.transform = `translate(calc(${Math.round(x) - FOOT.x} * var(--u)), calc(${Math.round(y) - FOOT.y} * var(--u)))`;
   };
-  useClock(ref, life && !walk ? 7 : 0, (t) => {
+  useClock(ref, walk ? 0 : 7, (t) => {
     if (!walk) paint(at.x, at.y, 0, "idle", ((t * 7 + 0.01) / 8) % 1);
-  }, [id, at.x, at.y, walk, life, epoch]);
+  }, [id, at.x, at.y, walk, epoch]);
 
   useEffect(() => {
     if (!walk) return;

@@ -15,8 +15,7 @@
 // The chest is keyed off the ceremony's "chest" stage and outroChestPoints(),
 // never off the result card, so one rule covers an ordinary floor's chest,
 // the boss's chest (which stands before the Dungeon Cleared card) and a
-// treasure room's three. Under reduced motion there is no floor chest at all
-// (the result card opens it), so there is nothing to point at.
+// treasure room's three.
 // ============================================================================
 
 import {

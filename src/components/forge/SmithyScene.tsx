@@ -16,7 +16,6 @@ import type { SmithAct } from "./act";
 import { drawWide } from "@/components/pixel/pictures";
 import { icon, ICONS, RARITY_INK, stars, text, type Ctx } from "@/components/pixel/kit";
 import { parseItemKey, prevItemKey, type ItemQuality } from "@/data/items";
-import { prefersReducedMotion } from "@/utils/motion";
 import { cameOut } from "@/meta/blacksmith";
 import { CRACK, crackOpen, piece, type ForgeArt, type WideForgeArt } from "./art";
 import { burst, drift, FLASH, flare, gather, halo, rays, ring, smoke, sparks, SPARKS, twinkle } from "./fx";
@@ -108,7 +107,7 @@ export function SmithyScene(p: Props) {
     const { act, from } = live.current;
     if (!act || act.nonce === lastAct.current) return;
     lastAct.current = act.nonce;
-    job.current = { act, beats: beatsFor(act, prefersReducedMotion()), start: clock(), from: from.current, heard: 0, homed: 0, past: new Set() };
+    job.current = { act, beats: beatsFor(act), start: clock(), from: from.current, heard: 0, homed: 0, past: new Set() };
     beaming.current = 0;
   }, [p.act]);
 
@@ -126,7 +125,6 @@ export function SmithyScene(p: Props) {
     const g = roomRef.current?.getContext("2d");
     const air = airRef.current?.getContext("2d");
     if (!g || !air) return;
-    const still = prefersReducedMotion();
     let raf = 0;
     let last = -1;
     let clear = true;
@@ -156,15 +154,14 @@ export function SmithyScene(p: Props) {
         const went = j ? wentWrong(j.act) : "made";
         const mood = j ? moodAt(j.act.kind, j.beats, a, went) : pleased ? "glad" : idleMood(t - alone.current);
         let pose: number;
-        if (still) pose = j ? (a >= j.beats.reveal && cameOut(went) ? POSE.glad : POSE.look) : pleased ? POSE.glad : POSE.rest;
-        else if (mood === "swing") {
+        if (mood === "swing") {
           pose = strikeFrame(a - j!.beats.swing, j!.beats.hits.length, j!.beats.wind);
           neck.current = AT_REST; // how the swing leaves him
         } else {
           for (let i = 0; i < steps; i++) neck.current = turn(neck.current, mood);
           pose = neckFrame(neck.current, t);
         }
-        paintRoom(g, t, pose, still);
+        paintRoom(g, t, pose);
       }
 
       const busy = j !== null;
@@ -174,17 +171,15 @@ export function SmithyScene(p: Props) {
       }
       if (!j) return;
       const y0 = -top - live.current.scrolled();
-      paintWork(air, j, a, t, y0, still);
-      if (!still) {
-        const better = orderedOf(j.act);
-        const n = j.beats.hits.length;
-        j.beats.hits.forEach((h, i) => {
-          const b = a - h;
-          if (b < 0 || b >= SPARKS) return;
-          const heat = plain(better) ? 0 : (i / (n - 1)) * (better === "legendary" ? 0.8 : 0.45) + (i === n - 1 ? 0.5 : 0);
-          sparks(air, mid + BLOW.x, y0 + BLOW.y, b, 97 + i * 31 + j!.act.nonce * 7, 1 + heat);
-        });
-      }
+      paintWork(air, j, a, t, y0);
+      const better = orderedOf(j.act);
+      const n = j.beats.hits.length;
+      j.beats.hits.forEach((h, i) => {
+        const b = a - h;
+        if (b < 0 || b >= SPARKS) return;
+        const heat = plain(better) ? 0 : (i / (n - 1)) * (better === "legendary" ? 0.8 : 0.45) + (i === n - 1 ? 0.5 : 0);
+        sparks(air, mid + BLOW.x, y0 + BLOW.y, b, 97 + i * 31 + j!.act.nonce * 7, 1 + heat);
+      });
     };
 
     /** What the work sounds like by `a` seconds in. */
@@ -235,7 +230,7 @@ export function SmithyScene(p: Props) {
       }
     };
 
-    const paintRoom = (g: Ctx, t: number, pose: number, still: boolean) => {
+    const paintRoom = (g: Ctx, t: number, pose: number) => {
       if (!art) return;
       const x0 = wide ? mid - WING : mid;
       const y0 = wide ? -top - UP : -top;
@@ -246,13 +241,13 @@ export function SmithyScene(p: Props) {
       const whole = { x: 0, y: 0, w: 195, h: art.room.height };
       const wholeWide = { x: 0, y: 0, w: 0, h: wide?.wide.height ?? 0 };
       over(art.room, wide?.wide, whole, wholeWide, 0);
-      const { fire, lamp, candle } = still ? { fire: 0, lamp: 0, candle: 0 } : lightsAt(t);
+      const { fire, lamp, candle } = lightsAt(t);
       // Only the flames gutter. The light they throw on the walls stays still:
       // repainting it brick by brick made the whole room flicker.
       if (lamp) over(art.lamps, wide?.wide_lamps, LAMPS, WIDE_LAMPS, lamp - 1);
       if (candle) over(art.candles, wide?.wide_candles, CANDLES, WIDE_CANDLES, candle - 1);
       g.drawImage(art.fire, (fire % 10) * FIRE.w, Math.floor(fire / 10) * FIRE.h, FIRE.w, FIRE.h, mid + FIRE.x, FIRE.y - top, FIRE.w, FIRE.h);
-      if (!still) drift(g, t, mid + 24, 112 - top, 30, 46, 7, 5);
+      drift(g, t, mid + 24, 112 - top, 30, 46, 7, 5);
       g.drawImage(art.smith, (pose % 8) * SMITH.w, Math.floor(pose / 8) * SMITH.h, SMITH.w, SMITH.h, mid + SMITH.x, SMITH.y - top, SMITH.w, SMITH.h);
     };
 
@@ -264,7 +259,7 @@ export function SmithyScene(p: Props) {
       piece(g, art, lineOf(key), at.x, at.y);
     };
 
-    const paintWork = (g: Ctx, j: Job, a: number, t: number, y0: number, still: boolean) => {
+    const paintWork = (g: Ctx, j: Job, a: number, t: number, y0: number) => {
       const { kind, fromKey, toKey, count = 1, pieces = [], outcomes = [], outcome = "made", starmetal, tally, qualityUp, mend, fine = 0 } = j.act;
       const { beats } = j;
       const seed = j.act.nonce * 13;
@@ -273,11 +268,10 @@ export function SmithyScene(p: Props) {
       if (kind === "salvage") {
         const hearth = { x: mid + HEARTH.x, y: y0 + HEARTH.y };
         if (a < MELT) {
-          const at = arc(j.from ? { x: j.from.x, y: j.from.y + 15 } : anvil, { x: hearth.x, y: hearth.y + 9 }, still ? 0 : a / MELT, 14);
+          const at = arc(j.from ? { x: j.from.x, y: j.from.y + 15 } : anvil, { x: hearth.x, y: hearth.y + 9 }, a / MELT, 14);
           piece(g, art, lineOf(fromKey), at.x, at.y, a > MELT * 0.6 ? "small" : "full");
           return;
         }
-        if (still) return;
         flare(g, hearth.x, hearth.y, a - MELT);
         // Its worth, up out of the fire and into the purse.
         for (let i = 0; i < 5; i++) {
@@ -298,14 +292,14 @@ export function SmithyScene(p: Props) {
           if (!cameOut(how)) {
             // A pair that failed: one copy shows in the smoke, and may crack in it.
             if (b >= CRACK + 0.85) return;
-            if (how === "cracked" && !still && b < TOSS + 0.15) crackOpen(g, art, lineOf(key), anvil.x, anvil.y - 2, b + 0.15, seed + i);
+            if (how === "cracked" && b < TOSS + 0.15) crackOpen(g, art, lineOf(key), anvil.x, anvil.y - 2, b + 0.15, seed + i);
             else if (b < TOSS) piece(g, art, lineOf(key), anvil.x, anvil.y - 2);
-            if (!still) smoke(g, anvil.x, anvil.y - 4, b, seed + i);
+            smoke(g, anvil.x, anvil.y - 4, b, seed + i);
             return;
           }
           if (b >= TOSS + FLY) return;
           const up = { x: anvil.x, y: anvil.y - 4 - ease(b / 0.25) * 30 };
-          if (b < TOSS || still) {
+          if (b < TOSS) {
             piece(g, art, lineOf(key), up.x, up.y, "rimWide");
             piece(g, art, lineOf(key), up.x, up.y);
           } else goHome(g, key, up, (b - TOSS) / FLY);
@@ -322,7 +316,7 @@ export function SmithyScene(p: Props) {
       const ink = RARITY_INK[quality].c;
       // Two copies leave the rack and meet on the anvil in a flash.
       if (kind === "craft" && a < beats.swing) {
-        const k = still ? 1 : a / beats.swing;
+        const k = a / beats.swing;
         for (const side of mend ? [0] : [-1, 1]) {
           const apart = 21 * (1 - ease((k - 0.72) / 0.28));
           const from = j.from ? { x: j.from.x, y: j.from.y + 15 } : { x: anvil.x + side * 90, y: anvil.y };
@@ -332,15 +326,15 @@ export function SmithyScene(p: Props) {
         if (starmetal) {
           // The star comes down between them.
           const at = arc({ x: anvil.x + 34, y: y0 + 24 }, { x: anvil.x, y: anvil.y - 6 }, k * 1.15, 4);
-          if (!still) twinkle(g, t * 3, at.x, at.y, 6, 9, "F");
+          twinkle(g, t * 3, at.x, at.y, 6, 9, "F");
           icon(g, ICONS.star, Math.round(at.x) - 4, Math.round(at.y) - 4);
         }
       }
-      if (!still && a >= beats.swing && a - beats.swing < FLASH) burst(g, anvil.x, anvil.y - 9, a - beats.swing);
+      if (a >= beats.swing && a - beats.swing < FLASH) burst(g, anvil.x, anvil.y - 9, a - beats.swing);
 
       // Better work heats up as he goes: embers off the billet, then light drawn
       // into it before the last blow.
-      if (!still && !plain(quality) && a > beats.hits[0] && a < beats.reveal) {
+      if (!plain(quality) && a > beats.hits[0] && a < beats.reveal) {
         const heat = beats.hits.filter((h) => a >= h).length / beats.hits.length;
         drift(g, t, anvil.x - 12, anvil.y - 3, 24, 20 + 30 * heat, Math.round(heat * (quality === "legendary" ? 14 : 8)), 41);
         if (starmetal) twinkle(g, t * 1.4, anvil.x, anvil.y - 6, Math.round(3 + heat * 7), 18, "F");
@@ -362,12 +356,12 @@ export function SmithyScene(p: Props) {
         // The cracked one first: its crack only shows on what is already drawn.
         for (const side of [1, -1]) {
           const at = { x: anvil.x + side * 13, y: anvil.y + 1 };
-          if (a < beats.home || (still && a < beats.landed)) {
-            if (low && side === 1) crackOpen(g, art, line, at.x, at.y, still ? 9 : b, seed);
+          if (a < beats.home) {
+            if (low && side === 1) crackOpen(g, art, line, at.x, at.y, b, seed);
             else piece(g, art, line, at.x, at.y);
           } else if (a < beats.landed) goHome(g, low && side === 1 ? low : fromKey!, at, flown);
         }
-        if (!still) smoke(g, anvil.x, anvil.y - 2, b, seed);
+        smoke(g, anvil.x, anvil.y - 2, b, seed);
         if (b > 0.15) {
           text(g, low ? "IT CRACKED" : "IT FAILED", anvil.x, anvil.y + 7, "E", { face: "bold", align: "center", outline: "k" });
           const rest = low ? "One copy drops a step" : "Both copies are safe";
@@ -380,23 +374,23 @@ export function SmithyScene(p: Props) {
       if (a >= beats.landed) return;
       const line = lineOf(toKey);
       const great = !plain(quality) || !!qualityUp;
-      const up = still ? 1 : ease(b / 0.45);
-      const foot = anvil.y + 3 - up * (quality === "legendary" ? 15 : 9) + (still ? 0 : Math.round(Math.sin(t * 3.9) * 0.8));
+      const up = ease(b / 0.45);
+      const foot = anvil.y + 3 - up * (quality === "legendary" ? 15 : 9) + Math.round(Math.sin(t * 3.9) * 0.8);
       const aside = { x: anvil.x + 25, y: anvil.y + 1 };
       if (a >= beats.home) {
-        if (!still && outcome === "spare") goHome(g, fromKey!, aside, flown);
-        if (!still) goHome(g, toKey, { x: anvil.x, y: foot }, flown);
+        if (outcome === "spare") goHome(g, fromKey!, aside, flown);
+        goHome(g, toKey, { x: anvil.x, y: foot }, flown);
         return;
       }
       if (outcome === "spare") piece(g, art, lineOf(fromKey), aside.x, aside.y, "small");
-      if (!still && quality === "legendary") rays(g, anvil.x, foot - 14, b, beats.home - a, "H");
-      if (!still && b < 0.12) halo(g, anvil.x, foot - 14, great ? 26 : 20, "F", "D");
-      if (!still && great) ring(g, anvil.x, foot - 14, b, ink);
-      if (!still && quality === "legendary") ring(g, anvil.x, foot - 14, b - 0.22, "F");
-      piece(g, art, line, anvil.x, foot, !still && Math.floor(t * 4) % 2 ? "rimWide" : "rim");
-      if (!still && b > 0.2) twinkle(g, t, anvil.x, foot - 14, great ? 12 : 7, great ? 21 : 17);
+      if (quality === "legendary") rays(g, anvil.x, foot - 14, b, beats.home - a, "H");
+      if (b < 0.12) halo(g, anvil.x, foot - 14, great ? 26 : 20, "F", "D");
+      if (great) ring(g, anvil.x, foot - 14, b, ink);
+      if (quality === "legendary") ring(g, anvil.x, foot - 14, b - 0.22, "F");
+      piece(g, art, line, anvil.x, foot, Math.floor(t * 4) % 2 ? "rimWide" : "rim");
+      if (b > 0.2) twinkle(g, t, anvil.x, foot - 14, great ? 12 : 7, great ? 21 : 17);
       piece(g, art, line, anvil.x, foot);
-      if (b > 0.2 || still) {
+      if (b > 0.2) {
         const q = RARITY_INK[quality];
         const master = outcome === "master";
         if (great || master) text(g, master ? "MASTERWORK" : q.name, anvil.x, anvil.y + 3, q.c, { face: "bold", align: "center", outline: "k" });

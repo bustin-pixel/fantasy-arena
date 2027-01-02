@@ -120,67 +120,20 @@ export function isBossFloor(floor: number): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Rare-spawn "fusion" quests — a rare legendary enemy appears on a specific
-// floor; defeating it while fielding the `requires` unit unlocks the PURCHASE
-// of the reward unit (at the discounted `price`). This is the ONLY way to make
-// the reward buyable — it never drops from chests and can't be bought before
-// the quest is done (enforced in meta/rewards + state). The spawn is pure
-// (seed, floor): the WaveController rolls `chance` per run, so a fresh match
-// seed each attempt makes it a genuine rare appearance regardless of deck.
+// The rare one. Every dungeon has one: in a room of its own behind one of the
+// paths, or before the boss. Where somebody of the ten is fighting it already, on
+// Hard, it is data/feuds. The spawn is pure (seed, floor).
 // ---------------------------------------------------------------------------
 
-export interface RareSpawnQuest {
-  /** Depths floor the rare enemy appears on. */
+export interface RareSpawn {
+  /** The floor it is on where the boss's floor is a number (tests, and whoever has no run). */
   floor: number;
-  /** Enemy id appended to that floor's wave (rarely). */
   spawnId: string;
-  /** Spawn probability, rolled once per run of `floor`. */
+  /** How likely it comes before the boss. */
   chance: number;
-  /** Player unit that must be in the fielded warband to earn the unlock.
-   *  An array means ANY ONE of the listed units satisfies the quest. */
-  requires: string | string[];
-  /** Unit id(s) whose PURCHASE this quest unlocks. An array unlocks them ALL
-   *  from the one kill (the Sealed Vault pays out both the Aegis Knight and
-   *  the Archmage himself); each is bought separately at `price`. */
-  unlocks: string | string[];
-  /** Discounted gold price once unlocked (overrides UNLOCK_PRICES). */
-  price: number;
-  /** Deliberately-vague rumor shown on the locked Collection card — a thread to
-   *  pull, NOT a checklist. Never spell out the exact floor / kill / requirement;
-   *  discovery is the point. (The 🔒 is added by the UI.) */
-  hint: string;
 }
 
-/** Knight + Slime = Slime Knight: beat the rare Slime on Floor 5 with a Knight
- *  fielded to unlock buying the Slime Knight at a discount. */
-export const RARE_SPAWN_QUESTS: RareSpawnQuest[] = [
-  {
-    floor: 5,
-    spawnId: "slime",
-    chance: 0.15,
-    requires: "knight",
-    unlocks: "slime_knight",
-    price: 2500,
-    hint: "They say a knight who fells a rare ooze in The Depths may take on its unliving form.",
-  },
-];
+export const THE_SLIME: RareSpawn = { floor: 5, spawnId: "slime", chance: 0.15 };
 
-/** The unit ids that can satisfy a quest's `requires`, as a list. */
-export function questRequiredUnits(quest: RareSpawnQuest): string[] {
-  return Array.isArray(quest.requires) ? quest.requires : [quest.requires];
-}
-
-/** The unit ids a quest's completion unlocks, as a list (`unlocks` twin of
- *  questRequiredUnits). */
-export function questUnlockIds(quest: RareSpawnQuest): string[] {
-  return Array.isArray(quest.unlocks) ? quest.unlocks : [quest.unlocks];
-}
-
-/** The rare-spawn quest that appears on `floor`, if any. */
-export function rareSpawnQuestForFloor(floor: number): RareSpawnQuest | undefined {
-  return RARE_SPAWN_QUESTS.find((q) => q.floor === floor);
-}
-
-// QUEST_LOCKED_UNITS and questForUnlock moved to data/dungeons.ts — they must
-// span EVERY dungeon's quest, not just The Depths'. This module stays the home
-// of the shared shapes (DepthsTier, RareSpawnQuest) + the Depths' own tuning.
+// This module is the home
+// of the shared shapes (DepthsTier, RareSpawn) + the Depths' own tuning.

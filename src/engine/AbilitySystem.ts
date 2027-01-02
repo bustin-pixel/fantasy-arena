@@ -9,15 +9,16 @@
 // shields, and floating numbers stay centralized and deterministic.
 // ============================================================================
 
-import type { FloatingText, Projectile, Trap, Unit, Vfx } from "@/types";
+import type { DeedId, FloatingText, Projectile, Trap, Unit, Vec2, Vfx } from "@/types";
 import { ABILITIES } from "@/data/abilities";
 import { getUnitDef } from "@/data/units";
+import { knows, learned } from "@/data/promotions";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import type { RNG } from "@/utils/rng";
 import type { CalledIn } from "./Arrivals";
 import { grownHit } from "./Growth";
-import { applyEffect, isStealthed, makeEffect } from "./StatusEffectSystem";
+import { applyEffect, hasEffect, isStealthed, makeEffect } from "./StatusEffectSystem";
 
 export interface AbilityContext {
   unit: Unit;
@@ -32,7 +33,8 @@ export interface AbilityContext {
   /** Living allies (same team, excluding self) — for healing/support abilities. */
   allies: Unit[];
   /** Centralized damage application (handles shield/lifesteal/flash/death). */
-  dealDamage: (target: Unit, amount: number, source: Unit) => void;
+  /** `sure`: nothing dodges, blocks or softens it, and it takes all that is left. */
+  dealDamage: (target: Unit, amount: number, source: Unit, sure?: boolean) => void;
   spawnProjectile: (p: Omit<Projectile, "id" | "alive">) => void;
   spawnVfx: (v: Omit<Vfx, "id">) => void;
   heal: (target: Unit, amount: number) => void;
@@ -50,7 +52,9 @@ export interface AbilityContext {
   ) => void;
   /** Call one of its own in from outside: it makes an entrance like any other monster
    *  (engine/Arrivals) and is in the fight in `ticks`. */
-  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void) => void;
+  callIn: (defId: string, who: CalledIn, ticks: number, init: (u: Unit) => void, at?: Vec2) => void;
+  /** Set the floor on fire there for a while (engine/Twists). */
+  lightFire?: (at: Vec2) => void;
   /** Lay a ground trap into the sim (Hunter's Scatter Trap). The generic trigger
    *  (stun on step-on) stays in CombatSystem; the kit just places them. */
   spawnTrap: (trap: Trap) => void;
@@ -70,6 +74,8 @@ export interface AbilityContext {
   devour: (target: Unit) => void;
   /** This damage is a burn or a poison eating on, and no blow. */
   dot?: boolean;
+  /** The unit has done something worth remembering (engine/Deeds; changes no fight). */
+  did?: (deed: DeedId, n?: number) => void;
 }
 
 // (The PASSIVE_ABILITIES set + isActiveAbility check are retired: whether a unit
@@ -270,6 +276,9 @@ export function onProjectileHit(
   }
 }
 
+/** How much of its own blows heals it: nothing, before it has learned to (the Orc), and all of it after his War Cry. */
+export const ownLifesteal = (unit: Unit): number => ((learned(unit, "war_cry") && hasEffect(unit, "war_cry")) || (unit.raised?.rage && learned(unit, "undying_rage")) ? 1 : knows(unit, "lifesteal") ? getUnitDef(unit.defId).lifesteal ?? 0 : 0);
+
 /** Passive lifesteal hook, invoked by CombatSystem after a basic attack lands.
  *  Driven by the unit's `lifesteal` fraction in data, independent of its ability
  *  slot, so a unit can have both lifesteal and an active ability (e.g. the Orc). */
@@ -279,7 +288,7 @@ export function applyLifesteal(
   heal: (u: Unit, amt: number) => void,
   bonus = 0
 ): void {
-  const frac = (getUnitDef(attacker.defId).lifesteal ?? 0) + bonus;
+  const frac = ownLifesteal(attacker) + bonus;
   if (frac > 0) {
     heal(attacker, Math.round(damageDealt * frac));
   }

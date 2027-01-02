@@ -481,6 +481,13 @@ body.modal-open .pager-nav {
 .war.war .war-side {
   z-index: 9;
 }
+/* What the boons come to, in full light while the next one is picked. */
+.war.war .war-sums {
+  pointer-events: none;
+}
+.war.war .war-sums.over {
+  z-index: 31;
+}
 /* At the fire a unit's box opens its Info (WarParty): a gold line under the mouse. */
 .war.war .war-unit > .px-canvas {
   opacity: 0;
@@ -519,6 +526,27 @@ body.modal-open .pager-nav {
   overflow: hidden;
   background: rgba(8, 8, 12, 0.66);
   animation: keep-appear 0.2s steps(4);
+}
+.war-cover.war-deal {
+  background: linear-gradient(rgba(8, 8, 12, 0) 52%, rgba(8, 8, 12, 0.72) 66%);
+}
+/* The Fallen King talks: nothing is darkened, he is there to be looked at. */
+.war-king {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+.war-king.waits {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.war.war .war-king .px-label {
+  animation: px-panel-in 0.14s steps(3);
+}
+.war.war .war-king .war-blink {
+  animation: war-blink 0.85s steps(1) infinite;
 }
 .war.war .war-panel {
   animation: px-panel-in 0.2s steps(5);
@@ -765,19 +793,6 @@ body.modal-open .pager-nav {
   to {
     opacity: 1;
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation: none !important;
-  }
-}
-/* The same, asked for in the game (Settings → Reduce motion). JS-driven
-   motion checks utils/motion.ts, which reads the same setting. */
-html.reduce-motion *,
-html.reduce-motion *::before,
-html.reduce-motion *::after {
-  animation: none !important;
 }
 
 /* Results screen: the run's boon recap. */
@@ -1835,16 +1850,6 @@ html.reduce-motion *::after {
   color: #9fd09f;
 }
 
-/* ---- Living map: embers + torch sconces ------------------------------------ */
-/* Reduced motion: the global block kills keyframes; also still the atlas's
-   transitions (transforms read as motion — fades alone would be fine, but
-   keeping one rule simple beats special-casing). */
-@media (prefers-reduced-motion: reduce) {
-  .dungeon-atlas {
-    transition: none !important;
-  }
-}
-
 /* ==========================================================================
    Victory outro — the "continue deeper" exit-archway choice
    ========================================================================== */
@@ -2494,8 +2499,6 @@ html.reduce-motion *::after {
    New-player guides (components/guide) — the Spotlight look.
    One fixed layer above every sheet (the highest elsewhere is 60). The layer
    itself never takes a tap: only its blockers and the card do.
-   Arrow bounce and ring glow are plain CSS animations, so the global
-   prefers-reduced-motion rule above switches them off.
    ========================================================================== */
 .guide-layer {
   position: fixed;
@@ -3130,6 +3133,15 @@ body.modal-open .px-screen.px-screen.keep-page {
 .keep-page.keep-page.opening .book-page {
   pointer-events: none;
 }
+/* The way on, while somebody is wanted further back in the book. */
+.keep-book .book-arrow.lit {
+  animation: book-arrow-lit 1s steps(1) infinite;
+}
+@keyframes book-arrow-lit {
+  50% {
+    transform: translateX(calc(2 * var(--u)));
+  }
+}
 .keep-page.keep-page .book-arrow::before,
 .keep-page.keep-page .book-close::before {
   content: "";
@@ -3229,6 +3241,54 @@ body.modal-open .px-screen.px-screen.keep-page {
 }
 .keep-page.keep-page .keep-lift {
   animation: keep-appear 0.9s steps(9);
+}
+.keep-page.keep-page .keep-lift.slow {
+  animation-duration: 2s;
+  animation-timing-function: steps(16);
+}
+/* The Burning Rift: red under the clouds, and the land shakes as the mountain tears. */
+.keep-page.keep-page .keep-glow {
+  animation: keep-breathe 4.8s steps(10) infinite alternate;
+  will-change: opacity;
+}
+@keyframes keep-breathe {
+  from {
+    opacity: 0.42;
+  }
+}
+.keep-torn {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.keep-quake.q1 {
+  animation: keep-quake-1 0.4s steps(1);
+}
+.keep-quake.q0 {
+  animation: keep-quake-0 0.4s steps(1);
+}
+@keyframes keep-quake-1 {
+  0%, 50% {
+    transform: translate(var(--u), var(--u));
+  }
+  25%, 75% {
+    transform: translate(calc(-1 * var(--u)), 0);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes keep-quake-0 {
+  0%, 50% {
+    transform: translate(calc(-1 * var(--u)), var(--u));
+  }
+  25%, 75% {
+    transform: translate(var(--u), 0);
+  }
+  100% {
+    transform: none;
+  }
 }
 /* The Bulletin Board: sheets on planks, and the moment a reward is claimed. */
 .keep-page .quest-card::before {

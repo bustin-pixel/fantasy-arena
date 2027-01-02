@@ -160,7 +160,7 @@ describe("a run at a key", () => {
 describe("the dungeon's card", () => {
   it("shows the key from the day Elite is open, locked till Elite is done", () => {
     expect(picksOf(DEFAULT_SAVE, "wilds")).not.toContain("key");
-    const open = saveWith({ wilds: { highestClearedFloor: 9, clearedTiers: { hard: true } } });
+    const open = saveWith({ rift: { highestClearedFloor: 5, clearedTiers: { hard: true } } });
     const pill = (save: PlayerSave) => dungeonFacts(save, getDungeon("wilds"), "elite", 80).tiers.find((t) => t.id === "key");
     expect(pill(open)).toMatchObject({ label: "Key", open: false, why: "Clear Elite first" });
     expect(pill(saveWith({ wilds: { ...done, key: 3 } }))).toMatchObject({ label: "+3", open: true });

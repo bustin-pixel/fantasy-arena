@@ -13,16 +13,18 @@ import { canWrite } from "@/components/pixel/font";
 import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePicture, useRoom, type Sight } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { HOME_FOOT } from "./fit";
 import { maskOf, paintMist } from "./mist";
 import { Lane, Purses, usePage } from "./parts";
 import { MIST } from "./sheets";
 import { drawFace } from "./sprites";
+import { CHEST_CELL, CHEST_FOOT, CHEST_X, drawPixelChest } from "@/assets/chestPixels";
+import { AT_THE_GATE, drawStranger, GROUND, leaning, PACE, STANDS } from "./stranger";
 import { ART, caption, fitted, knob, stud, studWidth, tag, tagWidth, wornPlate } from "./ui";
 
 /** What can be tapped on the Home screen. */
-export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless";
+export type HotKey = "gate" | "quests" | "arena" | "shop" | "forge" | "endless" | "stranger" | "loot";
 
 export interface Place {
   key: HotKey;
@@ -44,6 +46,8 @@ interface Props {
   gold: number;
   shards: number;
   endless: { open: boolean; best: number };
+  /** The dungeon the next of the nine seals lies in: the sign over the gate says so. */
+  nextSeal?: string;
   /** Words in the lane above the tab bar. */
   notice: string;
   onProfile: () => void;
@@ -61,6 +65,10 @@ const SPOTS: Record<HotKey, { box: [x: number, y: number, w: number, h: number];
   shop: { box: [0, 268, 67, 86], tag: [33, 341], stud: [46, 334] },
   forge: { box: [120, 262, 75, 92], tag: [165, 341], stud: [181, 334] },
   endless: { box: [55, 330, 86, 60], tag: [97, 367] },
+  // (Only while he is there: meta/seals strangerWaits.)
+  stranger: { box: [AT_THE_GATE.x - 13, AT_THE_GATE.y - 57, 30, 60], stud: [AT_THE_GATE.x + 11, AT_THE_GATE.y - 62] },
+  // (And once he is gone, what he left: lootOwed.)
+  loot: { box: [AT_THE_GATE.x - 22, AT_THE_GATE.y - 36, 44, 40], stud: [AT_THE_GATE.x - 27, AT_THE_GATE.y - 42] },
 };
 const LABELS: Partial<Record<HotKey, string>> = { quests: "QUESTS", arena: "ARENA", shop: "SHOP", forge: "FORGE", endless: "ENDLESS" };
 
@@ -77,7 +85,7 @@ export function KeepHome(p: Props) {
       <h1 className="px-sr">Fantasy Arena</h1>
       {/* Stands on the tab bar: a part of a row too many goes off the top. */}
       <div className="keep-ground" style={{ height: `calc(${tall} * var(--u))` }}>
-        <Yard sight={sight} open={!p.places.find((s) => s.key === "gate")?.blocked} />
+        <Yard sight={sight} open={!p.places.find((s) => s.key === "gate")?.blocked} seal={p.nextSeal} />
         <Mist x={mid + MIST.x} y={MIST.y - top} />
         {p.places.map((s) => (
           <Spot key={s.key} place={s} x={mid} y={-top} endless={p.endless} />
@@ -93,10 +101,12 @@ export function KeepHome(p: Props) {
   );
 }
 
-function Yard({ sight, open }: { sight: Sight; open: boolean }) {
+/** What fits on the sign over the gate. */
+export const SIGN_W = 74;
+function Yard({ sight, open, seal }: { sight: Sight; open: boolean; seal?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = useRoom("home", sight.cols);
-  const { weather } = useMotion();
+  const weather = useWeather();
   const { cols, rows, mid, top } = sight;
   useClock(
     ref, weather ? FPS : 0,
@@ -109,10 +119,11 @@ function Yard({ sight, open }: { sight: Sight; open: boolean }) {
       text(g, "FANTASY ARENA", x + 1, y + 151, "k", { face: "bold", align: "center" });
       text(g, "FANTASY ARENA", x, y + 150, "H", { face: "bold", align: "center" });
       text(g, "DUNGEONS", x, y + 171, open ? "F" : "C", { face: "bold", align: "center", shadow: "K" });
-      text(g, "Descend for", x, y + 181, open ? "D" : "B", { align: "center", shadow: "K" });
-      text(g, "gold & legends", x, y + 190, open ? "D" : "B", { align: "center", shadow: "K" });
+      const to = fitted(seal ?? "gold & legends", SIGN_W);
+      text(g, seal ? "Next seal:" : "Descend for", x, y + 181, open ? "D" : "B", { align: "center", shadow: "K" });
+      text(g, to.s, x, y + 190, open ? (seal ? "F" : "D") : "B", { face: to.face, align: "center", shadow: "K" });
     },
-    [art, cols, rows, mid, top, open]
+    [art, cols, rows, mid, top, open, seal]
   );
   return <canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden />;
 }
@@ -121,7 +132,7 @@ function Mist({ x, y }: { x: number; y: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const img = usePicture("mist");
   const mask = useMemo(() => (img ? maskOf(img) : null), [img]);
-  const { weather } = useMotion();
+  const weather = useWeather();
   useClock(
     ref, weather ? 10 : 0,
     (t) => {
@@ -144,30 +155,74 @@ function Spot({ place: s, x, y, endless }: { place: Place; x: number; y: number;
   const label = LABELS[s.key];
   const shut = s.blocked;
   const isEndless = s.key === "endless";
-  const under = !isEndless ? "" : !endless.open ? "Clear floor 5" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
-  // The label may hang a little outside what is tapped.
+  const under = !isEndless ? "" : !endless.open ? "Defeat the last boss" : endless.best > 0 ? `Best: Wave ${endless.best}` : "";
+  // The label may hang a little outside what is tapped: so far to the sides.
+  const OUT = 12;
   const draw = (g: Ctx) => {
+    if (!label && s.alert && pin) stud(g, pin[0] - bx + OUT, pin[1] - by + 8, s.alert);
     if (!label || !at) return;
     const tw = tagWidth(label);
-    const cx = at[0] - bx + 8;
+    const cx = at[0] - bx + OUT;
     const ty = at[1] - by + 8;
     if (isEndless) tag(g, cx - (tw >> 1), ty, label, shut ? "5" : "v", shut ? "c" : "V");
     else tag(g, cx - (tw >> 1), ty, label, shut ? "5" : "D");
     if (isEndless && !endless.open) icon(g, ICONS.lock, cx - (tw >> 1) - 9, ty + 1);
     if (under) text(g, under, cx, ty + 13, shut ? "B" : "C", { align: "center", outline: "K" });
-    if (s.alert && pin) stud(g, pin[0] - bx + 8 - (studWidth(s.alert) - 11), pin[1] - by + 8, s.alert);
+    if (s.alert && pin) stud(g, pin[0] - bx + OUT - (studWidth(s.alert) - 11), pin[1] - by + 8, s.alert);
   };
   return (
     <button
       type="button" className={`px-tap gatehouse-hit ${s.key}`} style={boxStyle({ x: x + bx, y: y + by, w, h })}
       aria-label={s.label} aria-disabled={shut || undefined} onClick={s.go}
     >
-      {label && (
-        <Box className="keep-tag" x={-8} y={-8} w={w + 16} h={h + 16}>
-          <PixelCanvas w={w + 16} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
+      {s.key === "stranger" && <Stranger x={AT_THE_GATE.x - GROUND.x - bx} y={AT_THE_GATE.y - GROUND.y - by} />}
+      {s.key === "loot" && <HisChest x={AT_THE_GATE.x - CHEST_X - bx} y={AT_THE_GATE.y - CHEST_FOOT - by} />}
+      {(label || s.alert) && (
+        <Box className="keep-tag" x={-OUT} y={-8} w={w + OUT * 2} h={h + 16}>
+          <PixelCanvas w={w + OUT * 2} h={h + 16} deps={[shut, under, s.alert]} draw={draw} />
         </Box>
       )}
     </button>
+  );
+}
+
+function Stranger({ x, y }: { x: number; y: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const art = usePicture("stranger");
+  useClock(
+    ref, PACE,
+    (t) => {
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, STANDS.w, STANDS.h);
+      drawStranger(g, art, leaning(t), GROUND.x, GROUND.y);
+    },
+    [art]
+  );
+  return (
+    <Box className="keep-stranger px-label" x={x} y={y} w={STANDS.w} h={STANDS.h}>
+      <canvas ref={ref} width={STANDS.w} height={STANDS.h} className="px-canvas" aria-hidden />
+    </Box>
+  );
+}
+
+/** Shut, where he used to lean. */
+function HisChest({ x, y }: { x: number; y: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useClock(
+    ref, FPS,
+    (t) => {
+      const g = ref.current?.getContext("2d");
+      if (!g) return;
+      g.clearRect(0, 0, CHEST_CELL, CHEST_CELL);
+      drawPixelChest(g, "legendary", 0, t * 1000);
+    },
+    []
+  );
+  return (
+    <Box className="keep-stranger px-label" x={x} y={y} w={CHEST_CELL} h={CHEST_CELL}>
+      <canvas ref={ref} width={CHEST_CELL} height={CHEST_CELL} className="px-canvas" aria-hidden />
+    </Box>
   );
 }
 

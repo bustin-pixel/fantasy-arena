@@ -16,11 +16,12 @@
 //
 // Deterministic like the rest: no dice, ties by order.
 // ============================================================================
-import type { FloorMark, Unit } from "@/types";
+import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import { bodyguardOf, floorStatMultipliersIn, monsterLevelFor, type Dungeon } from "@/data/dungeons";
 import { createUnit } from "@/entities/createUnit";
 import { secToTicks } from "@/utils/constants";
 import { callIn } from "./Arrivals";
+import { joins } from "./Horde";
 import { AT_ONCE, inMark, isAirborne } from "./BossMoves";
 import type { SimState } from "./CombatSystem";
 import type { KitCtx } from "./kits/UnitKit";
@@ -53,12 +54,27 @@ const GUARD = { life: 0.08, blow: 1.4, size: 1.5 } as const;
 
 /** The two of them, on their way in; they arrive when he does. */
 export function sendGuards(state: SimState, boss: Unit, dungeon: Dungeon, floor: number, key: number): void {
-  const ticks = state.arrivals.find((a) => a.unit === boss)?.ticks ?? secToTicks(1.2);
   const { dmg } = floorStatMultipliersIn(dungeon, floor);
-  const by = (["guard_west", "guard_east"] as const).map((who) => {
+  guard(state, boss, () => {
     const u = createUnit(bodyguardOf(dungeon), boss.team, { x: 0, y: 0 }, monsterLevelFor(dungeon, "fodder", "elite", key));
-    u.maxHp = u.hp = Math.round(boss.maxHp * GUARD.life);
     u.damage = Math.round(u.damage * dmg * dungeon.might.elite * GUARD.blow);
+    return u;
+  });
+}
+/** …in Endless: as strong as the wave. */
+export function sendEndlessGuards(state: SimState, boss: Unit, dungeon: Dungeon): void {
+  guard(state, boss, () => {
+    const u = createUnit(bodyguardOf(dungeon), boss.team, { x: 0, y: 0 });
+    joins(u, boss);
+    u.damage = Math.round(u.damage * GUARD.blow);
+    return u;
+  });
+}
+function guard(state: SimState, boss: Unit, make: () => Unit): void {
+  const ticks = state.arrivals.find((a) => a.unit === boss)?.ticks ?? secToTicks(1.2);
+  const by = (["guard_west", "guard_east"] as const).map((who) => {
+    const u = make();
+    u.maxHp = u.hp = Math.round(boss.maxHp * GUARD.life);
     u.shields = boss.uid;
     u.bulk = GUARD.size;
     callIn(state, u, who, ticks);
@@ -86,8 +102,10 @@ export interface Fire {
   y: number;
   /** Ticks since it was lit. */
   t: number;
-  /** Who fell here. */
+  /** Who fell here, or lit it; for whom it burns; and what it does to them each time, if not a part of their life. */
   by: string;
+  team: Team;
+  hurts?: number;
 }
 export const FIRE_R = 25;
 export const FIRE_TICKS = secToTicks(4);
@@ -100,12 +118,15 @@ const FIRES_AT_MOST = 9;
 
 export function leaveFire(state: SimState, dead: Unit): void {
   if (dead.team !== "enemy" || dead.growth || dead.limb || dead.eaten || !state.twists.includes("burning_ground")) return;
-  state.fires.push({ x: dead.pos.x, y: dead.pos.y, t: 0, by: dead.uid });
+  lightFire(state, dead.pos, dead.uid);
+}
+export function lightFire(state: SimState, at: Vec2, by: string, team: Team = "enemy", hurts?: number): void {
+  state.fires.push({ x: at.x, y: at.y, t: 0, by, team, ...(hurts !== undefined && { hurts }) });
   if (state.fires.length > FIRES_AT_MOST) state.fires.shift();
 }
 
 export const fireMarks = (state: SimState): FloorMark[] =>
-  state.fires.map((f) => ({ kind: "lava", pos: { x: f.x, y: f.y }, r: FIRE_R, stays: true, at: 0, key: `fire:${f.by}`, ownerUid: f.by, team: "enemy", t: 0, notice: AT_ONCE }));
+  state.fires.map((f) => ({ kind: "lava", pos: { x: f.x, y: f.y }, r: FIRE_R, stays: true, at: 0, key: `fire:${f.by}:${Math.round(f.x)}:${Math.round(f.y)}`, ownerUid: f.by, team: f.team, t: 0, notice: AT_ONCE }));
 
 export function stepFires(state: SimState, byUid: Map<string, Unit>, dealDamage: KitCtx["dealDamage"]): void {
   if (state.fires.length === 0) return;
@@ -113,10 +134,10 @@ export function stepFires(state: SimState, byUid: Map<string, Unit>, dealDamage:
   state.fires = state.fires.filter((f) => f.t < FIRE_TICKS);
   if (state.tick % FIRE_BURNS !== 0) return;
   for (const u of state.units) {
-    if (u.team !== "player" || u.state === "dead" || isAirborne(u)) continue;
-    const f = state.fires.find((o) => o.t >= FIRE_CATCHES && inMark({ pos: o, r: FIRE_R }, u.pos));
+    if (u.state === "dead" || isAirborne(u)) continue;
+    const f = state.fires.find((o) => o.team !== u.team && o.t >= FIRE_CATCHES && inMark({ pos: o, r: FIRE_R }, u.pos));
     const by = f && byUid.get(f.by);
-    if (by) dealDamage(u, Math.max(1, Math.round(u.maxHp * FIRE_HURTS)), by);
+    if (by) dealDamage(u, f.hurts ?? Math.max(1, Math.round(u.maxHp * FIRE_HURTS)), by);
   }
 }
 

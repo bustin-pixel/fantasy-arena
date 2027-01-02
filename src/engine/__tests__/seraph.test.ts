@@ -1,7 +1,7 @@
 // Seraph — the legendary raid healer with three layered supports on two cast
-// slots: Divine Light (a 1.5s cast that pours 100 HP into EVERY teammate and
-// then lays a renewing HoT on each), Sanctuary (an instant team-wide +55 absorb
-// bubble, capped 150/ally) and Resurrection (a 1s cast, once per battle, that
+// slots: Divine Light (a 1.5s cast that pours 35 HP into EVERY teammate and
+// then lays a renewing HoT on each), Sanctuary (an instant team-wide +20 absorb
+// bubble, capped 40/ally) and Resurrection (a 1s cast, once per battle, that
 // revives a fallen allied HERO — deckable units only — at half HP). Tests
 // isolate mechanics by parking the others on long cooldowns; every scenario
 // needs a live enemy so the Seraph doesn't idle out before its act slot.
@@ -18,7 +18,7 @@ function kill(u: Unit): void {
 }
 
 describe("Seraph — Divine Light (team-wide cast heal + renewing glow)", () => {
-  it("pours 100 HP into every teammate and lays the renewing HoT on each", () => {
+  it("pours 35 HP into every teammate and lays the renewing HoT on each", () => {
     const s = battleState(1);
     const seraph = place(s, "seraph", "player", 240, 600);
     seraph.sanctuaryCooldown = 9999; // isolate the cast heal from Sanctuary
@@ -34,8 +34,8 @@ describe("Seraph — Divine Light (team-wide cast heal + renewing glow)", () => 
     // (10s cooldown), and the first HoT pulse (1s later) hasn't landed yet.
     for (let i = 0; i < 34; i++) stepSimulation(s);
 
-    expect(ally.hp).toBe(150); // 50 + 100, exactly — the whole team, not one pick
-    expect(ally2.hp).toBe(190); // 90 + 100
+    expect(ally.hp).toBe(85); // 50 + 35, exactly — the whole team, not one pick
+    expect(ally2.hp).toBe(125); // 90 + 35
     expect(ally.effects.some((e) => e.type === "regen")).toBe(true);
     expect(ally2.effects.some((e) => e.type === "regen")).toBe(true);
     expect(seraph.effects.some((e) => e.type === "regen")).toBe(true); // self too
@@ -57,12 +57,12 @@ describe("Seraph — Divine Light (team-wide cast heal + renewing glow)", () => 
 
     for (let i = 0; i < 34; i++) stepSimulation(s);
 
-    expect(ally.hp).toBe(100); // clamped, not 180
+    expect(ally.hp).toBe(100); // clamped, not 115
   });
 });
 
 describe("Seraph — Sanctuary (team-wide bubble)", () => {
-  it("bubbles the whole team with a +55 absorb, self included", () => {
+  it("bubbles the whole team with a +20 absorb, self included", () => {
     const s = battleState(3);
     const seraph = place(s, "seraph", "player", 240, 600);
     seraph.abilityCooldown = 9999; // block Divine Light
@@ -72,22 +72,34 @@ describe("Seraph — Sanctuary (team-wide bubble)", () => {
 
     for (let i = 0; i < 5; i++) stepSimulation(s);
 
-    expect(ally.shieldHp).toBe(55);
-    expect(seraph.shieldHp).toBe(55); // it shields itself too
+    expect(ally.shieldHp).toBe(20);
+    expect(seraph.shieldHp).toBe(20); // it shields itself too
   });
 
-  it("stacks on an existing shield but caps at 150 per ally", () => {
+  it("stacks on its own up to 40 per ally, and takes nothing off what somebody else gave", () => {
     const s = battleState(4);
     const seraph = place(s, "seraph", "player", 240, 600);
     seraph.abilityCooldown = 9999;
     const ally = makeDummy(place(s, "skeleton", "player", 340, 560));
-    ally.shieldHp = 120; // pretend a Knight's Taunt already bubbled it
-    ally.shieldHpMax = 120;
+    ally.shieldHp = 30; // there is a little left of one
+    ally.shieldHpMax = 30;
+    const other = makeDummy(place(s, "skeleton", "player", 140, 560));
+    other.shieldHp = other.shieldHpMax = 120; // a Knight's Taunt has bubbled this one
     makeDummy(place(s, "skeleton", "enemy", 240, 100));
 
     for (let i = 0; i < 5; i++) stepSimulation(s);
 
-    expect(ally.shieldHp).toBe(150); // 120 + 55 clamped to the cap, not 175
+    expect(ally.shieldHp).toBe(40); // 30 + 20 clamped to the cap, not 50
+    expect(other.shieldHp).toBe(120);
+  });
+
+  it("is as strong as ever on Seraphiel, whose fight is tuned with it", () => {
+    const s = battleState(5);
+    place(s, "fallen_seraph", "enemy", 240, 120);
+    const mate = makeDummy(place(s, "skeleton", "enemy", 340, 160));
+    makeDummy(place(s, "skeleton", "player", 240, 600));
+    for (let i = 0; i < 5; i++) stepSimulation(s);
+    expect(mate.shieldHp).toBe(55);
   });
 });
 

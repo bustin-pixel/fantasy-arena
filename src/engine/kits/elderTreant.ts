@@ -15,13 +15,13 @@
 // that never act (`Unit.growth`): CombatSystem gives them their onTick and no more.
 import type { BossMove, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
-import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
+import { SUMMONED_UNIT_IDS } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { brambleStep, clearing, clearingAt, inClearing } from "../Brambles";
 import { leapFree } from "../BossMoves";
 import { whole } from "../BossStrength";
-import { applyEffect, hasEffect, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, hasEffect, makeEffect, unmoved } from "../StatusEffectSystem";
 import { BRAMBLES_TEAR, CAGE_SHUTS, CAGE_TICKS, CALL_ANSWERED, CALL_TICKS, FEEDS_EVERY, SAPLING_UP, SOW_BURSTS, SOW_TICKS, SQUEEZE_EVERY } from "./elderTreantBeats";
 
 const REGROW_BELOW = 0.6; // only knits when hurt past this
@@ -61,7 +61,7 @@ const up = (e: Unit): boolean => e.state !== "dead";
 
 /** Can it be shut in a cage? */
 const cageable = (e: Unit | undefined): e is Unit =>
-  !!e && up(e) && e.spreeTicks <= 0 && !e.thrown && !e.heldBy && e.moveSpeed > 0 && !getUnitDef(e.defId).immovable && !e.effects.some((f) => f.type === "stealth");
+  !!e && up(e) && e.spreeTicks <= 0 && !e.thrown && !e.heldBy && e.moveSpeed > 0 && !unmoved(e) && !e.effects.some((f) => f.type === "stealth");
 
 /** Whom he shuts in: whoever taunts him; else whoever is nearest, and a summoned one
  *  only for want of another. */

@@ -3,11 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   dropInto,
   equipDelta,
-  onlyTarget,
   placeInto,
   shownStats,
   swapSlots,
-  useLabel,
   useOutcome,
 } from "@/meta/armoury";
 import { sanitizeDeck } from "@/state/persistence";
@@ -29,19 +27,18 @@ describe("Armoury warband rules", () => {
       deck: ["knight", "archer"],
     });
     expect(useOutcome([], L1)).toEqual({ kind: "join", deck: [L1] });
-    expect(useLabel(["knight"], "archer")).toBe("Use");
   });
 
   it("Use on a full warband asks for a pedestal, any target", () => {
-    expect(useOutcome(FULL, "ogre")).toEqual({ kind: "place", only: null });
+    expect(useOutcome(FULL, "ogre")).toEqual({ kind: "place" });
   });
 
-  it("a second Legendary can only replace the first — even with room", () => {
-    expect(onlyTarget(["knight", L1], L2)).toBe(L1);
-    expect(onlyTarget(["knight", L1], "archer")).toBeNull();
-    expect(onlyTarget(["knight"], L2)).toBeNull();
-    expect(useOutcome(["knight", L1], L2)).toEqual({ kind: "place", only: L1 });
-    expect(useLabel(["knight", L1], L2)).toBe("Swap");
+  it("any number of Legendaries may stand together (the user, 2026-12-31)", () => {
+    expect(useOutcome(["knight", L1], L2)).toEqual({ kind: "join", deck: ["knight", L1, L2] });
+    const four = LEGS.slice(0, 4);
+    expect(four).toHaveLength(4);
+    expect(sanitizeDeck(four, DECKABLE_UNIT_IDS)).toEqual(four);
+    expect(placeInto(four, LEGS[4], four[2])).toEqual([four[0], four[1], LEGS[4], four[3]]);
   });
 
   it("placeInto replaces the target and keeps everyone else in place", () => {
@@ -54,8 +51,7 @@ describe("Armoury warband rules", () => {
     expect(placeInto(["knight", L1, "mage"], L2, L1)).toEqual(["knight", L2, "mage"]);
   });
 
-  it("placeInto refuses illegal placements (Legendary rule, dupes, strangers)", () => {
-    expect(placeInto(["knight", L1, "mage"], L2, "knight")).toBeNull();
+  it("placeInto refuses illegal placements (dupes, strangers)", () => {
     expect(placeInto(FULL, "knight", "archer")).toBeNull(); // already in it
     expect(placeInto(FULL, "ogre", "rogue")).toBeNull(); // not in the warband
   });
@@ -87,10 +83,11 @@ describe("Armoury warband rules", () => {
     for (const slot of [0, 1, 2, 3]) expect(sanitizeDeck((dropInto(FULL, L1, slot) as { deck: string[] }).deck, DECKABLE_UNIT_IDS)).toHaveLength(4);
   });
 
-  it("a second Legendary may only be let go on the first", () => {
+  it("a second Legendary may be let go anywhere", () => {
     const band = ["knight", L1, "mage"];
-    for (const slot of [0, 2, 3]) expect(dropInto(band, L2, slot)).toEqual({ only: L1 });
+    expect(dropInto(band, L2, 0)).toEqual({ deck: [L2, L1, "mage"], out: "knight" });
     expect(dropInto(band, L2, 1)).toEqual({ deck: ["knight", L2, "mage"], out: L1 });
+    expect(dropInto(band, L2, 3)).toEqual({ deck: ["knight", L1, "mage", L2], out: null });
   });
 
   it("swapSlots trades exactly two pedestals; bad indices change nothing", () => {

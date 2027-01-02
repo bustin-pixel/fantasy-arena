@@ -11,14 +11,19 @@
 //                    out one at a time (stepArcaneBarrage, field-gated on
 //                    barrageShots — like stepCharge, it stays engine plumbing); the
 //                    kit only arms it, the same split as the Hunter's traps.
+//   Rising Power   — (Epic) every Barrage has one missile more than the last, up to seven.
+//   Time Warp      — (Legendary) for a while everybody on its side strikes and casts a third
+//                    faster (the `time_warp` effect: StatusEffectSystem and the clocks in CombatSystem).
 // Its basic attack is the default ranged shot.
 import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
-import { isStealthed } from "../StatusEffectSystem";
+import { applyEffect, isStealthed, makeEffect } from "../StatusEffectSystem";
+import { ownCast } from "./ground";
 import { rankedTicks } from "../Growth";
+import { knows, learned } from "@/data/promotions";
 
 const BLINK_RANGE = 170;
 const BLINK_COOLDOWN_SEC = 5;
@@ -50,6 +55,7 @@ export function blink(unit: Unit, ctx: KitCtx): boolean {
   }
   unit.pos.x = clamp(unit.pos.x + away.x * BLINK_RANGE, unit.radius, FIELD_WIDTH - unit.radius);
   unit.pos.y = clamp(unit.pos.y + away.y * BLINK_RANGE, unit.radius, FIELD_HEIGHT - unit.radius);
+  ctx.did?.("blinks");
   ctx.spawnVfx({
     kind: "frost",
     pos: { x: unit.pos.x, y: unit.pos.y },
@@ -63,7 +69,7 @@ export function blink(unit: Unit, ctx: KitCtx): boolean {
 // Blink as a reactive-slot hook body: fire the escape when its own cooldown is
 // ready. Shared verbatim by the Arcane Mage and the Archmage (kits/archMage.ts).
 export function reactiveBlink(unit: Unit, ctx: KitCtx): void {
-  if (unit.blinkCooldown > 0) return;
+  if (unit.blinkCooldown > 0 || !knows(unit, "blink")) return;
   if (blink(unit, ctx)) {
     unit.blinkCooldown = rankedTicks(unit, BLINK_COOLDOWN_SEC);
   }
@@ -78,13 +84,31 @@ export function armArcaneBarrage(ctx: KitCtx): boolean {
   if (!target || target.state === "dead") return false;
 
   unit.barrageShots = 3;
+  if (learned(unit, "rising_power")) {
+    unit.barrageShots = barrageOf(unit);
+    unit.raised!.power = (unit.raised!.power ?? 0) + 1;
+  }
   unit.barrageTimer = 0; // the first missile fires on the next tick
   unit.barrageTargetUid = target.uid;
   return true;
 }
 
+/** Rising Power: so many missiles the next one has. */
+export const MOST_MISSILES = 7;
+export const barrageOf = (unit: Unit): number => Math.min(MOST_MISSILES, 3 + (unit.raised?.power ?? 0));
+export const WARP_SEC = 8;
+const WARP = 1 / 3;
+
 export const arcaneMageKit: UnitKit = {
   roleClass: "ranged",
+
+  onActTick(unit, ctx) {
+    return ownCast(unit, "time_warp", 3, () => ctx.enemies.some((e) => e.state !== "dead" && !e.growth && dist(unit.pos, e.pos) <= unit.range + unit.radius), () => {
+      for (const a of [unit, ...ctx.allies]) if (!a.growth) applyEffect(a, makeEffect("time_warp", { source: unit.uid, durationSec: WARP_SEC, magnitude: WARP }));
+      ctx.spawnFloatingText(unit, "Time Warp!", "crit");
+      ctx.spawnVfx({ kind: "frost", pos: { ...unit.pos }, life: secToTicks(0.7), maxLife: secToTicks(0.7), color: "#c4b5fd", look: "warp", uid: unit.uid });
+    });
+  },
 
   // Blink runs in the pre-idle reactive slot, on its own cooldown (independent of
   // the active cast). blinkCooldown ticks down with the generic cooldowns.

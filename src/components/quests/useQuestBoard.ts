@@ -164,7 +164,7 @@ export function useQuestBoard() {
   // Roll a chest with the live pity counter on a fresh drop-time seed. Always
   // called BEFORE the fold that grants it — roll-first, fold-pure.
   const rollFor = (tier: ChestTier) =>
-    rollChest(generateSeed(), tier, save.unlockedUnits, {
+    rollChest(generateSeed(), tier, {
       forceItem: save.itemPity >= ITEM_PITY_THRESHOLD,
     });
 

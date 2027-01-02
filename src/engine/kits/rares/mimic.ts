@@ -12,11 +12,10 @@
 // Everything is shown first, and nothing holds it (BOSS_WARDS, data/units).
 import type { BossMove, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "../UnitKit";
-import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
-import { along, inMark, leapTo, MARK_DEPTH, onAir, throwClear } from "../../BossMoves";
-import { applyEffect, makeEffect } from "../../StatusEffectSystem";
+import { along, inMark, leapTo, MARK_DEPTH, onAir, pushBack, throwClear } from "../../BossMoves";
+import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import {
   ARMS, ARMS_BURST, ARMS_HAUL, ARMS_LEFT, ARMS_MOST, ARMS_R, ARMS_WAITS, COINS_FLY, COINS_HALF, COINS_R, COINS_TICKS, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS,
   CRAWL_R, CRAWL_TICKS, MEAL_BITE, MEAL_NEXT, MEAL_OUT, MEAL_UP, SHUT_BURSTS, SHUT_CLOSES, SHUT_LIT, SHUT_R, SHUT_TICKS, TONGUE_BITES, TONGUE_GOES, TONGUE_HAULS, TONGUE_LETS_GO, TONGUE_LONG, TONGUE_MISSED, TONGUE_OUT, TONGUE_R, TONGUE_TICKS, WAKE_BITES, WAKE_STANDS, WAKE_TICKS,
@@ -51,7 +50,7 @@ function wake(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     for (const e of ctx.enemies) {
       if (!inReach(e) || span(unit.pos, e.pos) > WAKE_FAR) continue;
       ctx.dealDamage(e, blow(unit, WAKE), unit);
-      if (up(e)) throwClear(e, unit.pos, 112);
+      if (up(e)) pushBack(e, unit.pos, 112);
     }
   }
   if (mv.t === WAKE_STANDS) mv.untouchable = undefined;
@@ -62,7 +61,7 @@ function tongue(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === TONGUE_GOES + TONGUE_OUT) {
     // Whom it was meant for, if he is still on the line; or whoever else is, farthest out.
     const lane = mv.mark!;
-    const there = ctx.enemies.filter((e) => hittable(e) && !getUnitDef(e.defId).immovable && inMark(lane, e.pos))
+    const there = ctx.enemies.filter((e) => hittable(e) && !unmoved(e) && inMark(lane, e.pos))
       .sort((a, b) => Number(b.uid === mv.wants) - Number(a.uid === mv.wants) || along(lane, b.pos) - along(lane, a.pos) || (a.uid < b.uid ? -1 : 1))[0];
     if (!there) {
       mv.over = { t: mv.t, how: "missed" };
@@ -103,7 +102,7 @@ function shut(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   for (const e of ctx.enemies) {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     ctx.dealDamage(e, blow(unit, SHUT), unit);
-    if (up(e) && !e.heldBy && !getUnitDef(e.defId).immovable) throwClear(e, unit.pos, SHUT_R + 22);
+    if (up(e) && !e.heldBy && !unmoved(e)) pushBack(e, unit.pos, SHUT_R + 22);
   }
 }
 
@@ -180,7 +179,7 @@ function crawl(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     return;
   }
   // It sits on him for a moment, and flings him away.
-  if (mv.t === mv.ticks - 2) for (const e of ctx.enemies) if (inReach(e) && !e.heldBy && !getUnitDef(e.defId).immovable && dist(e.pos, unit.pos) < 60) throwClear(e, unit.pos, 72);
+  if (mv.t === mv.ticks - 2) for (const e of ctx.enemies) if (inReach(e) && !e.heldBy && !unmoved(e) && dist(e.pos, unit.pos) < 60) pushBack(e, unit.pos, 72);
   if (mv.t !== CRAWL_LANDS) return;
   mv.away = undefined;
   mv.hitAt = mv.t;
@@ -228,7 +227,7 @@ function arms(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   if (mv.t === ARMS_BURST) {
     mv.life = unit.hp + unit.shieldHp;
     mv.struck = [];
-    const got = nearest(unit, ctx.enemies).filter((e) => hittable(e) && !getUnitDef(e.defId).immovable && inMark(mv.mark!, e.pos)).slice(0, ARMS);
+    const got = nearest(unit, ctx.enemies).filter((e) => hittable(e) && !unmoved(e) && inMark(mv.mark!, e.pos)).slice(0, ARMS);
     if (got.length === 0) {
       mv.over = { t: mv.t, how: "missed" };
       mv.ticks = mv.t + ARMS_LEFT + 8;

@@ -51,20 +51,9 @@ export function lootPlan(contents: readonly ChestContent[], extraGold: number, y
       say("waiting on the quest board", "note");
       y += 3;
     }
-    if (c.kind === "unit") {
-      const u = getUnitDef(c.unitId);
-      say(`${u.name} unlocked!`, u.rarity);
-      y += 3;
-    }
-    if (c.kind === "duplicate") {
-      const u = getUnitDef(c.unitId);
-      say(u.name, u.rarity);
-      say("owned \u2014 traded for gold", "note");
-      y += 3;
-    }
   }
   // One sum of gold, wherever it came from.
-  const gold = contents.reduce((n, c) => n + (c.kind === "gold" ? c.amount : c.kind === "duplicate" ? c.gold : 0), extraGold);
+  const gold = contents.reduce((n, c) => n + (c.kind === "gold" ? c.amount : 0), extraGold);
   if (gold > 0) {
     plan.gold = { n: gold, y };
     y += 12;

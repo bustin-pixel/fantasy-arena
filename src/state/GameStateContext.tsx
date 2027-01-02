@@ -10,10 +10,17 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { wear } from "@/assets/wardrobe";
+import { BORN_LEGENDARY } from "@/data/feuds";
+import type { Qualities } from "@/data/promotions";
+import { addDeeds, promotable, promoteFold, roadOf } from "@/meta/promotion";
+import { trialQualities } from "./trial";
 import { withFound } from "@/meta/inventory";
+import { withEverHeld } from "@/meta/materials";
 import { canTeach, SMITH_RESPEC_GOLD, smithPoints, smithPointsSpent, tidyCracks } from "@/meta/smith";
 import {
   DEFAULT_SAVE,
@@ -69,8 +76,6 @@ import {
   withWelcomeQuest,
 } from "@/meta/guides";
 import {
-  questForUnlock,
-  QUEST_LOCKED_UNITS,
   DUNGEON_IDS,
 } from "@/data/dungeons";
 import {
@@ -89,6 +94,9 @@ import {
   type BattleGrantCtx,
   turnKey,
 } from "@/meta/battleGrant";
+import { RIFT } from "@/data/rift";
+import type { TierId } from "@/data/tiers";
+import { chooseHero as chooseHeroFold, NINTH, payStranger as payStrangerFold, readBook as readBookFold, endRound as endRoundFold, takeLoot as takeLootFold, refuseStranger as refuseStrangerFold, risen } from "@/meta/seals";
 import { applyStone, buyStone as buyStoneFold } from "@/meta/stones";
 import type { StoneId } from "@/meta/economy";
 import { keyAfterLoss } from "@/data/keys";
@@ -101,6 +109,7 @@ import {
   RESPEC_GOLD,
   spellsUnlocked,
   talentPointsForLevel,
+  TALENTS_SHUT,
   type SpellId,
 } from "@/meta/commander";
 
@@ -116,10 +125,19 @@ export interface DevCheats {
   addStarmetal: (amount: number) => void;
   /** Mark every dungeon fully cleared (unlocks themed dungeons + Endless). */
   unlockAllDungeons: () => void;
+  /** Every dungeon open on Normal, Hard, Elite and with a key (marked beaten on all of them), and the
+   *  Burning Rift open on all three, unbeaten: its story is still to come. */
+  unlockAllModes: () => void;
   /** Mark every unit/monster defeated in the Compendium (full bestiary pages). */
   revealBestiary: () => void;
   /** Fill the Bag with a stack of every item (each line at every quality+star). */
   grantAllItems: () => void;
+  /** A share of the way to its next quality (1: all of its milestones are there). */
+  addDeeds: (unitId: string, share: number) => void;
+  addHeart: () => void;
+  /** So many of the nine seals broken, by the hero who carries the lamp or else the Knight:
+   *  at 8 the stranger waits at the gate, at 9 the mountain is open. */
+  breakSeals: (n: number) => void;
   /** Wipe back to a brand-new account (to retest the first-run flow). */
   resetSave: () => void;
   /** Forget every guide and re-arm the three gifts, keeping the rest of the
@@ -129,6 +147,25 @@ export interface DevCheats {
 
 interface GameStateValue {
   save: PlayerSave;
+  /** Whom the player has promoted (and whom the dev panel tries out so). */
+  qualities: Qualities;
+  /** Whoever could go up a quality right now: a mark says so. */
+  rising: string[];
+  /** Up a quality, for its gold. No-op unless everything is done: meta/promotion. */
+  promoteUnit: (unitId: string) => void;
+  /** The Nine Seals (meta/seals): who carries the lamp, for good; the ninth seal bought from
+   *  the stranger, for gold (null) or for a piece of gear; the black book read to its end. */
+  chooseHero: (unitId: string) => void;
+  payStranger: () => void;
+  refuseStranger: () => void;
+  /** The Archivist's piece for a difficulty that is done: any line there is, Legendary, one star. */
+  takeLoot: (lineId: string) => void;
+  endRound: () => void;
+  readBook: () => void;
+  /** The Fallen King has told his story on this difficulty. */
+  hearKing: (tier: TierId, what: "kingHeard" | "kingLast") => void;
+  /** Somebody was found in a dungeon and heard out (data/survivors). */
+  meet: (who: string) => void;
   /** Replace the ACTIVE warband (sanitized; `save.deck` mirrors it). */
   setDeck: (deck: string[]) => void;
   /** Switch to saved warband `index` (0..WARBAND_COUNT-1); no-op otherwise. */
@@ -264,15 +301,29 @@ const GameStateContext = createContext<GameStateValue | null>(null);
 
 export function GameStateProvider({ children }: { children: ReactNode }) {
   const [save, setSaveRaw] = useState<PlayerSave>(() => loadSave());
-  // Whatever a change brings into the bag is written down as found.
+  // Whatever a change brings into the bag is written down as found, or as held.
   const setSave = useCallback(
-    (change: (s: PlayerSave) => PlayerSave) => setSaveRaw((s) => tidyCracks(withFound(change(s)))),
+    (change: (s: PlayerSave) => PlayerSave) => setSaveRaw((s) => tidyCracks(withEverHeld(withFound(change(s))))),
     []
   );
 
   useEffect(() => {
     writeSave(save);
   }, [save]);
+
+  // Before anything under here draws one of them.
+  const qualities = useMemo<Qualities>(() => ({ ...save.unitQuality, ...trialQualities }), [save.unitQuality]);
+  wear(qualities);
+  const rising = useMemo(() => promotable({ ...save, unitQuality: qualities }), [save, qualities]);
+  const promoteUnit = (unitId: string) => setSave((s) => promoteFold(s, unitId));
+  const chooseHero = (unitId: string) => setSave((s) => chooseHeroFold(s, unitId));
+  const payStranger = () => setSave((s) => payStrangerFold(s));
+  const refuseStranger = () => setSave(refuseStrangerFold);
+  const takeLoot = (lineId: string) => setSave((s) => takeLootFold(s, lineId));
+  const endRound = () => setSave(endRoundFold);
+  const readBook = () => setSave(readBookFold);
+  const meet = (who: string) => setSave((s) => (s.met.includes(who) ? s : { ...s, met: [...s.met, who] }));
+  const hearKing = (tier: TierId, what: "kingHeard" | "kingLast") => setSave((s) => (s[what].includes(tier) ? s : { ...s, [what]: [...s[what], tier] }));
 
   // Belt-and-braces: the deck ⊆ unlocked invariant is enforced at the state
   // boundary, not just in the UI.
@@ -319,12 +370,9 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     setSave((s) => {
       const def = UNITS[unitId];
       if (!def || s.unlockedUnits.includes(unitId)) return s;
-      // Quest-locked units can't be bought until their rare-spawn quest is done,
-      // and then only at the quest's discounted price. Everything else uses the
-      // standard rarity price.
-      const quest = questForUnlock(unitId);
-      if (quest && !s.questUnlocks.includes(unitId)) return s;
-      const price = quest ? quest.price : UNLOCK_PRICES[def.rarity];
+      // (No gold buys one of the ten: they are won, data/feuds.)
+      if (BORN_LEGENDARY.has(unitId)) return s;
+      const price = UNLOCK_PRICES[def.rarity];
       if (s.gold < price) return s;
       return {
         ...s,
@@ -473,20 +521,21 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
 
   // ---- commander — the tree rules live in meta/commander (pure); these
   // wrappers bind them to setSave. Points are always DERIVED from the level.
+  // While the talents are shut (TALENTS_SHUT) none of the three does anything.
   const spendTalentPoint = (talentId: string) =>
     setSave((s) => {
       const points = talentPointsForLevel(commanderLevelFromXp(s.commanderXp));
-      if (!canBuyTalent(s.talents, talentId, points)) return s;
+      if (TALENTS_SHUT || !canBuyTalent(s.talents, talentId, points)) return s;
       return { ...s, talents: buyTalent(s.talents, talentId) };
     });
   const respecTalents = () =>
     setSave((s) => {
-      if (pointsSpent(s.talents) === 0 || s.gold < RESPEC_GOLD) return s;
+      if (TALENTS_SHUT || pointsSpent(s.talents) === 0 || s.gold < RESPEC_GOLD) return s;
       return { ...s, gold: s.gold - RESPEC_GOLD, talents: {}, equippedSpell: null };
     });
   const setEquippedSpell = (spellId: SpellId | null) =>
     setSave((s) =>
-      spellId === null || spellsUnlocked(s.talents).includes(spellId)
+      !TALENTS_SHUT && (spellId === null || spellsUnlocked(s.talents).includes(spellId))
         ? { ...s, equippedSpell: spellId }
         : s
     );
@@ -526,7 +575,6 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
           setSave((s) => ({
             ...s,
             unlockedUnits: [...new Set([...s.unlockedUnits, ...DECKABLE_UNIT_IDS])],
-            questUnlocks: [...new Set([...s.questUnlocks, ...QUEST_LOCKED_UNITS])],
           })),
         addGold: (amount) =>
           setSave((s) => ({ ...s, gold: Math.max(0, s.gold + amount) })),
@@ -537,7 +585,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
         unlockAllDungeons: () =>
           setSave((s) => {
             const dungeons = { ...s.dungeons };
-            for (const id of DUNGEON_IDS) dungeons[id] = { highestClearedFloor: 99 };
+            for (const id of DUNGEON_IDS) dungeons[id] = { ...dungeons[id], highestClearedFloor: 99 };
+            return { ...s, dungeons };
+          }),
+        unlockAllModes: () =>
+          setSave((s) => {
+            const dungeons = { ...s.dungeons };
+            for (const id of DUNGEON_IDS) dungeons[id] = { ...dungeons[id], highestClearedFloor: 99, clearedTiers: { hard: true, elite: true } };
+            dungeons[RIFT.id] = { ...(dungeons[RIFT.id] ?? { highestClearedFloor: 0 }), open: "elite" };
             return { ...s, dungeons };
           }),
         revealBestiary: () =>
@@ -568,6 +623,14 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
             }
             return { ...s, items };
           }),
+        addDeeds: (id, share) => setSave((s) => ({
+          ...s, deeds: addDeeds(s.deeds, { [id]: Object.fromEntries((roadOf(s, id)?.deeds ?? []).map((d) => [d.deed, Math.ceil(d.need * share)])) }),
+        })),
+        addHeart: () => setSave((s) => ({ ...s, hearts: { ...s.hearts, held: s.hearts.held + 1 } })),
+        breakSeals: (n) => setSave((s) => risen({
+          ...s,
+          seals: { ...s.seals, hero: s.seals.hero ?? "knight", broken: [...DUNGEON_IDS.filter((id) => id !== NINTH), NINTH].slice(0, n), sold: n >= 8, ninth: n > 8 ? "won" : null, kingFell: false, done: false, taken: s.seals.before.length },
+        })),
         resetSave: () => setSave(() => structuredClone(DEFAULT_SAVE)),
         resetGuides: () =>
           setSave((s) => ({ ...s, guides: freshGuides() })),
@@ -578,6 +641,17 @@ export function GameStateProvider({ children }: { children: ReactNode }) {
     <GameStateContext.Provider
       value={{
         save,
+        qualities,
+        rising,
+        promoteUnit,
+        chooseHero,
+        payStranger,
+        refuseStranger,
+        takeLoot,
+        endRound,
+        readBook,
+        hearKing,
+        meet,
         setDeck,
         setActiveWarband,
         setUsername,

@@ -3,7 +3,7 @@
 // can write, and nothing lies on anything else.
 
 import { describe, expect, it, vi } from "vitest";
-import { offerOf, pointsWords } from "@/components/commander/useWarTable";
+import { offerOf, pointsWords, SHUT_GATE, SHUT_WORDS } from "@/components/commander/useWarTable";
 import { canWrite, textWidth, wrapText } from "@/components/pixel/font";
 import { NO_TITLES } from "@/components/profile/useProfile";
 import { CHEST_LABEL } from "@/meta/economy";
@@ -27,6 +27,7 @@ import { segSpots, settingsFit, settingsPlan, SLIDER, titleFace, titleRoom, type
 import { stampWidth } from "../sheetArt";
 import { BRANCHES_H, branchLabel, branchWidth, detailPlan, EDGES, FRAME_PIC, ICON, iconGrid, OPENING, PAGE, pairFit, PLATE_H, RESPEC, RESPEC_COINS, RESPEC_SURE, RESPEC_W, spellPlan, standAt, TABLE_PIC, talentName, titlePlan } from "../sheetFit";
 import { fitPage } from "../fit";
+import { FRESH, freshPlan } from "../freshPlan";
 import { pages as tabs, reach } from "./helpers";
 
 vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
@@ -140,7 +141,7 @@ describe("the notice board", () => {
     const least = Math.min(...boards.map(({ fit }) => fit.h));
     for (const tier of Object.keys(CHEST_LABEL) as ChestTier[]) {
       for (let seed = 1; seed < 400; seed++) {
-        const p = lootPlan(rollChest(seed, tier, seed % 2 ? DECKABLE_UNIT_IDS : ["knight"], { forceItem: seed % 3 === 0 }), 438, 24);
+        const p = lootPlan(rollChest(seed, tier, { forceItem: seed % 3 === 0 }), 438, 24);
         check(p.h + 18 <= least - 8, `${tier} ${seed} is ${p.h} tall`);
         check(p.items.every((i) => i.x >= 0 && i.x + 52 <= 172), `${tier} ${seed}: items`);
         check(fits(p.said.map((l) => l.s), 160), `${tier} ${seed}: ${p.said.map((l) => l.s).join(" / ")}`);
@@ -208,6 +209,21 @@ describe("the War Table", () => {
     expect(offerOf(root, alloc, 20)).toMatchObject({ gate: null, buyable: false, label: "Maxed" });
   });
 
+  it("shut for now: every talent can be read, none learnt, and the points are still counted", () => {
+    for (const t of TALENTS) {
+      const o = offerOf(t, { [t.id]: 1 }, 19, true);
+      expect(o).toMatchObject({ ranks: 1, buyable: false, gate: SHUT_GATE });
+      for (const w of [PAGE - 6, PAGE - 8]) {
+        const p = detailPlan(t, o, w);
+        check(p.button === null && fits([...p.text, ...p.gate], w - 12), `${t.name}: words`);
+      }
+    }
+    expect(pointsWords(19, 19, true)).toBe(SHUT_WORDS);
+    check(fits([SHUT_WORDS], PAGE - 24), SHUT_WORDS);
+    check(fits(spellPlan([], PAGE - 10, `${SHUT_WORDS}.`).none, PAGE - 10), "spells");
+    none();
+  });
+
   it("has room for any level, points and spells", () => {
     for (let level = 1; level <= COMMANDER_LEVEL_CAP; level++) {
       const xp = totalCommanderXpForLevel(level);
@@ -265,6 +281,19 @@ describe("the Profile", () => {
   });
 });
 
+// --- the fresh start --------------------------------------------------------
+
+describe("the plate of the fresh start", () => {
+  it("has room for its words, and whole in every window", () => {
+    const { room, paras, actY, h } = freshPlan();
+    for (const p of paras) check(fits(p.L, room), `words: ${p.L[0]}`);
+    check(fits([FRESH.title, FRESH.act], FRESH.w - FRESH.pad * 2 - 12, "bold"), "title");
+    check(actY + FRESH.button < h, "button");
+    for (const { name, page } of pages) check(h + 8 <= page.rows && FRESH.w + 4 <= page.view, `outside ${name}`);
+    none();
+  });
+});
+
 // --- the Settings -----------------------------------------------------------
 
 describe("the Settings", () => {
@@ -273,6 +302,7 @@ describe("the Settings", () => {
   const NOW: SettingsNow[] = [
     calm, { ...calm, copied: "yes", open: true, resetArmed: true }, { ...calm, copied: "manual", restoring: true, restoreArmed: true },
     { ...calm, restoring: true, restoreError: "That backup is from a newer version of the game. Update first.", open: true },
+    { ...calm, restoring: true, restoreError: "That backup is from before everyone started afresh. It can't be used any more.", open: true },
   ];
   const wordsFit = (l: Line): boolean => {
     switch (l.kind) {

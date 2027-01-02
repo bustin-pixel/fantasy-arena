@@ -12,6 +12,14 @@ import type { TendencyId } from "@/types";
 
 export type { TendencyId };
 
+/** What a family is by nature, whatever it hunts (`UnitDef.nature`, by its name): the treatise's last pages. */
+export const NATURES: Readonly<Record<string, string>> = {
+  "Stand Your Ground":
+    "Not a choice of prey but a vow, sworn by every knight. Once it has planted its feet, to strike or to stand guard, a shove or a blow moves it only half as far as anybody else, and the crowd breaks on it and goes round. On the march it gives way like anybody, and what seizes a knight or swallows it asks nobody's leave.",
+  Slippery:
+    "The mark of the rogues, whatever each of them hunts. They come to every battle unseen, and half of all blows meant for them find only air.",
+};
+
 export const TENDENCIES: Record<
   TendencyId,
   { name: string; blurb: string; detail: string }

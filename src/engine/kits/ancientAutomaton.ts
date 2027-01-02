@@ -27,17 +27,15 @@ export const ancientAutomatonKit: UnitKit = {
       (a) => a.defId === "turret" && a.state !== "dead"
     ).length;
     if (live >= MAX_TURRETS) return;
-    const offsetX = unit.facing >= 0 ? 40 : -40;
-    ctx.spawnUnit("turret", unit.team, {
-      x: clamp(unit.pos.x + offsetX, 40, FIELD_WIDTH - 40),
-      y: unit.pos.y,
-    });
+    const x = clamp(unit.pos.x + (unit.facing >= 0 ? 40 : -40), 40, FIELD_WIDTH - 40);
+    ctx.spawnUnit("turret", unit.team, { x, y: unit.pos.y });
     ctx.spawnVfx({
       kind: "slam",
-      pos: { x: unit.pos.x, y: unit.pos.y },
+      pos: { x, y: unit.pos.y },
       life: secToTicks(0.4),
       maxLife: secToTicks(0.4),
       color: getUnitDef(unit.defId).accent,
+      look: "summon", // sound only: the crate drop (engine/SummonFx) is the look
     });
   },
 

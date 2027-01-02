@@ -7,7 +7,13 @@
 
 import type { CommanderMods, SpellId } from "@/meta/commander"; // type-only: meta/commander imports nothing
 
-export type Rarity = "rare" | "epic" | "legendary";
+export type Rarity = "uncommon" | "rare" | "epic" | "legendary";
+/** What a unit can be promoted to (data/promotions). */
+export type Quality = Exclude<Rarity, "uncommon">;
+
+/** Something a unit does in battle that is counted (engine/Deeds, data/milestones). */
+export type { DeedId } from "@/data/milestones";
+export type Deeds = Partial<Record<import("@/data/milestones").DeedId, number>>;
 
 export type Team = "player" | "enemy";
 
@@ -26,6 +32,9 @@ export type StatusEffectType =
   | "stun"
   | "shield"
   | "haste"
+  | "war_cry"
+  /** An Arcane Mage's Time Warp: it strikes and casts so much faster. */
+  | "time_warp"
   | "poison"
   | "curse"
   | "regen"
@@ -76,6 +85,7 @@ export type AbilityId =
   | "killing_spree"
   | "divine_light"
   | "sanctuary"
+  | "forsworn_sanctuary"
   | "resurrection"
   | "grand_grimoire"
   // Bespoke dungeon boss / rare-catalyst abilities.
@@ -90,12 +100,80 @@ export type AbilityId =
   | "three_arrows"
   | "judgement"
   | "fan_of_knives"
+  | "whisper"
+  | "carry_off"
+  | "crushing_fist"
+  | "holds_feet"
+  | "soul_dive"
+  | "kneel"
+  | "through_shadow" // the King's Hand's
+  | "blood_heal"
+  | "jester_hops"
   | "apex_predator"
   | "verdant_pulse"
   | "sentry_protocol"
   | "umbral_veil"
   | "false_bottom"
-  | "sticky_fingers";
+  | "sticky_fingers"
+  // What a promotion brings (data/promotions).
+  | "intercept"
+  | "oathkeeper"
+  | "mercy"
+  | "miracle"
+  | "steadfast"
+  | "shared_mend"
+  | "pinning_arrow"
+  | "visage_ranger"
+  | "visage_knight"
+  | "visage_cleric"
+  | "steady_aim"
+  | "falcon"
+  | "no_arrow_wasted"
+  | "full_quiver"
+  | "ricochet"
+  | "thick_skin"
+  | "execute"
+  | "war_cry"
+  | "fighting_spirit"
+  | "bladestorm"
+  | "maelstrom"
+  | "soul_link"
+  | "dark_pact"
+  | "rift_call"
+  | "blood_gift"
+  | "second_wind"
+  | "bulwark_of_faith"
+  | "kindling"
+  | "frostbite"
+  | "paralyze"
+  | "blink"
+  | "vanish"
+  | "quick_hands"
+  | "cloak"
+  | "cleave"
+  | "last_stand"
+  | "undying_rage"
+  | "wide_swing"
+  | "ground_breaker"
+  // …and what the nine others will get, once they have their looks.
+  | "blast"
+  | "out_of_ashes"
+  | "ice_shield"
+  | "blizzard"
+  | "bouncing_bolt"
+  | "thundercloud"
+  | "rising_power"
+  | "time_warp"
+  | "back_to_dark"
+  | "death_blow"
+  | "deep_poison"
+  | "toxic_cloud"
+  | "decoy"
+  | "shadow_clones"
+  | "cleansing"
+  | "holy_ground"
+  | "prayer_shield"
+  | "great_hymn";
 
 export interface Vec2 {
   x: number;
@@ -180,7 +258,11 @@ export interface UnitDef {
    *  Ice Mage's every-2nd freeze, the Fire Mage's every-3rd burn). Data, like
    *  `wardedAgainst`: performBasicAttack attaches `rider` to the shot's projectile
    *  and stepProjectiles applies it — no per-unit `defId` branch. */
-  basicShotRider?: { everyNthAttack: number; rider: ShotRider };
+  /** `move`: it has to have learned that first (data/promotions). */
+  basicShotRider?: { everyNthAttack: number; rider: ShotRider; move?: AbilityId };
+  /** What it is by nature, whatever it has learned: on its panel beside its tendency,
+   *  not among its moves (the rogue family hides and dodges). */
+  nature?: { name: string; text: string; /** An enemy pushes it back less far while it stands (`holdsGround`, data/units). */ firm?: true };
   /** Creature-type tags (the whole Bonefields roster is "undead"; raised bones
    *  are also "skeleton"). Absent = untyped. */
   tags?: UnitTag[];
@@ -199,6 +281,8 @@ export interface UnitDef {
   /** How near the far wall it goes (field y): a tall one that keeps its distance would
    *  back its head off the top of a computer screen. Absent = right up to it. */
   headroom?: number;
+  /** The circle it takes up, if not everybody's 32 px. */
+  radius?: number;
   /** Human-readable passive traits (engine-coded behaviors) for the detail UI. */
   /** `only`: a big move the boss has from this mode up (its tag in the panel). A "Hard" one
    *  comes on Normal too, once he is down to half his life (BossStrength.hardMove). */
@@ -225,11 +309,39 @@ export interface ActiveStatusEffect {
   magnitude?: number;
   /** Charges remaining (e.g. shield blocks). */
   charges?: number;
+  /** Deep Poison: so many stabs deep. */
+  piles?: number;
   /** Frost did this. */
   cold?: true;
   /** A boss's or a rare's, and a long one: enough taps shake it off (engine/Taps). */
   taps?: true;
+  /** An arrow in the leg did this (Pinning Arrow): it is to be seen there. */
+  pin?: true;
+  /** Not venom but a wound: works like any poison, and shows as blood. */
+  bleeds?: true;
+  /** …and one tap is enough. */
+  once?: true;
+  /** …or it takes this many: the chains of the King's Hand, which are to be seen round it. */
+  need?: number;
+  chains?: true;
   source: string; // unit id that applied it
+}
+
+/** What a promoted unit has laid on the floor, or hung over it (kits/ground). */
+export interface Patch {
+  kind: "blizzard" | "thundercloud" | "toxic_cloud" | "holy_ground";
+  x: number;
+  y: number;
+  r: number;
+  left: number;
+  all: number;
+}
+
+/** So many times the life on its bar, its blow, and what of a hit gets through to it. */
+export interface Horde {
+  hp: number;
+  dmg: number;
+  taken: number;
 }
 
 /** A live combatant in the simulation. */
@@ -303,6 +415,8 @@ export interface Unit {
   carryDamage: boolean;
   /** The fraction currently carried (only meaningful when carryDamage). */
   dmgCarry: number;
+  /** One of an Endless wave, or called up by one: what the wave made of it (engine/Horde). */
+  horde?: Horde;
   /** Number of split-clones the slime has already spawned (caps splitting). */
   splitsSpawned: number;
   /** Slime Knight rebirth counter: 0 for a fresh knight, +1 each reincarnation.
@@ -322,6 +436,17 @@ export interface Unit {
   /** Sent along by an Endless boon (Kennel Master, War Machine), nobody's own. It takes no
    *  place from what the warband calls up itself (CombatSystem's flushSpawns). */
   boonPet?: boolean;
+  /** Found on the way through this dungeon (data/survivors): it fights along, and is no card of
+   *  the warband's. */
+  survivor?: true;
+  /** One of data/rivals: fights for the other side today, and is nobody's monster; on the player's side it is
+   *  the Orc, who fights for himself (engine/KillRace). */
+  rival?: true;
+  /** Fallen, and a scripted scene has it back: from 0, it lies there, to 1, it is up again the way it went
+   *  down. Presentation only. */
+  reforms?: number;
+  /** It is not over with this one when it falls: its body stays where it is (data/feuds). */
+  yields?: true;
   /** Mystic Archer's stance: "light" (single-target) or "dark" (chain AoE). */
   mysticForm: "light" | "dark";
   /** Mystic Archer Momentum: stacks gained per form shift (capped at 5 =
@@ -348,6 +473,9 @@ export interface Unit {
   tough?: number;
   /** …and how many times the damage (what it has of its own in `damage` already). */
   fierce?: number;
+  /** …and how many times that what a tap would have kept off somebody. Whoever has this kills
+   *  nobody from full life with one blow (engine/BossStrength). */
+  missed?: number;
   /** The marks on its health bar, the highest first: it cannot be hurt past one yet. */
   marks?: BossMark[];
   /** At a key (engine/Twists): the boss's two bodyguards, while one of them stands, and when
@@ -367,6 +495,10 @@ export interface Unit {
   pictureOf?: string;
   /** A mirror image of the vault's Archmage: as big as he is. */
   asBig?: true;
+  /** In a scripted scene (hooks/TalkScene), never in a fight: the picture of its own it is shown in,
+   *  whatever it is doing, and how many times the usual size it is drawn just now. */
+  posed?: { clip: string; frame: number };
+  shrunk?: number;
   /** The big move this boss is in the middle of. A boss that burst apart keeps
    *  it: its body falls the way the move left it. */
   bossMove?: BossMove;
@@ -418,10 +550,35 @@ export interface Unit {
   /** One of his guards (uid of him), and where it has to stand just now. */
   guards?: string;
   post?: Vec2;
+  /** Risen from the dead in Endless, it runs back to where it took its stand (`post`) before it fights on;
+   *  it gives up at this tick, if they do not let it through. */
+  runsBack?: number;
   /** One of the two who came for the gold (uid of him). */
   hunter?: string;
   /** uid of the one with a price on its head: no other will do. */
   hunts?: string;
+  /** The Fallen King's (kits/demonKing): his moves since he last called anybody; ticks until each demon he
+   *  has called is here; the mark he has put on somebody, and whom he marked last; and where
+   *  and when the last one went off. */
+  demon?: { turn: number; coming: number[]; brand?: { uid: string; t: number; pos: Vec2 }; last?: string; burst?: { pos: Vec2; tick: number };
+    /** The Chained Giant: which hand struck last (0 his right, 1 his left). */
+    hand?: 0 | 1;
+    /** …and which he has lifted for the next blow. */
+    next?: 0 | 1;
+    /** The King, in his own room: the floor has broken open under him (engine/Rift). */
+    opens?: true;
+    /** …and on Normal that is the end of him: in which tick the fire has him, and the room is won. */
+    gone?: number };
+  /** One of his demons (uid of him): it goes out when he falls. */
+  master?: string;
+  /** The Fallen Prince has shut a ring of fire round the two of them (uid of him: engine/Duel). */
+  duels?: string;
+  /** He has crowned it: twice the size, and twice as strong. */
+  crowned?: true;
+  /** He has whispered in its ear: it goes for its own (engine/Turned). */
+  turned?: { by: string; t: number; ticks: number };
+  /** It wears his burning mark; tapped, it has set off away from the others (`post`). */
+  branded?: { by: string; ran?: true };
   /** The Elder Treant's: the forest is closing in on this room. */
   brambles?: Brambles;
   /** Somebody fell near the Abomination while it was busy: who, and until when they
@@ -471,6 +628,8 @@ export interface Unit {
   /** Outlaw Killing Spree: round-robin cursor into the uid-sorted enemy list, so
    *  successive blinks bounce across every foe deterministically. */
   spreeIndex: number;
+  /** …and the tick it last said that it cannot be hurt in it. */
+  saidImmune?: number;
   /** Electric Mage: ticks left in the Chain Lightning cast (0 = not casting).
    *  Drives the cast bar; a stun/fear mid-cast resets it (interrupt). */
   castTicks: number;
@@ -524,6 +683,56 @@ export interface Unit {
   /** Phasecloak: true once the one-shot below-half stealth has fired. */
   stealthTriggerUsed?: boolean;
 
+  /** It has been promoted (data/promotions). Absent for everybody as they started.
+   *  `waits`: ticks until the move of that step is ready again; `spent`: it comes once
+   *  a fight, and has. `slam`: the number of blows it had struck when its last rush
+   *  landed (which attack that was drawn as: engine/MixedSwings). `holds`: ticks the
+   *  Knight's Roar still holds (Steadfast). `casts`: which of its moves the cast bar is for,
+   *  when it is not its own ability. `aim`: whom the Archer has been shooting at and how many
+   *  arrows in a row that makes (Steady Aim). `dive`: his falcon is on its way down to that
+   *  one, and strikes in so many ticks. `storm`: the Warrior's Bladestorm: ticks it still lasts,
+   *  and whom he is on his way through. `gate`: the middle of the Warlock's open rift. `called`: whom he
+   *  called out of it last. `skin`: how many foes stand close about the Orc (Thick Skin). `roars`: his War Cry
+   *  (or the roar of a Berserker's Last Stand) still rings out, for so many ticks. `rage`: ticks that Last
+   *  Stand still lasts. `leap`: the Ogre's Ground Breaker: from where to where, and how many ticks he has been at
+   *  it. `axe`: his Execute: whom he has lifted it over, where that one
+   *  stands, and, once it has come down, for how many ticks he is still bent over it. */
+  raised?: {
+    to: Quality;
+    waits: Partial<Record<Quality, number>>;
+    spent: Partial<Record<Quality, boolean>>;
+    slam?: number;
+    holds?: number;
+    casts?: AbilityId;
+    aim?: { uid: string; n: number };
+    dive?: { uid: string; left: number };
+    storm?: { left: number; uid?: string; past?: boolean; side?: -1 | 1 };
+    gate?: Vec2;
+    called?: string;
+    skin?: number;
+    roars?: number;
+    rage?: number;
+    leap?: { from: Vec2; to: Vec2; t: number };
+    axe?: { uid: string; x: number; y: number; left: number };
+    // Of the nine (kits/ground and their own kits). `patch`: a piece of floor, or the air over it, that is its own for a
+    // while. `ashes`: ticks since it burnt down. `ice`: ticks its Ice Shield still holds. `bolt`: a Chain Lightning on
+    // its way. `power`: so many Barrages so far. `blow`: whom its Death Blow is meant for. `flask`: thrown, from where
+    // to where, and how many ticks it has flown. `hymn`: ticks it still sings.
+    patch?: Patch;
+    ashes?: number;
+    ice?: number;
+    bolt?: { uid: string; from: Vec2; left: number; wait: number; dmg: number; hits: Record<string, number> };
+    power?: number;
+    blow?: { uid: string; x: number; y: number; left: number };
+    flask?: { from: Vec2; to: Vec2; t: number };
+    hymn?: number;
+  };
+  /** A demon that a Warlock has called is on its way up out of the rift: ticks until it has climbed out. */
+  climbs?: number;
+  /** …and which way it looks from the first moment (0 = towards us, then round by S-E, E, N-E …), over which
+   *  side of the rift it comes, where the middle of that is, and how far beside it it comes up. */
+  cameUp?: { looks: number; over: number; rift: Vec2; side: number };
+
   effects: ActiveStatusEffect[];
 
   // ---- presentation-only fields (read by renderer, ignored by sim logic) --
@@ -547,7 +756,8 @@ export interface ShotRider {
   damagePerTick?: number;
   tickIntervalSec?: number;
   magnitude?: number;
-  vfxKind: VfxKind;
+  /** None: an arrow in the leg, which stays there as long as it slows. */
+  vfxKind?: VfxKind;
   /** Both the projectile's tint and the impact-vfx color. */
   color: string;
 }
@@ -573,6 +783,11 @@ export type BossMoveId =
   | "three_arrows" | "eclipse" | "two_wardens" | "last_light" // the Eclipse Warden
   | "judgement" | "prayer" | "prayer_breaks" | "choir" | "last_flight" // Seraphiel
   | "fan_of_knives" | "call_guards" | "drinks" | "bottle_drops" | "price" | "hostage" // the Bandit King
+  | "whisper" | "brand" | "calls_hounds" | "calls_imps" | "calls_fiend" // the Fallen King
+  | "carry_off" // his Winged Fiend
+  | "arm_sweep" | "crushing_fist" | "the_deal" | "calls_crawlers" | "calls_souls" | "calls_brute" | "calls_spitters" // the Chained Giant
+  | "holds_feet" | "soul_dive" // his Ash Crawlers and Lost Souls
+  | "blood_heal" | "bomb_throw" | "jester_hops" // the Fallen Prince's Blood Priestess and Court Jester
   | RareMoveId;
 
 /** The big moves of the nine rares (engine/kits/rares). */
@@ -586,6 +801,9 @@ export type RareMoveId =
   | "sun_and_moon" | "trading_places" | "dark_moon" | "ring_of_twilight" // the Eclipse Herald
   | "call_the_fallen" | "ash_feathers" | "last_rites" | "chains_of_guilt" | "the_fall" // the Penitent
   | "red_thread" | "smoke_bomb" | "shadow_doubles" | "hush" // the Silencer
+  | "kneel" | "fathers_shadow" | "duel" | "burning_step" | "torrent" // the Fallen Prince
+  | "blood_oath" | "sacrifice" | "crown_champion" | "calls_shields" | "calls_bats" | "calls_jester" // …and with his demons
+  | "blur" | "cuts" | "through_shadow" | "two_of_them" | "cracked_seal" | "cloak_of_fire" // the King's Hand, who has the ninth seal
   // …and of what a treasure room may be hiding (data/roomSecrets).
   | "mimic_wakes" | "tongue_lash" | "snap_shut" | "coin_spit" | "spider_crawl" | "too_many_arms"
   | "goblin_pops" | "goblin_runs";
@@ -616,6 +834,8 @@ export interface RareState {
   /** The Eclipse Herald: the black moon over the room, and his two rings on the floor. */
   moon?: { t: number; of: number };
   rings?: { ink: "gold" | "violet"; from: Vec2; t: number; struck: string[] }[];
+  /** The Fallen Prince: ticks he still strikes harder for (Sacrifice), and which way the last blow was struck. */
+  fury?: number;
   /** The mimic: what chest it passed for. */
   suit?: "silver" | "gold" | "arcane" | "dragon";
 }
@@ -665,7 +885,13 @@ export interface MarkShape {
     // The rares' (engine/RareFx).
     | "leap" | "hands" | "quake" | "swipe" | "thorns" | "well" | "clock" | "meteor" | "sweep" | "spin" | "fist" | "disc" | "feather" | "fall" | "shade"
     // The mimic's.
-    | "tongue" | "jaws" | "coins" | "snatch" | "arms";
+    | "tongue" | "jaws" | "coins" | "snatch" | "arms"
+    // The Fallen King's; and in the Chained Giant's half the hole in the floor, his arm, his palm, a soul on its way.
+    | "brand" | "rift" | "arm" | "palm" | "soul"
+    // The Fallen Prince's: his father's shadow, his lunge in a duel, his dash, his torrent; and the Jester's bomb.
+    | "shadow" | "lunge" | "dash" | "torrent" | "bomb"
+    // The King's Hand's: where he will have been, and his cloak.
+    | "cut" | "whirl";
   pos: Vec2;
   /** Brambles, and half the floor in an eclipse: everything but this. */
   but?: Box;
@@ -687,6 +913,8 @@ export interface MarkShape {
   at: number;
   /** The tick it lights up on (none = with the move). */
   since?: number;
+  /** It is burning already: nobody needs a moment to see that. */
+  now?: true;
 }
 /** One of those as it lies there now: `t` ticks since it lit up, `at` counted from there too. */
 export interface FloorMark extends MarkShape {
@@ -723,6 +951,10 @@ export interface BossMove {
   away?: boolean;
   /** Whom it is about to go for. */
   wants?: string;
+  /** The two of them: chains for the one, a bolt for the other. */
+  pair?: string[];
+  /** That one has seen it coming (engine/Taps "block"). */
+  parried?: true;
   /** Where something is about to come up. */
   spots?: Vec2[];
   /** Whom it has hold of. */
@@ -749,6 +981,8 @@ export interface BossMove {
   ties?: string[];
   /** A move in several goes: which this is. */
   hop?: number;
+  /** What the player said to the Chained Giant's offer (engine/Deal). */
+  answer?: "heal" | "blood";
   /** It has let go, or missed: when, and why. */
   over?: { t: number; how: "missed" | "hurt" | "flung" | "fed" };
 }
@@ -782,6 +1016,13 @@ export interface Projectile {
    *  still lifesteal exactly like the default arrow. The `ability` field can't
    *  answer this: kit shots carry their own tag ("mystic_shift"). */
   basic?: boolean;
+  /** How much harder than usual it hits, 0.5 = half again (Steady Aim). Presentation only:
+   *  it is in `damage` already. */
+  sharp?: number;
+  /** It has glanced off that one and flies on to the next (Ricochet). It does so once. */
+  glanced?: string;
+  /** Where it lands the floor burns for a while (the Lava Spitter's). */
+  burnsFloor?: true;
 }
 
 // ---------------------------------------------------------------------------
@@ -904,18 +1145,30 @@ export interface FloatingText {
  *   heal        — a cast heal: a ribbon of light from the healer, a shaft of
  *                 light, a glow and sparkles on the target
  *   heal_hot    — a heal-over-time laid on: a ribbon, then a soft green pulse
+ *   mercy, miracle — the Cleric's two great heals: as a heal, with a cross of light over
+ *                 whoever is healed; the miracle also runs out from him in a ring
  *   fireball    — Fireball impact: flash, ring of fire, embers, smoke, scorch
  *   frost_blast — Frost Blast impact: shards that bounce, a frosty patch
  *   ground_slam — a slam into the floor: shockwave, cracks, dust, debris, and
  *                 the struck unit (`uid`) bounces
  *   belly_flop, boss_burst — a big move landing (engine/BossFx), `r` wide
+ *   spree       — a blow of a Killing Spree. Draws nothing: engine/SpreeFx shows him
+ *                 come and go
  *   summon      — the flash a kit made as it summoned. Draws nothing: the
  *                 summon's own entrance (engine/SummonFx) is the visual now
  */
-export type VfxLook = "heal" | "heal_hot" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon";
+export type VfxLook = "heal" | "heal_hot" | "mercy" | "miracle" | "fireball" | "frost_blast" | "ground_slam" | "belly_flop" | "boss_burst" | "summon" | "last_stand" | "wide_swing" | "ground_breaker" | "blast" | "rebirth" | "ice_shield" | "frozen" | "sky_bolt" | "warp" | "rehide" | "death_blow" | "cleansed" | "prayer" | "spree";
 
 export type VfxKind =
   | "slam"
+  /** The Knight's shield before somebody he keeps alive. */
+  | "oath"
+  /** The Cleric's Mercy and Miracle. */
+  | "grace"
+  /** What an imp takes for its Warlock, on its way to it. */
+  | "link"
+  /** An imp given up (`pos`), and what the Warlock gets for it (`to`). */
+  | "pact"
   | "frost"
   | "burn_burst"
   | "shield_pop"
@@ -969,6 +1222,14 @@ export interface WaveBanner {
   name: string;
   /** Display ticks remaining. */
   ticks: number;
+  /** The fight goes on under it: nobody falls back into line for this one. */
+  quiet?: true;
+  /** Further down the screen: what is to be seen up there is worth seeing. */
+  low?: true;
+  /** Endless: what begins with this wave, in place of the usual line ("Hard from here on"). */
+  news?: string;
+  /** What he says to the warband. */
+  says?: string;
 }
 
 export interface BattleSnapshot {
@@ -983,6 +1244,8 @@ export interface BattleSnapshot {
   clockTicks: number;
   /** Boss-floor telegraph banner, or null. */
   waveBanner: WaveBanner | null;
+  /** A scene before the fight has something in the air (hooks/TalkScene). */
+  staged?: true;
   /** Monsters still making their entrance (presentation reads `age`). Absent on
    *  snapshots that come from elsewhere (PVP). */
   arrivals?: Arrival[];
@@ -1006,6 +1269,22 @@ export type EntranceKind =
   | "charge"
   | "streak"
   | "wake"
+  | "throne"
+  | "prints"
+  | "climb"
+  | "over_edge"
+  | "rift_sparks"
+  | "two_fists"
+  | "lava_pool"
+  | "hell_portal"
+  | "bat_cloud"
+  | "fire_wall"
+  | "blood_drop"
+  | "tall_flame"
+  /** The King's Hand: he has been standing there all along, and throws his cloak open. */
+  | "cloaked"
+  /** An imp out of the rift in the ninth seal. */
+  | "out_of_rift"
   | "roll"
   | "sprout"
   | "grow"
@@ -1048,6 +1327,8 @@ export interface Arrival {
   shown: number;
   /** The side it comes from, where the kind alone does not say. */
   from?: "n" | "w" | "e";
+  /** Whoever called it stood here. */
+  off?: Vec2;
 }
 
 /** Recorded inputs sufficient to replay a match deterministically. */
@@ -1078,6 +1359,9 @@ export interface ReplayData {
   /** Player unit levels by defId (a match input — re-simulation must bake the
    *  same stat multipliers). Absent = everything level 1. */
   unitLevels?: Record<string, number>;
+  /** Player units promoted above the quality they were born with (a match input, like
+   *  unitLevels). Absent = everybody as they were born. */
+  unitQuality?: Readonly<Record<string, Quality>>;
   /** Player equipped items by defId (a match input, like unitLevels — the
    *  same loadouts must be resolved and baked on re-simulation). */
   itemLoadouts?: ItemLoadouts;
@@ -1094,4 +1378,12 @@ export interface ReplayData {
   /** Taps on units held by a boss or standing in his marks (tick + uid): a logged
    *  player input too. Absent = not one that did anything. */
   taps?: { tick: number; uid: string }[];
+  /** Who walks along, found on the way (a match input). Absent = nobody. */
+  survivors?: string[];
+  /** Who lay in wait in the room, or asked for this fight (data/rivals). */
+  rival?: string;
+  /** Somebody was fighting the rare one already (data/feuds). */
+  feud?: true;
+  /** What the player said to the Chained Giant's offer. */
+  deals?: { tick: number; answer: "heal" | "blood" }[];
 }

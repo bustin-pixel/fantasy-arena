@@ -9,9 +9,10 @@ import type { BossMove, MarkShape, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import { priestKit } from "../priest";
-import { along, inMark, leapFree, thickest, throwClear } from "../../BossMoves";
+import { along, inMark, leapFree, pushBack, thickest } from "../../BossMoves";
 import { dist } from "@/utils/math";
 import { catchable } from "../direAlpha";
+import { unmoved } from "../../StatusEffectSystem";
 import {
   CHAINS_CATCH, CHAINS_EVERY, CHAINS_HOLD, CHAINS_LEFT, CRY_HEARD, CRY_TICKS, FALL_GONE, FALL_LANDS, FALL_R, FALL_TICKS, FALLEN_IN, FEATHER_APART, FEATHER_FAR, FEATHER_R,
   FEATHERS, FEATHERS_FLY, FEATHERS_HOME, FEATHERS_OUT, FEATHERS_TICKS, RITES_HEARD, RITES_TICKS,
@@ -117,7 +118,7 @@ function fall(unit: Unit, mv: BossMove, ctx: KitCtx): void {
   for (const e of ctx.enemies) {
     if (!inReach(e) || !inMark(mv.mark!, e.pos)) continue;
     ctx.dealDamage(e, blow(unit, FALL), unit);
-    if (up(e) && !e.heldBy && !getUnitDef(e.defId).immovable) throwClear(e, unit.pos, 138);
+    if (up(e) && !e.heldBy && !unmoved(e)) pushBack(e, unit.pos, 138);
   }
 }
 

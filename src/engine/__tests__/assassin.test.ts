@@ -5,7 +5,7 @@ import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
 import { MatchController } from "@/engine/MatchController";
 import { isStealthed } from "@/engine/StatusEffectSystem";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 describe("Assassin — Ambush (opening stealth + first strike)", () => {
   it("deploys stealthed (onSpawn)", () => {
@@ -17,7 +17,7 @@ describe("Assassin — Ambush (opening stealth + first strike)", () => {
 
   it("first strike stuns the victim (3s) and reveals the assassin", () => {
     const s = battleState(10);
-    const assassin = place(s, "assassin", "player", 240, 560);
+    const assassin = raise(place(s, "assassin", "player", 240, 560), "rare");
     assassin.effects.push({ type: "stealth", ticksLeft: 100000, source: assassin.uid });
     const dummy = makeDummy(place(s, "skeleton", "enemy", 240, 520)); // in melee reach
 
@@ -33,7 +33,7 @@ describe("Assassin — Ambush (opening stealth + first strike)", () => {
 describe("Assassin — Vanish (death-cheat)", () => {
   it("survives the first lethal blow at 1 HP, untargetable + death-immune", () => {
     const s = battleState(11);
-    const assassin = place(s, "assassin", "player", 240, 560);
+    const assassin = raise(place(s, "assassin", "player", 240, 560), "rare");
     assassin.hp = 10; // one arrow kills it → Vanish fires
     const atk = place(s, "archer", "enemy", 240, 460);
     atk.hp = atk.maxHp = 100000;

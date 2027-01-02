@@ -5,7 +5,7 @@
 // ============================================================================
 
 import { useRef } from "react";
-import { pointsWords, talentsOf, useWarTable } from "@/components/commander/useWarTable";
+import { pointsWords, SHUT_WORDS, talentsOf, useWarTable } from "@/components/commander/useWarTable";
 import { BRANCH_IDS, canBuyTalent, COMMANDER_LEVEL_CAP, pointsSpentInBranch, SPELLS, TIER_GATES, type BranchId } from "@/meta/commander";
 import { button, dim, plate, rect, stoneWall } from "@/components/pixel/kit";
 import { amount, Box, boxStyle, Tap } from "@/components/pixel/page";
@@ -44,7 +44,7 @@ export function KeepCommander({ onClose }: { onClose: () => void }) {
   const treeW = two ? right.w - 6 : PAGE - 4;
   const [dw, sw] = two ? [PAGE - 8, PAGE - 10] : [PAGE - 6, PAGE - 10];
   const detail = t.selected && t.offer ? detailPlan(t.selected, t.offer, dw) : null;
-  const spells = spellPlan(t.unlockedSpells, sw);
+  const spells = t.shut ? spellPlan([], sw, `${SHUT_WORDS}.`) : spellPlan(t.unlockedSpells, sw);
 
   // Down the left (or only) page, in rows of what scrolls.
   const from = two ? 6 : 3;
@@ -59,13 +59,13 @@ export function KeepCommander({ onClose }: { onClose: () => void }) {
         const spent = pointsSpentInBranch(t.talents, id);
         const { s, face } = branchLabel(id, branchWidth(treeW));
         return {
-          id, label: s, lines: [s], face, emblem: EMBLEM[id], cloth: CLOTH[id], spent,
-          talents: talentsOf(id).map((d) => ({ ...d, ranks: t.talents[d.id] ?? 0, open: spent >= TIER_GATES[d.tier], buyable: canBuyTalent(t.talents, d.id, t.totalPoints) })),
+          id, label: s, lines: [s], face, emblem: EMBLEM[id], cloth: CLOTH[id], spent, shut: t.shut,
+          talents: talentsOf(id).map((d) => ({ ...d, ranks: t.talents[d.id] ?? 0, open: !t.shut && spent >= TIER_GATES[d.tier], buyable: !t.shut && canBuyTalent(t.talents, d.id, t.totalPoints) })),
         };
       })}
     />
   );
-  const said = pointsWords(t.free, t.totalPoints);
+  const said = pointsWords(t.free, t.totalPoints, t.shut);
   const xp = t.xpNeed === null ? "MAX" : `${amount(t.xpInto)} / ${amount(t.xpNeed)} XP`;
   const max = t.level >= COMMANDER_LEVEL_CAP;
 
@@ -94,7 +94,7 @@ export function KeepCommander({ onClose }: { onClose: () => void }) {
         <Box className="cmd-head" x={EDGES} y={plateAt} w={PAGE} h={PLATE_H}>
           <PixelCanvas
             w={PAGE} h={PLATE_H} deps={[t.level, xp, said]}
-            draw={(g) => headPlate(g, PAGE, PLATE_H, { title: "The War Table", level: t.level, max, into: t.xpInto, goal: t.xpNeed, xp, free: t.free, said })}
+            draw={(g) => headPlate(g, PAGE, PLATE_H, { title: "The War Table", level: t.level, max, into: t.xpInto, goal: t.xpNeed, xp, free: t.free, said, shut: t.shut })}
           />
           <h2 className="px-sr">The War Table</h2>
           <p className="px-sr">Level {t.level}. {xp}. {said}</p>

@@ -6,7 +6,7 @@
 import { useState } from "react";
 import type { BattleUiState } from "@/hooks/useBattleEngine";
 import { SPELLS } from "@/meta/commander";
-import { getSettings, updateSettings } from "@/state/settings";
+import { getSettings, speedOpen, SPEEDS, updateSettings } from "@/state/settings";
 import { playSfx } from "@/audio/sfx";
 import { button, icon, ICONS, rect, text, textWidth } from "@/components/pixel/kit";
 import { Tap } from "@/components/pixel/page";
@@ -65,18 +65,22 @@ export function Regroup({ x, y, onTap }: At & { onTap: () => void }) {
   );
 }
 
-export const SPEEDS_W = 3 * 21 - 2;
-/** 2x and 3x hang under a padlock until this dungeon has been beaten on this difficulty
- *  (`fast`): a tap on one then only says so. */
+const half = (s: number): boolean => s % 1 > 0;
+const speedW = (s: number): number => (half(s) ? 27 : 19);
+const speedX = (i: number): number => SPEEDS.slice(0, i).reduce((x, s) => x + speedW(s) + 2, 0);
+/** (On a phone the longest spell of the commander has the rest of the row.) */
+export const SPEEDS_W = speedX(SPEEDS.length) - 2;
+/** 2.5x hangs under a padlock until this dungeon has been beaten on this difficulty
+ *  (`fast`): a tap on it then only says so. */
 export function Speeds({ x, y, speed, fast, onSpeed, onShut }: At & { speed: number; fast: boolean; onSpeed: (s: number) => void; onShut: () => void }) {
   return (
     <>
-      {[1, 2, 3].map((s, i) => (
+      {SPEEDS.map((s, i) => (
         <Tap
-          key={s} className="war-press" x={x + i * 21} y={y} w={19} h={20}
-          label={`Speed ${s}\u00d7${fast || s === 1 ? "" : ", locked"}`} pressed={speed === s}
+          key={s} className="war-press" x={x + speedX(i)} y={y} w={speedW(s)} h={20}
+          label={`Speed ${s}\u00d7${speedOpen(s, fast) ? "" : ", locked"}`} pressed={speed === s}
           onTap={() => {
-            if (!fast && s > 1) {
+            if (!speedOpen(s, fast)) {
               playSfx("uiDeny");
               return onShut();
             }
@@ -85,16 +89,16 @@ export function Speeds({ x, y, speed, fast, onSpeed, onShut }: At & { speed: num
           }}
         >
           <PixelCanvas
-            w={19} h={20} deps={[speed === s, fast]}
+            w={speedW(s)} h={20} deps={[speed === s, fast]}
             draw={(g) => {
               const on = speed === s;
-              knob(g, 0, 0, 19, on ? "ember" : "iron", "");
-              if (!fast && s > 1) {
-                text(g, String(s), 3, 6, "6", { face: "bold", shadow: "k" });
-                return icon(g, ICONS.lock, 10, 5);
+              knob(g, 0, 0, speedW(s), on ? "ember" : "iron", "", 19);
+              if (!speedOpen(s, fast)) {
+                text(g, String(s), 2, 6, "6", { face: "bold", shadow: "k" });
+                return icon(g, ICONS.lock, speedW(s) - 9, 5);
               }
-              text(g, String(s), 5, 6, on ? "F" : "D", { face: "bold", shadow: on ? "o" : "k" });
-              text(g, "\u00d7", 12, 7, on ? "E" : "6", { shadow: on ? "o" : "k" });
+              text(g, String(s), half(s) ? 3 : 5, 6, on ? "F" : "D", { face: "bold", shadow: on ? "o" : "k" });
+              text(g, "\u00d7", half(s) ? 21 : 12, 7, on ? "E" : "6", { shadow: on ? "o" : "k" });
             }}
           />
         </Tap>

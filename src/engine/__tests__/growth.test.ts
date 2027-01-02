@@ -3,7 +3,6 @@
 // number is the easiest thing to write in a new kit, and nobody would notice it at level 1.
 import { describe, expect, it } from "vitest";
 import { ABILITIES } from "@/data/abilities";
-import { boonDescription, boonStackSummary } from "@/data/boons";
 import { describeItemKey, makeItemKey } from "@/data/items";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
 import { calledPct, grownHeal, grownHit, grownRider, rankedTicks, rankOf } from "@/engine/Growth";
@@ -71,7 +70,7 @@ describe("in a fight", () => {
 
   it("a Cleric's heal is the same share of a Knight at 1, 30 and 99, and a little more by rank", () => {
     const [one, thirty, top] = [mended(1), mended(30), mended(99)];
-    expect(one).toBeCloseTo(0.16, 2);
+    expect(one).toBeCloseTo(32 / 230, 2);
     expect(thirty / one).toBeCloseTo(1.08, 1);
     expect(top / one).toBeCloseTo(1.4, 1);
   });
@@ -124,12 +123,9 @@ describe("Endless", () => {
     return mc.state.units.find((u) => u.team === "enemy")!;
   };
 
-  it("the horde is what it was up to 30, and from there on grows as the band does", () => {
+  it("the horde is the same whatever the warband's level", () => {
     const [one, thirty, top] = [horde(1), horde(30), horde(99)];
-    expect([thirty.defId, thirty.maxHp, thirty.damage]).toEqual([one.defId, one.maxHp, one.damage]);
-    const more = levelStatMultipliers(99).hp / levelStatMultipliers(30).hp;
-    expect(top.maxHp / one.maxHp).toBeCloseTo(more, 1);
-    expect(top.damage / one.damage).toBeCloseTo(more, 0);
+    for (const u of [thirty, top]) expect([u.defId, u.maxHp, u.damage]).toEqual([one.defId, one.maxHp, one.damage]);
   });
 });
 
@@ -141,12 +137,6 @@ describe("in words", () => {
     expect(describeItemKey(key, 1)).toEqual(bare);
   });
 
-  it("a boon's flat numbers go up with the warband past 30, its shares do not", () => {
-    const step = { frac: 1, cumBefore: 0, cumAfter: 1 };
-    expect(boonDescription("bulwark", 1, { ...step, grown: 2 })).toContain("150 HP");
-    expect(boonStackSummary("bulwark", 3, 1, 2).join(" ")).toContain("150 HP");
-    expect(boonDescription("hardy", 1, { ...step, grown: 2 })).toBe(boonDescription("hardy", 1, step));
-  });
 });
 
 describe("on its page", () => {

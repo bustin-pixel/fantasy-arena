@@ -6,6 +6,7 @@
 // What is worn is the save's, as in the Collection: the next room reads it.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useRef, useState } from "react";
 import { playSfx } from "@/audio/sfx";
 import { describeItemKey, ITEM_SLOTS, parseItemKey, type ItemKey } from "@/data/items";
@@ -137,7 +138,7 @@ function Contents({ deck, x, y, w, h }: { deck: readonly string[]; x: number; y:
         <PixelCanvas
           w={w} h={LIST_Y} deps={[who, level, hp, dmg]}
           draw={(g) => {
-            text(g, def.name, PAD + 1, nameY, RARITY_INK[def.rarity].c, { shadow: "K" });
+            text(g, def.name, PAD + 1, nameY, RARITY_INK[wornRarity(who)].c, { shadow: "K" });
             text(g, `Lv ${level}`, w - PAD - 1, nameY, "H", { face: "narrow", align: "right", shadow: "K" });
             const said = text(g, `HP ${hp}`, PAD + 1, nameY + 10, "l", { shadow: "K" });
             text(g, `DMG ${dmg}`, PAD + 1 + said + 8, nameY + 10, "E", { shadow: "K" });
@@ -150,7 +151,7 @@ function Contents({ deck, x, y, w, h }: { deck: readonly string[]; x: number; y:
           <PixelCanvas
             w={faces.w} h={FACE_H} deps={[id, id === who, faces.w, epoch]}
             draw={(g) => {
-              rarityFrame(g, 1, 1, faces.w - 2, FACE_H - 2, getUnitDef(id).rarity);
+              rarityFrame(g, 1, 1, faces.w - 2, FACE_H - 2, wornRarity(id));
               const size = Math.min(18, faces.w - 4);
               drawFace(g, id, (faces.w - size) >> 1, 3, size, (faces.w - 6 - size) >> 1);
               if (id === who) lit(g, faces.w, FACE_H);

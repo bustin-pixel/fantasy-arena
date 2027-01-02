@@ -11,6 +11,8 @@
 //                won't fire mid-Flash-Heal, and a silence/stun blocks it. Reuses
 //                the shared `regen` status effect (as the Druid's Rejuvenation and
 //                the Hunter's Mend Beast do).
+//   Prayer Shield (Epic) — a shield on the friend most foes go for, before it needs healing.
+//   Great Hymn (Legendary) — it stands and sings for five seconds, and every second everybody heals.
 // Its niche vs the Cleric (one slow 32 heal): faster, layered sustain — a quick
 // burst plus a background HoT out-throughputs the Cleric across a fight, but the
 // Priest is squishier, so "kill the healer" is the counterplay.
@@ -18,10 +20,12 @@ import type { Unit } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef } from "@/data/units";
 import { abilityCooldownTicks } from "../AbilitySystem";
-import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
+import { applyEffect, isIncapacitated, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
+import { ownCast } from "./ground";
 import { secToTicks } from "@/utils/constants";
 import { dist } from "@/utils/math";
 import { grownHeal, rankWait } from "../Growth";
+import { knows } from "@/data/promotions";
 
 // Renew: 5 HP every 1s for 6s (30 total) on the most-wounded ally in range.
 const RENEW_HEAL_PER_TICK = 5;
@@ -72,8 +76,49 @@ function healVfx(ctx: KitCtx, target: Unit, look: "heal" | "heal_hot"): void {
   });
 }
 
+const PRAYER = 30;
+export const HYMN_SEC = 5;
+const HYMN_HEAL = 12;
+/** The warband is down to this much of its health. */
+const HURT = 0.75;
+
+/** Whom most of them go for; of those the one with the least health left. */
+function pressed(ctx: KitCtx): Unit | null {
+  let best: Unit | null = null;
+  const after = (u: Unit) => ctx.enemies.filter((e) => e.state !== "dead" && e.targetUid === u.uid).length;
+  for (const a of [ctx.unit, ...ctx.allies]) {
+    if (a.state === "dead" || a.growth || a.shieldHp > 0) continue;
+    const n = after(a);
+    if (n === 0) continue;
+    const m = best ? after(best) : 0;
+    if (!best || n > m || (n === m && (a.hp / a.maxHp < best.hp / best.maxHp || (a.hp / a.maxHp === best.hp / best.maxHp && a.uid < best.uid)))) best = a;
+  }
+  return best;
+}
+
 export const priestKit: UnitKit = {
   roleClass: "support",
+
+  epicMove(unit, ctx) {
+    const who = pressed(ctx);
+    if (!who) return false;
+    who.shieldHp = Math.max(who.shieldHp, grownHeal(unit, PRAYER));
+    who.shieldHpMax = Math.max(who.shieldHpMax, who.shieldHp);
+    ctx.spawnFloatingText(unit, "Prayer Shield!", "heal");
+    ctx.spawnVfx({ kind: "shield_pop", pos: { ...who.pos }, life: secToTicks(0.8), maxLife: secToTicks(0.8), color: "#fef3c7", look: "prayer", uid: who.uid, fromUid: unit.uid });
+    return true;
+  },
+  epicAtOnce: true,
+
+  // Great Hymn: nothing else while it sings. (Stunned, it stops.)
+  ownTurn(unit, ctx) {
+    const { raised } = unit;
+    if (!raised?.hymn) return false;
+    raised.hymn = isIncapacitated(unit) ? 0 : raised.hymn - 1;
+    if (raised.hymn <= 0) return false;
+    if (raised.hymn % secToTicks(1) === 0) for (const a of [unit, ...ctx.allies]) if (a.state !== "dead" && a.hp < a.maxHp) ctx.heal(a, grownHeal(unit, HYMN_HEAL));
+    return true;
+  },
 
   // Flash Heal — only commit the wind-up when there's a wounded ally to land it on.
   wantsToCast(ctx) {
@@ -93,9 +138,19 @@ export const priestKit: UnitKit = {
   // and a silence/stun blocks it (the stun guard mirrors the Druid's; a stunned
   // unit already `continue`d in the tick skeleton, but it's kept for a clean gate).
   onActTick(unit, ctx) {
+    const hurt = () => {
+      const all = [unit, ...ctx.allies].filter((a) => a.state !== "dead" && !a.growth);
+      return all.reduce((n, a) => n + a.hp, 0) <= HURT * all.reduce((n, a) => n + a.maxHp, 0);
+    };
+    const sings = () => {
+      unit.raised!.hymn = secToTicks(HYMN_SEC) + 1;
+      ctx.spawnFloatingText(unit, "Great Hymn!", "crit");
+    };
+    if (ownCast(unit, "great_hymn", 3, hurt, sings)) return true;
     if (
       unit.castTicks <= 0 &&
       unit.renewCooldown <= 0 &&
+      knows(unit, "renew") && // (the Penitent always does)
       !isStunned(unit) &&
       !isSilenced(unit)
     ) {
@@ -110,9 +165,11 @@ export const priestKit: UnitKit = {
             durationSec: RENEW_DURATION_SEC,
           })
         );
+        ctx.did?.("renews");
         healVfx(ctx, best, "heal_hot");
         unit.renewCooldown = Math.round(abilityCooldownTicks("renew") * rankWait(unit));
       }
     }
+    return false;
   },
 };

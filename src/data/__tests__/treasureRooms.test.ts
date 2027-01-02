@@ -136,7 +136,7 @@ describe("what the chests hold", () => {
       const [room, den] = [hoardTiers("treasure_room", tier), hoardTiers("hideout", tier)];
       room.forEach((t, i) => expect(at(den[i])).toBe(Math.min(CHEST_TIER_ORDER.length - 1, at(t) + 1)));
       const best = Math.max(...room.map(at));
-      expect(at(sackChest(5, tier, ["knight"]).tier)).toBe(Math.min(CHEST_TIER_ORDER.length - 1, best + 2));
+      expect(at(sackChest(5, tier).tier)).toBe(Math.min(CHEST_TIER_ORDER.length - 1, best + 2));
     }
   });
 

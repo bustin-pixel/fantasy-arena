@@ -34,11 +34,14 @@ export const rankedTicks = (unit: Unit, sec: number): number => Math.round(secTo
  *  more or less of it: engine/BossStrength.) */
 export function grownHit(unit: Unit, amount: number): number {
   const n = grown("dmg", amount, unit.level, rankOf(unit));
-  return unit.fierce === undefined ? n : Math.max(1, Math.round(n * unit.fierce));
+  return unit.fierce === undefined && !unit.horde ? n : Math.max(1, Math.round(n * (unit.fierce ?? 1) * (unit.horde?.dmg ?? 1)));
 }
 
 /** Health an ability gives (heals, shields) at level 1, as this unit gives it. */
-export const grownHeal = (unit: Unit, amount: number): number => grown("hp", amount, unit.level, rankOf(unit));
+export const grownHeal = (unit: Unit, amount: number): number => {
+  const n = grown("hp", amount, unit.level, rankOf(unit));
+  return unit.horde ? Math.round(n * unit.horde.hp) : n;
+};
 
 /** The same for what is not its own ability (gear, the commander's spell): the level alone. */
 export const levelHit = (level: number, amount: number): number => grown("dmg", amount, level);

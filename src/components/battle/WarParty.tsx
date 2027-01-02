@@ -6,6 +6,7 @@
 // fire a box opens its unit's Info, to change its gear for the next room.
 // ============================================================================
 
+import { wornQuality, wornRarity } from "@/assets/wardrobe";
 import { useRef } from "react";
 import { getUnitDef } from "@/data/units";
 import { ailMark, levelPlate } from "@/engine/PixelMarks";
@@ -47,7 +48,7 @@ const MOST = 6;
 /** Rows over the first of the abilities: portrait, or name, life and spell. */
 const headRows = (defId: string): number => (casts(defId) ? 35 : PORTRAIT + 8);
 export const boxRows = (defId: string): number =>
-  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId).length * STEP + (petsOf(defId) ? PET_ROW : 0) + 3;
+  defId === LOOSE ? 16 + PET_ROW + 3 : headRows(defId) + timersOf(defId, wornQuality(defId)).length * STEP + (petsOf(defId, wornQuality(defId)) ? PET_ROW : 0) + 3;
 /** Rows of all of them, the chains between them too. */
 export const partyRows = (ids: readonly string[]): number => ids.reduce((n, id) => n + boxRows(id) + LINKS, 0);
 
@@ -72,6 +73,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
   const times = Math.min(1, room / h);
   const all = ids.join();
   const rest = !!onOpen;
+  const guests = now().members.flatMap((m) => (m.guest ? m.defId : []));
   const tops = ids.map((_, i) => partyRows(ids.slice(0, i)) + LINKS);
   useClock(
     ref,
@@ -88,7 +90,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
       let top = 0;
       for (const m of party) {
         chains(g, top);
-        box(g, m, top + LINKS, rest);
+        box(g, m, top + LINKS, rest && !m.guest);
         top += LINKS + boxRows(m.defId);
       }
       if (!ids.includes(LOOSE)) return;
@@ -104,7 +106,7 @@ export function WarParty({ ids, now, x, y, room, onOpen }: Props) {
       <canvas ref={ref} width={w} height={h} className="px-canvas" aria-hidden />
       <span className="px-sr">{ids.map((id) => (id === LOOSE ? "Companions" : getUnitDef(id).name)).join(", ")}</span>
       {onOpen && ids.map((id, i) => {
-        if (id === LOOSE) return null;
+        if (id === LOOSE || guests.includes(id)) return null;
         const [say, tall] = [`${getUnitDef(id).name}: info and gear`, boxRows(id)];
         return (
           <Tap key={id} className="war-unit" x={0} y={tops[i] * times} w={w * times} h={tall * times} label={say} title={say} onTap={() => onOpen(id)}>
@@ -169,7 +171,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
   iron(g, 1, top + 1, SIDE_W, rows - 2);
 
   const [px, py] = [6, top + 5];
-  rarityFrame(g, px, py, PORTRAIT, PORTRAIT, def.rarity);
+  rarityFrame(g, px, py, PORTRAIT, PORTRAIT, wornRarity(m.defId));
   drawFace(g, m.face, px + 2, py + 2, PORTRAIT - 4);
   if (m.dead) {
     dim(g, px + 1, py + 1, PORTRAIT - 2, PORTRAIT - 2, 0.4, 0);
@@ -185,7 +187,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
   const spare = Math.max(0, Math.floor((w - textWidth(least.s, least.face) - 2) / 11));
   const seen = marks.slice(0, spare);
   const name = fitted(def.name, w - seen.length * 11 - bag - 1);
-  text(g, name.s, x, top + 6, m.dead ? "5" : RARITY_INK[def.rarity].c, { face: name.face, shadow: "K" });
+  text(g, name.s, x, top + 6, m.dead ? "5" : RARITY_INK[wornRarity(m.defId)].c, { face: name.face, shadow: "K" });
   seen.forEach((c, i) => g.drawImage(c, x + w - (i + 1) * 11, top + 3));
   if (rest) icon(g, WAR_MARK.bag, x + w - bag + 1, top + 4);
 
@@ -224,7 +226,7 @@ function box(g: Ctx, m: PartyMember, top: number, rest: boolean): void {
     text(g, fitted(t.name, room - 3 - wide, ["narrow"]).s, ux + 4, y + 1, ink, { face: "narrow", shadow: "k" });
     y += STEP;
   }
-  const pets = petsOf(m.defId);
+  const pets = petsOf(m.defId, wornQuality(m.defId));
   if (pets) petRow(g, m.pets, y, pets);
   if (m.dead && m.timers.length) dim(g, ux, top + headRows(m.defId), UNDER.w, m.timers.length * STEP, 0.6, 0.2);
 }

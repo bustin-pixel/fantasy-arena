@@ -195,7 +195,8 @@ describe("planArt", () => {
   it("never leaves a playable unit for later", () => {
     const every: ArtList = { folders: {}, units: Object.fromEntries(DECKABLE_UNIT_IDS.map((id) => [id, { [`${id}.pack`]: 1 }])) };
     expect(planArt(every, "tall", true).hub).toHaveLength(DECKABLE_UNIT_IDS.length);
-    expect(Object.keys(DUNGEONS)).toEqual(["depths", ...planArt(every, "tall", true).dungeons.map((d) => d.id)]);
+    // (And the yard and the rift last of all.)
+    expect([...Object.keys(DUNGEONS), "yard", "rift"]).toEqual(["depths", ...planArt(every, "tall", true).dungeons.map((d) => d.id)]);
   });
 });
 

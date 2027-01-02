@@ -1,13 +1,15 @@
 // ============================================================================
 // The map as the player knows it: lands they have reached in the light of the
-// moon, the next one in the dark, and everything beyond that under cloud.
+// moon, the next one in the dark, and everything beyond that under cloud. The
+// mountains at the top stay under cloud until the Burning Rift opens, with
+// something glowing red in there.
 // ============================================================================
 
 import type { TrailNode } from "@/data/atlasLayout";
 import { dot, ellipse, icon, ICONS, rect, text, type Ctx, type Ink } from "@/components/pixel/kit";
 import type { Vec2 } from "@/types";
 import { placeAt, stones } from "./atlasPlan";
-import { WORLD } from "./atlasSheets";
+import { TORN, WORLD } from "./atlasSheets";
 import { MARK } from "./panelArt";
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
@@ -40,10 +42,13 @@ function haze(w: number, h: number, left: number, up: number, sx: number, sy: nu
 }
 
 const kept = new Map<string, HTMLCanvasElement>();
+/** From this row up the clouds lie on the mountains, their edge not a straight one. */
+const CLOUDS_FROM = -14;
 /** The land under `nodes` as they stand, the size of its picture (whose first
- *  column is `left` of the phone's 195). The last few are kept. */
-export function country(nodes: readonly TrailNode[], land: HTMLImageElement, fog: HTMLImageElement, left: number): HTMLCanvasElement {
-  const key = `${left}|${nodes.map((n) => `${n.id}${n.uncharted ? "?" : n.state[0]}`).join()}`;
+ *  column is `left` of the phone's 195); `clear`: nothing hides the mountains any more.
+ *  The last few are kept. */
+export function country(nodes: readonly TrailNode[], land: HTMLImageElement, fog: HTMLImageElement, left: number, clear: boolean): HTMLCanvasElement {
+  const key = `${left}|${clear ? "" : "~"}|${nodes.map((n) => `${n.id}${n.uncharted ? "?" : n.state[0]}`).join()}`;
   const had = kept.get(key);
   if (had) return had;
   const [w, h] = [land.width, land.height];
@@ -55,7 +60,7 @@ export function country(nodes: readonly TrailNode[], land: HTMLImageElement, fog
   const beyond = spots((n) => n.uncharted);
   const next = spots((n) => n.state === "locked" && !n.uncharted);
   const open = spots((n) => n.state !== "locked");
-  if (beyond.length || next.length) {
+  if (beyond.length || next.length || !clear) {
     g.drawImage(fog, 0, 0);
     const F = g.getImageData(0, 0, w, h).data;
     g.drawImage(land, 0, 0);
@@ -74,6 +79,13 @@ export function country(nodes: readonly TrailNode[], land: HTMLImageElement, fog
         const i = (j * w + k) * 4;
         const n = big[j * w + k] * 0.6 + fine[j * w + k] * 0.4;
         const b = BAYER[(y & 3) * 4 + (k & 3)];
+        const under = clear || y > 12 ? 0 : (CLOUDS_FROM - y) / 14 + (n - 0.5) * 2.4 - b * 0.5;
+        if (under > 0) {
+          const a = under > 0.5 ? 0.96 : 0.84;
+          for (let e = 0; e < 3; e++) D[i + e] = D[i + e] * (1 - a) + F[i + e] * a;
+          continue;
+        }
+        if (!beyond.length && !next.length) continue;
         const [dOpen, dNext] = [near(open, x, y), near(next, x, y)];
         if (next.length && (dOpen - dNext) / 16 + (n - 0.5) * 1.4 > b * 0.8 - 0.2) {
           const m = (D[i] + D[i + 1] + D[i + 2]) / 3;
@@ -96,6 +108,32 @@ export function country(nodes: readonly TrailNode[], land: HTMLImageElement, fog
     kept.delete(old);
   }
   return c;
+}
+
+/** What glows under the clouds while the mountain is whole, on the columns and rows of TORN: red in
+ *  the hollows between the puffs, brighter the darker they are. */
+const GLOW: readonly (readonly number[])[] = [[44, 14, 22], [92, 22, 24], [150, 40, 26], [208, 78, 34]];
+export function underCloud(g: Ctx, fog: HTMLImageElement, left: number): void {
+  const [x0, w, h] = [Math.max(TORN.x, -left), TORN.w, TORN.h];
+  g.drawImage(fog, -(x0 + left), -(TORN.y + WORLD.up));
+  const img = g.getImageData(0, 0, w, h);
+  const D = img.data;
+  const edge = haze(w, h, -x0, -TORN.y, 12, 9, 5);
+  for (let j = 0; j < h; j++) {
+    const y = j + TORN.y;
+    for (let k = 0; k < w; k++) {
+      const x = k + x0;
+      const i = (j * w + k) * 4;
+      // Hottest low over the pass, where it will tear.
+      const far = Math.hypot((x - 47) / 52, (y + 60) / (y < -60 ? 50 : 34));
+      const puff = (D[i] + D[i + 1] + D[i + 2]) / 210;
+      const v = 1.15 - far - puff * 0.62 + (edge[j * w + k] - 0.5) * 0.5 + (BAYER[(y & 3) * 4 + (k & 3)] - 0.5) * 0.16;
+      const step = v < 0.04 ? -1 : v < 0.26 ? 0 : v < 0.52 ? 1 : v < 0.82 ? 2 : 3;
+      if (step >= 0) for (let e = 0; e < 3; e++) D[i + e] = GLOW[step][e];
+      D[i + 3] = step < 0 ? 0 : 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
 }
 
 /** One stone of the road: gold where the player has been, dull ahead. */

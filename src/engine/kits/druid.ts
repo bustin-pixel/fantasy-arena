@@ -19,6 +19,7 @@ import { abilityCooldownTicks } from "../AbilitySystem";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
 import { clamp, dist } from "@/utils/math";
+import { hasPlace } from "../Called";
 import { grownHeal, rankWait } from "../Growth";
 
 // Rejuvenation: 6 HP every 2s for 8s (24 total) on the most-wounded ally in range.
@@ -136,6 +137,8 @@ export const druidKit: UnitKit = {
   modifyIncomingHeal(unit, amount) {
     return unit.transformed ? amount * 1.5 : amount;
   },
+
+  wantsToCast: ({ unit, allies }) => hasPlace(unit, allies),
 
   // Summon Wolves fires on cast completion (the engine drives the 0.5s wind-up +
   // the cooldown from ABILITIES). A spirit wolf spawns beside the Druid, same

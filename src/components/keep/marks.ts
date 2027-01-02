@@ -19,6 +19,17 @@ const MARKS: Record<string, readonly string[]> = {
     ".........A.",
     "...........",
   ],
+  nine: [
+    "...AAAA...",
+    "..AA..AA..",
+    "..AA..AA..",
+    ".AAAAAAAA.",
+    "AAAAAAAAAA",
+    "AAAAkkAAAA",
+    "AAAAkkAAAA",
+    "aAAAAAAAAa",
+    ".aaaaaaaa.",
+  ],
   bonefields: [
     "..AAAAAAA..",
     ".AAAAAAAAA.",

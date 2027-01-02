@@ -17,7 +17,11 @@ const LIFE: Record<string, number | Power> = {
   eclipse_herald: 1.6,
   penitent: 1.6,
   silencer: 1.2,
+  demon_prince: 1,
+  kings_hand: 1,
 };
+/** Bosses who fight as a rare does: moves in turn, and marks that ask for one nobody has seen. */
+export const FIGHTS_LIKE_A_RARE = new Set<string>(["kings_hand"]);
 export function sendAsRare(unit: Unit, tier: RareState["tier"]): void {
   const more = LIFE[unit.defId];
   if (!more) return;

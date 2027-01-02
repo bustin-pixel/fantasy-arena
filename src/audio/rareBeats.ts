@@ -9,6 +9,14 @@ import {
   ARMS_BURST, COINS_FLY, CRAWL_DROPS, CRAWL_LANDS, CRAWL_LEAPS, POP_AT, POP_HOPS, POP_LANDS, SHUT_BURSTS, SHUT_CLOSES, TONGUE_BITES, TONGUE_GOES, TONGUE_OUT, WAKE_AT, WAKE_BITES,
   WAVE_GOES, WELL_BURSTS, WELL_OPENS, WISPS_COME,
 } from "@/engine/kits/rares/beats";
+import {
+  CALLS_AT, CROWN_LANDS, CROWN_LEAVES, DUEL_ENDS, DUEL_SHUTS, FLICKS, KNEEL_SAYS, LUNGES, LUNGE_LIT, OATH_SWORN, SACRIFICE_STABS, SHADOW_GROWS, SHADOW_STRIKES, STEPS_GO,
+  TORRENT_AIMS, TORRENT_POURS,
+} from "@/engine/kits/rares/princeBeats";
+
+import {
+  CUTS, CUTS_GO, CUT_EACH, RIFT_OPENS, SEAL_HELD, SHADOW_RISES, SHADOW_STABS, SHADOW_THERE, SINK_TICKS, TWO_LANDS, TWO_THROWS, WHIRL_ENDS, WHIRL_GOES,
+} from "@/engine/kits/rares/handBeats";
 
 export type MoveBeats = readonly (readonly [tick: number, sound: SfxKey])[];
 
@@ -56,6 +64,25 @@ const BEATS: Record<RareMoveId, MoveBeats | ((mv: BossMove) => MoveBeats)> = {
   coin_spit: [[2, "swell"], [COINS_FLY - 1, "goldLands"], [COINS_FLY, "knivesFly"]],
   spider_crawl: [[0, "woodGroan"], ...Array.from({ length: 6 }, (_, i) => [CRAWL_DROPS + 2 + i * 8, "boneRattle"] as const), [CRAWL_LEAPS - 8, "snarl"], [CRAWL_LEAPS, "leap"], [CRAWL_LANDS, "chomp"]],
   too_many_arms: [[1, "woodGroan"], [ARMS_BURST - 8, "threads"], [ARMS_BURST, "ripOff"], [ARMS_BURST + 2, "hookBite"]],
+  // The Fallen Prince: his father's fire, and a lighter blade.
+  kneel: [[2, "heatRises"], [KNEEL_SAYS, "shieldGong"], [KNEEL_SAYS + 1, "slam"]],
+  fathers_shadow: [[1, "curse"], [SHADOW_GROWS, "heatRises"], [SHADOW_STRIKES - 4, "rushBy"], [SHADOW_STRIKES, "slam"], [SHADOW_STRIKES + 1, "fireBoom"]],
+  duel: (mv) => [[2, "sword"], ...(mv.over && mv.t < DUEL_SHUTS ? [] : ([[DUEL_SHUTS, "fireRoars"]] as const)), ...(mv.over ? [] : LUNGES.map((n) => [n + LUNGE_LIT, "rushBy"] as const)), ...(mv.over ? [] : ([[DUEL_ENDS, "steamOut"]] as const))],
+  burning_step: [[1, "heatRises"], ...STEPS_GO.map((n) => [n, "fireLane"] as const)],
+  torrent: [[1, "sword"], [TORRENT_AIMS, "brandLit"], [TORRENT_POURS, "fireRoars"], [TORRENT_POURS + 14, "fireRoars"]],
+  blood_oath: [[2, "whispered"], [OATH_SWORN, "curse"]],
+  sacrifice: [[1, "sword"], [SACRIFICE_STABS, "clawRip"], [SACRIFICE_STABS + 3, "roar"]],
+  crown_champion: [[2, "heatRises"], [CROWN_LEAVES, "fireWhoosh"], [CROWN_LANDS, "brandLands"]],
+  calls_shields: [[2, "heatRises"], [CALLS_AT, "fireLane"]],
+  calls_bats: [[2, "sword"], [FLICKS, "splatter"]],
+  calls_jester: [[2, "heatRises"], [CALLS_AT, "fireWhoosh"]],
+  // The King's Hand: thin blades, a cloak, and a chain.
+  blur: [[0, "rushBy"]],
+  cuts: [[1, "knivesDrawn"], ...Array.from({ length: CUTS }, (_, i) => [CUTS_GO + i * CUT_EACH, "rushBy"] as const), ...Array.from({ length: CUTS }, (_, i) => [CUTS_GO + i * CUT_EACH + 3, "dagger"] as const)].sort((a, b) => (a[0] as number) - (b[0] as number)) as unknown as MoveBeats,
+  through_shadow: [[1, "whispered"], [SINK_TICKS, "voiceStops"], [SHADOW_THERE, "curse"], [SHADOW_RISES, "heatRises"], [SHADOW_STABS - 2, "rushBy"]],
+  two_of_them: [[3, "chainWhirl"], [TWO_THROWS, "chainRattle"], [TWO_THROWS + 1, "fireWhoosh"], [TWO_LANDS, "hookBite"], [TWO_LANDS + 1, "chainRattle"]],
+  cracked_seal: [[3, "lightDrawn"], [SEAL_HELD, "sealRise"], [RIFT_OPENS, "sealCrack"], [RIFT_OPENS + 4, "fireRoars"]],
+  cloak_of_fire: [[2, "heatRises"], ...Array.from({ length: Math.ceil((WHIRL_ENDS - WHIRL_GOES) / 16) }, (_, i) => [WHIRL_GOES + i * 16, i % 2 ? "chainWhirl" : "fireRoars"] as const), [WHIRL_ENDS, "steamOut"]],
   // The goblin: gold under him, a voice not unlike his cousin's, and feet.
   goblin_pops: [[2, "coinTick"], [POP_AT[2], "coinShower"], [POP_AT[4], "grubbinsHappy"], [POP_HOPS, "leap"], [POP_LANDS, "bagThrown"]],
   goblin_runs: (mv) => [...Array.from({ length: Math.min(40, 1 + Math.floor(mv.t / 7)) }, (_, i) => [i * 7, "coinTick"] as const)],
@@ -85,6 +112,14 @@ export function rareHeard(u: Unit): Heard[] {
   if (id === "chains_of_guilt" && over) out.push(["loose", 1, "fallApart", 1.2]);
   if (id === "red_thread" && over) out.push(["snaps", 1, "trapSnap", 1.3]);
   if (id === "smoke_bomb") out.push(["stab", mv.struck?.length ?? 0, "clawRip", 1]);
+  if (id === "cuts") out.push(["cut", (mv.hop ?? 0) * 8 + (mv.struck?.length ?? 0), "clawRip", 1.25]);
+  if (id === "through_shadow") {
+    out.push(["seen", mv.parried ? 1 : 0, "shieldGong", 1.3]);
+    out.push(["stab", mv.struck?.length ?? 0, "clawRip", 0.85]);
+    if (over) out.push(["blocked", 1, "anvil", 1.15]);
+  }
+  if (id === "cracked_seal" && over) out.push(["shut", 1, over.how === "hurt" ? "sealBreak" : "sealCrack", 1]);
+  if (id === "duel") out.push(["cut", mv.struck?.length ?? 0, "clawRip", 0.9]);
   if (id === "overclock") out.push(["cut", mv.struck?.length ?? 0, "sword", 0.85]);
   if (id === "too_many_arms") {
     out.push(["bites", mv.struck?.length ?? 0, "chomp", 1.15]);

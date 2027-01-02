@@ -1,4 +1,12 @@
-// Mage (defId "mage") — a ranged controller. One mechanic:
+// Mage (defId "mage") — a ranged controller.
+//   Visage of a Ranger (Rare) — a violet ghost of our Ranger stands and shoots beside
+//               it. It stays until it falls and comes back 12 s later; it takes
+//               nobody's place on the field (VISAGE_IDS in flushSpawns).
+//   Visage of a Knight (Epic) — one of our Knight as well, in front of him: the Roar and
+//               a third of his health; back after 20 s.
+//   Visage of a Cleric (Legendary) — and one of our Cleric on his other side: a third
+//               of a Mend; back after 20 s.
+// From the start:
 //   Polymorph — a 1s cast (20s cooldown) that turns the nearest non-summoned,
 //               un-sheeped, visible enemy into a harmless sheep for 7s; it can't
 //               act until it reverts. Only real (deckable) units can be sheeped —
@@ -6,18 +14,62 @@
 // Cast-time ability: the engine owns the cast bar; the kit supplies wantsToCast
 // (the begin-cast gate — so the Mage doesn't freeze winding up with no legal
 // target) and fireAbility (the effect on completion), plus its own target picker.
-import type { Unit } from "@/types";
+import type { AbilityId, Quality, Unit, Vec2 } from "@/types";
 import type { KitCtx, UnitKit } from "./UnitKit";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
-import { secToTicks } from "@/utils/constants";
-import { dist } from "@/utils/math";
+import { FIELD_HEIGHT, FIELD_WIDTH, secToTicks } from "@/utils/constants";
+import { clamp, dist } from "@/utils/math";
 import {
   applyEffect,
   isPolymorphed,
+  isSilenced,
   isStealthed,
+  isStunned,
   makeEffect,
 } from "../StatusEffectSystem";
-import { rankPower } from "../Growth";
+import { rankedTicks, rankPower } from "../Growth";
+import { ABILITIES } from "@/data/abilities";
+import { learned } from "@/data/promotions";
+
+/** Where a ghost comes: this far from him. The Ranger's on the side with more room. */
+const BESIDE = 60;
+/** It strikes, roars and casts once it is there to be seen. */
+const FORMS_SEC = 0.9;
+/** They come one after the other. */
+const NEXT_SEC = 0.4;
+
+/** His ghosts, one for each quality: `at` in steps of BESIDE, x toward the side with more
+ *  room and y toward the enemy. */
+const GHOSTS: ReadonlyArray<{ q: Quality; id: AbilityId; at: Vec2 }> = [
+  { q: "rare", id: "visage_ranger", at: { x: 1, y: -0.1 } },
+  { q: "epic", id: "visage_knight", at: { x: 0.3, y: 1.1 } },
+  { q: "legendary", id: "visage_cleric", at: { x: -1, y: -0.2 } },
+];
+
+/** The visages: there from the start, each until it falls; and back a while after. */
+function callVisages(unit: Unit, ctx: KitCtx): void {
+  const { raised } = unit;
+  if (!raised) return;
+  const held = isStunned(unit) || isSilenced(unit) || isPolymorphed(unit);
+  const side = unit.pos.x > FIELD_WIDTH / 2 ? -BESIDE : BESIDE;
+  const ahead = unit.team === "player" ? -BESIDE : BESIDE;
+  let called = false;
+  for (const { q, id, at } of GHOSTS) {
+    if (!learned(unit, id)) continue;
+    if (ctx.allies.some((a) => a.defId === id && a.spawnedBy === unit.uid)) {
+      raised.waits[q] = rankedTicks(unit, ABILITIES[id].cooldown);
+      continue;
+    }
+    if (called) raised.waits[q] = Math.max(raised.waits[q] ?? 0, secToTicks(NEXT_SEC));
+    if (raised.waits[q] || held) continue;
+    called = true;
+    const pos = { x: clamp(unit.pos.x + side * at.x, 40, FIELD_WIDTH - 40), y: clamp(unit.pos.y + ahead * at.y, 40, FIELD_HEIGHT - 40) };
+    ctx.spawnUnit(id, unit.team, pos, (ghost) => {
+      ghost.attackCooldown = ghost.swingEvery = secToTicks(FORMS_SEC);
+      ghost.abilityCooldown = Math.max(ghost.abilityCooldown, secToTicks(FORMS_SEC));
+    }, true);
+  }
+}
 
 const POLYMORPH_DURATION_SEC = 7;
 
@@ -58,6 +110,7 @@ export function castPolymorph(ctx: KitCtx): boolean {
     })
   );
   // It can't keep acting on whatever it was doing.
+  if (isPolymorphed(target)) ctx.did?.("sheep");
   target.targetUid = null;
   target.castTicks = 0;
   target.castTicksMax = 0;
@@ -79,4 +132,6 @@ export const mageKit: UnitKit = {
   },
 
   fireAbility: castPolymorph,
+
+  onTick: callVisages,
 };

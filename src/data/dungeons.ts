@@ -2,9 +2,9 @@
 // Dungeons — the PvE dungeon registry.
 // A Dungeon generalizes what used to be global to "The Depths": its monster
 // tier table(s), boss cadence, stat-scaling curve, wave budget, backdrop theme,
-// floor count, and (optionally) its one rare-spawn "fusion" quest. The Depths
-// is now simply DUNGEONS.depths; the themed legendary dungeons are its siblings
-// (each unlocks a legendary via its quest — see RareSpawnQuest in depths.ts).
+// floor count, and its rare one. The Depths is now simply DUNGEONS.depths; the
+// themed dungeons are its siblings (on Hard one of the ten born Legendary may be
+// fighting the rare one already: data/feuds).
 //
 // Pure data + pure helpers (no engine / React / DOM). The WaveController, the
 // reward fold, the floor picker, and the dungeon-select map all read from here.
@@ -13,6 +13,8 @@
 import type { ArenaThemeId } from "@/assets/arenaThemes";
 import type { ChestTier } from "@/meta/economy"; // leaf constants module — no cycle
 import type { TierId } from "./tiers";
+import { RIFT } from "./rift";
+import { YARD } from "./yard";
 import { keyLevel } from "./keys";
 import { LEVEL_CAP } from "@/meta/leveling"; // leaf module - no cycle
 import {
@@ -21,10 +23,9 @@ import {
   DEPTHS_DMG_PER_FLOOR,
   DEPTHS_HP_PER_FLOOR,
   DEPTHS_TIERS,
-  RARE_SPAWN_QUESTS,
-  questUnlockIds,
+  THE_SLIME,
   type DepthsTier,
-  type RareSpawnQuest,
+  type RareSpawn,
 } from "./depths";
 
 export interface Dungeon {
@@ -32,6 +33,8 @@ export interface Dungeon {
   name: string;
   /** Backdrop theme (assets/arenaThemes). */
   theme: ArenaThemeId;
+  /** What the results say when its boss has fallen, if "the dungeon is yours" would be wrong. */
+  won?: Record<TierId, { title: string; say: string }>;
   /** Deepest selectable floor (the floor picker caps here). */
   floors: number;
   /** Monster tables, in floor-range bands (same shape as DEPTHS_TIERS). */
@@ -55,9 +58,13 @@ export interface Dungeon {
    *  what the band wears by then, and who lives here, is worth more than the levels say.
    *  Measured, not guessed (NOTES §8, "Tuning a dungeon's rooms"). */
   might: Record<TierId, number>;
-  /** The rare-spawn fusion quest hosted here (its `floor` = this dungeon's boss
-   *  floor). Absent = no quest. */
-  quest?: RareSpawnQuest;
+  /** …and how many times that the monsters of its plain rooms have besides (1: no more). Not for the
+   *  boss's room and the rare's (set one by one: engine/BossStrength), nor for a cursed one (hard as it is). */
+  rooms?: Partial<Record<TierId, number>>;
+  /** Its rare one. Absent = none. */
+  rare?: RareSpawn;
+  /** Nobody comes in before its rare, on a floor that is the rare's own. */
+  quarryAlone?: true;
   /** RNG boss-depth tuning (all optional — dungeonRun.ts supplies the defaults).
    *  In the "hunt for the boss" descent the boss lair sits at a run-seeded random
    *  floor: always safe below `bossMinFloor`, then a chance that ramps each floor
@@ -77,6 +84,8 @@ export interface Dungeon {
   /** Its boss takes hold of somebody (his kit has a `tornFree`): only then does Iron Grip
    *  turn up among its keys' twists (data/keys). */
   bossGrips?: true;
+  /** How long a fight there may last, if not as long as everywhere (constants: DEPTHS_MATCH_TIME_SEC). */
+  clockSec?: number;
   /** Which of its monsters stands beside the boss under Bodyguards. Absent: the dearest. */
   bodyguard?: string;
   /** Chest tier this dungeon's boss pays on its first kill. Absent = "gold"
@@ -105,108 +114,12 @@ const DMG_PER_FLOOR = 0.02;
 // the Rogue's Den both open off Eclipse Spire floor 5 (both Lv 34 — the
 // player picks their path). The Depths wraps the legacy tuning from depths.ts
 // unchanged. The themed dungeons are shorter self-contained trials whose boss
-// floor hosts the legendary rare-spawn quest; their `levels`
+// floor may have a rare one before it; their `levels`
 // climb with the warband's own: Normal 1 to 34, Hard 35 to 59, Elite 60 to 84.
 // ---------------------------------------------------------------------------
 
-/** Fire Mage + Lich = Necromancer: end the rare Lich in The Bonefields with a
- *  Fire Mage fielded to unlock buying the Necromancer at a discount. */
-const BONEFIELDS_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "lich",
-  chance: 0.15,
-  requires: "fire_mage",
-  unlocks: "necromancer",
-  price: 2500,
-  hint: "In the bonefields, they whisper that a mage who ends a deathless lord may inherit its dominion over the dead.",
-};
-
-/** Archer + Apex Beast = Hunter: bring down the rare apex predator in The Wilds
- *  with an Archer fielded to unlock buying the Hunter at a discount. */
-const WILDS_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "apex_beast",
-  chance: 0.15,
-  requires: "archer",
-  unlocks: "hunter",
-  price: 2500,
-  hint: "The wilds test the bow; whoever brings down the pack's apex is said to earn the beasts' loyalty.",
-};
-
-/** Knight + Archmage = Aegis Knight AND the Archmage himself: fell the rare
- *  Archmage in The Sealed Vault with a Knight fielded and BOTH become buyable —
- *  the knight learns to turn magic aside, and the humbled Archmage offers his
- *  grimoire to the victor. (Each is bought separately at the quest price.) */
-const SEALED_VAULT_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "archmage",
-  chance: 0.15,
-  requires: "knight",
-  unlocks: ["aegis_knight", "archmage"],
-  price: 2500,
-  hint: "A knight who shatters a rogue archmage in the sealed vault may learn to turn magic aside — and a defeated master owes his victor a debt.",
-};
-
-/** Cleric + Wildheart = Druid: tend the wounded and fell the grove's ancient
- *  heart in The Overgrowth with a Cleric fielded to unlock buying the Druid. */
-const OVERGROWTH_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "wildheart",
-  chance: 0.15,
-  requires: "healer", // the Cleric
-  unlocks: "summoner", // the Druid
-  price: 2500,
-  hint: "Among the overgrowth, one who tends the wounded and fells the wild's ancient heart might be reborn as its keeper.",
-};
-
-/** Mage + Eclipse Herald = Mystic Archer: down the rare Herald of twin light in
- *  The Eclipse Spire with a Mage fielded to unlock buying the Mystic Archer. */
-const ECLIPSE_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "eclipse_herald",
-  chance: 0.15,
-  requires: "mage",
-  unlocks: "mystic_archer",
-  price: 2500,
-  hint: "High in the eclipse spire, a mage who downs a herald of twin light could take up light and dark alike.",
-};
-
-/** Ogre + Ancient Automaton = Engineer: wreck the rare Ancient Automaton in The
- *  Deep Forge with an Ogre fielded to unlock buying the Engineer at a discount. */
-const DEEP_FORGE_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "ancient_automaton",
-  chance: 0.15,
-  requires: "ogre",
-  unlocks: "engineer",
-  price: 2500,
-  hint: "Deep in the forge, a giant who wrecks an ancient automaton may salvage the secrets of its making.",
-};
-
-/** Priest + Penitent = Seraph: grant the rare fallen angel its final rest in
- *  The Fallen Cathedral with a Priest fielded to unlock buying the Seraph. */
-const FALLEN_CATHEDRAL_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "penitent",
-  chance: 0.15,
-  requires: "priest",
-  unlocks: "seraph",
-  price: 2500,
-  hint: "Within the fallen cathedral, a priest who grants a penitent angel its final rest may rise on burned wings.",
-};
-
-/** Any stealth unit + The Silencer = Outlaw: cut down the guild's masked
- *  executioner in The Rogue's Den with an Assassin, Rogue, or Trickster
- *  fielded to unlock buying the Outlaw. */
-const ROGUES_DEN_QUEST: RareSpawnQuest = {
-  floor: 5,
-  spawnId: "silencer",
-  chance: 0.15,
-  requires: ["assassin", "rogue", "trickster"],
-  unlocks: "outlaw",
-  price: 2500,
-  hint: "Beneath the city they whisper that one who strikes from the shadows and silences the Silencer may claim the Outlaw's price.",
-};
+/** Its rare one: on the boss's floor, where that is a number. */
+const rare = (spawnId: string): RareSpawn => ({ floor: 5, spawnId, chance: 0.15 });
 
 export const DUNGEONS: Record<string, Dungeon> = {
   depths: {
@@ -223,12 +136,13 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DEPTHS_DMG_PER_FLOOR,
     levels: { normal: 1, hard: 35, elite: 60 },
     might: { normal: 1, hard: 1.4, elite: 1.55 },
-    quest: RARE_SPAWN_QUESTS[0], // Slime Knight
+    rooms: { elite: 1.15 },
+    rare: THE_SLIME,
     entryHint:
       "The endless descent beneath the arena — a rising horde, floor after floor.",
     bossChestTier: "silver", // the starter dungeon: a rung below the themed bosses
     milestoneUnlocks: {
-      2: "healer", // Cleric — sustain; the Overgrowth quest needs it
+      2: "warrior", // (the Cleric until he became a starter)
       3: "fire_mage", // burn — the Bonefields quest needs it
       5: "berserker", // epic capstone for downing the Bloater
     },
@@ -256,7 +170,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 5, hard: 38, elite: 63 },
     might: { normal: 1.1, hard: 1.25, elite: 1.5 },
-    quest: BONEFIELDS_QUEST,
+    rooms: { elite: 1.09 },
+    rare: rare("lich"),
     gate: { dungeonId: "depths", floor: 5 },
     bossGrips: true,
     bodyguard: "skeleton", // (a Bonecaller hides behind others)
@@ -284,7 +199,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 10, hard: 41, elite: 66 },
     might: { normal: 1, hard: 1.25, elite: 1.25 },
-    quest: WILDS_QUEST,
+    rooms: { elite: 1.09 },
+    rare: rare("apex_beast"),
     gate: { dungeonId: "bonefields", floor: 5 },
     bossGrips: true,
     entryHint:
@@ -312,7 +228,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 14, hard: 44, elite: 69 },
     might: { normal: 1.15, hard: 1.35, elite: 1.45 },
-    quest: OVERGROWTH_QUEST,
+    rooms: { elite: 1.21 },
+    rare: rare("wildheart"),
     gate: { dungeonId: "wilds", floor: 5 },
     bossGrips: true,
     entryHint:
@@ -339,7 +256,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 18, hard: 47, elite: 72 },
     might: { normal: 1.1, hard: 1.2, elite: 1.25 },
-    quest: SEALED_VAULT_QUEST,
+    rooms: { elite: 1.18 },
+    rare: rare("archmage"),
     gate: { dungeonId: "overgrowth", floor: 5 },
     entryHint:
       "A quarantined hall of loosed magic — its wards strain against the arcana within.",
@@ -365,7 +283,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 23, hard: 50, elite: 75 },
     might: { normal: 1, hard: 1.15, elite: 1.25 },
-    quest: DEEP_FORGE_QUEST,
+    rooms: { hard: 1.15, elite: 1.15 },
+    rare: rare("ancient_automaton"),
     gate: { dungeonId: "sealed_vault", floor: 5 },
     entryHint:
       "A dwarven foundry gone silent — its constructs still clank the halls, tended by one great engine.",
@@ -393,7 +312,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 28, hard: 54, elite: 79 },
     might: { normal: 1.1, hard: 1.25, elite: 1.3 },
-    quest: ECLIPSE_QUEST,
+    rooms: { hard: 1.1, elite: 1.19 },
+    rare: rare("eclipse_herald"),
     gate: { dungeonId: "deep_forge", floor: 5 },
     entryHint:
       "A tower where light and dark war without end — motes, shades, and the Warden between them.",
@@ -423,7 +343,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 34, hard: 59, elite: 84 },
     might: { normal: 1.05, hard: 1.2, elite: 1.25 },
-    quest: FALLEN_CATHEDRAL_QUEST,
+    rooms: { hard: 1.15, elite: 1.21 },
+    rare: rare("penitent"),
     gate: { dungeonId: "eclipse_spire", floor: 5 },
     entryHint:
       "A desecrated sanctum where hymns curdled into heresy — something holy fell here.",
@@ -453,7 +374,8 @@ export const DUNGEONS: Record<string, Dungeon> = {
     dmgPerFloor: DMG_PER_FLOOR,
     levels: { normal: 34, hard: 59, elite: 84 },
     might: { normal: 1.05, hard: 1.15, elite: 1.25 },
-    quest: ROGUES_DEN_QUEST,
+    rooms: { hard: 1.13, elite: 1.14 },
+    rare: rare("silencer"),
     gate: { dungeonId: "eclipse_spire", floor: 5 },
     bossGrips: true,
     entryHint:
@@ -463,8 +385,14 @@ export const DUNGEONS: Record<string, Dungeon> = {
   },
 };
 
+/** What is fought through like a dungeon and is none of the nine: the rift, and the yard where the
+ *  stranger waits. */
+const APART: Record<string, Dungeon> = { [RIFT.id]: RIFT, [YARD.id]: YARD };
+export const isApart = (id: string): boolean => id in APART;
+export const isPlace = (id: string): boolean => id in DUNGEONS || id in APART;
+
 export function getDungeon(id: string): Dungeon {
-  const d = DUNGEONS[id];
+  const d = DUNGEONS[id] ?? APART[id];
   if (!d) throw new Error(`Unknown dungeon: ${id}`);
   return d;
 }
@@ -487,11 +415,8 @@ export function isCapstoneDungeon(dungeonId: string): boolean {
 
 /** Units gifted on clearing a dungeon, keyed by the floor they're themed
  *  around. Gifted units pace acquisition across the whole chain.
- *  INVARIANT (spec-enforced in dungeons.test): a unit that a dungeon's fusion
- *  quest REQUIRES is a starter or gifted at/before that dungeon's quest floor —
- *  so you always own the key before the lock. Ids, not display names ("healer"
- *  shows as Cleric); every value stays deckable and outside STARTER_UNIT_IDS +
- *  QUEST_LOCKED_UNITS. */
+ *  Ids, not display names ("healer" shows as Cleric); every value stays
+ *  deckable and outside STARTER_UNIT_IDS + BORN_LEGENDARY (data/feuds). */
 export function milestoneUnlocksFor(dungeonId: string): Record<number, string> {
   return DUNGEONS[dungeonId]?.milestoneUnlocks ?? {};
 }
@@ -576,24 +501,19 @@ export function floorStatMultipliersIn(
   };
 }
 
-/** The rare-spawn quest that appears on `floor` of this dungeon, if any. */
-export function questForFloorIn(
+/** The rare one that may appear on `floor` of this dungeon, if any. */
+export function rareForFloorIn(
   dungeon: Dungeon,
   floor: number
-): RareSpawnQuest | undefined {
-  return dungeon.quest && dungeon.quest.floor === floor
-    ? dungeon.quest
+): RareSpawn | undefined {
+  return dungeon.rare && dungeon.rare.floor === floor
+    ? dungeon.rare
     : undefined;
 }
 
 // ---------------------------------------------------------------------------
-// Cross-dungeon quest derivations (single source of truth for the whole app).
+// Cross-dungeon derivations (single source of truth for the whole app).
 // ---------------------------------------------------------------------------
-
-/** Every rare-spawn quest across all dungeons. */
-export const ALL_QUESTS: RareSpawnQuest[] = Object.values(DUNGEONS)
-  .map((d) => d.quest)
-  .filter((q): q is RareSpawnQuest => q != null);
 
 /** Every dungeon-boss defId across all dungeons — the tier bosses (not the rare
  *  quest catalysts). Bestiary rewards read this to pay a boss's first defeat
@@ -614,8 +534,8 @@ export function dungeonBestiaryIds(dungeon: Dungeon): string[] {
     for (const id of Object.keys(tier.monsters)) if (!ids.includes(id)) ids.push(id);
   }
   for (const tier of dungeon.tiers) if (!ids.includes(tier.boss)) ids.push(tier.boss);
-  if (dungeon.quest && !ids.includes(dungeon.quest.spawnId)) {
-    ids.push(dungeon.quest.spawnId);
+  if (dungeon.rare && !ids.includes(dungeon.rare.spawnId)) {
+    ids.push(dungeon.rare.spawnId);
   }
   return ids;
 }
@@ -630,16 +550,4 @@ export function dungeonsWithMonster(defId: string): Dungeon[] {
   return Object.values(DUNGEONS).filter((d) =>
     d.tiers.some((t) => t.boss === defId || t.monsters[defId] != null)
   );
-}
-
-/** Units whose purchase is gated behind a rare-spawn quest (never chest-dropped,
- *  never granted by the grandfather clause, not buyable until the quest is
- *  done). Derived from every dungeon's quest. */
-export const QUEST_LOCKED_UNITS = new Set<string>(
-  ALL_QUESTS.flatMap(questUnlockIds)
-);
-
-/** The rare-spawn quest that unlocks `unitId`'s purchase, if any. */
-export function questForUnlock(unitId: string): RareSpawnQuest | undefined {
-  return ALL_QUESTS.find((q) => questUnlockIds(q).includes(unitId));
 }

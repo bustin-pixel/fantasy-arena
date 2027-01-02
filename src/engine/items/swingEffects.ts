@@ -57,7 +57,7 @@ export function applyItemRider(
       cold: r.vfxKind === "frost" || undefined,
     })
   );
-  spawnVfx({
+  if (r.vfxKind) spawnVfx({
     kind: r.vfxKind,
     pos: { x: target.pos.x, y: target.pos.y },
     life: secToTicks(0.4),

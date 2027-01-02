@@ -7,6 +7,7 @@
 
 import { useRef } from "react";
 import type { BattleMode, BattleUiState } from "@/hooks/useBattleEngine";
+import { wornRarity } from "@/assets/wardrobe";
 import { getUnitDef } from "@/data/units";
 import { useCountdownSound } from "@/hooks/useCountdownSound";
 import { button, icon, rect, RARITY_INK, text, textWidth, wrapText } from "@/components/pixel/kit";
@@ -25,7 +26,7 @@ interface Props {
   /** On a computer, where the panels at the arena's sides hang (WarSides). */
   sides: Sides | null;
   speed: number;
-  /** Whether 2x and 3x may be used here; if not, a tap on one is `onSpeedShut`. */
+  /** Whether 2.5x may be used here; if not, a tap on it is `onSpeedShut`. */
   fast: boolean;
   onSpeed: (s: number) => void;
   onSpeedShut: () => void;
@@ -46,7 +47,9 @@ export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onR
     <div className="war-hud" ref={ref}>
       {ui.phase === "deployment" && ui.startCountdownSec != null && <Count n={ui.startCountdownSec} mid={view >> 1} y={Math.round(rows * 0.36)} />}
       {mode === "endless" && ui.phase === "battle" && <Engines momentum={ui.momentumStacks} rhythm={ui.rhythmBonus} view={view} sides={sides} />}
-      {ui.phase === "battle" && ui.banner && <Banner {...ui.banner} view={view} y={Math.round(rows * 0.3)} />}
+      {ui.race && <Race {...ui.race} view={view} />}
+      {/* (The Chained Giant roars while his is up: under the band, and not over his face.) */}
+      {ui.phase === "battle" && ui.banner && <Banner {...ui.banner} view={view} y={Math.round(rows * (ui.banner.quiet || ui.banner.low ? 0.66 : 0.3))} />}
 
       {ui.phase === "deployment" && ui.canRegroup && (
         <Regroup
@@ -57,7 +60,7 @@ export function WarHud({ ui, mode, sides, speed, fast, onSpeed, onSpeedShut, onR
           }}
         />
       )}
-      {next && !sides && <Orders name={next.name} rarity={next.rarity} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
+      {next && !sides && <Orders name={next.name} rarity={wornRarity(next.id)} left={ui.deploySecLeft} x={mid + 3} y={rows - 24} />}
 
       {/* PVP runs at the server's own pace. */}
       {ui.phase === "battle" && mode !== "pvp" && <Speeds x={sides ? sides.right + ((SIDE_W - SPEEDS_W) >> 1) : mid + WAR_W - 3 - SPEEDS_W} y={foot} speed={speed} fast={fast} onSpeed={onSpeed} onShut={onSpeedShut} />}
@@ -116,24 +119,51 @@ function Engines({ momentum, rhythm, view, sides }: { momentum: number | null; r
   );
 }
 
+/** The Orc's contest: so many for the warband, so many for him. */
+const RACE_H = 21;
+function Race({ ours, his, view }: { ours: number; his: number; view: number }) {
+  const [you, him] = ["You", "Orc"];
+  // (Room for two figures on either side, so that nothing moves as they climb.)
+  const side = 47;
+  const w = side * 2 + 21;
+  return (
+    <Box className="px-label" x={(view - w) >> 1} y={4} w={w} h={RACE_H}>
+      <PixelCanvas
+        w={w} h={RACE_H} deps={[ours, his]}
+        draw={(g) => {
+          slab(g, w, RACE_H, "c", "a");
+          icon(g, SHEET_MARK.skull, (w - SHEET_MARK.skull[0].length) >> 1, (RACE_H - SHEET_MARK.skull.length) >> 1);
+          text(g, you, 7, 7, "l", { shadow: "K" });
+          text(g, String(ours), side - 3, 7, "l", { face: "bold", align: "right", shadow: "K" });
+          text(g, String(his), w - side + 3, 7, "f", { face: "bold", shadow: "K" });
+          text(g, him, w - 7, 7, "f", { align: "right", shadow: "K" });
+        }}
+      />
+      <span className="px-sr" role="status">{`Kills. ${you}: ${ours}, ${him}: ${his}`}</span>
+    </Box>
+  );
+}
+
 const BAND = {
   boss: { edge: "Q", line: "o", metal: ["E", "f", "Q"] },
   rare: { edge: "H", line: "h", metal: GOLD },
   wave: { edge: "d", line: "b", metal: GOLD },
 } as const;
-function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name: string; view: number; y: number }) {
+function Banner({ kind, name, says, news, view, y }: { kind: "boss" | "rare" | "wave"; name: string; says?: string; news?: string; view: number; y: number }) {
   const { edge, line, metal } = BAND[kind];
   const w = Math.min(view, 300);
   const big = kind === "boss" ? "BOSS INCOMING" : name;
-  const small = kind === "boss" ? name : kind === "wave" ? "The horde advances" : "A rare foe stirs";
+  const small = kind === "boss" ? name : kind === "wave" ? news ?? "The horde advances" : "A rare foe stirs";
   // Great letters if they fit, else the plain bold ones.
   const times = greatWidth(big, 1) <= w - 24 ? 1 : 0;
   const bw = greatWidth(big, times);
   const skulls = kind === "boss" && bw <= w - 52;
+  const words = says ? wrapText(`"${says}"`, w - 24) : [];
+  const h = 44 + (words.length ? words.length * 9 + 2 : 0);
   return (
     <div className="war-banner" role="alert">
-      <Box className="px-label" x={(view - w) >> 1} y={y} w={w} h={44}>
-        <PixelCanvas w={w} h={44} deps={[kind]} draw={(g) => band(g, w, 44, edge, line)} />
+      <Box className="px-label" x={(view - w) >> 1} y={y} w={w} h={h}>
+        <PixelCanvas w={w} h={h} deps={[kind, h]} draw={(g) => band(g, w, h, edge, line)} />
       </Box>
       <Box className="px-label war-blink" x={(view - w) >> 1} y={y} w={w} h={29}>
         <PixelCanvas
@@ -150,6 +180,12 @@ function Banner({ kind, name, view, y }: { kind: "boss" | "rare" | "wave"; name:
         <PixelCanvas w={w} h={10} deps={[small]} draw={(g) => text(g, small, w >> 1, 1, kind === "rare" ? "v" : "C", { align: "center", shadow: "K" })} />
         <span className="px-sr">{kind === "boss" ? `Boss incoming: ${name}` : `${name}. ${small}`}</span>
       </Box>
+      {says && (
+        <Box className="px-label" x={(view - w) >> 1} y={y + 41} w={w} h={words.length * 9}>
+          <PixelCanvas w={w} h={words.length * 9} deps={[says]} draw={(g) => words.forEach((l, i) => text(g, l, w >> 1, i * 9, "F", { align: "center", shadow: "K" }))} />
+          <span className="px-sr">{says}</span>
+        </Box>
+      )}
     </div>
   );
 }
@@ -183,6 +219,32 @@ function Orders({ name, rarity, left, x, y }: { name: string; rarity: keyof type
   );
 }
 
+/** What a boss has to say: when he comes, under the band that names him and there a while
+ *  longer; as he falls (`who`), lower down, clear of the fall itself. */
+export function WarWords({ who, says }: { who?: string; says: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const { view, rows } = useSize(ref);
+  const w = Math.min(view, 300);
+  const lines = wrapText(`"${says}"`, w - 40);
+  const top = who ? 15 : 7;
+  const h = lines.length * 9 + top + 6;
+  return (
+    <div className="war-hud war-words" ref={ref} role="status">
+      <Box className="px-label" x={(view - w) >> 1} y={who ? Math.round(rows * 0.64) : Math.round(rows * 0.3) + 45} w={w} h={h}>
+        <PixelCanvas
+          w={w} h={h} deps={[says]}
+          draw={(g) => {
+            band(g, w, h, "Q", "o");
+            if (who) text(g, who, w >> 1, 5, "E", { align: "center", face: "narrow", shadow: "K" });
+            lines.forEach((l, i) => text(g, l, w >> 1, top + i * 9, "F", { align: "center", shadow: "K" }));
+          }}
+        />
+      </Box>
+      <span className="px-sr">{who ? `${who}: ${says}` : says}</span>
+    </div>
+  );
+}
+
 // --- between fights ---------------------------------------------------------
 
 /** One line of news over the field, in the middle of it. */
@@ -212,28 +274,29 @@ export function WarNews({ children: s, at, mark }: { children: string; at: numbe
 }
 
 /** The next floor is the boss's own: one way on. */
-export function WarLair({ onEnter }: { onEnter: () => void }) {
+export function WarLair({ onEnter, deeper }: { onEnter: () => void; deeper?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const { view, rows } = useSize(ref);
-  const say = "The boss\u2019s lair lies just ahead\u2026";
+  // (In the rift there is only the one way from any of its rooms.)
+  const [say, go] = deeper ? ["The only way is further down\u2026", "Go Deeper"] : ["The boss\u2019s lair lies just ahead\u2026", "Enter the Lair"];
   const W = 178;
   const x = (view - W) >> 1;
   const y = Math.round(rows * 0.46);
   return (
-    <div className="war-hud war-news" ref={ref} role="dialog" aria-label="The boss lair">
+    <div className="war-hud war-news" ref={ref} role="dialog" aria-label={deeper ? "The way down" : "The boss lair"}>
       <Box className="px-label" x={x} y={y} w={W} h={51}>
         <PixelCanvas
-          w={W} h={51} deps={[]}
+          w={W} h={51} deps={[say]}
           draw={(g) => {
             slab(g, W, 51, "Q", "1");
-            icon(g, SHEET_MARK.skull, 8, 9);
-            text(g, say, 20, 9, "H", { shadow: "K" });
+            if (!deeper) icon(g, SHEET_MARK.skull, 8, 9);
+            text(g, say, deeper ? (W - textWidth(say)) >> 1 : 20, 9, "H", { shadow: "K" });
           }}
         />
         <span className="px-sr">{say}</span>
       </Box>
-      <Tap className="war-press lair-enter" x={x + 34} y={y + 24} w={110} h={20} label="Enter the Lair" onTap={onEnter}>
-        <PixelCanvas w={110} h={20} deps={[]} draw={(g) => button(g, 0, 0, 110, 19, "ENTER THE LAIR", "ember")} />
+      <Tap className="war-press lair-enter" x={x + 34} y={y + 24} w={110} h={20} label={go} onTap={onEnter}>
+        <PixelCanvas w={110} h={20} deps={[go]} draw={(g) => button(g, 0, 0, 110, 19, go.toUpperCase(), "ember")} />
       </Tap>
     </div>
   );

@@ -1,6 +1,7 @@
 // New-player guides specs — the rules are pure (meta/guides), so the pacing,
 // the walk through a guide and the three gifts are all checked headlessly.
 import { describe, expect, it } from "vitest";
+import { TALENTS_SHUT } from "@/meta/commander";
 import {
   ALL_GUIDE_IDS,
   DELVE,
@@ -12,6 +13,7 @@ import {
   GUIDES,
   guideStep,
   INTROS,
+  PLACES,
   nextGuide,
   nextIntro,
   pathsCard,
@@ -29,6 +31,8 @@ import {
   type GuideSaveSlice,
 } from "@/meta/guides";
 import { DEFAULT_SAVE, migrateSave, type PlayerSave } from "@/state/persistence";
+import { DEED_IDS } from "@/data/milestones";
+import { chooseHero, readBook } from "@/meta/seals";
 import {
   canCombine,
   combineFold,
@@ -112,7 +116,13 @@ describe("the tables", () => {
     expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("welcome");
     // Nor the Collection's last card, which only sends the player Home.
     expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("roster");
-    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - 2);
+    // Nor the one about going up a quality: it is about whoever can at that moment.
+    expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("rise");
+    // Nor the lamp's: it is given once.
+    expect(REPLAYABLE_GUIDES.map((g) => g.id)).not.toContain("lamp");
+    // Nor the War Table's, while its talents are shut.
+    expect(REPLAYABLE_GUIDES.some((g) => g.id === "cmd")).toBe(!TALENTS_SHUT);
+    expect(REPLAYABLE_GUIDES.length).toBe(GUIDES.length - (TALENTS_SHUT ? 5 : 4));
   });
 });
 
@@ -170,10 +180,50 @@ describe("introductions on Home", () => {
     s = withGuidesSeen(s, ["i-warband", "warband"]);
     expect(nextIntro(s)).toBeNull(); // same battle: nothing more
     s = withBattlePlayed(s);
-    expect(nextIntro(s)?.id).toBe("i-quests");
-    s = withGuidesSeen(s, ["i-quests", "quests"]);
-    s = withBattlePlayed(s);
     expect(nextIntro(s)?.id).toBe("i-shop");
+    s = withGuidesSeen(s, ["i-shop", "shop"]);
+    s = withBattlePlayed(s);
+    expect(nextIntro(s)?.id).toBe("i-quests");
+  });
+
+  it("a new player's journey: the seal, then the band, the gear, the stall, the forge, the board", () => {
+    let s = withBattlePlayed({ ...withGuidesSeen(fresh(), ["welcome"]), dungeons: { depths: { highestClearedFloor: 8 } }, items: { [makeItemKey("soldiers_blade", "rare", 1)]: 1 } });
+    const told: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const next = nextIntro(s)!;
+      told.push(next.id);
+      s = withGuidesSeen(s, [next.id, ...(next.guide ? [next.guide] : [])]);
+      expect(nextIntro(s), next.id).toBeNull(); // one new thing each time they come home
+      if (next.id === "i-knock") {
+        // At the desk it is the story's turn, and only the story's: not a word about the shelves.
+        expect(nextGuide(s, only(GUIDE_BY_ID.shelf.root), new Set())).toBeNull();
+        // The lamp is explained when its page lies open, and called for as long as nobody has it.
+        expect(nextGuide(s, only(GUIDE_BY_ID.shelf.root, PLACES.lamp), new Set())?.id).toBe("lamp");
+        s = withGuidesSeen(s, ["lamp"]);
+        expect(nextIntro(withBattlePlayed(readBook(s)))?.id).toBe("i-lamp");
+        s = readBook(chooseHero(s, "mage"));
+        expect(nextGuide(s, only(GUIDE_BY_ID.shelf.root), new Set())).toBeNull();
+      }
+      s = withBattlePlayed(s);
+    }
+    expect(told).toEqual(["i-knock", "i-warband", "i-gear", "i-shop", "i-forge", "i-quests"]);
+    expect(nextGuide(s, only(GUIDE_BY_ID.shelf.root), new Set())?.id).toBe("shelf");
+  });
+
+  it("the first unit to have earned a quality is pointed out, and the gold stays the player's", () => {
+    const full = { ...played(5), gold: 250, deeds: { archer: Object.fromEntries(DEED_IDS.map((d) => [d, 1e9])) as never } };
+    expect(nextIntro(full)?.id).toBe("i-warband"); // nobody has shown them a unit's page yet
+    const s = { ...full, guides: { ...full.guides, seen: ["welcome", "i-warband", "warband", "unit"] } };
+    expect(nextIntro(s)).toMatchObject({ id: "i-rise", guide: "rise" });
+    expect(nextIntro(s)!.text(s)).toContain("Archer");
+    expect(nextGuide(s, only(PLACES.collection), new Set())?.id).toBe("rise");
+    const steps = GUIDE_BY_ID.rise.steps(s);
+    expect(steps[0].anchor).toContain('data-unit="archer"');
+    expect(steps.slice(-1)[0].tap).toBeUndefined();
+    expect(nextIntro({ ...s, gold: 249 })?.id).not.toBe("i-rise");
+    // Not to anybody who has done it before; whoever carries the lamp has not.
+    expect(nextIntro({ ...s, unitQuality: { cleric: "rare" } } as never)?.id).not.toBe("i-rise");
+    expect(nextIntro({ ...s, unitQuality: { knight: "rare" }, seals: { ...s.seals, hero: "knight", broken: ["depths"] } })?.id).toBe("i-rise");
   });
 
   it("putting one away does not use it up: it is still next after more battles", () => {
@@ -190,11 +240,8 @@ describe("introductions on Home", () => {
     expect(nextIntro(s)?.id).toBe("i-warband"); // still owed, still this battle
     s = withGuidesSeen(s, ["i-warband", "warband"]);
     s = withBattlePlayed(s);
-    expect(nextIntro(s)?.id).toBe("i-quests");
-    s = withGuidesSeen(s, ["i-quests", "quests"]);
-    s = withBattlePlayed(s);
     // The Shop's turn is skipped: nothing left to introduce there.
-    expect(nextIntro(s)?.id).not.toBe("i-shop");
+    expect(nextIntro(s)?.id).toBe("i-quests");
   });
 
   it("Gear waits for an item, and the Forge follows the Gear guide", () => {
@@ -216,13 +263,35 @@ describe("introductions on Home", () => {
     let s = played(6, { guides: { ...freshGuides(), seen: seenIds, battles: 6, introAt: 5 } });
     expect(nextIntro(s)).toBeNull();
     s = { ...s, commanderXp: 100000 };
-    expect(nextIntro(s)?.id).toBe("i-cmd");
-    s = withBattlePlayed(withGuidesSeen(s, ["i-cmd", "cmd"]));
+    // (Shut for now, nobody is sent there.)
+    if (!TALENTS_SHUT) {
+      expect(nextIntro(s)?.id).toBe("i-cmd");
+      s = withGuidesSeen(s, ["i-cmd", "cmd"]);
+    }
+    s = withBattlePlayed(s);
     expect(nextIntro(s)?.id).toBe("i-arena");
     s = withBattlePlayed(withGuidesSeen(s, ["i-arena"]));
     expect(nextIntro(s)).toBeNull();
-    s = { ...s, dungeons: { ...s.dungeons, depths: { highestClearedFloor: 5 } } };
+    // The pit opens with the last boss of Normal (data/rift storyBeaten).
+    s = { ...s, dungeons: { ...s.dungeons, depths: { highestClearedFloor: 9 } } };
+    expect(nextIntro(s)).toBeNull();
+    s = { ...s, dungeons: { ...s.dungeons, rift: { highestClearedFloor: 5 } } };
     expect(nextIntro(s)?.id).toBe("i-endless");
+  });
+
+  it("teaches nothing at the War Table while its talents are shut", () => {
+    const s = played(6, { guides: { ...freshGuides(), seen: GUIDES.map((g) => g.id).filter((id) => id !== "cmd").concat("i-cmd"), battles: 6, introAt: 5 } });
+    expect(nextGuide({ ...s, commanderXp: 100000 }, (root) => root === ".cmd-head", new Set())?.id).toBe(TALENTS_SHUT ? undefined : "cmd");
+  });
+
+  it("the story goes first, whoever hears it: the knocking, and the man at the gate", () => {
+    const hard = { depths: { highestClearedFloor: 9, clearedTiers: { hard: true } } };
+    let s = withBattlePlayed(migrateSave({ version: 19, dungeons: hard } as never));
+    expect(nextIntro(s)).toMatchObject({ id: "i-knock", anchor: ".pager-tab:nth-child(3)" });
+    // Whoever has given the lamp already is past that.
+    s = { ...s, seals: { ...s.seals, hero: "knight" } };
+    expect(nextIntro(s)).toBeNull();
+    expect(nextIntro({ ...s, seals: { ...s.seals, sold: true } })?.id).toBe("i-stranger");
   });
 
   it("an existing save is never introduced to anything", () => {
@@ -344,7 +413,7 @@ describe("which guide starts", () => {
     // Explains the system, then opens that unit's panel on its rumor.
     const steps = def.steps(s);
     expect(steps.some((x) => x.tap)).toBe(false);
-    expect(steps[0].text).toMatch(/Legendary.*one.*warband.*earned/);
+    expect(steps[0].text).toMatch(/Legendary.*no gold.*won/i);
     expect(steps[1].pre?.join()).toContain(".armoury-card.big");
     expect(steps[1].anchor).toBe(".detail-lockhint");
   });
@@ -645,8 +714,9 @@ describe("the save", () => {
 
   it("a save from before v20 has seen everything and is owed nothing", () => {
     const s = migrateSave({ version: 19, wins: 12, losses: 3 });
-    expect(s.version).toBe(24);
-    expect([...s.guides.seen].sort()).toEqual([...ALL_GUIDE_IDS].sort());
+    expect(s.version).toBe(32);
+    // (All but the story, which has yet to happen to anybody.)
+    expect([...s.guides.seen, "i-back", "i-knock", "i-lamp", "lamp", "i-knock-again", "i-stranger"].sort()).toEqual([...ALL_GUIDE_IDS].sort());
     expect(s.guides.gifts).toEqual({ quest: false, shop: false, forge: false });
     expect(s.guides.battles).toBe(15);
     expect(s.guides).toEqual(veteranGuides(15));

@@ -6,58 +6,24 @@
 // ============================================================================
 
 import { ownsLine, type BookDef, type BookPage, type PageEntry } from "@/components/compendium/books";
-import { piece, veiledPiece, type Pieces } from "@/components/forge/art";
-import type { Face } from "@/components/pixel/font";
+import { piece, veiledPiece } from "@/components/forge/art";
 import { clipped, darkFrame, dither, dot, ellipse, rarityFrame, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
-import { BOONS, boonMaxStacks } from "@/data/boons";
+import { BOONS, boonMaxStacks, type BandTraits } from "@/data/boons";
+import { getDungeon } from "@/data/dungeons";
 import { ITEM_LINES, ITEM_QUALITIES } from "@/data/items";
+import { rivalOf } from "@/data/rivals";
+import { lostIn, survivorOf } from "@/data/survivors";
 import { getUnitDef, SLAYER_MONSTER_IDS } from "@/data/units";
 import { bestFound } from "@/meta/inventory";
 import { SLAYER_DMG_PER_LEVEL, SLAYER_LEVEL_CAP, slayerProgress } from "@/meta/slayer";
 import type { PlayerSave } from "@/state/persistence";
+import { framed, GOOD, HEAD, headingBlock, INK, lettered, LINE, rows, RULE, SOFT, titled, wordsBlock, write, type Block, type PageArt, type Room, type Spot, type Words } from "./bookInk";
 import { sidestep } from "./fit";
+import { foeBox } from "./sheetArt";
 import { bookMark } from "./marks";
-import { drawScene } from "./scenes";
-import { drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
+import { lampBlocks, quoteBlock, sealBlock } from "./ninePages";
+import { boxedBody, drawUnit, FACES, heightOf, reachOf, shadowOf } from "./sprites";
 
-/** The pictures pages are printed with; one that is not here yet leaves its
- *  place dark until it is. */
-export interface PageArt {
-  pieces: Pieces | null;
-  scenes: HTMLImageElement | null;
-}
-/** The writable part of a page. */
-export interface Room {
-  w: number;
-  h: number;
-}
-/** Something on a page that is more than ink: the guides point at some of them,
- *  a tap opens others. */
-export interface Spot {
-  cls: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  label?: string;
-  /** What a tap opens. Without either it is only a place. */
-  unit?: string;
-  item?: string;
-  /** A card there is nothing behind yet. */
-  shut?: boolean;
-  inside?: Spot[];
-}
-interface Block {
-  h: number;
-  /** Rows it can make use of, if the page has them to spare. */
-  most?: number;
-  /** Rows kept clear above it. */
-  gap: number;
-  draw: (g: Ctx, y: number, h: number, art: PageArt) => void;
-  spots?: (y: number, h: number) => Spot[];
-  /** Neighbours of one group share a box of this name. */
-  group?: string;
-}
 export interface Leaf {
   /** Its name alone in the middle: the title page. */
   title?: string;
@@ -76,82 +42,6 @@ const tierIn = (save: PlayerSave, id: string, known = false): Tier => {
   return seen?.defeated || (known && save.unlockedUnits.includes(id)) ? "defeated" : seen?.encountered ? "encountered" : "undiscovered";
 };
 
-// --- writing -----------------------------------------------------------------
-
-const INK: Ink = "w";
-const SOFT: Ink = "x";
-const HEAD: Ink = "p";
-const RULE: Ink = "y";
-const GOOD: Ink = "L";
-
-interface Words {
-  L: string[];
-  face: Face;
-}
-/** In the roomier letters if no word is wider than the page in them. */
-export function lettered(s: string, w: number, faces: readonly Face[] = ["body", "narrow"]): Words {
-  for (const face of faces) {
-    const L = wrapText(s, w, face);
-    if (face === faces[faces.length - 1] || L.every((l) => textWidth(l, face) <= w)) return { L, face };
-  }
-  return { L: [s], face: "narrow" };
-}
-const LINE = { body: 9, bold: 9, narrow: 8 } as const;
-const rows = ({ L, face }: Words) => L.length * LINE[face];
-function write(g: Ctx, { L, face }: Words, x: number, y: number, ink: Ink, align: "left" | "center" = "left"): void {
-  L.forEach((l, i) => text(g, l, x, y + i * LINE[face], ink, { face, align }));
-}
-
-const titled = (s: string, w: number): Words =>
-  textWidth(s) <= w ? { L: [s], face: "body" } : textWidth(s, "narrow") <= w ? { L: [s], face: "narrow" } : lettered(s, w);
-/** `lines`: as tall as the longer heading of the page beside it. */
-function headingBlock(s: string, w: number, lines = 1): Block {
-  const words = titled(s, w);
-  const n = Math.max(lines, words.L.length);
-  const h = 7 + n * 9;
-  return {
-    h, gap: 0,
-    draw: (g, y) => {
-      write(g, words, w >> 1, y + (((n - words.L.length) * 9) >> 1), HEAD, "center");
-      const [r, m] = [y + h - 6, w >> 1];
-      rect(g, 4, r, w - 8, 1, RULE);
-      dither(g, 0, r, 4, 1, RULE, 2);
-      dither(g, w - 4, r, 4, 1, RULE, 2);
-      for (const [a, b] of [[0, 2], [1, 1], [2, 0]]) {
-        rect(g, m - a, r - b, a * 2 + 1, 1, HEAD);
-        rect(g, m - a, r + b, a * 2 + 1, 1, HEAD);
-      }
-    },
-  };
-}
-function wordsBlock(words: Words, w: number, ink: Ink, align: "left" | "center", gap: number, cls?: string): Block {
-  const h = rows(words);
-  return {
-    h, gap,
-    draw: (g, y) => write(g, words, align === "center" ? w >> 1 : 0, y, ink, align),
-    spots: cls ? (y) => [{ cls, x: 0, y, w, h }] : undefined,
-  };
-}
-
-// --- the paintings ---------------------------------------------------------------
-
-/** The book's scene in a brass frame. */
-function framed(g: Ctx, scenes: HTMLImageElement | null, id: string, x: number, y: number, w: number, h: number): void {
-  rect(g, x, y, w, h, "k");
-  rect(g, x + 1, y + 1, w - 2, h - 2, "h");
-  rect(g, x + 1, y + 1, w - 2, 1, "H");
-  rect(g, x + 1, y + 1, 1, h - 2, "G");
-  rect(g, x + 2, y + 2, w - 4, h - 4, "x");
-  rect(g, x + 3, y + 3, w - 6, h - 6, "k");
-  if (scenes) drawScene(g, scenes, id, x + 4, y + 4, w - 8, h - 8);
-  for (const [a, b] of [[x, y], [x + w - 5, y], [x, y + h - 5], [x + w - 5, y + h - 5]]) {
-    rect(g, a, b, 5, 5, "k");
-    rect(g, a + 1, b + 1, 3, 3, "G");
-    dot(g, a + 1, b + 1, "F");
-    dot(g, a + 3, b + 3, "h");
-  }
-}
-
 // --- the creatures -----------------------------------------------------------------
 
 /** Rows of a plate under the feet. */
@@ -159,8 +49,13 @@ const GROUND = 8;
 export const PLATE = 62;
 /** Those who need a taller plate than the rest (the specs measure everyone), and
  *  the bosses too broad for one page of a phone's book. */
-const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69 };
-export const plateFor = (id: string): number => TALL[id] ?? PLATE;
+const TALL: Record<string, number> = { shadow_wraith: 71, den_bruiser: 74, ogre: 71, orc: 73, fire_mage: 70, necromancer: 70, warlock: 64, slime_knight: 64, mystic_archer: 72, grizzly: 66, razorback: 69,
+  // …and in what a promotion dresses them in.
+  healer_legendary: 64, archer_epic: 72, archer_legendary: 75, warlock_epic: 64, warlock_legendary: 64, ogre_rare: 77, ogre_epic_box: 79, ogre_legendary_box: 79, orc_epic: 76, orc_legendary: 79, electric_mage_legendary: 64,
+  fire_mage_epic: 71, fire_mage_legendary: 71, ice_mage_legendary: 67, arcane_mage_legendary: 68, priest_legendary: 63, trickster_epic: 65, trickster_legendary_box: 70 };
+/** The rows `id` needs with this body on. */
+export const plateOf = (id: string, body: string): number => TALL[body] ?? TALL[id] ?? PLATE;
+export const plateFor = (id: string): number => plateOf(id, boxedBody(id));
 export const BROAD: Record<string, number> = { bloater: 112, abomination: 112, dire_alpha: 112, slime: 96, lich: 96, archmage_rare: 92, ancient_automaton: 98, eclipse_herald: 100, penitent: 90, silencer: 88, apex_beast: 106, wildheart: 106, elder_treant: 124, rune_golem: 134, forge_golem: 134, eclipse_warden: 128, fallen_seraph: 134, bandit_king: 134 };
 
 /** The Sealed Vault's Archmage stands taller than the one in a warband. */
@@ -204,10 +99,10 @@ function drawPlate(g: Ctx, id: string, tier: Tier, x: number, y: number, w: numb
     for (let j = 0; j < GROUND; j++) {
       for (let i = x + 2; i < x + w - 2; i++) if ((i * 3 + j * 5) % (j < 2 ? 7 : 4) < 2) g.fillRect(i, foot - 1 + j, 1, 1);
     }
-    const reach = reachOf(look);
+    const reach = reachOf(look, true);
     const at = reach && !bust ? cx + sidestep(w, reach) : cx;
     if (known) ellipse(g, at, foot, Math.min(18, Math.floor(w * 0.3)), 3, "w", 2);
-    if (known) drawUnit(g, look, at, foot, 0);
+    if (known) drawUnit(g, look, at, foot, 0, { boxed: true });
     else shadowOf(g, look, at, foot, FILL[tier]);
   });
   const edge: Ink = mastered ? "G" : known ? rarity.d : "y";
@@ -336,7 +231,41 @@ function itemRow(save: PlayerSave, ids: string[], { cols, w: cell, gap, x0 }: Gr
   };
 }
 
+// --- the lost warbands ----------------------------------------------------------------
+
+const clueOf = (id: string): string => (rivalOf(id) ?? survivorOf(id))!.clue;
+/** What the Archivist has heard of somebody who is lost; and, once found, who it was. */
+function lostBlock(save: PlayerSave, id: string, w: number): Block {
+  const joined = save.unlockedUnits.includes(id);
+  const known = joined || save.met.includes(id);
+  // (On a phone a page is narrow, and a dungeon's name has to fit beside it.)
+  const LOST = w < 90 ? 28 : 34;
+  const beside = w - LOST - 5;
+  const name = lettered(known ? getUnitDef(id).name : "???", beside);
+  const rival = rivalOf(id);
+  const place = lettered(rival?.place ?? getDungeon(lostIn(id)!).name, beside, ["narrow"]);
+  const how = joined ? "With you" : known ? (rival ? "Met" : "Found") : rival ? "To come" : "Lost";
+  const clue = lettered(clueOf(id), w, ["narrow"]);
+  const words = rows(name) + rows(place) + LINE.narrow + 1;
+  const top = Math.max(LOST, words);
+  return {
+    h: top + 4 + rows(clue), gap: 9,
+    draw: (g, y) => {
+      foeBox(g, id, known, 0, y, LOST, known ? "h" : "4");
+      let at = y + ((top - words) >> 1);
+      write(g, name, LOST + 5, at, known ? HEAD : SOFT);
+      at += rows(name) + 1;
+      write(g, place, LOST + 5, at, INK);
+      text(g, how, LOST + 5, at + rows(place), joined ? GOOD : SOFT, { face: "narrow" });
+      write(g, clue, 0, y + top + 4, INK);
+    },
+  };
+}
+
 // --- boons ----------------------------------------------------------------------------
+
+/** Who has to be in the warband for it. */
+const NEEDS: Record<keyof BandTraits, string> = { spell: "a battle spell", magic: "a caster", melee: "a melee unit", ranged: "a ranged unit", helpers: "someone who calls helpers" };
 
 export function boonTags(id: string): string {
   const b = BOONS[id];
@@ -346,7 +275,8 @@ export function boonTags(id: string): string {
     // Taking one legendary shuts the whole tier for the run: that says it all.
     deep ? `one ${b.rarity} per run` : most === 1 ? "once per run" : `${most} ranks`,
     b.offerIf === "allyDead" && "offered when an ally has fallen",
-    b.offerIf === "hasSpell" && "needs a battle spell",
+    b.offerIf && b.offerIf !== "allyDead" && `needs ${NEEDS[b.offerIf]}`,
+    b.needs && `once you own ${BOONS[b.needs].name}`,
     b.minWave != null && `from wave ${b.minWave}`,
   ].filter(Boolean).join(" \u00b7 ");
 }
@@ -508,6 +438,13 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
   };
 
   const lay = (p: BookPage) => {
+    if (p.seal || p.lamp) {
+      start(p.heading);
+      for (const b of p.seal ? [sealBlock(p.seal, save, w)] : lampBlocks(save, w, room.h - now!.used)) flow(b, p.heading);
+      if (p.note) flow(note(p.note, "center").block(note(p.note, "center").best.L, true), p.heading);
+      if (p.quote) flow(quoteBlock(p.quote, w, small), p.heading);
+      return;
+    }
     if (p.art) {
       const art = p.art;
       const most = Math.min(small ? PAINTING.narrow : PAINTING.wide, room.h - 40);
@@ -566,7 +503,7 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
       }
       return out;
     };
-    const all = rowsOf(p.entries);
+    const all = p.lost ? p.lost.map((id) => lostBlock(save, id, w)) : rowsOf(p.entries);
     const sub = p.sub ? wordsBlock(lettered(p.sub, w, small ? ["narrow"] : ["body", "narrow"]), w, SOFT, "center", 0) : null;
     finish();
     const from = leaves.length;
@@ -593,6 +530,7 @@ export function layBook(book: BookDef, save: PlayerSave, room: Room, fold: numbe
   const written = book.spreads.flatMap((s) => [s.left, s.right]).filter((p) => p.heading);
   leaves.push(blank(""));
   for (const p of joined(written)) {
+    if (p.left && leaves.length % 2) leaves.push(blank(leaves[leaves.length - 1].heading));
     const from = leaves.length;
     if (p.title) leaves.push({ title: p.heading, blocks: [], heading: p.heading, words: "" });
     else lay(p);
@@ -621,7 +559,9 @@ export function joined(pages: readonly BookPage[]): BookPage[] {
 
 function spoken(p: BookPage): string {
   const boons = p.entries.flatMap((e) => (e.kind === "boon" ? [`${BOONS[e.boonId].name}, ${boonTags(e.boonId)}: ${BOONS[e.boonId].description}`] : []));
-  return [p.heading, p.sub, ...boons, p.rareTag, p.note].filter(Boolean).join(". ");
+  const lock = p.seal && `${getUnitDef(p.seal.boss).name}. The lock is ${p.seal.state === "broken" ? "open" : "shut"}`;
+  const lost = (p.lost ?? []).map(clueOf);
+  return [p.heading, p.sub, ...lost, ...boons, p.rareTag, lock, p.note, p.quote].filter(Boolean).join(". ");
 }
 
 // --- one page ------------------------------------------------------------------------------

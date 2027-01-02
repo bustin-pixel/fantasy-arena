@@ -6,6 +6,7 @@
 // ============================================================================
 
 import { getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { wornBody } from "@/assets/wardrobe";
 import type { Ctx } from "@/components/pixel/kit";
 
 interface Small {
@@ -58,7 +59,7 @@ function shrink({ img, sx, cell, ax, ay }: PixelFrame): Small {
 /** Stands `id` on (x, foot), facing `dir` (assets/imageSprites DIRS). False
  *  until its art is here. */
 export function drawMini(g: Ctx, id: string, x: number, foot: number, dir: number, state: "idle" | "walk", phase: number): boolean {
-  const f = getPixelFrame(id, dir, state, phase);
+  const f = getPixelFrame(wornBody(id), dir, state, phase) ?? getPixelFrame(id, dir, state, phase);
   if (!f) return false;
   let sheet = done.get(f.img);
   if (!sheet) done.set(f.img, (sheet = new Map()));

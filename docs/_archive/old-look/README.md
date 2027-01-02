@@ -33,3 +33,6 @@ Test files carry an extra `.txt` so the test run leaves them alone.
 were redrawn since, their fallen bodies, and the stocky Knight (`stout/`).
 
 The old fallen bodies were archived earlier: `docs/_archive/corpseArt.ts`.
+
+`blender/turret_*.png` (added 2027-01-02): the turret on a stone pedestal with a golden dome, which the Ancient Automaton still
+built after the Engineer's had become sentries out of a crate. `turret.manifest.json` is its row of the manifest.

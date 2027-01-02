@@ -132,7 +132,7 @@ const graspOn = (e: Unit, u: Unit) => (e.state === "dead" || e.thrown ? undefine
 export const lichLook: RareLook = {
   standing: (s, u) =>
     s.units.flatMap((e) => {
-      const has = graspOn(e, u);
+      const has = s.over ? undefined : graspOn(e, u);
       if (!has) return [];
       const age = Math.max(0, HANDS_HOLD - has.ticksLeft + s.frac) * TICK;
       return graspers(seedOf(e.uid), true, 0).map((h) => ({ y: e.pos.y + h.dy, draw: () => atFeet(s, e.pos, (c) => h.draw(c, age, 1)) }));
@@ -164,10 +164,10 @@ export const lichLook: RareLook = {
       for (const m of mv!.marks!) on.leave(m.pos, 0.8, { stand: graspers(seed + m.pos.x, false, m.r * ratio) });
       on.shake(4);
     });
-    // Tapped loose, or dead in their hands: they sink back.
+    // Tapped loose, dead in their hands, or the fight is over: they sink back.
     for (const e of on.units)
-      on.ends(`has${e.uid}`, !!graspOn(e, u), () => {
-        if (e.thrown || e.state === "dead") on.leave(e.thrown?.from ?? e.pos, 0.3, { stand: graspers(seedOf(e.uid), true, 0, HAVE_HIM - 0.25) });
+      on.ends(`has${e.uid}`, !on.over && !!graspOn(e, u), () => {
+        if (on.over || e.thrown || e.state === "dead") on.leave(e.thrown?.from ?? e.pos, 0.3, { stand: graspers(seedOf(e.uid), true, 0, HAVE_HIM - 0.25) });
       });
     on.once("fell", mv?.id === "soul_jar" && mv.t >= 12, () => {
       on.leave(u.pos, 1, { over: (c, s) => dust(c, s * 1000, { at: 0, n: 12, r: 46, color: FLOOR_DUST, life: 700, seed }) });

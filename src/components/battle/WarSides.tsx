@@ -2,13 +2,15 @@
 // On a computer the arena takes the whole height, and what stands over and
 // under it elsewhere hangs at its sides, where the dungeon goes on but nobody
 // walks: the clock, the counts and the way out on the left with the party under
-// them (WarParty), the reserves on the right. fit.ts says which windows have the
+// them (WarParty), the reserves on the right, and in Endless what the boons of
+// the run come to, all together (BoonBox). fit.ts says which windows have the
 // room (sidesOf) and where they hang.
 // ============================================================================
 
 import { useMemo } from "react";
 import type { BattleMode, BattleUiState, HandCard } from "@/hooks/useBattleEngine";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
+import type { BoonSum } from "@/engine/BoonSums";
 import { dot, rect, text, textWidth, type Ctx } from "@/components/pixel/kit";
 import { Box, boxStyle } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
@@ -18,6 +20,7 @@ import { Leave, Sound } from "./controls";
 import { SIDE_W, sideHand, SLIM_H, type Sides } from "./fit";
 import type { Party } from "./party";
 import { timeOf } from "./WarBar";
+import { boonsWide } from "./WarBoons";
 import { WarParty } from "./WarParty";
 import { Plate } from "./WarTray";
 
@@ -31,6 +34,20 @@ export const PLATE_ROWS = SLIM_H + 3;
 /** What an Endless run's boons have built up, one under the other here (WarHud). */
 export const ENGINE_STEP = 16;
 export const enginesOf = (ui: BattleUiState): number[] => [ui.momentumStacks, ui.rhythmBonus].filter((n) => n != null);
+
+/** Rows of a line in the boons' box, of a heading, and over the first of them. */
+const [SUM, SUM_HEAD, SUM_TOP] = [10, 13, 18];
+/** Columns left free at either side of its lines. */
+export const SUM_AIR = 6;
+export const sumRows = (sums: readonly BoonSum[]): number => SUM_TOP + sums.length * SUM + new Set(sums.map((s) => s.group)).size * SUM_HEAD + 3;
+/** Where it hangs, in columns: at the reserves' place, and while a boon is picked clear of the cards. `over`: it stands
+ *  in full light there; where there is no room beside the cards it stays under them, in the dark with the rest. */
+export function sumsAt(sides: Sides, offers: number): { x: number; over: boolean } {
+  const view = sides.left + sides.right + SIDE_W;
+  const clear = Math.max(sides.right, ((view + boonsWide(view, offers)) >> 1) + 4);
+  const over = offers > 0 && clear + SIDE_W + 2 <= view;
+  return { x: over ? clear : sides.right, over };
+}
 
 interface Props {
   ui: BattleUiState;
@@ -52,11 +69,14 @@ export function WarSides({ ui, mode, sides, rows, partyNow, hand, onSelect, onEx
   const engines = mode === "endless" && ui.phase === "battle" ? enginesOf(ui).length : 0;
   const under = CHAIN + SCORE_H + 1 + (engines ? engines * ENGINE_STEP + 4 : 0);
   const foot = ui.commanderSpell ? 32 : 4;
+  // The boons' box hangs under the reserves, if anybody still waits there, and over the speeds.
+  const waits = hand.length ? CHAIN + RESERVES_HEAD + hand.length * PLATE_ROWS + 6 : 0;
   return (
     <>
       <Score ui={ui} mode={mode} x={sides.left} onExit={onExit} />
       {ids.length > 0 && <WarParty ids={ids} now={partyNow} x={sides.left} y={under} room={rows - under - foot} onOpen={onOpenUnit} />}
       {hand.length > 0 && <Reserves ui={ui} x={sides.right} hand={hand} onSelect={onSelect} />}
+      {ui.phase === "battle" && ui.boonSums.length > 0 && <BoonBox sums={ui.boonSums} {...sumsAt(sides, ui.intermission?.offers.length ?? 0)} y={waits} room={rows - waits - 32} />}
     </>
   );
 }
@@ -107,6 +127,39 @@ function Score({ ui, mode, x, onExit }: { ui: BattleUiState; mode: BattleMode; x
       </Box>
       <Leave x={8} y={CHAIN + 7} onExit={onExit} />
       <Sound x={SIDE_W - 23} y={CHAIN + 7} />
+    </div>
+  );
+}
+
+/** What the run's boons come to. While the next one is picked it stands in full light beside the cards. */
+function BoonBox({ sums, x, y, room, over }: { sums: BoonSum[]; x: number; y: number; room: number; over: boolean }) {
+  const h = CHAIN + sumRows(sums) + 2;
+  const w = SIDE_W + 2;
+  // On a low window all of it is a little smaller.
+  const times = Math.min(1, room / h);
+  return (
+    <div className={`px-box px-label war-side war-sums${over ? " over" : ""}`} style={boxStyle({ x: x - 1 + ((w * (1 - times)) >> 1), y, w: w * times, h: h * times })}>
+      <PixelCanvas
+        w={w} h={h} deps={[sums.map((s) => s.label + s.value).join()]}
+        draw={(g) => {
+          hung(g, h - CHAIN - 2);
+          let at = CHAIN + 7;
+          text(g, "Your boons", w >> 1, at, "H", { align: "center", shadow: "K" });
+          at += SUM_TOP - 6;
+          sums.forEach((s, i) => {
+            if (s.group !== sums[i - 1]?.group) {
+              rect(g, SUM_AIR, at + 1, w - SUM_AIR * 2, 1, "k");
+              rect(g, SUM_AIR, at + 2, w - SUM_AIR * 2, 1, "c");
+              text(g, s.group, SUM_AIR + 1, at + 4, "D", { face: "narrow", shadow: "K" });
+              at += SUM_HEAD;
+            }
+            text(g, s.label, SUM_AIR + 1, at, "C", { shadow: "K" });
+            text(g, s.value, w - SUM_AIR - 1, at, "l", { align: "right", shadow: "K" });
+            at += SUM;
+          });
+        }}
+      />
+      <span className="px-sr">{`Your boons. ${sums.map((s) => `${s.label} ${s.value}`).join(", ")}`}</span>
     </div>
   );
 }

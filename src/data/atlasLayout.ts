@@ -18,10 +18,12 @@ import type { Vec2 } from "@/types";
 import {
   DUNGEONS,
   DUNGEON_IDS,
+  getDungeon,
   isBossFloorIn,
   isDungeonUnlocked,
   type Dungeon,
 } from "./dungeons";
+import { RIFT } from "./rift";
 
 // ---------------------------------------------------------------------------
 // World trail — authored points + edges derived from the gate chain.
@@ -41,6 +43,8 @@ export const WORLD_POINTS: Record<string, Vec2> = {
   eclipse_spire: { x: 0.52, y: 0.28 },
   fallen_cathedral: { x: 0.24, y: 0.12 },
   rogues_den: { x: 0.78, y: 0.12 },
+  // Up in the mountains, over the top of the land the others are spread on.
+  rift: { x: 0.24, y: -34 / 396 },
 };
 
 /** Every gate edge as [parentId, childId]. Derived from the registry, so the
@@ -212,15 +216,17 @@ export interface TrailNode {
 
 /** World-trail nodes in gate-chain order. `clearedFloorOf` abstracts the save
  *  (same contract as isDungeonUnlocked). After the fork gate clears, BOTH fork
- *  dungeons are legitimately "current" — the player picks their path. */
+ *  dungeons are legitimately "current" — the player picks their path.
+ *  `rift`: the mountain has split open. Until then the map says nothing of it. */
 export function worldNodes(
-  clearedFloorOf: (dungeonId: string) => number
+  clearedFloorOf: (dungeonId: string) => number,
+  rift = false
 ): TrailNode[] {
   // Parents-first (DUNGEON_IDS is gate-chain ordered), so each node can read
   // its gate parent's already-computed state for the fog-of-war flag.
   const stateOf = new Map<string, NodeState>();
-  return DUNGEON_IDS.map((id) => {
-    const d = DUNGEONS[id];
+  return [...DUNGEON_IDS, ...(rift ? [RIFT.id] : [])].map((id) => {
+    const d = getDungeon(id);
     const p = WORLD_POINTS[id];
     if (!p) throw new Error(`No WORLD_POINTS entry for dungeon: ${id}`);
     const state: NodeState =

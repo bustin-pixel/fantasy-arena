@@ -4,7 +4,7 @@
 export const LEFT = 172;
 /** The map of all nine: `up` rows of country above the 396 that the places
  *  are spread over (WORLD_POINTS), and as much below as it takes. */
-export const WORLD = { rows: 580, up: 110, h: 396 } as const;
+export const WORLD = { rows: 652, up: 182, h: 396 } as const;
 /** Each dungeon close up: its lair's row on the path and its first floor's. */
 export const LANDS: Record<string, { rows: number; top: number; foot: number }> = {
   depths: { rows: 564, top: 72, foot: 172 },
@@ -16,7 +16,12 @@ export const LANDS: Record<string, { rows: number; top: number; foot: number }> 
   eclipse_spire: { rows: 564, top: 92, foot: 176 },
   fallen_cathedral: { rows: 564, top: 74, foot: 172 },
   rogues_den: { rows: 564, top: 74, foot: 172 },
+  rift: { rows: 564, top: 104, foot: 182 },
 };
+/** The Burning Rift on that map: one picture's size and where it lies, on the
+ *  places' own columns and rows. Whole, then tearing open; from picture up the
+ *  demon castle rises in it; from picture steps it stands, its fire in six. */
+export const TORN = { x: -20, y: -140, w: 134, h: 120, up: 4, steps: 11, fires: 6 } as const;
 /** The notice board, narrow and wide; the War Table; the gilt frame; the wheels
  *  behind the Settings, narrow and wide. */
 export const BOARD = { narrow: { w: 195, h: 620 }, wide: { w: 540, h: 500 } } as const;

@@ -20,10 +20,9 @@
 // ============================================================================
 
 import { bigness } from "@/assets/bodies";
-import { getUnitDef } from "@/data/units";
+import { getUnitDef, VISAGE_IDS } from "@/data/units";
 import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { TICK_RATE } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 import { around, type Area } from "@/engine/PixelPass";
 
 type Ctx = CanvasRenderingContext2D;
@@ -38,6 +37,12 @@ const BUBBLE_R = 23;
 // --- tuning (seconds / world px) --------------------------------------------
 const RIBBON_SEC = 0.14;
 const HEAL_SEC = 1.3;
+const CROSS_SEC = 0.95;
+/** The cross stands this far over the feet of somebody of ordinary size. */
+const CROSS_UP = 78;
+/** The miracle's ring: px a second, and for how long. */
+const RING_SPEED = 520;
+const RING_SEC = 0.55;
 const TICK_SEC = 0.85;
 const CAST_LIFT = 5;
 const RELEASE_SEC = 0.3;
@@ -75,6 +80,9 @@ interface HealFx {
   fromUid?: string;
   rgb: string;
   hot: boolean;
+  grace?: "mercy" | "miracle";
+  /** Seconds till it gets there, if not as long as the ribbon takes. */
+  wait?: number;
   /** Where it landed, for when the target is gone. */
   x: number;
   y: number;
@@ -135,6 +143,8 @@ const impacts: ImpactFx[] = [];
 const slams: SlamFx[] = [];
 const casts = new Map<string, CastTrack>();
 const castEnds: CastEnd[] = [];
+/** The Mage's ghosts that have been seen. */
+const ghosts = new Set<string>();
 const shields = new Map<string, ShieldTrack>();
 const shieldEnds: ShieldEnd[] = [];
 const stuns = new Map<string, number>();
@@ -148,8 +158,6 @@ let lastTick = -1;
 let lastWall = -Infinity;
 /** True for the first frame after a reset: what is on the field is just there. */
 let baseline = true;
-/** prefers-reduced-motion, read once per frame: casters and slam victims stay grounded. */
-let reduced = false;
 
 export function resetSpells(): void {
   heals.length = 0;
@@ -158,6 +166,7 @@ export function resetSpells(): void {
   slams.length = 0;
   casts.clear();
   castEnds.length = 0;
+  ghosts.clear();
   shields.clear();
   shieldEnds.length = 0;
   stuns.clear();
@@ -256,9 +265,10 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
   lastWall = now;
   const advanced = snap.tick !== lastTick;
   lastTick = snap.tick;
-  reduced = prefersReducedMotion();
   units = new Map(snap.units.map((u) => [u.uid, u]));
   const fighting = snap.phase === "battle";
+  // (Nothing ticks any more: whoever was stunned then would be for good.)
+  const over = !fighting && snap.phase !== "deployment";
 
   for (const v of snap.vfx) {
     if (seenVfx.has(v.id)) continue;
@@ -267,13 +277,24 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
     switch (v.look) {
       case "heal":
       case "heal_hot":
+      case "mercy":
+      case "miracle":
         if (v.uid) {
+          const grace = v.look === "mercy" || v.look === "miracle" ? v.look : undefined;
+          const by = v.fromUid ? units.get(v.fromUid) : undefined;
+          // (Mercy has no cast: he is seen to call it all the same.)
+          if (grace === "mercy" && by && !casts.has(by.uid) && !(by.castTicks > 0)) {
+            castEnds.push({ at: now, uid: by.uid, x: by.pos.x, y: by.pos.y, hex: castHex(by), rgb: rgbOf(castHex(by)), released: true });
+          }
           heals.push({
             at: now,
             uid: v.uid,
             fromUid: v.fromUid,
             rgb: rgbOf(v.color),
             hot: v.look === "heal_hot",
+            grace,
+            // The miracle gets to everybody as its ring does.
+            wait: grace === "miracle" && by ? Math.min(0.6, Math.hypot(v.pos.x - by.pos.x, v.pos.y + 4 - by.pos.y) / RING_SPEED) : undefined,
             x: v.pos.x,
             y: v.pos.y + 4,
           });
@@ -298,13 +319,21 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
   for (const u of snap.units) {
     const alive = u.state !== "dead";
 
+    // A Mage's ghost has come: that was him, and he is seen to call it.
+    if (VISAGE_IDS.has(u.defId) && !ghosts.has(u.uid)) {
+      ghosts.add(u.uid);
+      const by = u.spawnedBy ? units.get(u.spawnedBy) : undefined;
+      if (by && !baseline && !casts.has(by.uid) && !incapacitated(by)) castEnds.push({ at: now, uid: by.uid, x: by.pos.x, y: by.pos.y, hex: getUnitDef(u.defId).accent, rgb: rgbOf(getUnitDef(u.defId).accent), released: true });
+    }
+
     // Cast bars: track the charge; when one ends, it either went off (the
     // caster is still free to act) or fizzled (stunned, feared, polymorphed,
     // or dead).
     const c = casts.get(u.uid);
     // (A boss winding up a big move is on its feet: engine/BossFx. And once the fight
     // is over the clock stands still, so whatever is still charging goes out.)
-    const charging = u.castTicks > 0 && u.castTicksMax > 0;
+    // (An Orc roars, or lifts his axe: that is no spell. engine/CryFx, engine/AxeFx.)
+    const charging = u.castTicks > 0 && u.castTicksMax > 0 && u.raised?.casts !== "war_cry" && u.raised?.casts !== "execute" && u.raised?.casts !== "death_blow" && u.raised?.casts !== "toxic_cloud" && u.raised?.casts !== "holy_ground";
     if (alive && !u.bossMove && charging && fighting) {
       const p = clamp01(1 - u.castTicks / u.castTicksMax);
       if (c) c.p = p;
@@ -355,7 +384,8 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
       });
     }
 
-    if (alive && u.effects.some((e) => e.type === "stun")) {
+    // (Whoever is in chains wears those instead: engine/rareFx/hand.)
+    if (alive && !over && u.effects.some((e) => e.type === "stun" && !e.chains)) {
       if (!stuns.has(u.uid)) stuns.set(u.uid, baseline ? -Infinity : now);
       stunEnds.delete(u.uid);
     } else if (stuns.has(u.uid)) {
@@ -368,7 +398,7 @@ export function observeSpells(snap: BattleSnapshot, now: number): void {
   const old = <T extends { at: number }>(list: T[], sec: number) => {
     for (let i = list.length - 1; i >= 0; i--) if (now - list[i].at > sec) list.splice(i, 1);
   };
-  old(heals, HEAL_SEC + RIBBON_SEC);
+  old(heals, HEAL_SEC + 0.6);
   old(ticks, TICK_SEC);
   old(impacts, SCORCH_SEC);
   old(slams, SLAM_SEC);
@@ -401,7 +431,7 @@ export function unitSpell(u: Unit, now: number): UnitSpellFrame {
   if (u.state === "dead") return out;
   let lift = 0;
 
-  if (u.effects.some((e) => e.type === "slow")) out.tints.push({ color: "#bae6fd", a: 0.26 });
+  if (u.effects.some((e) => e.type === "slow" && (e.cold || !e.pin))) out.tints.push({ color: "#bae6fd", a: 0.26 });
 
   const c = casts.get(u.uid);
   if (c) {
@@ -422,7 +452,7 @@ export function unitSpell(u: Unit, now: number): UnitSpellFrame {
   }
   for (const h of heals) {
     if (h.uid !== u.uid) continue;
-    const age = now - h.at - (h.fromUid && h.fromUid !== h.uid ? RIBBON_SEC : 0);
+    const age = now - h.at - comesAfter(h);
     if (age < 0) continue;
     if (h.hot) {
       if (age < 0.4) out.tints.push({ color: "#86efac", a: 0.35 * (1 - age / 0.4) });
@@ -435,7 +465,7 @@ export function unitSpell(u: Unit, now: number): UnitSpellFrame {
     const age = now - t.at;
     if (age >= 0 && age < 0.4) out.tints.push({ color: "#86efac", a: 0.35 * (1 - age / 0.4) });
   }
-  out.lift = reduced ? 0 : lift;
+  out.lift = lift;
   return out;
 }
 
@@ -511,9 +541,10 @@ export function drawSpellGround(ctx: Ctx, now: number): void {
     const t = units.get(h.uid);
     const x = t ? t.pos.x : h.x;
     const feet = (t ? t.pos.y : h.y) + FEET;
-    const age = now - h.at - (h.fromUid && h.fromUid !== h.uid ? RIBBON_SEC : 0);
+    const age = now - h.at - comesAfter(h);
     if (h.hot) hotRing(ctx, x, feet, age);
     else lightPool(ctx, x, feet, shaftEnv(age), h.rgb);
+    if (h.grace === "miracle" && h.uid === h.fromUid) graceRing(ctx, x, feet, now - h.at, h.rgb);
   }
   for (const t of ticks) {
     const u = units.get(t.uid);
@@ -567,9 +598,8 @@ export function drawSpellOverlay(ctx: Ctx, now: number, tip: (u: Unit) => Vec2 |
     const ty = t ? t.pos.y : h.y;
     const age = now - h.at;
     const src = h.fromUid && h.fromUid !== h.uid ? units.get(h.fromUid) : undefined;
-    let arrive = 0;
-    if (h.fromUid && h.fromUid !== h.uid) {
-      arrive = RIBBON_SEC;
+    const arrive = comesAfter(h);
+    if (h.grace !== "miracle") {
       if (src) {
         const p = age / RIBBON_SEC;
         ribbon(ctx, tip(src) ?? handOf(src, 0), { x: tx, y: (t ? bodyYOf(t) : ty) - 2 }, clamp01(p - 0.5), clamp01(p),
@@ -582,6 +612,8 @@ export function drawSpellOverlay(ctx: Ctx, now: number, tip: (u: Unit) => Vec2 |
     else {
       lightShaft(ctx, tx, feet, shaftEnv(a2), h.rgb);
       sparkles(ctx, tx, feet, a2, h.rgb);
+      // (His own stands over the word he says.)
+      if (h.grace) graceCross(ctx, tx, feet - (t ? CROSS_UP * bsOf(t) : CROSS_UP) - (h.uid === h.fromUid ? 14 : 0), a2, h.rgb);
     }
   }
   for (const t of ticks) {
@@ -593,7 +625,7 @@ export function drawSpellOverlay(ctx: Ctx, now: number, tip: (u: Unit) => Vec2 |
   for (const [uid, c] of casts) {
     const u = units.get(uid);
     if (!u) continue;
-    const hand = tip(u) ?? handOf(u, reduced ? 0 : castLift(c.p, now));
+    const hand = tip(u) ?? handOf(u, castLift(c.p, now));
     spiral(ctx, hand.x, hand.y, c.p, now, c.rgb);
   }
   for (const e of castEnds) {
@@ -703,6 +735,48 @@ function twinkle(ctx: Ctx, x: number, y: number, r: number): void {
 }
 
 // --- heals ---
+
+/** How long after it was given a heal is there. */
+const comesAfter = (h: HealFx): number => h.wait ?? (h.fromUid && h.fromUid !== h.uid ? RIBBON_SEC : 0);
+
+/** The miracle runs out over the floor from him. */
+function graceRing(ctx: Ctx, x: number, feet: number, u: number, rgb: string): void {
+  const p = u / RING_SEC;
+  if (p < 0 || p >= 1) return;
+  onGround(ctx, x, feet, true, (c) => {
+    for (const [behind, wide, a] of [[0, 4, 0.9], [14, 9, 0.35]]) {
+      const r = u * RING_SPEED - behind;
+      if (r <= 4) continue;
+      c.strokeStyle = `rgba(${rgb},${a * (1 - p)})`;
+      c.lineWidth = wide;
+      c.beginPath();
+      c.arc(0, 0, r, 0, PI2);
+      c.stroke();
+    }
+  });
+}
+
+/** Mercy and Miracle: a cross of light stands over whoever is healed. */
+function graceCross(ctx: Ctx, x: number, y: number, u: number, rgb: string): void {
+  if (u < 0 || u >= CROSS_SEC) return;
+  const grow = easeOut(clamp01(u / 0.14));
+  const a = 1 - clamp01((u - 0.6) / (CROSS_SEC - 0.6));
+  const at = y - 9 * easeOut(u / CROSS_SEC);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  glow(ctx, x, at, 20 * grow, rgb, 0.55 * a);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = a;
+  for (const [out, ink] of [[1.6, "#926500"], [0, "#fde68a"], [-1.5, "#fffbe6"]] as const) {
+    const [h, w, t] = [11 * grow + out, 7.5 * grow + out, 2.2 + out];
+    if (t <= 0) continue;
+    ctx.fillStyle = ink;
+    ctx.fillRect(x - t, at - h, t * 2, h * 2);
+    ctx.fillRect(x - w, at - 4 * grow - t, w * 2, t * 2);
+  }
+  ctx.restore();
+}
 
 /** A ribbon of light from healer to target: the head races along an arc, the
  *  tail follows, then it fades. */

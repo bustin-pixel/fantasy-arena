@@ -7,7 +7,7 @@ import { stepSimulation } from "@/engine/CombatSystem";
 import { MatchController } from "@/engine/MatchController";
 import { isStealthed } from "@/engine/StatusEffectSystem";
 import { secToTicks } from "@/utils/constants";
-import { battleState, place, makeDummy } from "./helpers";
+import { battleState, makeDummy, place, raise } from "./helpers";
 
 describe("Trickster — Cloak (stealth)", () => {
   it("deploys stealthed", () => {
@@ -19,7 +19,7 @@ describe("Trickster — Cloak (stealth)", () => {
 
   it("re-cloaks a beat after it stops acting", () => {
     const s = battleState(1);
-    const t = place(s, "trickster", "player", 240, 700);
+    const t = raise(place(s, "trickster", "player", 240, 700), "rare");
     makeDummy(place(s, "skeleton", "enemy", 240, 60)); // far away — never reached/struck
     t.recloakTimer = secToTicks(1.5); // as if it just acted
     expect(isStealthed(t)).toBe(false);
@@ -32,7 +32,7 @@ describe("Trickster — Cloak (stealth)", () => {
 describe("Trickster — Shadow Step (cast interrupt)", () => {
   it("blinks to a casting enemy and interrupts the cast", () => {
     const s = battleState(2);
-    const trick = place(s, "trickster", "player", 100, 600);
+    const trick = raise(place(s, "trickster", "player", 100, 600), "rare");
     const mage = place(s, "fire_mage", "enemy", 300, 300); // ~360px away, within reach
     makeDummy(place(s, "skeleton", "player", 300, 380)); // gives the mage a target in range
 
@@ -59,7 +59,7 @@ describe("Trickster — Shadow Step (cast interrupt)", () => {
 describe("Trickster — reveal on strike (onBeforeAttack)", () => {
   it("starts the re-cloak timer when it swings at a foe", () => {
     const s = battleState(3);
-    const trick = place(s, "trickster", "player", 240, 600);
+    const trick = raise(place(s, "trickster", "player", 240, 600), "rare");
     makeDummy(place(s, "skeleton", "enemy", 240, 585)); // adjacent → it swings
     expect(trick.recloakTimer).toBe(0);
 

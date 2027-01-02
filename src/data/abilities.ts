@@ -14,7 +14,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   lifesteal: {
     id: "lifesteal",
     name: "Lifesteal",
-    description: "Passive: heals for 30% of damage dealt.",
+    description: "Its basic attacks heal it for 40% of the damage they deal.",
     cooldown: 0,
   },
   charge: {
@@ -61,7 +61,7 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "ambush",
     name: "Ambush",
     description:
-      "Passive: starts the battle hidden. Its first strike stuns the target for {r3}s and reveals it.",
+      "Its first strike out of hiding stuns the target for {r3}s.",
     cooldown: 0,
   },
   mend: {
@@ -96,15 +96,15 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   summon_wolves: {
     id: "summon_wolves",
     name: "Summon Wolves",
-    description: "Calls a spirit wolf to fight alongside it.",
+    description: "Calls a spirit wolf to fight alongside it. Up to three at a time.",
     cooldown: 10,
     castTimeSec: 0.5,
   },
   summon_imps: {
     id: "summon_imps",
-    name: "Summon Imps",
+    name: "Summon Imp",
     description:
-      "Tears open a rift and calls two void imps — ranged minions that fight until they fall. Limited by the battlefield's summon cap.",
+      "Tears open a rift and calls a void imp, a ranged minion that fights until it falls. Up to three at a time.",
     cooldown: 10,
     castTimeSec: 0.5,
   },
@@ -134,12 +134,20 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "divine_light",
     name: "Divine Light",
     description:
-      "A 1.5s prayer that pours {h100} HP into EVERY teammate (itself included), then blankets them all in a renewing glow — {h6} HP every 1s for 6s ({h6*6} more each).",
+      "A 1.5s prayer that pours {h35} HP into EVERY teammate (itself included), then blankets them all in a renewing glow — {h2} HP every 1s for 6s ({h2*6} more each).",
     cooldown: 10,
     castTimeSec: 1.5,
   },
   sanctuary: {
     id: "sanctuary",
+    name: "Sanctuary",
+    description:
+      "Instant: bathes the whole team in a +{h20} absorb bubble (itself included), stacking on any existing shield, capped at {h40} per ally.",
+    cooldown: 11,
+  },
+  // Seraphiel's: the same prayer, as strong as it was before the Seraph's was toned down.
+  forsworn_sanctuary: {
+    id: "forsworn_sanctuary",
     name: "Sanctuary",
     description:
       "Instant: bathes the whole team in a +{h55} absorb bubble (itself included), stacking on any existing shield, capped at {h150} per ally.",
@@ -268,20 +276,20 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
   blessing: {
     id: "blessing",
     name: "Blessing",
-    description: "Shields itself and nearby allies for {h40} absorb and heals them for {h15}.",
+    description: "Shields itself and nearby allies for {h40} absorb and heals them for {h15}. The shields do not add up.",
     cooldown: 8,
   },
   deploy_turret: {
     id: "deploy_turret",
     name: "Deploy Turret",
-    description: "Builds a stationary turret beside it that holds ground until destroyed.",
+    description: "Builds a turret beside it that rolls along with the fight until destroyed. Up to three at a time.",
     cooldown: 9,
   },
   chain_lightning: {
     id: "chain_lightning",
     name: "Chain Lightning",
     description:
-      "Casts for ~2s, then arcs a bolt through up to 5 nearby enemies for heavy damage, briefly stunning each. Interrupted if stunned mid-cast.",
+      "Casts for ~2s, then arcs a bolt through up to 5 nearby enemies for heavy damage. Interrupted if stunned mid-cast.",
     cooldown: 8,
     castTimeSec: 2,
   },
@@ -364,6 +372,66 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
       "Five lines light up on the floor, fanned out from his hand; then five poisoned knives fly along them. In turn with it he calls his guards.",
     cooldown: 9,
   },
+  whisper: {
+    id: "whisper",
+    name: "Whisper",
+    description:
+      "He whispers to one of your units and its eyes turn red: it goes for its own friends for five seconds, unless you tap it awake. In turn with it he brands somebody, and calls his demons.",
+    cooldown: 6.5,
+  },
+  kneel: {
+    id: "kneel",
+    name: "Kneel!",
+    description: "One word, and your whole warband is stunned. One tap gets a unit back up. In turn with it he makes his other moves, and calls his demons.",
+    cooldown: 17,
+  },
+  through_shadow: {
+    id: "through_shadow",
+    name: "Through Shadow",
+    description:
+      "He sinks into his own burning shadow; it slides to one of your units, and he comes up behind it with his dagger. Tap the unit in time and it turns round and blocks. In turn with it he makes his other moves.",
+    cooldown: 9,
+  },
+  blood_heal: {
+    id: "blood_heal",
+    name: "Blood for the Prince",
+    description: "Blood flows out of her bowl and to the Prince, and he heals. While she lives he cannot die.",
+    cooldown: 6,
+  },
+  jester_hops: {
+    id: "jester_hops",
+    name: "Now You See Me",
+    description: "A flame swallows him, and he is standing behind your warband. His fire bombs go off where they land: tap a unit out of the way.",
+    cooldown: 7,
+  },
+  carry_off: {
+    id: "carry_off",
+    name: "Carry Off",
+    description:
+      "It dives on one of your units, shuts its talons round its shoulders and flies off with it, until it lets it fall. Tap the unit to tear it loose.",
+    cooldown: 11,
+  },
+  crushing_fist: {
+    id: "crushing_fist",
+    name: "Crushing Fist",
+    description:
+      "His hand hangs over one of your units, comes down and shuts; then he holds it before his face and squeezes. Tap the unit to break his grip, or hurt him enough. In turn with it he sweeps the floor with his arm, and calls his demons.",
+    cooldown: 6.5,
+  },
+  holds_feet: {
+    id: "holds_feet",
+    name: "Hold On",
+    description:
+      "It shuts both hands round the ankles of one of your units, which cannot walk until the crawler is dead. Tap the unit to pull it free.",
+    cooldown: 4,
+  },
+  soul_dive: {
+    id: "soul_dive",
+    name: "Dive",
+    description:
+      "It screams, dives at one of your units and bursts where it comes down. Shoot it first, or tap the unit out of the way.",
+    cooldown: 1.5,
+  },
   apex_predator: {
     id: "apex_predator",
     name: "Apex Predator",
@@ -402,6 +470,371 @@ export const ABILITIES: Record<AbilityId, AbilityDef> = {
     id: "sticky_fingers",
     name: "Sticky Fingers",
     description: "What was in the chest is in his sack.",
+    cooldown: 0,
+  },
+  // Promotions (data/promotions).
+  // ---- what Rare brings (the older ones were theirs from the start until 2026-12-30) ----
+  steadfast: {
+    id: "steadfast",
+    name: "Steadfast",
+    description: "As long as his Taunting Roar holds, he takes a quarter less damage.",
+    cooldown: 0,
+  },
+  shared_mend: {
+    id: "shared_mend",
+    name: "Shared Mend",
+    description: "Mend also heals the next friend in need, for {h16}.",
+    cooldown: 0,
+  },
+  pinning_arrow: {
+    id: "pinning_arrow",
+    name: "Pinning Arrow",
+    description: "Every fourth arrow goes into the leg: the foe walks and strikes 40% slower for 2s.",
+    cooldown: 0,
+  },
+  visage_ranger: {
+    id: "visage_ranger",
+    name: "Visage of a Ranger",
+    description:
+      "A ghostly Ranger shoots beside the Mage, every second time three arrows. It has half a Ranger's damage and a third of his health. When it falls, it comes back after a while.",
+    cooldown: 12,
+  },
+  visage_knight: {
+    id: "visage_knight",
+    name: "Visage of a Knight",
+    description:
+      "A ghostly Knight joins them: it fights at the front, and its roar makes foes attack it. It has a third of a Knight's damage and a quarter of his health. When it falls, it comes back after a while.",
+    cooldown: 20,
+  },
+  visage_cleric: {
+    id: "visage_cleric",
+    name: "Visage of a Cleric",
+    description:
+      "A ghostly Cleric joins them and mends whoever is hurt worst, a third as strongly as a real one. All three ghosts stay; one that falls comes back after a while.",
+    cooldown: 20,
+  },
+  steady_aim: {
+    id: "steady_aim",
+    name: "Steady Aim",
+    description: "Every arrow into the same foe hits a tenth harder than the one before, up to half again as hard. A new target starts from nothing.",
+    cooldown: 0,
+  },
+  falcon: {
+    id: "falcon",
+    name: "Falcon",
+    description: "A falcon circles over the field. Every {w6}s it dives on the weakest foe, wherever it stands, for {d30} damage.",
+    cooldown: 6,
+  },
+  bladestorm: {
+    id: "bladestorm",
+    name: "Bladestorm",
+    description: "For 5s it never stops spinning and walks right through the foes. Its cuts are lighter then, and heal once a turn. No stun, fear, grip or push can stop it. Again after {w28}s.",
+    cooldown: 28,
+  },
+  maelstrom: {
+    id: "maelstrom",
+    name: "Maelstrom",
+    description: "Its Bladestorm reaches half as far again, and the wind sucks foes in from all around. Bosses and rares stand firm.",
+    cooldown: 0,
+  },
+  dark_pact: {
+    id: "dark_pact",
+    name: "Dark Pact",
+    description: "Nearly dead, it gives up one of its imps and gets a third of its health back. Again after {w12}s.",
+    cooldown: 12,
+  },
+  rift_call: {
+    id: "rift_call",
+    name: "Call of the Rift",
+    description:
+      "It opens a burning rift, and demons climb out and fight for you: hounds, imps, a Pit Brute, a Court Jester or any other of the eleven kinds, never the same twice running. Once they have fallen, others come after {w25}s.",
+    cooldown: 25,
+    castTimeSec: 1.5,
+  },
+  blood_gift: {
+    id: "blood_gift",
+    name: "Shared Blood",
+    description: "Blood flows out of her bowl to whoever of yours is hurt most, and heals.",
+    cooldown: 7,
+  },
+  no_arrow_wasted: {
+    id: "no_arrow_wasted",
+    name: "No Arrow Wasted",
+    description: "With fewer foes in range than arrows, the spare ones of a Multishot hit the first foe too, for half damage each.",
+    cooldown: 0,
+  },
+  full_quiver: {
+    id: "full_quiver",
+    name: "Full Quiver",
+    description: "Its Multishot is five arrows instead of three.",
+    cooldown: 0,
+  },
+  ricochet: {
+    id: "ricochet",
+    name: "Ricochet",
+    description: "Every arrow that hits glances off and flies on to one more foe close by, for a quarter of its damage.",
+    cooldown: 0,
+  },
+  thick_skin: {
+    id: "thick_skin",
+    name: "Thick Skin",
+    description: "The more foes crowd it, the less it feels: every one close by takes a tenth off each blow, up to four tenths.",
+    cooldown: 0,
+  },
+  execute: {
+    id: "execute",
+    name: "Execute",
+    description: "It lifts a huge axe of light over a foe in reach that is below a quarter of its health, and ends it in one blow. Bosses and rares take a triple blow instead.",
+    cooldown: 8,
+    castTimeSec: 0.6,
+  },
+  war_cry: {
+    id: "war_cry",
+    name: "War Cry",
+    description: "It roars, and for 5s the whole warband moves and strikes a quarter faster. Its own blows heal it for all they do. Again after {w20}s.",
+    cooldown: 20,
+    castTimeSec: 0.6,
+  },
+  fighting_spirit: {
+    id: "fighting_spirit",
+    name: "Fighting Spirit",
+    description: "Every foe a spin hits heals the Warrior for {h4}.",
+    cooldown: 0,
+  },
+  soul_link: {
+    id: "soul_link",
+    name: "Soul Link",
+    description: "Half of every blow that hits the Warlock goes to one of its imps instead, as long as one is alive.",
+    cooldown: 0,
+  },
+  second_wind: {
+    id: "second_wind",
+    name: "Second Wind",
+    description: "Once a battle, the first hit that would leave it at a quarter of its health or less heals it to full instead.",
+    cooldown: 0,
+  },
+  bulwark_of_faith: {
+    id: "bulwark_of_faith",
+    name: "Bulwark of Faith",
+    description: "Blessing's shields add up, and go on top of other shields (the Knight's Roar, the Aegis Knight's own), up to {h150} a friend.",
+    cooldown: 0,
+  },
+  kindling: {
+    id: "kindling",
+    name: "Kindling",
+    description: "Every third basic attack sets the target on fire: {d7} damage a second for 3s.",
+    cooldown: 0,
+  },
+  frostbite: {
+    id: "frostbite",
+    name: "Frostbite",
+    description: "Every second basic attack freezes the target for 2s.",
+    cooldown: 0,
+  },
+  paralyze: {
+    id: "paralyze",
+    name: "Paralyze",
+    description: "Everybody its Chain Lightning strikes is stunned for 0.8s.",
+    cooldown: 0,
+  },
+  blink: {
+    id: "blink",
+    name: "Blink",
+    description: "When a melee attacker closes in, the mage blinks a safe distance away.",
+    cooldown: 5,
+  },
+  vanish: {
+    id: "vanish",
+    name: "Vanish",
+    description: "Once a battle, the first deadly blow leaves it at 1 health instead: hidden, and nothing can kill it for 2.5s.",
+    cooldown: 0,
+  },
+  quick_hands: {
+    id: "quick_hands",
+    name: "Quick Hands",
+    description: "It stabs a third faster at a foe that is poisoned.",
+    cooldown: 0,
+  },
+  cloak: {
+    id: "cloak",
+    name: "Cloak",
+    description: "About 1.5s after its last strike it is hidden again, and nobody can aim at it until the next.",
+    cooldown: 0,
+  },
+  cleave: {
+    id: "cleave",
+    name: "Cleave",
+    description: "Each swing also strikes every other enemy in melee range, not just its target.",
+    cooldown: 0,
+  },
+
+  // ---- …Epic… ----
+  last_stand: {
+    id: "last_stand",
+    name: "Last Stand",
+    description: "Once a battle, a blow that would kill it leaves it at 1 health instead, and nothing can kill it for 5s: long enough to rage back from the brink.",
+    cooldown: 0,
+  },
+  undying_rage: {
+    id: "undying_rage",
+    name: "Undying Rage",
+    description: "As long as its Last Stand lasts, every blow it strikes heals it for all it does: it can fight its way back to life.",
+    cooldown: 0,
+  },
+  wide_swing: {
+    id: "wide_swing",
+    name: "Wide Swing",
+    description: "Every third blow sweeps its club through everybody who stands in front of it, and all of them take it in full.",
+    cooldown: 0,
+  },
+  ground_breaker: {
+    id: "ground_breaker",
+    name: "Ground Breaker",
+    description:
+      "It leaps to where the foes stand thickest and smashes the floor: everybody close by takes {d30} damage and is stunned for 1.5s. Bosses and rares are hurt, but keep their feet. Again after {w18}s.",
+    cooldown: 18,
+  },
+  // (The nine who have no looks for it yet: written, and nobody has them. data/promotions does not name them.)
+  blast: {
+    id: "blast",
+    name: "Blast",
+    description: "Its Fireball bursts where it strikes: everybody beside its target takes half of it.",
+    cooldown: 0,
+  },
+  out_of_ashes: {
+    id: "out_of_ashes",
+    name: "Out of the Ashes",
+    description: "Once a battle, the blow that would kill it burns it down to ashes instead. Out of them it stands up again with half its health, and the flames burn everybody close by for {d30}.",
+    cooldown: 0,
+  },
+  ice_shield: {
+    id: "ice_shield",
+    name: "Ice Shield",
+    description: "Ice grows round it and soaks {h50} damage. As long as it holds, whoever strikes the mage is slowed by 40% for 2s. Again after {w14}s.",
+    cooldown: 14,
+  },
+  blizzard: {
+    id: "blizzard",
+    name: "Blizzard",
+    description: "A snowstorm over half the field: for 5s everybody in it is hurt and slowed, and at the end whoever is still in it freezes for 2s. Bosses and rares do not freeze. Again after {w32}s.",
+    cooldown: 32,
+    castTimeSec: 1.2,
+  },
+  bouncing_bolt: {
+    id: "bouncing_bolt",
+    name: "Bouncing Bolt",
+    description: "With too few foes for all five strikes its Chain Lightning comes back: it always strikes five times.",
+    cooldown: 0,
+  },
+  thundercloud: {
+    id: "thundercloud",
+    name: "Thundercloud",
+    description: "A black cloud hangs over the foes for 8s and strikes one of them every second for {d20} damage. Again after {w22}s.",
+    cooldown: 22,
+    castTimeSec: 1,
+  },
+  rising_power: {
+    id: "rising_power",
+    name: "Rising Power",
+    description: "Every Arcane Barrage has one missile more than the last, up to seven.",
+    cooldown: 0,
+  },
+  time_warp: {
+    id: "time_warp",
+    name: "Time Warp",
+    description: "For 8s time runs faster for your whole warband: everybody strikes and casts a third faster. Again after {w26}s.",
+    cooldown: 26,
+    castTimeSec: 1,
+  },
+  back_to_dark: {
+    id: "back_to_dark",
+    name: "Back to the Dark",
+    description: "Every kill hides it again, and the next strike out of hiding stuns like the first.",
+    cooldown: 0,
+  },
+  death_blow: {
+    id: "death_blow",
+    name: "Death Blow",
+    description: "A foe in reach that is below a fifth of its health dies at once. Bosses and rares take a triple blow instead.",
+    cooldown: 2,
+    castTimeSec: 0.5,
+  },
+  deep_poison: {
+    id: "deep_poison",
+    name: "Deep Poison",
+    description: "Every stab puts more poison in the wound, up to five times.",
+    cooldown: 0,
+  },
+  toxic_cloud: {
+    id: "toxic_cloud",
+    name: "Toxic Cloud",
+    description: "It throws a flask where the foes stand thickest. The green cloud hangs there for 6s and poisons everybody in it. Again after {w14}s.",
+    cooldown: 14,
+    castTimeSec: 0.45,
+  },
+  decoy: {
+    id: "decoy",
+    name: "Decoy",
+    description: "Whenever it hides, its shadow stands up as a demon and taunts the foes round it for 3s. Every {w8}s it does so in the middle of a fight.",
+    cooldown: 8,
+  },
+  shadow_clones: {
+    id: "shadow_clones",
+    name: "Shadow Clones",
+    description: "Every strike out of hiding leaves a shadow of itself that fights on. Up to three at a time, with little health.",
+    cooldown: 0,
+  },
+  cleansing: {
+    id: "cleansing",
+    name: "Cleansing",
+    description: "Its Blessing also takes fire, poison, slowness and fear off everybody it reaches.",
+    cooldown: 0,
+  },
+  holy_ground: {
+    id: "holy_ground",
+    name: "Holy Ground",
+    description: "It drives its weapon into the floor, and the floor round it glows for 8s: friends on it heal, foes on it burn. Again after {w24}s.",
+    cooldown: 24,
+    castTimeSec: 0.8,
+  },
+  prayer_shield: {
+    id: "prayer_shield",
+    name: "Prayer Shield",
+    description: "Before a friend needs healing it shields the one most foes go for: the shield soaks {h30} damage. Again after {w12}s.",
+    cooldown: 12,
+  },
+  great_hymn: {
+    id: "great_hymn",
+    name: "Great Hymn",
+    description: "When your warband is hurt it sings for 5s, and every second everybody heals {h12}. Again after {w28}s.",
+    cooldown: 28,
+    castTimeSec: 0.4,
+  },
+  intercept: {
+    id: "intercept",
+    name: "Intercept",
+    description:
+      "Runs to a melee enemy that goes for one of your shooters or healers, or for anybody on your side under 70% health, and slams it with his shield for {d20} damage. It is dazed for 0.8s and must fight him for 4s.",
+    cooldown: 10,
+  },
+  mercy: {
+    id: "mercy",
+    name: "Mercy",
+    description: "A friend about to fall, under 30% health, is healed at once for {h64}, twice a Mend, wherever they stand.",
+    cooldown: 15,
+  },
+  miracle: {
+    id: "miracle",
+    name: "Miracle",
+    description: "Once a battle, when your warband is down to half its health, everybody still standing is healed to full.",
+    cooldown: 0,
+    castTimeSec: 1,
+  },
+  oathkeeper: {
+    id: "oathkeeper",
+    name: "Oathkeeper",
+    description:
+      "Once a battle, one of yours who would die does not: 1 health is left, and nothing can kill it for 3s. The Knight takes that blow himself, up to a third of his health, and whoever dealt it must fight him for 4s.",
     cooldown: 0,
   },
 };

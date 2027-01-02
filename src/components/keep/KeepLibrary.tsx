@@ -2,29 +2,41 @@
 // The Compendium in the pixel look: the Archivist at his desk with the four
 // reference books set in its front, and under him the vault where the nine
 // dungeon tomes stand, chained until their dungeon opens. He stays put while
-// the vault scrolls, unless the window is too short for both. CompendiumScreen
-// owns what a tap does.
+// the vault scrolls, unless the window is too short for both. On the desk beside him
+// lies the oldest book of all, black and locked nine times (compendium/blackBook).
+// CompendiumScreen owns what a tap does.
 // ============================================================================
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { BookDef } from "@/components/compendium/books";
 import { dither, rect, speech, wrapText, type Ctx } from "@/components/pixel/kit";
-import { Box, boxStyle, type Place } from "@/components/pixel/page";
+import { Box, boxStyle, Tap, type Place } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, paintRoom, usePicture, useRoom, type RoomArt } from "./art";
-import { useClock, useMotion } from "./clock";
+import { useClock, useWeather } from "./clock";
 import { libraryLayout, W } from "./fit";
 import { bookMark } from "./marks";
 import { Lane, usePage } from "./parts";
 import { ARCHIVIST, PINNED, TOMES, type Tome } from "./sheets";
-import { caption, plaque } from "./ui";
+import { NINE_DESK } from "./ninePages";
+import { caption, plaque, stud } from "./ui";
 
 interface Props {
   books: BookDef[];
+  /** The black one on the desk, and whether there is something new in it. */
+  black: BookDef;
+  calls: boolean;
+  /** …and that is the lamp, which nobody has taken yet. */
+  lamp: boolean;
+  /** The last boss is dead, and he wants to hear it (meta/seals roundOver). */
+  over: boolean;
+  onOver: () => void;
   onOpen: (book: BookDef) => void;
   /** A chained one was tapped. */
   onRattle: (book: BookDef, el: HTMLElement) => void;
   notice: string;
+  /** Something begins as soon as the player stands here. */
+  onArrive?: () => void;
 }
 
 type Pinned = keyof typeof PINNED;
@@ -40,7 +52,7 @@ const SHORT: Record<Pinned, string[]> = {
 const SHORT_AT = 191;
 const DESK_ROWS = 209;
 
-export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
+export function KeepLibrary({ books, black, calls, lamp, over, onOver, onOpen, onRattle, notice, onArrive }: Props) {
   const rootRef = useRef<HTMLDivElement>(null);
   const page = usePage(rootRef);
   const { cols, view, tall, mid } = page;
@@ -48,6 +60,7 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
   const tomes: Record<string, Tome> = TOMES[at.vault];
   const art = useRoom(at.vault, cols);
   const talking = useGreeting(rootRef);
+  useArrival(rootRef, onArrive);
   // Here before a book is opened, so its first page never waits for its scene.
   usePicture("scenes");
   const byId = new Map(books.map((b) => [b.id, b]));
@@ -59,17 +72,22 @@ export function KeepLibrary({ books, onOpen, onRattle, notice }: Props) {
       <div className="keep-wall"><Box className="athenaeum px-label" x={0} y={0} w={cols} h={tall} /></div>
 
       <section className={`keep-stage${at.pinned ? " pinned" : ""}`} style={{ height: `calc(${at.desk} * var(--u))` }} aria-label="Reference books">
-        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} talking={talking} />
+        <Desk cols={cols} mid={mid} crop={at.crop} rows={at.desk} books={pinned} says={over ? OVER_LINES : lamp ? LAMP_LINES : talking ? LINES : null} wants={over} nine={calls ? "calls" : black.locked ? "shut" : "open"} locks={black.locks} />
         <Box className="px-label" x={0} y={at.desk} w={cols} h={5}>
           <PixelCanvas w={cols} h={5} deps={[]} draw={(g) => { dither(g, 0, 0, cols, 5, "K", 2); rect(g, 0, 0, cols, 2, "K"); }} />
         </Box>
-        <Box className="athenaeum-hint px-label" x={mid + BUBBLE_X} y={bubbleY(at.crop) - at.crop} w={W - BUBBLE_X} h={70}><p className="px-sr">{WORDS}</p></Box>
+        <Box className="athenaeum-hint px-label" x={mid + BUBBLE_X} y={bubbleY(at.crop) - at.crop} w={W - BUBBLE_X} h={70}><p className="px-sr">{over ? OVER_LINES.join(" ") : lamp ? LAMP_LINES.join(" ") : WORDS}</p></Box>
+        {over && <Tap className="athenaeum-over keep-act" x={mid + ARCHIVIST.x + 8} y={ARCHIVIST.y - at.crop} w={W - ARCHIVIST.x - 10} h={66} label="Tell the Archivist" onTap={onOver}>{null}</Tap>}
         <div className="athenaeum-row">
           {pinned.map((book) => {
             const id = book.id as Pinned;
             return <Book key={id} book={book} box={PINNED[id]} x={mid} y={-at.crop} pad={8} names={SHORT[id]} namesAt={SHORT_AT} painted onTap={() => onOpen(book)} />;
           })}
         </div>
+        <Book
+          book={black} box={NINE_DESK.cover} x={mid} y={-at.crop} pad={3} names={[]} namesAt={NINE_DESK.cover[3]} painted
+          onTap={(el) => (black.locked ? onRattle(black, el) : onOpen(black))}
+        />
       </section>
 
       {/* The dungeons come second on the page but first in the row of books,
@@ -102,7 +120,7 @@ const SPAN = { vault3: [4, 188], vault5: [-60, 316], vault9: [-190, 576] } as co
 
 /** Everything on the desk is painted into this one picture, the words too: laid
  *  over it as canvases of their own, iPhones left them out (seen 2026-12-26). */
-function Desk({ cols, mid, crop, rows, books, talking }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; talking: boolean }) {
+function Desk({ cols, mid, crop, rows, books, says, wants, nine, locks = [] }: { cols: number; mid: number; crop: number; rows: number; books: BookDef[]; says: string[] | null; wants: boolean; nine: "shut" | "calls" | "open"; locks?: readonly boolean[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const told = books.map((b) => `${b.id} ${countOf(b)}`).join();
   const words = useMemo(() => {
@@ -116,26 +134,39 @@ function Desk({ cols, mid, crop, rows, books, talking }: { cols: number; mid: nu
   }, [told]);
   const art = useRoom("desk", cols);
   const him = usePicture("archivist");
-  const { life, weather } = useMotion();
+  const black = usePicture("nine");
+  const weather = useWeather();
   useClock(
-    ref, life ? FPS : 0,
+    ref, FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
-      if (!g || !art || !him) return;
+      if (!g || !art || !him || !black) return;
       paintRoom(g, "desk", art, { cols, rows, mid, top: crop }, weather ? t : 0);
       const { x, y, w, h, frames } = ARCHIVIST;
       const f = Math.floor(t * FPS + 0.01) % frames;
       g.drawImage(him, (f % 8) * w, (f >> 3) * h, w, h, mid + x, y - crop, w, h);
       g.drawImage(words, mid, -crop);
-      if (talking) bubble(g, mid + BUBBLE_X, bubbleY(crop) - crop);
+      const { x: nx, y: ny, w: nw, h: nh, cover, sheet, rows: states } = NINE_DESK;
+      const { row, frames: n } = states[nine];
+      g.drawImage(black, (Math.floor(t * 5 + 0.01) % n) * nw, sheet + row * nh, nw, nh, mid + nx, ny - crop, nw, nh);
+      // Those that have sprung hang open.
+      const [lw, lh] = NINE_DESK.lock;
+      NINE_DESK.locks.forEach(([lx, ly], i) => locks[i] && g.drawImage(black, lx, sheet + states.broken.row * nh + ly, lw, lh, mid + nx + lx, ny - crop + ly, lw, lh));
+      if (nine === "calls") stud(g, mid + cover[2] - 5, cover[1] - 5 - crop, "!");
+      if (says) bubble(g, mid + BUBBLE_X, bubbleY(crop) - crop, says);
+      if (wants) stud(g, mid + ARCHIVIST.x + ARCHIVIST.w - 22, ARCHIVIST.y + 6 - crop, "!");
     },
-    [art, him, cols, rows, mid, crop, weather, words, talking]
+    [art, him, black, nine, locks.join(), cols, rows, mid, crop, weather, words, says, wants]
   );
   return <Box x={0} y={0} w={cols} h={rows}><canvas ref={ref} width={cols} height={rows} className="px-canvas" aria-hidden /></Box>;
 }
 
 const WORDS = "Face a creature to sight it; slay one to record its lore.";
 const LINES = ["Face a", "creature to", "sight it;", "slay one to", "record its", "lore."];
+/** …until he has something better to say. */
+const OVER_LINES = ["You did it.", "Come here.", "I want to", "hear all", "of it."];
+/** …or somebody to send. */
+const LAMP_LINES = ["Somebody", "has to take", "the lamp.", "It's in the", "black book."];
 /** How long he speaks when the page comes up. */
 const TALK_MS = 6000;
 
@@ -168,12 +199,37 @@ function useGreeting(ref: React.RefObject<HTMLElement>): boolean {
   return on;
 }
 
+/** `go`, once the page has come to rest on the screen. */
+function useArrival(ref: React.RefObject<HTMLElement>, go?: () => void): void {
+  const now = useRef(go);
+  now.current = go;
+  const waits = !!go;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !waits) return;
+    let timer = 0;
+    const eye = new IntersectionObserver(
+      ([e]) => {
+        window.clearTimeout(timer);
+        if (e.isIntersecting) timer = window.setTimeout(() => now.current?.(), ARRIVED_MS);
+      },
+      { threshold: 0.95 }
+    );
+    eye.observe(el);
+    return () => {
+      window.clearTimeout(timer);
+      eye.disconnect();
+    };
+  }, [ref, waits]);
+}
+const ARRIVED_MS = 450;
+
 /** Beside his head; lower where the top of the picture is trimmed away. */
 const BUBBLE_X = 119;
 const bubbleY = (crop: number) => Math.max(20, crop);
-function bubble(g: Ctx, x: number, y: number) {
+function bubble(g: Ctx, x: number, y: number, says: string[]) {
   const [bx, by] = [x + 8, y + 2];
-  speech(g, bx, by, LINES, bx + 6, by + 62);
+  speech(g, bx, by, says, bx + 6, by + 62);
   for (let i = 0; i < 7; i++) {
     rect(g, bx - i, by + 40 + i, 2, 8 - i, "k");
     if (i < 6) rect(g, bx - i, by + 41 + i, 2, Math.max(1, 6 - i), "C");
@@ -185,7 +241,7 @@ function bubble(g: Ctx, x: number, y: number) {
 function Vault({ vault, art, cols, mid, rows, open }: { vault: keyof typeof TOMES; art: RoomArt | null; cols: number; mid: number; rows: number; open: string[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const unchained = usePicture(`${vault}_open`);
-  const { weather } = useMotion();
+  const weather = useWeather();
   useClock(
     ref, weather ? FPS : 0,
     (t) => {

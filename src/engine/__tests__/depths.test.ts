@@ -11,7 +11,7 @@ import {
   tierForFloor,
   isBossFloor,
   floorStatMultipliers,
-  rareSpawnQuestForFloor,
+  THE_SLIME,
 } from "@/data/depths";
 import { getDungeon, isBossFloorIn, monsterLevelFor } from "@/data/dungeons";
 import { getUnitDef } from "@/data/units";
@@ -107,7 +107,7 @@ describe("WaveController — wave composition", () => {
   it("only spawns monsters from the floor's tier (plus its boss + rare spawn)", () => {
     for (const floor of [1, 2, 5]) {
       const tier = tierForFloor(floor);
-      const rare = rareSpawnQuestForFloor(floor)?.spawnId;
+      const rare = (floor === THE_SLIME.floor ? THE_SLIME.spawnId : null);
       const legal = new Set([
         ...Object.keys(tier.monsters),
         tier.boss,
@@ -127,8 +127,7 @@ describe("WaveController — wave composition", () => {
   });
 
   it("floor 5 can roll the rare Slime, before the boss (boss stays last)", () => {
-    const quest = rareSpawnQuestForFloor(5)!;
-    expect(quest.spawnId).toBe("slime");
+    expect(THE_SLIME.spawnId).toBe("slime");
     // Scan seeds for a run where the rare spawn rolled in (~15% each).
     let withSlime: string[] | null = null;
     for (let seed = 1; seed <= 500 && !withSlime; seed++) {
@@ -360,7 +359,7 @@ describe("WaveController — The Bonefields dungeon", () => {
     const legal = new Set([
       ...Object.keys(tier.monsters),
       tier.boss,
-      bonefields.quest!.spawnId,
+      bonefields.rare!.spawnId,
     ]);
     for (const id of drainBonefields(5, 5)) expect(legal.has(id)).toBe(true);
   });
@@ -430,7 +429,7 @@ describe("WaveController — The Wilds dungeon", () => {
     const legal = new Set([
       ...Object.keys(tier.monsters),
       tier.boss,
-      wilds.quest!.spawnId,
+      wilds.rare!.spawnId,
     ]);
     for (const id of drainWilds(8, 5)) expect(legal.has(id)).toBe(true);
   });

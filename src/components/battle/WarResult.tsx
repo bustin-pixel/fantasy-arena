@@ -4,14 +4,21 @@
 // rewards scroll if the window is short; the way on never does.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { memo, useContext, useRef, useState } from "react";
 import type { BattleRewards } from "@/meta/rewards";
 import type { BoonTally } from "@/engine/EndlessController";
 import { bestiaryLines, type BestiaryLine, type ResultWords } from "@/meta/resultWords";
-import { TIER_LABEL, type TierId } from "@/data/tiers";
+import { nextTier, TIER_LABEL, type TierId } from "@/data/tiers";
+import { DUNGEON_IDS, isApart } from "@/data/dungeons";
 import { getUnitDef } from "@/data/units";
+import type { filledBy, HeartSave } from "@/meta/promotion";
+import { HEART_PIECES } from "@/data/milestones";
+import { RIFT } from "@/data/rift";
+import { FOUND_SAYS } from "@/data/sealStory";
+import type { SealNews } from "@/meta/seals";
 import { LEVEL_CAP, levelFromXp, levelStatMultipliers, xpForNext, xpIntoLevel } from "@/meta/leveling";
-import { commanderLevelFromXp, commanderXpForNext, commanderXpIntoLevel } from "@/meta/commander";
+import { commanderLevelFromXp, commanderXpForNext, commanderXpIntoLevel, TALENTS_SHUT } from "@/meta/commander";
 import { useCountUp } from "@/hooks/useCountUp";
 import { giftsOf, useRewardStings, useXpReveal, type ChestPhase } from "@/hooks/useRewardReveal";
 import { useSpriteEpoch } from "@/hooks/useSpriteEpoch";
@@ -19,9 +26,9 @@ import { CHEST_CELL } from "@/assets/chestPixels";
 import { ChestSprite } from "@/components/ChestSprite";
 import { CHEST_LABEL } from "@/meta/economy";
 import { button, icon, ICONS, plate, RARITY_INK, rect, text, textWidth, wrapText, type Ctx, type Ink } from "@/components/pixel/kit";
-import { Box, boxStyle, Tap } from "@/components/pixel/page";
+import { amount, Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
-import { LINE, tag } from "@/components/keep/panelArt";
+import { LINE, MARK, tag } from "@/components/keep/panelArt";
 import { Loot, lootPlan } from "@/components/keep/KeepLoot";
 import { Scroll } from "@/components/keep/Overlay";
 import { gauge, iron, stamp, stampWidth } from "@/components/keep/sheetArt";
@@ -66,6 +73,12 @@ interface Props {
   xpGains: XpGain[];
   commanderGain: { before: number; after: number };
   ways: WayOn[];
+  /** What it did for the Nine Seals (meta/seals). */
+  seal?: SealNews | null;
+  /** Milestones this battle has filled (meta/promotion). */
+  filled: ReturnType<typeof filledBy>;
+  /** The Demon Hearts as they are after it, where the Fallen King left something behind. */
+  hearts: HeartSave | null;
 }
 
 export function WarResult({ words, boons, rewards, ways, ...rest }: Props) {
@@ -128,7 +141,7 @@ export function WarResult({ words, boons, rewards, ways, ...rest }: Props) {
 const LINE_INK: Record<BestiaryLine["kind"], Ink> = { discovery: "t", boss: "f", slayer: "E", book: "H" };
 
 /** Everything the battle paid, from row `y` down. */
-function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commanderGain, onTall }: Omit<Props, "words" | "boons" | "ways" | "rewards"> & { y: number; rewards: BattleRewards; onTall: (rows: number) => void }) {
+function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commanderGain, seal, filled, hearts, onTall }: Omit<Props, "words" | "boons" | "ways" | "rewards"> & { y: number; rewards: BattleRewards; onTall: (rows: number) => void }) {
   const k = useContext(WarScale);
   const [phase, setPhase] = useState<ChestPhase>("closed");
   const gold = useCountUp(rewards.gold, true);
@@ -141,10 +154,31 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     const s = to === from ? `Key +${to}` : `Key +${from} \u2192 +${to}`;
     f.draw("key", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, to > from ? "done" : "gone"), s);
   }
-  if (rewards.firstClear) {
+  // The last boss of a difficulty opens the next, everywhere.
+  const opens = rewards.firstClear && dungeonId === RIFT.id ? nextTier(tier) : null;
+  if (opens) {
+    const s = `${TIER_LABEL[opens]} is open!`;
+    f.draw("opens", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
+  }
+  if (seal?.king) f.say("over", opens ? "In every dungeon. The Archivist is waiting for you." : "The Archivist is waiting for you.", "B", { face: "narrow" });
+  // (The rift and the yard are none of the nine: their first time is the next difficulty, or a seal.)
+  if (rewards.firstClear && !(dungeonId && isApart(dungeonId))) {
     const s = mode === "endless" ? "New best!" : tier === "normal" ? "First clear!" : `First ${TIER_LABEL[tier]} clear!`;
     f.draw("first", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
   }
+  if (seal?.found) {
+    const s = FOUND_SAYS.stamp;
+    f.draw("seal", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
+    f.say("sealnote", FOUND_SAYS.note, "B", { face: "narrow" });
+  } else if (seal?.broke) {
+    const s = `Seal broken: ${seal.next.broken.length} of ${DUNGEON_IDS.length}`;
+    f.draw("seal", 14, [s], (g) => stamp(g, (IN - stampWidth(s)) >> 1, 0, s, "done"), s);
+  }
+  if (seal?.sold) {
+    f.draw("sold", 14, ["sold"], (g) => stamp(g, (IN - stampWidth("No seal here")) >> 1, 0, "No seal here", "gone"), "No seal here");
+    f.say("soldnote", "He sold it. The Archivist will want to know.", "B", { face: "narrow" });
+  }
+  if (seal?.risen && seal.hero) f.say("risen", `The ${getUnitDef(seal.hero).name} turns Legendary!`, RARITY_INK.legendary.c);
   const sum = (key: string, art: readonly string[], s: string, full: string, ink: Ink) => {
     // Placed for the full sum, so it doesn't wander while it counts.
     const x = (IN - textWidth(full, "bold") - art[0].length - 4) >> 1;
@@ -159,14 +193,20 @@ function Paid({ y, rewards, mode, dungeonId, tier, hideChest, xpGains, commander
     sum("star", ICONS.star, `+${rewards.starmetal} Starmetal`, `+${rewards.starmetal} Starmetal`, "F");
     f.say("starnote", "A Legendary forge that can\u2019t fail", "B", { face: "narrow" });
   }
+  if (rewards.heartPieces && hearts) {
+    const n = rewards.heartPieces;
+    const s = n === HEART_PIECES ? "+1 Demon Heart" : `+${n} Demon Heart ${n === 1 ? "piece" : "pieces"}`;
+    sum("heart", n === HEART_PIECES ? MARK.demon : MARK.demonPiece, s, s, "Q");
+    const note = n === HEART_PIECES || hearts.pieces < n
+      ? `${n === HEART_PIECES ? "It makes" : "That is a whole one! It makes"} a Legendary of a unit that has earned it`
+      : `${hearts.pieces} of ${HEART_PIECES}: ${HEART_PIECES} pieces make a whole one`;
+    f.say("heartnote", note, "B", { face: "narrow" });
+  }
+  for (const { defId, says, need } of filled) f.say(`filled${defId}${says}`, `${getUnitDef(defId).name}: ${amount(need)} ${says[0].toLowerCase()}${says.slice(1)}!`, "l");
   if (rewards.xp > 0 && xpGains.length > 0) f.gap(3).put(climbRows(xpGains), (at) => <Climb key="xp" y={at} xp={rewards.xp} gains={xpGains} />);
   if (commanderGain.after > commanderGain.before) f.put(24, (at) => <Commander key="cmd" y={at} gain={commanderGain} />);
-  if (gifts.length || rewards.questUnlocks?.length || rewards.bestiary) f.rule("rule");
+  if (gifts.length || rewards.bestiary) f.rule("rule");
   for (const id of gifts) f.say(`gift${id}`, `New recruit: ${getUnitDef(id).name}!`, RARITY_INK[getUnitDef(id).rarity].c);
-  if (rewards.questUnlocks?.length) {
-    const many = rewards.questUnlocks.length > 1;
-    f.say("quest", `${rewards.questUnlocks.map((id) => getUnitDef(id).name).join(" & ")} discovered \u2014 recruit ${many ? "them" : "it"} in your Collection!`, "v");
-  }
   for (const l of rewards.bestiary ? bestiaryLines(rewards.bestiary) : []) f.gap(1).put(noteRows(l), (at) => <Note key={l.key} y={at} line={l} />);
   if (rewards.chest && !hideChest) {
     const { tier: chest, contents } = rewards.chest;
@@ -248,7 +288,7 @@ const XpRow = memo(function XpRow({ y, id, from, to, level, fill, top, done, dou
       <PixelCanvas
         w={IN} h={h} deps={[id, level, fill, rose, epoch]}
         draw={(g) => {
-          plate(g, 0, 0, 22, 22, "1", RARITY_INK[def.rarity].c, RARITY_INK[def.rarity].d);
+          plate(g, 0, 0, 22, 22, "1", RARITY_INK[wornRarity(id)].c, RARITY_INK[wornRarity(id)].d);
           drawFace(g, id, 2, 2, 18);
           climbHead(g, def.name, `Lv ${level}`, level >= LEVEL_CAP, rose ? "Level up!" : top ? "Max" : "", doubled && !rose);
           gauge(g, 26, 13, IN - 26, fill, IN - 28, rose ? ["J", "l", "L"] : ["f", "E", "e"], "1");
@@ -274,7 +314,7 @@ function climbHead(g: Ctx, name: string, level: string, top: boolean, note: stri
   if (note) tag(g, IN - lw - nw - 2, 1, note, note === "Max" ? "x" : "L", note === "Max" ? "h" : "J", note === "Max" ? "H" : "l");
 }
 
-/** The account's own bar. A new level is a talent point to spend. */
+/** The account's own bar. A new level is a talent point to spend, unless those are shut. */
 function Commander({ y, gain }: { y: number; gain: { before: number; after: number } }) {
   // After the units' bars have started moving.
   const [xp] = useXpReveal([gain], 700, commanderLevelFromXp);
@@ -289,11 +329,11 @@ function Commander({ y, gain }: { y: number; gain: { before: number; after: numb
         draw={(g) => {
           plate(g, 0, 0, 22, 22, "o", "G", "x");
           icon(g, WAR_MARK.crown, 7, 8);
-          climbHead(g, "Commander", String(level), need === null, rose ? "Talent point!" : need === null ? "Max" : "");
+          climbHead(g, "Commander", String(level), need === null, rose ? (TALENTS_SHUT ? "Level up!" : "Talent point!") : need === null ? "Max" : "");
           gauge(g, 26, 13, IN - 26, fill, IN - 28, ["G", "F", "h"], "1");
         }}
       />
-      <span className="px-sr">{`Commander, level ${commanderLevelFromXp(gain.after)}${rose ? ", a talent point to spend" : ""}`}</span>
+      <span className="px-sr">{`Commander, level ${commanderLevelFromXp(gain.after)}${rose ? (TALENTS_SHUT ? ", level up" : ", a talent point to spend") : ""}`}</span>
     </Box>
   );
 }

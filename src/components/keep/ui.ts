@@ -64,32 +64,33 @@ const KNOBS = {
   iron: { top: "c", foot: "b", hi: "d", edge: "d", lo: "a", ink: "D", shadow: "k" },
   ember: { top: "q", foot: "p", hi: "E", edge: "f", lo: "o", ink: "F", shadow: "o" },
 } as const satisfies Record<string, Record<string, Ink>>;
-/** A small square button with a picture or one figure on it, `s` + 1 rows tall. */
-export function knob(g: Ctx, x: number, y: number, s: number, kind: keyof typeof KNOBS, face: readonly string[] | string): void {
+/** A small button with a picture or one figure on it, square unless told how tall: `h` + 1 rows. */
+export function knob(g: Ctx, x: number, y: number, s: number, kind: keyof typeof KNOBS, face: readonly string[] | string, h = s): void {
   const k = KNOBS[kind];
-  rect(g, x + 1, y, s - 2, s, "k");
-  rect(g, x, y + 1, s, s - 2, "k");
-  rect(g, x + 1, y + s, s - 2, 1, "K");
-  rect(g, x + 1, y + 1, s - 2, s - 2, k.foot);
-  rect(g, x + 1, y + 1, s - 2, (s - 2) >> 1, k.top);
+  rect(g, x + 1, y, s - 2, h, "k");
+  rect(g, x, y + 1, s, h - 2, "k");
+  rect(g, x + 1, y + h, s - 2, 1, "K");
+  rect(g, x + 1, y + 1, s - 2, h - 2, k.foot);
+  rect(g, x + 1, y + 1, s - 2, (h - 2) >> 1, k.top);
   rect(g, x + 2, y + 1, s - 4, 1, k.hi);
-  rect(g, x + 1, y + 2, 1, s - 4, k.edge);
-  rect(g, x + 2, y + s - 2, s - 4, 1, k.lo);
-  rect(g, x + s - 2, y + 2, 1, s - 4, k.lo);
-  if (typeof face === "string") text(g, face, x + (s >> 1) + 1, y + ((s - 7) >> 1), k.ink, { face: "bold", align: "center", shadow: k.shadow });
-  else icon(g, face, x + ((s - face[0].length) >> 1), y + ((s - face.length) >> 1));
+  rect(g, x + 1, y + 2, 1, h - 4, k.edge);
+  rect(g, x + 2, y + h - 2, s - 4, 1, k.lo);
+  rect(g, x + s - 2, y + 2, 1, h - 4, k.lo);
+  if (typeof face === "string") text(g, face, x + (s >> 1) + 1, y + ((h - 7) >> 1), k.ink, { face: "bold", align: "center", shadow: k.shadow });
+  else icon(g, face, x + ((s - face[0].length) >> 1), y + ((h - face.length) >> 1));
 }
 
-export const chipWidth = (label: string) => textWidth(label) + 8;
+/** (`slim`: small letters, close to its edges, for a row of many.) */
+export const chipWidth = (label: string, slim = false) => (slim ? textWidth(label, "narrow") + 6 : textWidth(label) + 8);
 /** One filter, 13 rows tall. */
-export function chip(g: Ctx, label: string, on: boolean, ink: Ink = "C"): void {
-  const w = chipWidth(label);
+export function chip(g: Ctx, label: string, on: boolean, ink: Ink = "C", slim = false): void {
+  const w = chipWidth(label, slim);
   rect(g, 1, 0, w - 2, 13, "k");
   rect(g, 0, 1, w, 11, "k");
   rect(g, 1, 1, w - 2, 11, on ? "p" : "a");
   rect(g, 1, 1, w - 2, 1, on ? "E" : "c");
   rect(g, 1, 11, w - 2, 1, on ? "o" : "K");
-  text(g, label, 4, 3, on ? "F" : ink);
+  text(g, label, slim ? 3 : 4, 3, on ? "F" : ink, slim ? { face: "narrow" } : undefined);
 }
 
 /** The ember line round a chosen card, two pixels outside (x, y, w, h). */

@@ -4,13 +4,16 @@
 import { describe, it, expect } from "vitest";
 import { stepSimulation, type SimState } from "@/engine/CombatSystem";
 import { applyEffect, makeEffect } from "@/engine/StatusEffectSystem";
+import { bodyOf } from "@/assets/bodies";
+import { createUnit } from "@/entities/createUnit";
+import { CALLED_LIFE } from "@/engine/Called";
 import { battleState, place, makeDummy } from "./helpers";
 
 const turretCount = (s: SimState) =>
   s.units.filter((u) => u.defId === "turret" && u.state !== "dead").length;
 
 describe("Engineer", () => {
-  it("Deploy Turret builds a stationary turret beside it", () => {
+  it("Deploy Turret builds a turret beside it, which rolls as fast as he walks", () => {
     const s = battleState(1);
     const eng = place(s, "engineer", "player", 240, 600);
     makeDummy(place(s, "skeleton", "enemy", 240, 420)); // a target so it engages
@@ -19,10 +22,31 @@ describe("Engineer", () => {
 
     const turret = s.units.find((u) => u.defId === "turret" && u.team === "player");
     expect(turret).toBeTruthy();
-    expect(turret!.moveSpeed).toBe(0); // stationary emplacement
+    expect(turret!.moveSpeed).toBe(eng.moveSpeed);
+    // It looks like the Deep Forge's, and is what it always was.
+    expect(bodyOf(turret!)).toBe("sentry");
+    const plain = createUnit("turret", "player", { x: 0, y: 0 }, eng.level);
+    expect([turret!.maxHp, turret!.damage, turret!.range]).toEqual([Math.round(plain.maxHp * CALLED_LIFE), plain.damage, plain.range]);
     expect(
       Math.hypot(turret!.pos.x - eng.pos.x, turret!.pos.y - eng.pos.y)
     ).toBeLessThan(70); // built right beside the engineer
+  });
+
+  it("its turrets roll after the fight, shooting as they go; the Ancient Automaton's stay where they are", () => {
+    const far = (maker: string, team: "player" | "enemy") => {
+      const s = battleState(5);
+      const by = place(s, maker, team, 240, team === "player" ? 620 : 120);
+      const foe = makeDummy(place(s, "knight", team === "player" ? "enemy" : "player", 240, team === "player" ? 330 : 420));
+      for (let i = 0; i < 400 && !s.units.some((u) => u.defId === "turret"); i++) stepSimulation(s);
+      const turret = s.units.find((u) => u.defId === "turret")!, from = { ...turret.pos };
+      const shots = turret.attackCount;
+      for (let i = 0; i < 160; i++) { stepSimulation(s); for (const u of [by, foe, turret]) u.hp = u.maxHp; }
+      return { rolled: Math.hypot(turret.pos.x - from.x, turret.pos.y - from.y), shot: turret.attackCount - shots };
+    };
+    const his = far("engineer", "player");
+    expect(his.rolled).toBeGreaterThan(60);
+    expect(his.shot).toBeGreaterThan(0);
+    expect(far("ancient_automaton", "enemy").rolled).toBeLessThan(3);
   });
 
   it("Field Repairs heals itself and nearby turrets over time", () => {

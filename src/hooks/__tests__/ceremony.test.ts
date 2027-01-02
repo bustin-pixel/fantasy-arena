@@ -3,7 +3,7 @@
 //
 // The cinematic itself is canvas and can't be asserted, so the GRAPH is what's
 // pinned here: which stage follows which, on every branch (lair / ordinary
-// floor / treasure room / reduced motion), and that stray events can't corrupt
+// floor / treasure room), and that stray events can't corrupt
 // it. These transcribe the behavior that used to live as ad-hoc React state in
 // BattleScreen.
 // ============================================================================
@@ -21,7 +21,6 @@ const ctx = (over: Partial<CeremonyCtx> = {}): CeremonyCtx => ({
   isBoss: false,
   isTreasureRoom: false,
   hasChest: true,
-  reducedMotion: false,
   ...over,
 });
 
@@ -69,15 +68,6 @@ describe("the lair (boss floor) — the run ends here", () => {
     );
     expect(step.stage).toBe("result");
     expect(step.effects).toEqual([{ kind: "showResult", delayMs: BOSS_DOWN_MS }]);
-  });
-
-  it("reduced motion skips the floor chest even in the lair", () => {
-    const step = ceremonyStep(
-      "idle",
-      { kind: "resolved" },
-      ctx({ isBoss: true, reducedMotion: true })
-    );
-    expect(step.stage).toBe("result");
   });
 
   it("a LOSS carries no chest, so it routes to the result card like any other", () => {
@@ -147,15 +137,6 @@ describe("an ordinary floor — chest, campfire, choose a path, walk out", () =>
     ]);
   });
 
-  it("reduced motion hands off immediately — no cinematic, no path choice", () => {
-    const step = ceremonyStep(
-      "result",
-      { kind: "continueDeeper" },
-      ctx({ reducedMotion: true })
-    );
-    expect(step.stage).toBe("walkout");
-    expect(step.effects).toEqual([{ kind: "handOff", way: { kind: "normal", omen: "safe" } }]);
-  });
 });
 
 describe("a treasure room — no fight, three chests, then the campfire", () => {
@@ -180,15 +161,6 @@ describe("a treasure room — no fight, three chests, then the campfire", () => 
     expect(effects).toEqual(["startCamp"]);
   });
 
-  it("reduced motion skips the hoard cinematic to the campfire", () => {
-    const step = ceremonyStep(
-      "idle",
-      { kind: "treasureGranted" },
-      ctx({ isTreasureRoom: true, reducedMotion: true })
-    );
-    expect(step.stage).toBe("camp");
-    expect(step.effects).toEqual([{ kind: "startCamp" }]);
-  });
 });
 
 describe("stray events can't corrupt the flow", () => {

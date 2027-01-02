@@ -109,6 +109,9 @@ Formerly gated by `defId` string literals in `CombatSystem.ts` (all now migrated
   cast-handling chain (and locks the unit while `castTicks > 0`) — the mechanism
   that lets `onActTick` serve both an instant act (Druid) and a full custom pipeline.
   Added `ctx.tick` to the AbilityContext (Raise Dead is synced to the global tick).
+  Since 2027-01-01 he raises TWO at once: a `skeleton` in front and a `raised_archer` beside him, its own
+  summon def in the Bonefields archer's pictures (`DRAWN_AS`; the monster `skeleton_archer` is untouched). With room for one
+  only (he may have three, §4) he raises the sort he has fewer of. The Lich keeps raising one (`lichKit`), the Bonecaller too.
 - ~~`"rogue"`~~ — **migrated** to `kits/rogue.ts` (onSpawn stealth + onBeforeAttack
   reveal + onAfterAttack Venom).
 - ~~`"trickster"` → opening stealth + reveal-on-strike + re-cloak + Shadow Step~~ —
@@ -203,19 +206,29 @@ Compendium's lore page shows — and giving a unit the lifesteal slot without
 `def.lifesteal` means it displays no ability at all (correct for monsters,
 a bug for a deckable hero).
 
-### 4. Summon caps protect the frame-budget ceiling
-`CombatSystem` enforces a per-team live-unit cap when flushing spawns, derived
-from `state.activeCaps` (the per-side concurrent caps): `activeCaps[team] + 3`,
-or `+ 5` for slime clones. Arena (caps 2/2) keeps its proven 5/7 ceiling; The
-Depths (player 4 / enemy 12, set by MatchController in `"depths"` mode) scales
-to 7/15. The enemy cap was raised 8 → 12 in the floor rebalance — desktop
-preview profiled ~357fps with the horde active; re-profile on real mobile
-hardware if frame drops get reported, and drop toward 10 if needed.
-
-The pets of the Endless boons (Kennel Master, War Machine; `Unit.boonPet`) are not counted: up to four of them on top of
-the four of the warband went past the cap, and a summoner could call up nothing at all (fixed 2026-12-27). Measured over 160
-runs a warband, those with both boons: Druid + Warlock wave 18.6 → 20.9, Necromancer 19.3 → 21.1, Hunter 23.3 → 24.4,
-Engineer 18.7 → 19.4, no summoner 17.4 as before. At most 12 of the player's own were alive at once (10 before).
+### 4. Three places for each unit that calls somebody (`engine/Called.ts`, since 2027-01-01)
+Asked for: "allow each unit to have a maximum of three units at a time everywhere". A unit of a warband, ours or the arena's
+other one, has three places of its own; until then the whole side shared three (`activeCaps[team] + 3`) and a second summoner
+called into the void. `flushSpawns` counts by `spawnedBy`, and **everything a unit calls counts**: wolves and turrets, but the
+Mage's ghosts, the Warlock's demons and the Trickster's shadows too. What a boon of Endless sends along (`Unit.boonPet`) is
+nobody's and is not counted.
+- **Nobody calls in vain**: with three up the Druid, the Engineer and the Warlock do not begin the cast (`hasPlace`), they fight on.
+- **Warlock**: once he has the Call of the Rift he keeps one place for it (two imps at the most) and picks among the demons there
+  is room for. **Trickster**: three clones up and its demon due, the weakest clone falls apart for it.
+- **The Slime Knight** coming back is not called by anybody, so a full field no longer keeps it away.
+- **A horde's monsters are not meant**: what they call in shares the room of their side, as before: three over its concurrent cap
+  (dungeons 7, so 10; slimes and bloatlings five over), `most` with a key (9) and in Endless (20).
+- Measured (Hard and Elite, three dungeons, rooms and bosses; arena; Endless), before and after: one summoner the same; Necromancer +
+  Druid + Engineer on Elite bosses 50 → 92 %, in the arena 50 → 75 %, Endless wave 54 → 73; four of them 41 → 74. Warbands of as many
+  Legendary heroes without a summoner: 92 %, 63 %, 69; so they have caught up, not run ahead.
+- **Three quarters of the life in its row** (`CALLED_LIFE`, the same day: "scale down summons a bit make them more fragile except for the
+  warlocks legendary rift summons"): everybody a warband's unit calls, blows untouched; not the rift's demons, not the Slime Knight's blobs.
+  It is taken in `flushSpawns`, not in the rows: the Ancient Automaton builds the same turret, the rare Archmage splits into the same image, the
+  Lich raises the same bones. The wolves and turrets of the boons (`PET`) a quarter less too. Words that name a helper's health count it in
+  (the turret's 53, the Mage's ghosts). Measured, 18 fights a cell, before and after: Necromancer + Druid rooms 94 → 78 % on Hard and
+  94 → 83 % on Elite, arena 90 → 83 %; three summoners Elite bosses 89 → 83 %; the rest within chance, a few points of health less at the end.
+- Speed at its worst (four Legendary summoners, both companion boons, 16 foes, phone size, the processor slowed down six times): 32
+  frames a second; 55 with the starters.
 
 ### 4b. Depths floor rebalance (2026-07-05) — how the difficulty is tuned
 Two dials in `data/depths.ts`: `waveBudget` (25 + 3×floor — LENGTH) and
@@ -246,7 +259,7 @@ CombatSystem so splits aren't swallowed on a crowded boss floor.
 On a boss floor the fodder no longer shares the field with the boss. The
 `WaveController` (`engine/WaveController.ts`) is a small state machine for boss
 floors: the whole fodder pool must be fully CLEARED (no living enemies) before
-anything else; then the rare quest catalyst (if it rolled) enters ALONE, then the
+anything else; then the rare one (if it rolled) enters ALONE, then the
 boss. The rare
 and the boss are each preceded by a ~2s telegraph banner (`BOSS_TELEGRAPH_SEC` /
 `BOSS_BANNER_SEC`, `data/depths.ts`): `state.waveBanner` (a `WaveBanner`) rides the
@@ -327,7 +340,9 @@ Aegis Knight's soak is the answer, which a generic sweep deck lacks).
 - **Boss-replay chests** (`economy.ts` `BOSS_CHEST`, since 2026-12-28; it was a 40 %
   chance before): a beaten boss leaves the chest of the MODE every time, with a piece
   of gear for certain and the signature-line roll intact. See §4o.
-- **Starter is all-rare** (`STARTER_UNIT_IDS` knight/archer/warrior/mage) and
+- **Starter is all-rare** (`STARTER_UNIT_IDS` knight/healer/archer/mage, picked by the user
+  2026-12-28; the Warrior went to The Depths as its gift, in the Cleric's place; save v25 lets
+  whoever played before keep the Warrior, and the Cleric comes on top) and
   **every dungeon gifts a unit on a first clear** (`Dungeon.milestoneUnlocks`,
   `floor → unitId`, read via `milestoneUnlocksFor` — a dungeon owns its own
   facets). INVARIANT (rewards.test): a unit a dungeon's fusion quest REQUIRES is
@@ -370,6 +385,8 @@ knowing:
   pre-existing casualty of this — unrelated to the revamp.
 
 ### 4g. Endless deep retune (2026-07-28) — the sweep baseline
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 A playtester reported a hard wall at wave ~40 with "no ramp up after that".
 Confirmed, measured, and now reproducible: **`src/engine/__tests__/endlessSweep.test.ts`**
 (SWEEP-gated, sibling of `winrateSweep`). The 2026-07-11 retune's 320-run sweep
@@ -423,6 +440,8 @@ the median says.
   seed count.
 
 ### 4h. Endless deep retune (2026-07-28) — what shipped and how it's tuned
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 Five changes, in the order they were made and swept (each re-swept on its own so
 every movement is attributable):
 
@@ -515,6 +534,8 @@ the stall detector correctly ends the run. The capstone specs fell every monster
 on spawn; they test the plumbing, not combat.
 
 ### 4j. Mythic boons (2026-07-28) — the first tier tuned to a MEASURED target
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 The old top boon tier was renamed **mythic → legendary** (so the word matches
 units, items and chests), and a genuinely rarer **mythic** tier sits above it.
 Ladder: common → rare → epic → legendary → mythic.
@@ -550,6 +571,8 @@ scales, not the enemy.** A fixed-rate player buff always loses to the
 accelerating surge; an enemy-relative one does not.
 
 ### 4k. Sweep policies — the archetypes were a strawman (2026-07-28)
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 The sweep's drafting policies scored `rarityScore` (0–4) **plus +10 for matching
 the build's preferred axis**. Fit therefore outranked rarity by miles: `bruiser`
 would take a **common** damage boon over a **mythic** Apotheosis. No player
@@ -590,6 +613,8 @@ model of a player.** A balance number is only as honest as the behaviour it
 assumes.
 
 ### 4l. Endless audit 2 (2026-07-28) — a bounded economy, and toughness that isn't HP
+*(Superseded by 4r, 2027-01-01: the curve, the boon numbers and the win rates here are history; the reasons still hold.)*
+
 
 The report: *"too easy from wave 1–88, then the scaling got to insane numbers."*
 Both halves were the same defect — the curve's growth RATE climbed linearly and
@@ -642,8 +667,8 @@ means making damage fractional first. Known side effect: lifesteal and thorns ar
 percentages of damage *dealt*, and dealt damage is now the mitigated number, so
 both are worth less deep. The sweep is tuned with that in place.
 
-**3. More monsters, not bigger ones — but it saturates.** The horde thickens with
-depth (8 → 14 concurrent, budget cap 40 → 120). Concurrency is the pressure dial,
+**3. More monsters, not bigger ones — but it saturates.** (Numbers superseded by 4r: 12 → 20, budget cap 180.)
+The horde thickens with depth (8 → 14 concurrent, budget cap 40 → 120). Concurrency is the pressure dial,
 but it only bites once the budget can field that many bodies: with 40 points in
 the queue there were never 14 monsters to have on the field, and raising one
 without the other did *nothing*. It also saturates around 14 regardless —
@@ -739,10 +764,16 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
   every mark after 0.5 / 0.9 / 1.3 s by mode (`NOTICE`, on the mark as `notice`); what burns or tears already (lava, brambles, the dark
   half) at once. A mark that goes over the floor bit by bit names whom it has passed (`done`): no TAP for them.
   An input like the commander's spell: `MatchController.tapUnit` logs tick and uid (`ReplayData.taps`), `takeTaps` runs at the
-  top of the next tick. **2x and 3x are locked in a dungeon until it has been beaten on that
+  top of the next tick. **There are three speeds: 1x, 1.5x and 2.5x, and 2.5x is locked in a dungeon until it has been beaten on that
   difficulty** (the user, 2026-12-28; `speedsOpen` in `state/persistence.ts`, frozen when the battle opens): until then
-  it runs at 1x whatever the default speed in Settings says. A key is Elite, so it is always open there; the arena
-  and Endless are too. `tappable(units)` is asked by the fight, the screen, the clock (2x and 3x drop to 1x) and
+  it runs at 1x if the default speed in Settings is a locked one. **1.5x is never locked** (the user, 2026-12-31, after trying
+  1.25x and 1.1x as the base speed: 1x stays real 1x, the faster one is a choice; 2.5x took the place of 2x and 3x the same day). `SPEEDS` and `speedOpen(speed, beaten)` in
+  `state/settings.ts` are the list and the rule for the buttons, the Settings page and the battle. Only the clock in `useBattleEngine`
+  knows the speed, the simulation never does: seconds in texts and tests are the fight's own. **The count before a battle can be
+  tapped along** (the user, 2026-12-31), one number a tap: `MatchController.hurryStart` runs the ticks up to the next number at
+  once instead of leaving them out, so the fight stays the same and nothing is logged. While it counts a unit's card opens at a
+  long press (`tapsNow`); not online. (`startCountdownSec` stays 0 all through the battle: ask for the phase too.) A key is Elite, so it is always open there; the arena
+  and Endless are too. `tappable(units)` is asked by the fight, the screen, the clock (anything faster drops to 1x) and
   `TapFx.ts`, so what shows a ring can be tapped. On the screen `tapAt` comes before the unit's card; taps in the 0.6 s
   after the last useful one are swallowed. **In such a fight a quick tap never opens a card** (the user, 2026-12-27: "a conflict
   with taping the unit and the info box"): one too early, too late, beside the unit or on the boss does nothing, the card takes a
@@ -950,12 +981,24 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
     bar is. A boss's mark names its move, a rare's asks for one nobody has seen. If the chance does not come it goes
     after 4 s, so a mark never holds for good. What waits for its cooldown (`CASTS`) is ready at once at the mark; a move with
     its own condition asks `owes(unit, id)` as well. **A new big move needs a row there and one of those two.**
+    At a mark his cooldown is nothing, so a kit that makes *another* move when the one it owes finds nobody makes it at every tick
+    (the Abomination did: 94 blows in four seconds on a band of melee units, reported by players 2027-01-01). Owing a move, make that one or none.
   - `Unit.fierce` is the blow: it is on `damage` and in `grownHit`, so poison, lava and lights follow it. `Unit.tough` is the
     life: **measure any part of his life by `whole(unit)`, not `maxHp`** (a cage, a prayer to break, what he mends), or it grows
     with the length of the fight. `hardMove(unit)` = Hard and Elite, or Normal at half and below.
   - `bossTier` is now set on Normal too. Drawn in `PixelMarks.pixelBar` (gold notches, the one he stands at lighter).
-  - Numbers came from a search (ten bands, +3 levels, nobody tapping: 85 / 60 / 35 % won, 88 s and 60 s). On Normal
-    the Bloater and the Slime strike as in `data/units`: that dungeon is met without gear (checked: 83–90 % and 94–98 %).
+  - **A tap that did not come is dear** (2027-01-01, "maybe make the tap damage more punishing if you don't tap"; then "yes both").
+    `Unit.missed` (third column group of `STRENGTH`, the nine bosses and nine rares only) multiplies what a *kit* deals to somebody who is
+    held, tied, or stands in floor that one had marked: `dearer` in `BossMoves`, put between every kit and the funnel in `CombatSystem`
+    (`byKit`). Plain blows, projectiles and poison never pass there. A new boss gets it by himself, if he strikes through
+    `ctx.dealDamage` and his floor is in `mv.marks` / `mv.mark` or `marksOf`.
+  - **No blow of theirs kills from full life:** `atMost` stops each at 80 % of the victim's life, in the funnel, before shields.
+  - Not for the Fallen King, the Giant, the Prince, the King's Hand and the mimic (no `missed`, so no cap either), nor in Endless.
+  - Numbers came from a search with the warband a player has at that stage (levels, qualities and gear in
+    `docs/audit-2027-01-01/audit.html`, no commander points; six bands that can be had by then, the Bloater and the Slime with the starting four
+    at level 3 without gear; +3 levels): `src/__verify__/mine/boss-tune.test.ts` (`WHO=boss|rare`, `CHECK=1`, `ONLY=`, `GRID=`; `src/__verify__` and the audit's folder are on the PC only, not in the repository). Won with nobody
+    tapping / a slow finger / a quick one, on other seeds than the search's: bosses 85 / 96 / 98 on Normal, 62 / 90 / 94 on Hard, 34 / 89 / 95 on
+    Elite, in about 90 s; rares 87 / 93 / 97, 57 / 87 / 95, 36 / 79 / 95, in about 60 s. The average hides the bands: Knight, Cleric, Holy Knight, Warlock wins nearly always. Against the Elder Treant a slow finger saves nothing.
 - **Drawing** (`engine/BossFx.ts`, presentation only): `bossPose` picks the clip and frame, the ground
   layer draws marks, cracks and puddles, the top layer dust and flying bits. The clips are a separate
   `moves` block in the sprite manifest (cell 240 for the Bloater, his own cell is 160). Whoever is held
@@ -985,7 +1028,10 @@ Abomination, the Dire Alpha, the Elder Treant, the Rune Golem, the Forge Golem, 
     frame in `RuneFx.kept`, like the pale line and the red of a raging one.
   - **What it was tuned to** (nine bosses, five bands, +3 levels up to 99, 10 fights each, nobody taps / well tapped; single fights,
     not whole runs), set again for the gear ladder (§4o). All in Epic ★★★: +1 53 / 88 %, +5 32 / 73, +8 33 / 74. Legendary ★: +5
-    56 / 83, +8 49 / 86, +11 24 / 64. Legendary ★★★: +8 64 / 94, +11 38 / 78, +15 14 / 57.
+    56 / 83, +8 49 / 86, +11 24 / 64. Legendary ★★★: +8 64 / 94, +11 38 / 78, +15 14 / 57. Those bands were all Uncommon. With the qualities a player has
+    by then and the bosses of 2027-01-01 (`src/__verify__/mine/boss-keys.test.ts`): Epic ★★★ +1 53 / 98, +5 38 / 88; Legendary ★ +8 61 / 97, +11 39 / 88;
+    Legendary ★★★ +11 56 / 97, +15 22 / 80. The rooms of a key need no number of their own: with Elite's `rooms` (§8) they are won as
+    picked, Epic ★★★ 97 / 87 / 69 % at +1 / +5 / +8, Legendary ★ 100 / 99 / 83 at +5 / +8 / +11, ★★★ 100 / 97 / 64 at +8 / +11 / +15 (`room-keys.test.ts`).
   - To look at one: the git-ignored `mockups/try.html?boss=wilds&tier=%2B5&twist=raging,bodyguards`.
 
 ### 4o. The gear ladder (2026-12-28) — a Legendary is really rare
@@ -1015,7 +1061,7 @@ and all twelve pieces were Legendary by hour 22 to 33 of the 60 to level 99. Num
   `bestFound` (the bag counts too). Two things go by it: the smith copies only lines in it, and Arms & Relics shows a line never found as
   a dark shape called ??? (`darkFrame`, `veiledPiece`) and keeps ??? in every quality above the best one held (`Step.known`). The forge's
   "Next" preview, Grubbins's shelf and a choice of three still say what a piece does: it is about to be paid for or picked.
-- **Gold is the brake on Epics** (1,500 and 4,000 a merge), **shards on Legendaries** (1,000 / 1,000 / 1,500 since 2026-12-28, the user; 500 / 500 / 750 before). At 6,000 gold nobody ever got to
+- **Gold is the brake on Epics** (1,000 / 2,000 / 5,000 for ★ / ★★ / ★★★ since 2026-12-30, the user; 600 / 1,500 / 4,000 before), **shards on Legendaries**, with 5,000 / 7,500 / 10,000 gold on top since the same day (100 shards a step since 2026-12-30, the user; 1,000 / 1,000 / 1,500 from 2026-12-28; 500 / 500 / 750 before). At 6,000 gold nobody ever got to
   Epic ★★★; at 3,500 everybody did by hour 33.
 
 ### 4n. The rares (2026-12-27) — half again as big, 33 big moves, in every mode
@@ -1060,6 +1106,113 @@ them at all modes"), on top of what each could do before.
   (the Slime's goes by mode as well: on Hard and Elite it was over in a few seconds). Endless is where it was: the same bands
   reach the same waves with the old rares and with the new.
 
+### 4p. The Burning Rift: its way down, the Fallen King, the Chained Giant, the Fallen Prince (2026-12-29)
+
+- **Where:** `data/rift.ts` (`RIFT`) is a `Dungeon` that is NOT in `DUNGEONS`: those are the chain that Endless, the quests, the keys and the
+  Compendium's books go by. `getDungeon("rift")` finds it, `RIFT_IDS` in `data/units.ts` are its monsters (no slayer list, no book yet).
+  Every difficulty has its own rows: levels 39 / 61 / 85. No keys. `quarryAlone` keeps others out of the Prince's hall.
+- **It opens** once a round, on that round's difficulty, when all nine seals are broken (§4q): `riftOpen(save, tier?)` in `state/persistence`. Dev panel: "Unlock all dungeon modes" opens everything for good (the nine as beaten on all three, the rift open and unbeaten); "The Burning Rift: Let it open" shows it on any save, and plays the opening again.
+- **On the map** the mountains go on for `WORLD.up` rows OVER the old top (row 0 is where it was, so no other place moved): `UP_FROM` and `BENDS` in `keep/atlasPlan.ts` are
+  its road, `country.ts` lays the clouds with the red glow over it while it is shut, `KeepAtlas` has the opening (`RIFT_MS`: clouds draw off, the mountain tears, the demon castle
+  comes up in the fire from picture `TORN.up` on, the road is laid). `rift.png` is the strip: whole, tearing, the castle rising, and from picture `TORN.steps` the castle in its
+  flames, six pictures round and round. The castle is `tools/blender-sprites/keep/castle.py`, on the map and on the dungeon's own page alike. `opensAt` opens the map where it always did unless the marker stands up there.
+  Pictures: `keep/lands.py` and `export_atlas.cjs`.
+- **The way down** is four rooms and the throne, always (`riftWay`: one sign, "Go Deeper"; no treasure rooms, no shorter way): `rift` the Burning Pass, `rift2` the Nine Cells,
+  `rift5` the Fallen Heroes, `rift3` the Prince's hall (he is at home in 15 %), `rift4` the throne room. Each has a `tiers` row of its own. The demons come in at the far end
+  (`GRAVE` in `engine/Arrivals.ts`; hounds' prints and souls' sparks start in the way ahead, `WAY_DOWN` in `EntranceFx`). Rooms measured with eleven bands at level 88: all won,
+  77 to 86 % of the band's life left. Its pictures load last of all in the background (`boot/plan.ts`). Music: the Cathedral's up to the throne.
+- **The throne room: his words and his music** (2026-12-31; the user picked "King 2"). `engine/KingWakes.ts` reads off a
+  snapshot how far he has woken; the bubbles, the music and the band that names him all go by it, and the simulation knows
+  nothing of any of them. The first time on each difficulty (`kingHeard`, save v30) he tells the story of `data/kingStory`:
+  `useBattleEngine` ticks no further at `KING_TELLS_AT` until `WarKing` has been tapped through, so the fight is the same
+  whether anybody listened or not. After that it is one line that waits for nobody. What he says about his son comes
+  first, in the bubble and not in the band. His sparks go on while he talks (`kingTells` in EntranceRift); his waking is
+  always shown at 1x. `BOSS INCOMING` comes as he gets up, not before.
+- **His last words** (2026-12-31, the user's wish: on Hard and on Elite, as he clings to the edge). The same way: the first
+  time on each difficulty (`kingLast` in the save) `useBattleEngine` ticks no further at the two `KING_HOLDS`, up on both arms
+  and then by his fingertips, until he has been tapped through. `KingClings` stops HIM there (`kingHangs`; `held` takes the time
+  out of his fall again, so it goes on from the same picture) while flames, sparks and the band's breathing go on. Everything
+  that goes by how far he has fallen must ask `kingDownFor` (DemonFx), never `deadFor`; his sounds do too (`KING_FALLS`
+  in sfx). After that one line, `kingCries`, and nothing waits. On Normal he goes without a word. Numbers in the air when it
+  stops are put away (`hushed`).
+- **The Giant IS the Fallen King** (the user, 2026-12-31: "I want him to be the one that becomes unchained and turns into the
+  giant"). The nine seals were his chain, and the chain kept him small; the last of it breaks as he falls (`chainBreaks`, 0.8 s
+  after he has landed, Hard and Elite) and he climbs out at his real size. Nobody sees him change. No text may speak of
+  something else down there. The chains on the Giant are what is left of it.
+- **Recorded music.** The three pieces are sound files (`public/music/*.m4a`, AAC, 0.9 MB each), unlike every other track:
+  played live they cost 17 to 33 s of work a minute. Notes in `tools/music/lastFight.js`; to make a file, open
+  `/tools/music/make.html` on the dev server and call `await make("k2")`, then save `OUT`. Each holds half a second of the
+  loop before and after it, so the loop closes however much silence a decoder puts in front: `loopStart` is 0.5 s and the
+  loop's length is exact to the sample (`audio/recordings.ts`; the same numbers, or there is a click every time round).
+  Fetched on entering the rift, unpacked in the throne room, dropped on leaving (20 MB each unpacked). If a file cannot be
+  had, a made-up track stands in. `audio/riftScore.ts` has the cues: dark while he sits, drums only as he grips the sword,
+  his piece on the picture in which he stands, silence as he falls (the dark one again under his last words, if they are
+  heard out), then "Out of the Pit" (the user's pick, `g2`) as the Giant's first hand comes down on the edge. His file is
+  fetched only on Hard and Elite, as the King gets up. Tests: `kingWakes.test.ts`. Try page: `?boss=rift&tier=…`, `&told` past
+  his story, `&again` for the second visit.
+- **To try:** `public/mockups/try.html` with `?way=rift&tier=elite` (from the first room), `?map=rift` (the opening), `?boss=rift&tier=elite`, `?rare=rift&tier=elite`.
+- **Him** (`kits/demonKing.ts`, times in `demonKingBeats.ts`): Whisper, The Brand, and three calls. After two of the first kind comes a call;
+  which one is drawn from the seeded rng, so no two fights are alike. The marks on his bar (`BossStrength`) see to it that all five are shown.
+  Never more than `MOST_DEMONS` alive; all of them go out with him (`Unit.master`, `goesOutWith`).
+- **Whisper** = `Unit.turned` (`engine/Turned.ts`): it stays on its own TEAM and goes for its nearest friend with its plain weapon. Nobody can
+  target it (`targetable`). Ends by time, by taps (`gripOn` → "turned"), with his death, or when no friend is left.
+- **The Brand** = `Unit.branded` + `demon.brand`: a floor mark that `follows` its bearer. A tap makes the bearer leap clear of the OTHERS
+  (`carryClear`), not out of the mark; `post` holds it there till it goes off. The ring (86) has to be wider than two bodies side by side (64).
+- **Winged Fiend** (`kits/wingedFiend.ts`): `mv.from`/`mv.aim` are the way of ONE tick, so the drawing can go on between two (`DemonFx.flying`).
+- **His end:** he kneels (his `death` strip), the floor cracks at 1.9 s, goes from under his knee just before 2.75 s and gives way then: he loses his footing and falls (`KingDrops.ts`: his `fall` strip, a move clip in all eight views, how fast, the slabs, the sword on its own from `arenas/fx/demon_king_sword_fall.png`; he does not fade like other bodies); then he clings to the nearer edge (`KingClings.ts`: all its times, the grit, the claw marks, the stone that breaks out; strip `arenas/fx/demon_king_s_cling.png`, 16 pictures, cut off level at 34 px under the middle of the hole, so `nearRim` in `DemonFx.ts` is a level lip there), and it is over at `KING_GONE`. The band backs off
+  (`backsOff` in `hooks/OutroCinematic.ts`), the chest waits for it (`bossDownMs` in `hooks/ceremony.ts`) and stands in front of the hole.
+  The Giant climbs out of there (below).
+- **He keeps to his throne** (`keepsToHisThrone` in `kits/demonKing.ts`): never more than a step or two from it, so the pit always opens at the same spot.
+- **How hard, the whole fight (level 88, best gear but not all of it, 10 bands x 9 fights, good taps):** any ten bands 7 % (1 % without taps), ten bands led by
+  a starting hero 16 %; the King falls in about half of them. A won fight takes about four and a half minutes. Two tanks and two healers do best (up to more than half),
+  a band with one fighter in front hardly ever wins.
+- **Art:** `tools/blender-sprites/demon/`: `king_full` (cell 320, 24 rows under his feet), `fiend_full` (176, 12), `hound_full` (96, 16): `install.cjs … --below=<rows>`,
+  then `install_moves.cjs` with `FOOT=<rows>` and `install_second.cjs` for his second blow. The throne room is `room_full` (`rift4_*`, no gates); his platform
+  is drawn for `KING_Y` (232) in `engine/Arrivals.ts`, so the two move together. The imp is `void_imp` in other colours
+  (`demon/imp/coal.cjs`: run it again if the Warlock's imp changes). `assets/demonPoints.ts` = palm, mouth, talons, measured on the pictures.
+
+**The Chained Giant** (`kits/demonGiant.ts`, times in `demonGiantBeats.ts`; every pick is the user's, in `docs/road-to-legendary-plan.md`)
+- **One fight, two bars:** the King's `onDeath` calls him in (`Arrivals.callIn`), so the room is not won with the King. He stands at `GIANT_POS`, always the
+  same spot, never moves, and nobody can go behind `EDGE_Y`: the pit is a floor mark (`Rift.ts`, kind `rift`) whose `but` is the floor that is left. Until he is up the
+  band keeps further back (`BACK`): his hands come down there.
+- **Sweep** (mark: an `arc`) and **Crushing Fist** cost a share of the victim's OWN life (`SWEEP.takes`, `FIST`), so a mage and a knight fear them alike. Plain blows go
+  by `BossStrength`. `demon.next` is the hand that strikes next, chosen before the blow, for the picture's sake.
+- **The Deal** (`Deal.ts`): `MatchController.tick` stands still while `dealOpen`; the answer goes in through `answerDeal` (an input like a tap: a replay has to keep it).
+  Who pays is the one with the most life, never the last one standing. `Clock.ts`: drawings go by `clock()`, which stands still with it; his own fire goes by `realClock()`.
+- **His demons** (`kits/giantDemons.ts`), never more than `MOST_OF_HIS`: crawlers (`holds_feet`: whoever is held cannot walk, a tap or a kill frees it), souls (dive and burst),
+  Spitters (gobs burn on the floor), Brutes (fists knock back). All go out with him.
+- **What is drawn where:** `RiftFx.ts` the pit, his flames, the climb, his end, the skull; `GiantFx.ts` blows, marks, the ankles; `EntranceGiant.ts` the ways in. A strip in
+  the manifest may carry `box: [w, h, ax, ay]`: a clip in a cell of its own (`check/install_boxed.cjs`, name ALL clips every time). `assets/giantPoints.ts` is measured on the
+  pictures: draw them again and fill it again. `OVER_EDGE` says in which frames his hands lie on the near floor, that is, over the band.
+- **Art:** `demon/giant_full` (still, idle, blows, call, climb, offer, pit, flames) and `demon/giant_moves` (sweeps, fist, death, skull), each with a `NOTES.md` that says what is in
+  every picture; the four demons are `crawler_full`, `soul_full`, `spitter_full`, `brute_full`. The lip is at row 320 of the cell in blows, offer and fist, 330 in the sweeps, 376 elsewhere.
+- **Large cell, ordinary creature:** the Winged Fiend and the Pit Brute carry `authoredScale: 1` (`install.cjs … --big=1`). With the 2 that a cell of 160 gets by itself they come in at full
+  size and fight at half of it, for they have no `battleScale`.
+- **Traps:** his row needs `corpse: {}`; the white flash is an eighth as strong on him; his health bar has a place of its own in `spriteTopY`; the boss banner hangs lower (`quiet`).
+
+
+**The Fallen Prince**, the rift's rare (`kits/rares/prince.ts`, his court `kits/princeCourt.ts`, times in `princeBeats.ts`; picks in the same plan)
+- **Where:** `RIFT.rare` names him with `chance: 0`: he is not rolled by the room, `riftWay` sends the band to him (`rare_spawn`) or not. His hall is `rift3`, room 4 of 5.
+- **What he gives:** `WaveController.sonFell` (rift, `suppressQuestRare`): the King starts without `CROWN_TAKES` (a quarter) of his life, the marks above that are gone, and his banner has a line
+  (`WaveBanner.says`, `KING_ON_HIS_SON`). So any fight with the King that is NOT after the Prince must have `suppressQuestRare: false`.
+- **Eleven moves through `rareKit`.** `blood_oath` is `urgent` (at 80 % and 27 % of his life), the rest take turns. **Kneel!** is a plain `stun` effect with `taps` and `once` (one tap frees that one):
+  no picture of a kneeling unit exists, on the user's word. **Duel** (`Duel.ts`): `ringOn` is true only while `mv.caught` is set; who is in it has `Unit.duels`; `keepRing` keeps bodies on their
+  side, `walledOff` blows, `TargetingSystem` targets; healing gets in. **Sacrifice** heals only 5 %, once a stab; its victim
+  is `heldBy` him but keeps its place: `resolveCollisions` leaves it out (he shoved it to the wall) and `BossFx` does not hang it in his fist.
+- **Blood Oath:** `onWouldDie` leaves him 1 life as long as a Priestess of his lives; units see that (`OATH_BELOW` in `TargetingSystem`) and turn to her.
+- **Crown a Champion:** `Unit.crowned` and `bulk = 2` (truly twice the size: `TwistFx.doubled`; a bodyguard's `grown` is 1.5). The crown sits where `SITS` in `rareFx/prince.ts` says and
+  follows the head picture by picture (`crownOf`); `Reach.CHAMPION` gives him a boss's room.
+- **How hard (elite, level 88, the King's gear):** with good taps 84 % for bands led by a starting unit, 59 % for any mix; without taps 5 to 13 %. 70 to 105 s (14 fights a band). He heals 9 to 14 % of his life in a whole fight.
+  With the piece of the crown the King falls in 68 % instead of 48 % (bands with a starting hero: 93 instead of 56); the whole last fight is won in 8 instead of 7 % (23 instead of 18).
+  So the piece helps against the King, hardly against the Giant.
+- **Drawn by** `rareFx/prince.ts` (all moves, the court's too, and the piece of the crown), `EntrancePrince.ts` (the ways in), `PrinceFx.ts` (which picture the court is in), points in `assets/princePoints.ts`.
+  The King's shadow is taller than a computer screen has room for: `comesNearer` lets it stand lower there; the mark on the floor stays where it is.
+- **Art:** `demon/prince_full` (cell 200, 12 rows under the feet, `--big=1.5`: he is `battleScale` 1.5 like the other rares), `demon/prince_moves` (256, `FOOT=24`), `demon/court_robe`, `demon/court_wild`,
+  `demon/prince_fx`, the hall `demon/hall_full`; each has a `NOTES.md`.
+- **The banner** stands low for him (`WaveBanner.low`), or it would cover the portal. **His floor waits** 4.6 s before the result panel (`CeremonyCtx.lastDownMs`): the crown piece springs off to the free side,
+  the notice comes at 1.3 s and is gone before the panel, so it cannot lie across the chest's text.
+- An entrance is drawn only when EVERY picture on its list is there (`EntrancePrince`): one missing file and nobody sees a portal.
+
 ### 4o. Treasure rooms: the mimic, the goblin, and the boss that comes nearer (2026-12-27)
 All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
 - **The boss comes nearer:** `goDeeper(run, sign)` (`data/dungeonRun.ts`) is the only way a run goes on. An ominous SIGN takes one
@@ -1067,7 +1220,7 @@ All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
   2, 1 or 0; `engine/ClawMarks.ts` cuts the marks in the room's own floor colour (`WET` lists those that would lie in water or
   lava), `audio/behindTheGate.ts` has a voice for every boss (a spec fails if a new boss has none).
 - **What a treasure room hides** is settled when it is entered, from the run's seed: `roomSecret` (`data/roomSecrets.ts`). Never
-  both, never in a player's first treasure room, never in the hideout, and never with reduced motion (no chests to tap there).
+  both, never in a player's first treasure room, never in the hideout.
 - **They come out of the chest:** `MatchController.letOutGuest` puts one unit in the room (`engine/RoomGuests.ts`) and only then does the
   room run its simulation. `guestNow().fate` is slain / caught / fled; the screen shows it and calls `guestGone()`. The floor is
   lost only if the whole warband falls (ceremony event `fell`). `state.posts` are the shut chests, which everybody walks round.
@@ -1092,6 +1245,196 @@ All picks are the user's, with the numbers, in `docs/treasure-rooms-plan.md`.
   `settleField` (hooks/OutroCinematic) now brings them down, and the walk-out clears both.
 - **A trap:** the white hit flash goes through a small canvas (`drawTinted`), which was sized by the unit, not by
   its picture. A body on a large cell without `battleScale` lost its top with every hit. It now asks `roomOf` (`imageSprites.ts`).
+
+### 4q. The Nine Seals, three rounds (2026-12-29; three rounds since 2026-12-31)
+
+Picks and what nobody wants: `docs/road-to-legendary-plan.md`. Rules: `meta/seals.ts` (pure). Words: `data/sealStory.ts`. `save.seals` (since v27; rounds since v30).
+
+- **Three rounds** (the user, 2026-12-31): Normal, Hard, Elite. A round = the nine dungeons, the stranger (King's Hand), the last boss in the rift, all on the round's
+  difficulty (`seals.round`). **Only when the last boss is dead does the next difficulty open**, in every dungeon at once: `tierOpen(save, dungeon, tier)`; `DungeonProgress.open`
+  keeps what a save from before v30 had open. Each round makes another starter Legendary (`before` = who has been; `canCarry`). `sealNews` looks at the round's difficulty only (a key counts as Elite).
+  Normal: the King falls and is gone (`demon.gone`, `kits/demonKing`). Hard: he climbs back as the Giant with four moves (`ON_HARD` in `kits/demonGiant`). Elite: the whole fight, and only there
+  is he two levels stronger after each win.
+- **The chest of the King's Hand** (the user, 2027-01-01: "can we make the demon rogue drop a legendary item of your choosing instead of the archivist giving you it?", on "a card that says hes gathered loot from previous
+  warbands trying to break the 9th seal"): with the ninth seal one piece is owed (`lootOwed`: finished rounds + this one's ninth seal > `taken`), and `takeLoot` adds any one Legendary piece with one star. In the yard the floor
+  chest wears the Legendary look; what is in it floats up first, then the card (`keep/KeepKept.tsx`, words `LOOT`). With LATER it stays on the result card ("See What He Kept") and then stands on Home where he leaned
+  (`loot` in `KeepHome`), through the next round if need be. Whoever paid him finds it there too. `sanitizeSeals` reads the old `given`.
+- **The Archivist's last word** ends a round: when `kingFell` and not `done` (`roundOver`), he calls ("!" on him and on the tab, a bubble); the story's last pages come first (`lastWordWaits`), then
+  `keep/KeepLastWord.tsx`, and `endRound` starts the next one. He gives nothing away any more.
+- **Everything by round:** the stranger's level (35 / 60 / 85), the chapters, the bosses' words, his words. His price is the same in all three.
+
+- **The first seal, and the story** (the user, 2027-01-01: "I don't want it to show you that you get a legendary item or legendary unit I want it to be a surprise"; "only after you find the first seal from the first boss, have the archivist be surprised
+  about the seal and then have him tell you about the book"). Under the first of the nine bosses to fall on Normal lies a seal whoever stands in front: `sealNews` gives `found: true` with `hero: null`, it cracks in the floor and its light goes nowhere
+  (`sealBeats` / `sealSec` with `flies = false`), and the result card says what was found. Home then has one card only (`i-knock`), and on the Compendium page the scene begins by itself (`taleOwed`, `keep/KeepSeal.tsx`, words `FOUND`): five lines, no way round
+  them (and with that seal in hand a beaten dungeon leads Home, not to the map: `mapFirst` in `AppShell`; the map shows its new road when the gate is next tapped), then the book opens at the King's tale (`TALE`: The King, The Fire, What Came Back, The Chain; Normal only, `plates_tale.py` draws them). Whoever takes the lamp goes **from Uncommon to Rare on the spot** (`sparked`, `RiseOver to=`), never on loading a save.
+  The hero breaks a seal from any place in the warband (the user, 2027-01-01: it should not "matter who is in the front of the warband"); nobody is moved about.
+  **What is told, and what is not** (the user, same day, after seeing the first version: it "doesn't explain or guide the player to the selection of the lamp, maybe it should explain how the unit can become a legendary hero but nothing about any legendary item"):
+  that all nine seals make the hero Legendary is said where the lamp is given (the page, the guide `lamp`, the page afterwards, the hero's own Milestones page: `Road.carries`), and not before; that there is a Legendary piece of gear in the stranger's chest is said **nowhere** before it is open. `seals.test` holds the texts to both.
+  The way there: the arrow for the next pages is gold and nudges until the lamp's page (`BookDef.leadsTo`), then four cards over the faces, the last one a tap on one of them. Whoever shuts the book without choosing hears about it at the desk (`LAMP_LINES`, `lampWaits`) and on Home after the next battle (`i-lamp`).
+- **The sign over the gate** names the dungeon of the next seal (`nextSeal`) once somebody carries the lamp; "gold & legends" before, after, and while the stranger has the last one.
+- **The hero.** The first boss beaten starts the knocking (`knocking`); on Hard and Elite it starts with the round. The Archivist's black book asks who carries the lamp: one of `HEROES`, for this round and for good;
+  nobody twice, and nobody who is Legendary already unless all are. Bosses beaten on the round's difficulty before the lamp was given count as broken at once (`openedBy`).
+- **A seal** breaks on a win of its dungeon on the round's difficulty with the hero in the deck, in any place (`sealNews`, folded into the save by `battleGrant` in one write with the rest).
+- **The ninth** makes the hero Legendary on the spot (`risen`): "Rise to Legendary" on the result card after the yard, or in the stranger's window when he was paid.
+- **On the floor** (`engine/SealFx.ts`, looks only): the ceremony waits for `sealIn` + `sealSec`. While a seal is at stake the hero's body stays lying
+  (`MotionFx.keepsLying`): the light has to find somebody. The boss speaks as he comes and as he falls (`WarWords`), only then.
+- **The ninth** is not under the Bandit King (`sold`). From that win on the stranger leans beside the gate (`strangerWaits`); he does business when the other eight are
+  broken (`strangerDeals`): a fight with the hero in the warband (`strangerFights`), or 1,000,000 gold (`STRANGER_PRICE`; the user, 2026-12-31: "near impossible to bribe him", and no gear any more).
+  A lost fight costs nothing (`fought` only changes his greeting). Panel `keep/KeepStranger.tsx`, his pictures and clips `keep/stranger.ts`.
+- **The yard** (`data/yard.ts`) is a `Dungeon` apart, like the rift (`isApart`): one room, monsters at level 35 / 60 / 85, he a level above. He is `kings_hand`
+  (`kits/rares/kingsHand.ts`, times `handBeats.ts`, looks `rareFx/hand.ts`, way in `EntranceHand.ts`), a boss built out of `RareMove`s.
+  His sheets: `install.cjs kings_hand … --below=12`; without it he stands four pixels too low.
+- **The book** (`compendium/blackBook.ts`, `keep/ninePages.ts`, `KeepNine.tsx`): chapters come as the story goes (`chaptersOf`), `read` remembers what has been seen, and it
+  leafs by itself to the first thing that is new; a lock springs open the first time its page lies open.
+  The lamp page shows the four whole only where a box is `WHOLE` wide; on a phone it shows their faces (`lampPlan().faces`), so no staff is ever cut off.
+- **The King's end** sets `kingFell`, whoever stands in front (else a round could never end): the last page of the book. Every win over him gives a Demon Heart or pieces of one (§8b).
+- **How hard the ends of the rounds are** (2026-12-31, six bands, three levels above, a quick finger, 36 to 48 fights each): the King on Normal, when he was level 36, 77 % (slow finger 63 %, at his own level 50 %), King and Giant
+  on Hard 72 %, Elite not known from that run (its script never answered the Deal, so no fight ended: see below); the stranger 88 / 78 / 73 % (slow finger 42 / 42 / 25 %), the Prince 79 / 83 / 67 %. Both were easier on Elite than on Hard (100 %) until their Elite numbers, older than the units' Legendary moves, were raised the same day.
+- **Elite, measured with the Legendary Knight** (2026-12-30, three bands, good taps, 34 fights each): King as he first is, warband level 88: 6 % won; level 93 with Legendary
+  gear 37 %; level 99 with the best gear 81 %, after two wins over him 69 %, after four 48 %, at his full strength 28 %.
+- **Several Legendaries in one band** (2026-12-31, six bands a group, quick finger, 24 to 30 fights; the Deal answered). The numbers of 2026-12-30 above are older than the other units' Epic and Legendary moves and no longer hold:
+  King and Giant on Elite at level 88 now fall to three raised and one born 67 to 71 % (slow finger 54 %), to four raised 97 %, to one raised and three Epics 46 %; at 99 to everybody. Monsters made stronger in life and blows, the Giant too:
+  x1.3 33 to 42 % (four born 63 %), x1.45 4 to 21 % (67 %), x1.6 4 to 17 % (46 %). On Normal at 41 a raised hero with one born 70 %, two 93 %, three 100 % (x1.3 still 100 %); on Hard at 64 60 / 83 / 100 % (x1.3 92 %). The other bosses are won 90 to 100 %
+  a level above them with one born, with four always.
+- **No limit on Legendaries, and what it costs** (the user, 2026-12-31: "an entire warband made up of legendary units"). Any four may go together, born or raised. If there is at least one in the warband, a dungeon's plain monsters
+  have 10 % more life and strike 10 % harder, once, however many there are: `pressOf` (data/promotions), put into `state.press` by `MatchController` in `mode "depths"` only, used by `WaveController.spawnMonster` for `kind "fodder"`.
+  Not the boss, the rare, the mimic, the goblin, the guards at a key, whoever a boss calls, Endless or the arena. The player is never told ("an invisible stat line"): no text in the game names it, `atlas.test.ts` holds the card to it.
+  The way there (2027-01-01, all the user's): 10 % for each past the first on everything, then 5 %, then plain monsters only, then flat. (10 % for each, bosses too, made the last fight harder with every Legendary: Hard at 64, 77 % won
+  with one, 29 % with four. Do not go back to it.) Arena rivals: `rivalBudget`, born Legendaries only, one fewer than the player's.
+- **The Elite King on his own** (2027-01-01; about one in ten at 88 for a full Legendary warband): King life 4.5 (was 3.8), blow 2.9 (1.85), Giant life 3.8 (3.2), blow 4.85 (3.1). Won, quick finger, 24 to 48 fights, at 88 / 93 / 99: four raised
+  13 / 29 / 100 %, three raised and one born 19 / 38 / 83 %, one raised and three Epics 0 / - / 83 %, four born 74 / - / 92 % (five bands with a Seraph or the like win nearly all, the sixth none); slow finger, four raised 4 % at 88.
+  The last fight on Hard at 64 is won by four raised 97 %.
+- **The King on Normal is level 39** (the user, 2026-12-31: "take into account people grinding before even getting to the rift", slightly harder than the first two on Hard, which are 35 and 38; he was 36).
+  Straight through, a band comes at 37 to 39; an hour more is about two levels. Won of 36 to 48 fights, with a Legendary hero, three Rares, ★ Epic and ★★ Rare gear, a quick finger, by the band's level: 37 44 %, 39 50 %,
+  40 81 % (the rank at 40), 42 83 %, 44 88 %, 46 97 %; slow finger 42 69 %, 46 86 %. At 36 he had been 78 % at 39 and 94 % at 41. His rooms are all won at 39, the Prince 75 %. The same bands beat the bosses of Hard Depths
+  and Hard Bonefields every time from level 37 on, with three quarters of their life left or more; Hard Wilds 72 % at 37, 94 % at 41.
+- `Dungeon.won` is what the result card says instead of "the dungeon is yours".
+- **To try:** `public/mockups/try.html` with `?seals=knock&book`, `?seals=2&book&read`, `?boss=wilds&tier=normal&seals=2`, `?seals=5&sold`, `?seals=8` (also `&poor`, `&behind`, `&fought`),
+  `?boss=yard&tier=elite&seals=8`, `?boss=rift&tier=hard`, `?map=rift&tier=normal`, `?seals=king&read=all&book` (the gift). `&round=normal|hard|elite` picks the round.
+- **Measured** (his fight, epic gear with three stars, two levels above him, 8 fights a band): 83 % with a starting unit in front and good taps, 45 % with any other mix, 0 to 3 % without taps.
+
+### 4r. Endless as one climb (2027-01-01)
+
+Asked for: "rebalance endless based on our new warband skews and boss mechanics with normal elite hard etc even +keys"; not scaled to what is
+unlocked, "one mode that can be won with good boon picks"; the rift's demons and bosses in the high waves; picks further apart; the boon list
+rebuilt; turrets and wolves that come along; the raised run back; no Chained Giant.
+
+- **Stages** (`endlessStage`, data/endless): waves 1-20 Normal, 21-40 Hard, 41-60 Elite (the moves of bosses and rares by `bossTier` / `sendAsRare`),
+  from 61 the keys with their twists, +1 and one more every cycle, +8 before the capstone. The same for everybody: nothing reads the save.
+- **Climb** (`ENDLESS_CLIMB`): growth a wave in logs, .037 / .065 / .068; bosses and rares .01 more from wave 50 (`endlessBigOneMult`), because the
+  hordes also get more numerous. Every boss and rare has its own row in `IN_ENDLESS` (BossStrength), measured so that it is as hard as the hordes
+  around it. *Retuning them after changing the climb only cancels the change out:* set the rows at one climb, then leave them.
+- **The hordes** (asked for the same day: "the amount of monsters coming per wave isn't enough", "I want more on screen as well"): they came one
+  by one every half second and were cut down as they came, 3 to 7 ever there. Now in groups (`endlessGroup`, half of what there is room for; the next
+  once all of it fits), room for 12, later 20 (`endlessEnemyActive`), budget 9 + 3 a wave up to 180. Counted in whole runs with those on their way in:
+  12 at once from wave 6, 16-20 from wave 40; in all 7 in wave 1, 22 in wave 12, 52 in wave 32, 85 in wave 52. Each is weaker for it
+  (`ENDLESS_EACH`, .75 of the life and .9 of the blow; rares and bosses not), set so that runs end where they did. *The blow is the dial:* between .4
+  and 1 the median of a warband fresh from Normal goes from wave 54 to 35. What pays by the kill pays less, there are almost twice as many: Bloodfeast
+  2.5 %, Bounty Hunter .4 %, Soul Harvest 5 %. Nobody is called in past 20 (`most`). Speed: 16 up at phone size, the processor slowed down six
+  times, 55 frames a second. On a phone "Enemy 19" and "Wave 54" share the bar without their dot (`tagsOf` in WarBar).
+- **Picks** only after the rare (3rd wave) and the boss (5th) of a cycle (`endlessPauses`): 40 in 100 waves, far fewer than there are boons. The
+  other waves follow on each other; between them nobody is healed or raised except by boons.
+- **The rift** (`endlessRiftFloor`): cycles 12, 16 and 20 = waves 56-60, 76-80, 96-100, through its five rooms; the Prince, every other time the
+  King's Hand; the Fallen King. In Endless he falls for good (`unit.horde` in kits/demonKing), as on Normal. From 61 a third of every horde is demons.
+- **Boons**: rank shares 20/50/100 % (three ranks) and 35/100 % (two), so finishing one pays most; the first card always goes on with a boon already
+  begun. Gone: Fleetfoot, Overheal Ward, Field Medicine, Deep Cuts, Unbowed. New: Second Nature, Trophy Hunter, Steady Hands, Arcane Flood, Pack
+  Leader, Sweeping Blows, Last Stand, Festering Wounds (with Venom), Shield Wall (with Bulwark). Worth in logs, finished: commons .11-.22, rares
+  .2-.33, epics .3-.45, Undying Legion .75.
+- **Wolves and turrets** (`spawnPets`): whoever still stands goes on, mended and re-sized; only the fallen are replaced. Wolves come in beside the
+  starting places, turrets drop in an Engineer's crate beside a unit and roll along at 75 (his own roll too, as fast as he walks).
+- **The raised** (Phoenix Pact, Undying Legion, Second Chance, a Seraph) run back to their starting place before they fight on (`sentBack`:
+  `post` + `runsBack`, given up after 7 s). Endless only.
+- **Won is won** (`state.waveWon`): once the last enemy of a wave is down nothing hurts the warband. Before, arrows in the air and the called
+  fiend's landing went on hitting, and killed, while the King sank. His whole fall is seen (`lastOneDown`).
+- **The clock** (`foesSeen`): whenever somebody new appears, progress counts from there. The Eclipse Warden who becomes two is whole again, and the
+  clock ended runs that were winning. Mending Aura now lasts as long as a wave can (it stopped after 120 s).
+- **Whole runs, human-speed taps, the six warbands of `REAL`**: good picks win (wave 100 beaten) 24 of 48 for the strongest (three Legendary heroes, level 99, Legendary gear; median past 100, 39 min),
+  14 of 48 for a warband that has just finished Elite (median 93), 0 of 24 fresh from Hard (69) and 0 of 24 fresh from Normal (37). Random picks:
+  1 of 48 (76) and 0 of 48 (59). Bosses last 16-42 s and are beaten 94-100 % of the time there. The gap between good and random picks grows with the depth.
+- **Your boons** (`engine/BoonSums.ts`, `BoonBox` in WarSides; computer only): what all the boons come to, at the right side during the fight, in full light
+  beside the cards while the next is picked. Read off the live `teamMods` against what they were before the first boon, so Momentum, Siege Train, Soul
+  Harvest and Rhythm climb there too, and ranks that multiply show their true product (Arcane Flood finished: +348 %, not the card's +200 %). A new kind of
+  boon needs a line there: a test picks every boon and wants at least one.
+- **Tests that start at level 1 die in wave 2**: `RUN` in endless.test.ts has level 50, `runTo(wave)` goes straight to a wave.
+
+### 4s. Survivors and rivals: how units join (2027-01-01)
+
+Units are not in chests any more. What is left of lost warbands is found on the way down, in a scripted scene, walks along
+wounded, and joins with the dungeon's first clear (`milestoneUnlocks`, as before: nobody can be missed).
+
+- **Data**: `data/survivors.ts`. Who, where (`room` or `boss`), how (the staging), the lines, the clue. Everybody in it MUST
+  also be one of that dungeon's `milestoneUnlocks` (tested), except who `needs` somebody: the Ice Mage is thawed only by a
+  band with the Fire Mage in it (`stuck` otherwise), and can be found on any difficulty.
+  `tells` may depend on who walks along; `last` is what they say when the boss is down. Lines at most 110 characters. Nobody in The Depths speaks of
+  seals: that story begins with the first broken one.
+- **The run** (`data/dungeonRun.ts`): `lost`, `along`, `found`. One a room, from the second on, in rooms with a fight; the boss
+  waits (`bossDepth`) until everybody is found. `makeRun` gets whom the player owns only on Normal and without a key; with
+  `null` a run is what it always was.
+- **The sim**: `MatchOptions.survivors`, a match input (in the replay). `placeSurvivors` draws nothing from the RNG.
+  `Unit.survivor` takes no place of the band (`countActive`) and no gear. `WOUNDED` is what they have left; `MADE_UP` is what the
+  monsters get for each of them. **Weaker survivors do not make a room harder** (a body that takes hits is what helps),
+  so it is `MADE_UP` (`madeUp(dungeon, tier)`) that keeps a dungeon as it was. The Depths, level 1 and 3 starters without
+  gear: boss 119 s and 53 % health left, with company and without. The other eight on Normal, the warband of that
+  stage: rooms 98 to 100 % won (90 to 100 % without), bosses 90 to 100 % (88 to 100 %). A better equipped band gains less from
+  a wounded helper, hence the smaller numbers there.
+- **Rivals** (`data/rivals.ts`): the Orc hunts in The Wilds and makes a contest of it (next point); the Assassin comes for
+  the lamp, in three dungeons from The Overgrowth on (`save.ambushes`), and changes sides the third time; the Warlock waits in The Fallen Cathedral (`GROUND`), once there is a lamp, in any round. Nobody in The
+  Depths, the Bonefields, the rift or on a key, nor where two are lost. `whoIsThere` decides, `run.facing` is the room,
+  `MatchOptions.rival` the match input. `ALONE` is what one is worth, **`crowd` how many monsters are left beside it**: the
+  Assassin with a full room was won 2 to 27 % of the time, now 90 to 100 % (Warlock 92 to 100 %). It is no monster of the dungeon
+  (`battleEnemyLedger`), and never falls for good: `startBeaten` gets it up again before the seal and the chest. A rival's body does not fade
+  (`lingerOf` in MotionFx), and it gets up by its own death clip running backwards (`Unit.reforms`), the Warlock slowly: the King
+  lets go of him. The Assassin comes and goes in the cloud of Polymorph (`TalkScene.smoke`, `drawCloud` in SheepFx).
+- **The Orc's contest** (`engine/KillRace.ts`, `state.race`): two seconds into a fight he comes in by a side way, on the
+  player's side and nobody's (`Unit.rival`: no place, no deeds, no box, and `evaluateOutcome` counts the band without him). From
+  then on every monster struck dead counts, for him or for the band and all it called up. More or as many, and he walks along and joins; fewer, and he
+  runs off and is there again on the next visit (`goDeeper` gets `outdone`). The boss waits until he has come (`holdsUpBoss`),
+  for he is nowhere else. The sim stands still while he talks (`bargesNow`), the score is `Race` in WarHud. `ALONE.orc`
+  holds both ends: his blow decides the contest, `crowd` and `more` (at a time) keep the room as hard as without him. Bands of
+  the stage on Normal: 77 % of the contests won without the Ogre along, 87 % with him; rooms 90 to 93 % won (90 to 96 %
+  without the Orc), 61 % health left (52 to 67 %). His blow works in steps (so many blows to a monster), so measure after any change: at 3.8
+  instead of 3.4 only 38 % were won.
+- **The scenes**: `hooks/TalkScene.ts` (walks, strikes, whose line it is), `hooks/scenes.ts` and `scenesFound.ts` (one class a
+  staging), `scenesRivals.ts` (arrivals, and beaten). They play
+  while the march-in holds the sim, on real units; everything the sim owns is put back before the fight is let go, so a
+  scene can never change one. Dark rooms, eyes, chains, ice, cables and circles: `engine/SceneFx.ts`. Hiding is taken off while a scene plays (a
+  Trickster nobody can see tells no story). Bubbles: `components/battle/WarTalk.tsx`; a unit's `pos`
+  is its FEET. A bubble goes under its speaker when it would hide whoever is spoken to.
+- **After the boss** `startFarewell` runs before the seal and the chest (`goOn` in BattleScreen).
+- `save.met`: who has been found once. They say one line the next time, and the Archivist's list (`BookPage.lost`, front of
+  Heroes of the Arena) begins with the first of them.
+- **Chests**: `CHEST_PURSE` (150 gold) as often as there was a unit (`CHEST_PURSE_CHANCE`): what a unit paid that was owned already.
+- **Feuds** (`data/feuds.ts`, 2027-01-02): the ten born Legendary are won on **Hard and nowhere else** (no keys). Each is fighting its
+  dungeon's rare one when the band walks in. `feudWaits` decides, `run.feud` carries it, `MatchOptions.feud` is the match input (in the replay).
+  The rare room is then the only place the rare one is met: none at the boss (`suppressQuestRare`), and `FEUD_CHANCE` (0.4 per choice
+  of paths instead of 0.28) keeps a descent as likely to meet it (41 %). Once everybody there is won, the rare one on Hard is as it was.
+  - `placeFeud`: the rare one stands on the field from the first tick (`placeFoe`), its enemy beside it (`Unit.survivor`, `yields`), and the
+    room's other monsters come on top. **Left at that the rooms were much harder** (43 % won instead of 72 %), because the rare one
+    used to come late. `left` (the helper's health and blows) and `crowd` (how many of the others) are measured for each room: 73 % won and
+    49 % health left with them, 70 % and 45 % in the same rooms without (six bands of the stage, levels 38 to 62). Since the owner found the
+    Mystic Archer's "a little too easy" and the Seraph's "too easy as well" those two are harder than that on purpose: 52 and 57 % by those bands,
+    91 and 83 % by the four starters with a player who taps in time (before: 97 and 97). More of his own health did nothing at the Cathedral;
+    what did was `foe`, the rare one's blows 1.2 times as hard. Without a single tap it was still won 8 times in 10 (the owner noticed): the Seraph mends
+    everybody at once. So `slow` 1.8 there, on what a tap would have kept off somebody. After the Seraph itself was toned down that night the room is
+    left .9, crowd .8, foe .9, slow 1.8: four starters win 81 % tapping in time, 63 % late, 27 % never.
+  - **The Seraph toned down** (the owner: "Tone it down"): Divine Light 100 -> 35 and its glow 6 -> 2, Sanctuary 55 up to 150 -> 20 up to 40 (it leaves
+    a bigger shield alone now). Before, any band with it won 97 to 100 % of Elite bosses without a single tap; the heal alone did 81, the bubble alone 90,
+    so both had to go down. Now 63 % with Knight, Archer, Mage (the Cleric in its place: 23, a Priest: 33), 37 with Warrior, Orc, Ranger; with taps 95 to 99.
+    Arena 80 -> 62 % beside three starters. Seraphiel keeps the old bubble (`FORSWORN_SANCTUARY`, and its own text). Measure with `stage-unit` (BAND=).
+    **Always measure a room with no taps at all too**; the other eight are won 6 to 38 % that way.
+  - `hooks/scenesFeuds.ts`: nine stagings on `Feuding`, and `settledScene` after the win. They spar while the march-in holds the sim:
+    `Stage.shoot`/`strikeForShow` show shots and blows that hurt nobody, `settles()` puts both back as the fight knows them before its first tick
+    (tested: the same fight to the last byte, whether anybody listened or not). `BattleSnapshot.staged` lets ShotFx draw them.
+  - Won, they join on the spot and for nothing (`recruits`), fallen or not: they get up first. In the Sealed Vault the rare one is the
+    Archmage, and joins together with the Aegis Knight. Lost: one line the next time (`again`). Nobody walks along for the rest of the run.
+  - At the fire they say that they go ahead to the keep (`fire`; in the Vault the Archmage answers, `then`), and when the band takes its path they
+    leave at the bottom, the way the band came (`goesHome` in `OutroCinematic`).
+  - `Unit.posed` (clip and frame) and `Unit.shrunk` are for scenes only and gone before the fight: the Engineer's wrench (`tinker`, drawn facing east
+    only) and the open Automaton; the Outlaw's `dodge_l`, `dodge_r`, `duck` in time with each stab, through the count as well; the Archmage's spell.
+    `shrunk` is the one size that is not held to whole pixels (`blitPixelFrame`), or it would be a single jump. No health bar over whoever is posed.
+  - What a scene throws about for a moment (smoke, sparks, a bang with soot, lights) is a `Brief` (`TalkScene.shows`, drawn in `SceneFx`).
+- To look: `mockups/try.html?found=<unit>` (`all` for The Depths from the first room), `&again` for somebody met before;
+  `found=<one of the ten>` opens its feud on Hard; `found=ice_mage&band=knight,healer,archer,fire_mage` thaws; `found=assassin&beaten=0..2`, `found=warlock`, `found=orc`.
 
 ### 5. The Depths spawns bypass the deploy() path
 `WaveController` (the PvE horde director) pushes monsters into `state.units`
@@ -1136,13 +1479,57 @@ its strips (`assets/imageSprites.ts`, manifest in `public/sprites/pixel/`). Only
     and throwers, 4 for casters (their light bursts one picture after the staff is up), 5 for three of them.
     `check/hits.cjs` holds the list and writes it; `install.cjs` asks it. ⚠ `getPixelFrame(…, "attack", phase)` starts
     at that picture. Whoever counts pictures (an entrance that shows a swing) uses `getAttackFrame(id, dir, i)`.
+  - **The Engineer's turrets roll** (the owner, 2027-01-02): he sets their `moveSpeed` to his own as he builds one (`kits/engineer.ts`); in the row it is
+    still 0, for the Ancient Automaton's, which stand guard. They walk and shoot like any shooter, on the sentry's own strips. They set off while the crate
+    is still opening, so `SummonFx` lets them catch up with themselves out of it (`ROLLS_OUT`). Measured where he can be had (Hard from the Deep Forge
+    on, and Elite; `stage-unit`, Knight, Cleric, Mage and him, geared for it): rooms all won either way, with the same life left, 5 s sooner; bosses fall in
+    108 s instead of 135 on Hard; Elite bosses without a single tap 48 -> 66 % won. (Of the ten that is third: Seraph 96, Druid 68.) His feud room: no change.
+  - **The Engineer's gun stays at his shoulder** while he goes on firing (the owner, 2027-01-02; `engine/Shouldered.ts`, looks only). It comes up when somebody is
+    within 60 px of his range, stays up between shots, on the move and from foe to foe, and goes down 1.2 s after the last reason for it. His clips under
+    `moves`: `raise`, `aim`, `fire`, and the same three walking (`engineer/shoulder/shoulder.py`, a layer over `arm/engineer.py`, which is the one that matches
+    the game). Seen from his right and from behind (e, ne, n) the gun sits at the right shoulder, clear of the head, with the elbow out (`ATT_R`; the
+    owner could see neither the arm nor the gun there); his `attack` strips and the muzzle in `shotTips.ts` follow. No second attack any more: a shot from the hip
+    would take the gun down (kept in `docs/_archive/engineer-hip-shot`).
+  - **Second attacks (2026-12-28).** `attack_alts` / `walk_attack_alts` in the manifest take turns with the main one, swing by
+    swing: so the Ranger's second is on every second shot, the very ones his volley goes off on. The Mystic Archer's belongs to the
+    shot that sets an enemy off, and his marks sit on the enemy: `engine/MysticShots.ts` looks ahead and says which to show
+    (every third shot on one target; the count starts over with the next). The Cleric's comes at random (`engine/MixedSwings.ts`:
+    about one in three, never twice running, worked out from who he is and which attack it is, so a replay looks the same); while
+    he casts his heal he always holds up the staff. Where a shot leaves in a second attack: `SECOND` in `shotTips.ts`, measured for
+    every shooter that has one drawn (`SECOND_WALKING` for the Hunter, who kneels for it only when he stands; `check/tips.cjs` with
+    the word `second` draws them). They all let go in picture 3, also a caster's whose first attack does so in 4 or 5. Put one in with `check/install_second.cjs <id> <folder>`;
+    `install.cjs` afterwards keeps it. All 32 playable units and summons that had one attack now have two; a mirror image takes
+    the Archmage's in turn (`bodyOf` says it is on his strips).
+  - **Runs (2026-12-28).** `run` in the manifest, for the 17 that fight hand to hand (`install_second.cjs <id> <folder> --run`);
+    whoever has none walks (`getPixelFrame(…, "run")` falls back). `engine/Gait.ts` says who runs, looks only: from 80 px before it
+    can strike, walking the last 28; always in a charge, out of a marked patch and in fear (turned away from what scares it: `facingOf`; since 2026-12-28 a charger flees too, and charges on after); never slowed, held up by others
+    (under a third of its speed: nobody gallops on the spot) or with nobody to go to (the way to the next room); a step once
+    changed is kept half a second. Nobody is any faster for it. A run has the stride of the walk and the same foot in the same
+    picture, so it can change at any step: keep that in every new one. Whoever charges looks at `chargeTargetUid`, not at
+    its own target (`facingOf`): the boar rushed to its Hunter's side sideways (the user spotted it).
+  - **Both arms stay in sight through a shot (2026-12-28).** A hand that flies straight back, or an elbow under a hood, a fur or a
+    wide sleeve, looks like a missing arm. After the release the string hand goes back OUTSIDE the hood; under a deep collar the
+    forearm is drawn over it (`draw_over` in `archers/archer.py`). Look at all eight views, picture by picture, 1 to 5.
+  - **No knees through a long robe (2026-12-28).** Under a robe that hangs to the feet the walk's knees break through the cloth
+    as dark patches. The Mystic Archer's hidden legs are drawn next to nothing wide (`P_COAT` in `archers/archer.py`); the shoes stay.
+  - **No elbow through a cloak (2026-12-28).** An arm drawn back for a blow breaks through the cloth behind him as a brown patch. In the
+    rogue family `tuck()` (`rogues/rogue.py`) holds it just inside cloak and shoulder cape; the forearm that comes out in front, or
+    past the edge from behind, stays free. Not for arms that hang outside on purpose (the Assassin, the Silencer).
+  - **No thigh through a tunic (2026-12-28).** A tunic's skirt modelled as a stiff ring round the hips lets the thighs out as a dark patch
+    under the belt. `over_thighs()` (`archers/archer.py`) lays it over them, frame by frame; a belt pouch goes out with it. For the
+    Archer, the Ranger and the Hunter; the Mystic Archer wears a robe.
+  - **A hand may not melt into the arm (2026-12-28).** Glove, sleeve and what lies behind in one colour lose the hand as soon as it moves.
+    The user picked a dark line round forearm and hand where they cross the body over a lighter glove: `arm_edge` in
+    `archers/variants/hunter.py`, `ranger.py` and `archer.py`. The others inherit the Archer's file, so the Mystic Archer has `arm_edge=None`.
+  - **Hair stays inside the hood (2026-12-28).** The Archer's fringe was a whole cap, a little bigger than the hood: dots on
+    the back of the head, a dash on its side. `in_opening()` in `archers/archer.py` keeps it to the hood's opening.
   - **How long a blow takes: `engine/Swing.ts`.** The pictures of an attack used to be spread over the whole wait for
     the next one, so whoever strikes rarely did it in slow motion. Now a blow takes 1.2 seconds at most (giants 1.5),
     lands when the simulation says so, and in what is left its owner stands and breathes, or walks if a shooter is on
     the move. An attack has to begin in the standing picture, or there is a jump (`swingArt.test` looks at everybody's).
   - **A caster's pictures go with the spell** (`castPhase` in `SpellFx`): the staff goes up, waits, and the spell leaves
     it as it bursts. What is still charging when the fight ends goes out: the clock stands still from then on.
-  - **A new unit that shoots** needs a row in `SHOT_OF` (or an old look), its eight tips, and its `hit` if it is a
+  - **A new unit that shoots** needs a row in `SHOT_OF` (or an old look; `RAISED_SHOT` for one that a promotion gives, by its new body), its eight tips, and its `hit` if it is a
     caster. `check/tips.cjs <out.png> 3 <id>` draws the eight views with a ruler to read the tips from, and a cross on
     what is written down. `shotFx.test` fails for whoever has none.
 - **The hand-drawn art is kept, not deleted:** `docs/_archive/old-look/` (its README says what is
@@ -1166,31 +1553,22 @@ sound:
   everyone — only the one-time v2→v3 migration grandfathers everything.
 - **Grant-then-reveal**: rewards are committed before the results overlay
   animates; the chest tap is ceremony, so leaving early can't lose loot.
-- **Quest-locked units** (`QUEST_LOCKED_UNITS`, in `data/dungeons.ts`, derived
-  from EVERY dungeon's `quest` — data files so the engine can read them too) are a
-  THIRD ownership state between locked and owned: `save.questUnlocks` (v5) means "the
-  quest is done → the unit is now BUYABLE" (at the quest's discounted `price`),
-  distinct from `unlockedUnits` ("owned"). They're withheld from chest drops
-  (`CHEST_POOL` filter in rewards.ts), from the grandfather grant, and from
-  `purchaseUnit` until earned. The earn signal rides the existing reward fold:
-  `computeBattleRewards` sets `questUnlock` when the fielded `deck` + battle
-  `slain` satisfy a floor's quest (Slime Knight = beat the rare Floor-5 Slime
-  with a Knight). Three UI surfaces read the state: the card badge + the detail
-  footer (`KeepArmoury`'s padlock/price / `KeepUnit`'s `lockHint`+
-  `unlockPrice`) and the results callout (`WarResult`).
+- **The ten born Legendary** (`BORN_LEGENDARY`, `data/feuds.ts`) are in no chest and have no price (`purchaseUnit` refuses
+  them): each is won by beating the rare one of its dungeon on Hard, in the room where it is fighting it already (§4s,
+  Feuds). Until 2027-01-02 the rare one made them buyable for 2,500 gold (`questUnlocks`, `QUEST_LOCKED_UNITS`): gone.
 - **Dungeons are data** (`data/dungeons.ts`): a `Dungeon` owns its tiers/boss/
-  scaling/budget/theme/floors + one rare-spawn `quest`. The Depths is
+  scaling/budget/theme/floors + one `rare` (`RareSpawn`). The Depths is
   `DUNGEONS.depths` (wraps the legacy `depths.ts` tuning unchanged → byte-identical
   waves; that's why `depths.ts` still exports the Depths globals + the shared
-  `DepthsTier`/`RareSpawnQuest` shapes). WaveController, MatchController (`dungeonId`
+  `DepthsTier`/`RareSpawn` shapes). WaveController, MatchController (`dungeonId`
   opt), `computeBattleRewards` (`dungeonId`), `FloorPickerSheet`, and the new
   `DungeonMapSheet` are all dungeon-driven; the depths branch reads `dungeon.theme`.
   **Save v6**: `save.dungeons` (per-dungeon `{highestClearedFloor}` map, via
   `highestClearedFloorOf`) replaced the single `save.depths`; `migrateSave` copies the
   legacy field into `dungeons.depths`. Adding a themed dungeon = a `DUNGEONS` row
   (incl. its `levels`, its `might` + `gate` link into the chain — see §8) + its
-  monsters (kits/sprites reuse existing draws) + a `quest` row (auto-joins
-  `QUEST_LOCKED_UNITS`, so the reward legendary becomes quest-exclusive for free).
+  monsters (kits/sprites reuse existing draws) + its `rare` (and a feud in `data/feuds.ts`, if
+  somebody is to be won there).
   All six themed dungeons are built (PR #50). **The dungeons form a gated chain**
   (registry order = chain order: Depths → Bonefields → Wilds → Overgrowth →
   Sealed Vault → Deep Forge → Eclipse Spire), each `gate: {dungeonId, floor}`
@@ -1260,16 +1638,18 @@ Rules that keep the system sound:
   five bands three levels over the monsters, in the gear of that stretch, and looks for
   93 % of rooms won. At one level over it is a gamble, at eight a stroll. Every dungeon
   but the Depths climbs half as steeply from floor to floor as the Depths do
-  (`HP_PER_FLOOR` …), or the deep rooms were a wall. **Bosses have not been tuned for
-  this yet** (step 3 of the plan does): on Elite some are won 30 % of the time, others
-  always.
+  (`HP_PER_FLOOR` …), or the deep rooms were a wall.
+- **`Dungeon.rooms`: the plain rooms once more on top** (2027-01-01, "yes rooms too"). `mightSweep` plays its bands without a quality, all
+  Uncommon; once units go up to Epic and Legendary nothing from the Deep Forge on Hard onward could be lost (99–100 %). So the last four dungeons
+  on Hard and all nine on Elite have a second number, 1.09 to 1.21, found with the warband of that stage (`src/__verify__/mine/room-tune.test.ts`:
+  `GRID=1,1.1,1.2`, `FIND=1`, `ONLY=id:tier`; 93 % again, 92–98 on other seeds). **Only for plain rooms:** the boss's and the rare's are set
+  one by one (`BossStrength`), the mimic has his own, a cursed one is hard as it is. Set `rooms`, not `might`, for this: `might` moves all of those too.
+  Keys play with Elite's. The rift has none: its rooms are meant to be won.
 - The per-floor multiplier and might stay a SEPARATE post-bake on top of the level
   (nested rounding: `round(round(def × level) × floor × might)`; tests asserting exact
   stats must nest, not flatten).
-- **Endless monsters stay level 1** (its own wave curve is the difficulty), but past a
-  warband's 30th level they, the boons' flat numbers and the pets grow by the same 2 %
-  (`EndlessController.grown`), so wave 20 means the same at 30 and at 99. Measured:
-  median best waves 19–20 at 30, 17–23 at 60, 19–25 at 99. The **arena mirror** is
+- **Endless looks at nobody's level** (since 2027-01-01, 4r): its monsters stay level 1 and its one climb is the
+  same for every warband. (Until then they grew with a warband past its 30th level, `EndlessController.grown`, gone.) The **arena mirror** is
   unchanged: the enemy deck is at the player's average level (`MatchController.enemyLevel`).
 - **The difficulty TIER is the third frozen match input** (save v14): picked on
   the dungeon card (`LandCard` pills), stamped into `DungeonRun.tier`, and
@@ -1278,10 +1658,12 @@ Rules that keep the system sound:
   composition/positions at every tier (spec-guarded). `TIER_REWARDS`
   (economy.ts) owns every tier reward number (gold mults ×2/×3, chest bumps
   +1/+2, per-tier boss first-clear shards). The per-dungeon ladder (clear
-  Normal → its Hard → its Elite) persists as `DungeonProgress.clearedTiers`
+  on Normal, Hard, Elite) persists as `DungeonProgress.clearedTiers`
   monotonic flags (`isTierCleared`/`highestUnlockedTier`); Normal's cleared
-  signal stays `highestClearedFloor` — the gate chain, world map, and endless
-  gate never read tiers. Milestone gifts grant on the NORMAL fold branch only;
+  signal stays `highestClearedFloor` — the gate chain and the world map never read
+  tiers. **Endless opens with the last boss of Normal** (the user, 2027-01-01: "endless to only
+  activate after beating the normal story"), together with Hard: one rule, `storyBeaten` in
+  `data/rift.ts`, for the pit on Home, the Archivist's word, and the daily, weekly and monthly quests. Milestone gifts grant on the NORMAL fold branch only;
   `replayGoldFor` keeps reading the NORMAL level (the tier's goldMult
   layers on top — feeding the tier's level would double-dip). `ReplayData` is
   deliberately NOT extended with tier: depths runs already aren't
@@ -1291,6 +1673,105 @@ Rules that keep the system sound:
   uses — preview must always equal the persisted value). What a room pays goes by the
   level of its monsters (`xpPay`: 1 at level 1, 5.15 at 84), rounded first, then the loss
   fraction rounds off that; Arena and Endless go by the warband's own level.
+
+### 8b. A promoted unit (2026-12-28; everybody up to Rare since 2026-12-30, Epic and Legendary the Knight and the Cleric)
+
+- **Everybody but the ten born Legendaries is born Uncommon** (`rarity` in `data/units`), with one move; one more at every step. What each step teaches
+  is `PROMOTIONS` (all 19 have `rare`; `stepOpen(id, to)` says whether a step is built). Quests, chests and the enemy's decks go by the born rarity.
+- **A kit asks for its moves**: `knows(unit, move)` for a move that existed before (true for whoever is not in `PROMOTIONS`, so monsters that share a kit,
+  the Dryad or the Penitent, keep all of theirs), `learned(unit, move)` for a new one (never true for a monster). A new kit with steps must do the same.
+- **Old saves keep what they own** (v29, `keptQualities`): a Rare or Epic from before stays one. `unitQuality` says it, not `data/units`.
+- **An Epic from before without a new Epic move** keeps the moves he had. `stepOpen` is false for his next step until it is built.
+- **In the arena** the rest of the band fights as Uncommon. The other side's first unit comes at the quality of yours, as far as it has steps (`mirrorQualities`).
+- **The Mage's ghost** (`visage_ranger`, `VISAGE_IDS`) is a unit of its own that borrows the Ranger's kit and pictures, painted over in `RuneFx` (`inViolet`).
+  It does not count towards the cap in `flushSpawns`. Its first shot waits until it has formed.
+- **To try it**: the try page's `?rise` (green Knight, ready), `?rise=half`, `?rise=rare`, `?rise=rarehalf`, `?rise=all`, `?rise=moves` (`&fight`, `&deck=a,b,c,d`, `&lv=`).
+
+- **Quality is a match INPUT** like levels and gear: `MatchController`'s `unitQuality`, stamped as `unit.raised = {to, waits, spent}` in
+  `deploy()` for the player's side, kept in the replay. No `raised` = the unit it was born as, and every `raised` check is behind that,
+  so a fight without promotions is the same to the last byte.
+- **The table is `data/promotions.ts`**: move and body for each quality (`also`: a second move of the same step, as the Orc has at Epic: Thick Skin and Execute). `arenaQualities(deck, all)` is the arena rule (only the
+  first of the deck keeps it, the rest fight as Uncommon); the controller applies it itself, so no caller can forget.
+- **Kit seams** (`kits/UnitKit.ts`): `epicMove(unit, ctx, safe)` after `onReactTick` (its wait is `raised.waits.epic`, counted down by
+  `CombatSystem`); `onAllyWouldDie(unit, ally, killer, blow, ctx)`, asked in uid order in `dealDamage` once nothing of the ally's own
+  saved it, returns how much of the blow the saviour takes; `comesBack(unit)` for one who gets up again by himself (the Slime Knight), who
+  is never saved. `epicAtOnce: true` = the Epic move takes no time (the Cleric's Mercy): asked before the unit steps out of a mark, in the middle
+  of a cast too, and whatever it was doing goes on. A second cast on the one cast bar says whose it is in `raised.casts` (Miracle, from
+  `onActTick`), which is the name the party box shows. `onChargeContact` may return true: that WAS its blow, so its next swing waits a full turn.
+- **`soon: true`** in `PROMOTIONS` = the move is built, the look is not (nobody at the moment): whoever fights at that quality (try page) has it, `stepOpen` is false, so nobody
+  goes up to it, no rival comes with it, and he cannot be the hero of the seals (`heroIsReady`).
+- **Ghosts of our own units** (the Mage): `VISAGE_OF` in `data/units.ts` says whose kit, body and stance each has; `inViolet` paints it (steel and white cloth on a
+  darker scale). A ghost shares a kit but has none of its promoted moves: `learned()` is false for it.
+- **Something that comes with a unit but is no unit** (the Archer's falcon): `brings:` in `PROMOTIONS` fetches its pictures, `install.cjs --flies` puts them in (no death, no
+  corpse), `raised.dive` is all the simulation knows of it, and `engine/FalconFx.ts` flies it. `blowPower(unit, target)` is the kit seam for a blow that is worth more or less.
+- **A turn nothing can take away**: `ownTurn(unit, ctx, clear, safe)` in a kit runs before stuns, targets and blows; true = that was its turn. The Warrior's Bladestorm
+  (`raised.storm`) and a called demon that is still climbing out (`unit.climbs`) use it. Whoever has no target in such a turn is turned to a side of its own (`facingOf`), so the storm calls `updateTarget`, and a called demon gets its target when it is called. In the storm `unstoppable(unit)` is true: no stun, slow, fear, sheep, silence or snare, no
+  grip, pull or throw. A spin in the storm can be his last (thorns), and `onDeath` ends the storm: look again before going on with it. **Whoever writes a new grip or push asks `unmoved(unit)`** (engine/StatusEffectSystem), never `getUnitDef(id).immovable`.
+- **Called by a promoted unit, one at a time** (the Mage's ghosts, the Warlock's demons): they count toward its three places like anybody it calls (§4). `DRAWN_AS` says whose pictures
+  it wears; only the ghosts are painted violet (`VISAGE_IDS`). 
+  The Warlock's eleven are `CALLED_DEMONS` in data/units (`pact_hound` and so on, made from the rift's rows at `CALLED_STRENGTH`); ask `demonOf(id)` wherever something goes by the rift's own id.
+  Packs and climbing times are in `kits/calledBeats.ts`, what is different on our side in `kits/calledDemons.ts`. A new demon of the rift needs a line in each, a `Way` in GateFx, a beat in sfx and its
+  face in `FACES`. Taps, rings and `tapFight` leave them out: they are no bosses.
+  **They never turn round** (the user's wish): `riftFor` and `comesOut` in calledBeats say where the rift opens, where each lands and which way it looks (`unit.cameUp`), all of it in the simulation;
+  `cameLooking` in GateFx keeps it so, and `outOfTheRift` takes whoever stands before it (`isAhead`) if its foe fell or went past.
+  Climbs of their own are `arenas/fx/climb_<id>.png`, eight rows for the eight ways, put together by `check/climbs.cjs`. A demon without one just rises in its standing picture.
+  While it climbs it is drawn at the depth of the rift (`climbsAt`), not of the place where it lands.
+  The rift, the climb and the pact are drawn by `engine/GateFx.ts`, the Warrior's wind by `engine/StormFx.ts`.
+- **Once a fight** is `raised.spent`. A dungeon room makes its units anew; Endless does not, so `EndlessController` clears it each wave.
+- **The look**: `bodyOf(unit)` on the field; in menus `assets/wardrobe.ts` (`wornBody`, `wornRarity`). A battle puts on what is worn in
+  THAT fight (`useWardrobe`): in the arena a Legendary Knight further back shows his born look in his box too.
+- A new body needs all 64 pictures (stand, walk, run, both attacks), and its name in `gait.test.ts`.
+- **A look too big for a card** (the Epic and the Legendary Ogre; a card takes 56 x 69 px): the same look drawn a little smaller, standing and facing us only (`ogre_epic_box`, `ogre_legendary_box`,
+  `install.cjs <body>_box <folder> --south --flies`), named in `IN_A_BOX` in `components/keep/sprites.ts` and drawn with `boxed: true`. Never shrink the sprite itself. Pedestal, own page and fight show
+  the full size. The books' plates go by the look, not the unit (`plateOf` in `bookPages.ts`); `keep.test.ts` says which look needs a taller one.
+- **What moves round a body without a rest is an `aura`, not part of its strips** (2026-12-31, the user: the Electric Mage's lightning stood still whenever a pose was held). `aura` in the manifest row: strips that run under and over the body on the clock of the field, each hung on its feet, chest, hat or staff; where those are in each picture stands in `pins`. `auraOf` in `assets/imageSprites.ts`, painted by `drawUnitSprite`. The Electric Mage has one at Epic and at Legendary. In the menus `around` (`components/keep/sprites.ts`) draws it, its strips come with `stances.pack`, and `paceOf` has a stage repainted often enough for it (the menus' own 7 a second make it stutter); a card that stands still shows it as one still picture (`STILL`). A look with an aura is installed like any other: `install.cjs` reads its `aura.json`.
+- **Stand Your Ground (2026-12-31, `standYourGround.test.ts`).** What every knight is by nature, as Slippery is the rogues': `UnitDef.nature` with `firm`, asked through `holdsGround(u)`. While he takes no step of
+  his own (`stride`), an enemy moves him only half as far as anybody else (`GROUND_GIVEN`, since 2027-01-01: "less push back not no push back at all"; until then not at all): in the crowd, which gives way for the
+  rest (MovementSystem), by a hit that rocks him (MotionFx), and by a move that throws everybody back: half the way, and sooner on his feet. Measured: enemies shove him 46 % as far as with no such trait in
+  the rooms of dungeons and 40 % in Endless; 1,536 fights each way are won as often as with no push at all, so his health stayed. **A new move that
+  throws back calls `pushBack` (BossMoves); one that lets go of somebody it held calls `throwClear`**: him it has to put down somewhere, a knight too, and the Prince's ring of fire still puts everybody
+  outside. Grabs and pulls work on him. Under a boss's body he slides out, 5 px a tick: the boss never moves.
+  It costs the plain Knight rooms (57 in 100 down to 50, over 1,152 fights each way): nobody wastes a swing on stepping after him. So he has 230 health, not 200 (55 in 100), and the Mage's ghost of him 77 (a third). Both natures have a page at the end of the Book of Tendencies (`NATURES`, data/tendencies).
+- **All nineteen have their Epic and Legendary since 2026-12-31**; `data/nextMoves.ts`, where moves waited for their looks, is gone. A new unit: its line in `data/promotions.ts`, its bodies, sounds
+  (`CAST_SOUND` goes by the move), a timer in `components/battle/party.ts`.
+- **What a unit makes out of itself** (the Trickster's `shadow_demon` and `shadow_clone`, `SUMMONED_UNIT_IDS` in `data/units.ts`): a clone is drawn as its owner (`DRAWN_AS`), dark and without the aura; whoever
+  can call something needs a row in his party box too (`petsOf` in `components/battle/party.ts`) and the small face a line in `FACES` (`components/keep/sprites.ts`).
+- The trial (`state/trial.ts`, the dev panel's switch) is `{}` in a real build. It lies on top of what the save has earned.
+
+**The way up** (`meta/promotion.ts`, pure; save v29: `deeds`, `hearts`, `unitQuality`): milestones, since 2026-12-30. No copies, no Hard wins, no level.
+
+- **The table** is `data/milestones.ts`: three milestones a unit, each with a count for Rare, Epic and Legendary; the bars never start again.
+  Eight units have another bar for the Rare step, because the move it counts comes with Rare (`first` / `then`). Rare also takes 250 gold (1,000 until 2026-12-31), Epic 5,000 gold, Legendary 40,000 gold and one Demon Heart.
+- **Where the numbers come from:** computer-played bands, about 40 runs a stage, through Normal, Hard, Elite and keys: how often each unit does each
+  thing in an hour. All three bars fill at about hour 15 for Epic and hour 60 (level 99) for Legendary.
+  Rare is meant to come easily (the user, 2026-12-31): about 45 minutes, some five runs, for the whole band at once. It was 4 hours on paper and 5 to 12 for a real beginner: the first
+  dungeons have fewer foes and more lost fights. So its numbers are measured with green bands in the first five dungeons on Normal, one and five levels above the monsters. Whoever changes a kit (a cooldown, a
+  dodge chance) changes how fast its bars fill: look at its row again. Words on the page must fit beside the full count (`panels.test.ts`).
+- **Counting** is the simulation's: a kit says `ctx.did?.("taunts")`, `CombatSystem` notes blows, kills, saves and dodges in `SimState.deeds`, and
+  `engine/Deeds.ts` adds the wins, flawless wins and bosses at the end. A boss counts for the whole warband (the deck) once he is dead, for who has fallen
+  too, and even if the fight is lost afterwards (the user, 2026-12-31; `bossFell`); a win counts only for who still stands. Lost fights count too, in every mode. Helpers count for whoever called them.
+  `battleGrant` folds it in with the rest in one write. Old saves start at nothing: nobody wrote it down.
+- **A Demon Heart** comes from the last boss, whoever stood in front: a whole one on Elite, two pieces on Hard, one on Normal (`PIECES_ON`); five pieces make a Heart (`HEART_PIECES`, `addPieces`). On Elite he is two levels stronger after each win (`kingRise`, up to level 99;
+  `MatchOptions.bossRise`). `hearts.won` is how often on Elite, `hearts.held` what is left to spend, `hearts.pieces` what lies beside it.
+- **Whoever carries the lamp** needs none of it for Legendary: the ninth seal does it on the spot, for nothing, from whatever quality (`risen` in `meta/seals.ts`).
+- `Road.open` asks that `PROMOTIONS[id]` has the form: whoever has none yet counts already and cannot go up.
+- **Two layers of clothes** in `assets/wardrobe.ts`: `wear` (everyday, the provider sets it on every change of the save) and `wearHere` (the battle that is on,
+  `null` when it is over). With one layer a save during an arena fight would have dressed everybody again.
+- **The screen**: `components/keep/KeepRise.tsx`. The section on a unit's page is ordinary blocks (`roadBlocks`); it moves to the top once `road.ready`. The gold
+  is paid at `TURN`, the moment he changes, so the page behind changes with him; the sheet cannot be closed before `TOLD`.
+- To try it: the try page's `?rise=all` (Legendary with a Heart; `&poor`: without), `&near` on any boss (one short of a milestone),
+  or "+1/3 of its milestones" and "+1 Demon Heart" in the dev panel.
+- **Past Legendary: its spare looks** (2027-01-01, the user: "new milestones for units that already are legendary for
+  future skin unlocks from the unused legendary upgrades"). The 51 looks in `docs/_archive/skins` that have a Legendary
+  form (`data/looks.ts` `SPARE_LOOKS`, by unit, ids = the archive's folders) each take ONE milestone: one of the unit's
+  own three, in turn, counted on past the Legendary number by a quarter of it a look (`LOOK_STEP`; about 15 more hours
+  in the warband each, since Legendary was measured at about 60). `looksOf` in `meta/promotion.ts` derives it all from
+  `save.deeds`: nothing is paid and no field was added, so **a number in `data/looks.ts` must never be raised once
+  players have earned by it** (a look would be un-earned). Only for a unit that IS Legendary; the ten born Legendary
+  have no spare looks and still no Milestones page. The page (`lookBlocks` in `KeepRise.tsx`) names each look, shows
+  its bar and says "earned"; `filledBy` announces it after the battle like any milestone. **Nobody can wear one: there
+  is no skin system, no picture of a spare look is shipped, and the numbers, the order and the words are Claude's
+  (not picked by the user).**
 
 ### 9. Items are a match INPUT; the inventory is stack counts
 
@@ -1397,7 +1878,7 @@ shelf that is re-rolled from its inputs everywhere it's needed:
   accepted for a local solo game whose save is hand-editable anyway.
 - **Prices live in `meta/economy.ts`** (`SHOP_PRICES` / `SHOP_REROLL_COST` /
   `SHOP_EPIC_CHANCE`), per the hazard-9 power/acquisition split, deliberately
-  ABOVE `DUPLICATE_GOLD` so a shop buy never undercuts a chest dupe. The
+  above what a chest holds of the same. The
   premium shelf (`SHOP_PREMIUM_PACKS`) is a DISPLAY-ONLY coming-soon stub —
   no grant path exists on purpose; real payments arrive with accounts.
 
@@ -1446,7 +1927,9 @@ three deliberate departures worth knowing before you touch it:
   visiting the board. `BattleGrantCtx.cycles` is REQUIRED for the same reason —
   an optional field that a caller forgets is exactly this bug.
 - **`endless_waves` is CUMULATIVE**, unlike the daily `endless_wave` kind's
-  single-run high-water mark. Two kinds, two semantics, one letter apart.
+  single-run high-water mark. Two kinds, two semantics, one letter apart. The saga deals its Endless
+  stage to everybody, so until Endless is open a dungeon floor won counts as three waves there
+  (`ROOM_IN_WAVES`); otherwise a player would be stuck on it for the month.
 
 Claim gates are re-derived from the normalized state, never trusted from the
 UI: a board left open across midnight Monday would otherwise show a live sweep
@@ -1530,7 +2013,7 @@ items home and added Salvage / Commission / Forge All. Every fold works on
   share one private walk so the preview always equals the commit. It tries each
   planned pair once: a failed pair is not retried, whatever needed its result is
   skipped with its fee kept, and it never spends more than the preview said.
-- **Commission has no luck in it** but Fine Commission's (`rollCommission`) (chosen line the player has FOUND, flat `COMMISSION_PRICE` = 1,000 (the user's), uncommon 1★;
+- **Commission has no luck in it** but Fine Commission's (`rollCommission`) (chosen line the player has FOUND, flat `COMMISSION_PRICE` = 250 (the user's; 1,000 until 2026-12-30), uncommon 1★;
   until 2026-12-28 any line, rare 1★, 500; base pool only — dungeon-signature lines refused like the shop's pool), so
   there's no roll-before-fold dance. Its page tells what you have already (`stock`, 2026-12-27): the number on a
   pattern counts the plain ones, as he forges them and as two of them merge; the words add the upgraded ones.
@@ -1638,6 +2121,20 @@ their facts from `meta/unitFacts.ts` (level, stats with gear, skills, the deck b
   `.detail-lockhint`, `.art-slot`, `.armoury-sheet-tabs` (its first three children
   are the tabs), `.armoury-tile`, `.armoury-urow` and `.armoury-hold-done`, and
   `.detail-close` as a direct child of `.detail-modal`.
+- **The bag's fourth tab, Materials** (2027-01-01, the user: "build it"; save v31). Demon Hearts with their pieces,
+  Starmetal and the XP Stones, each with what it is for and where more come from; nothing is spent there, they are
+  used where they always were (the unit's page, the Forge). Rules and words: `meta/materials.ts`; pictures:
+  `components/keep/lumps.ts`; the tab, tiles and sheet: `KeepBag.tsx`.
+  - **No spoilers**: a material is listed only once the player has held one (`save.everHeld`; a heart counts
+    from its first piece), and the tab itself is missing until then. `withEverHeld` wraps EVERY write of the save
+    (the setter in `GameStateContext`, beside `withFound`) and `migrateSave` gives an older save what it holds
+    now. Once held, a material stays listed at ×0, dimmed (the heart as its shadow).
+  - **The three gear tabs must not move for a player without materials**: `tabsFit(w, false)` is the old layout to
+    the pixel. With a fourth tab a wide bag has four equal word tabs, a phone keeps the three words at fixed
+    widths (`SLOT_TABS`, wide enough for "Weapons 999") and gets a small pouch for the fourth. The three are still
+    the only children of `.armoury-sheet-tabs` (the guides count them); the fourth is its sibling
+    `.armoury-sheet-lumps` inside one `role="tablist"` wrapper.
+  - Gold and Soul Shards stay in the purse at the top: they are not materials.
 - Names are in plain letters, not doubled ones (the user's choice). The pictures
   come from `panels.py`, then `node export_panels.cjs`.
 
@@ -1680,6 +2177,11 @@ pedestal, a piece of gear from its list or its slot.
   then `node plates.cjs`, which also writes `sceneSheet.ts`. A new dungeon's book
   needs a scene too; the spec fails without one.
 
+**The Commander's talents are shut for now** (the user, 2027-01-01): `TALENTS_SHUT` in `meta/commander.ts`. Levels climb and
+every point, spent or not, stays in the save; nothing is spent, taken back or brought to a battle (`commanderInBattle`), no point
+shows on Home (`freeTalentPoints`), the War Table can be read under its padlocks, and its guide and introduction wait. To open
+it again set it to false; nothing else. The rules in that file do not ask, only who uses them does.
+
 **Quests, War Table, Profile, Settings.** A hook holds the state, the sounds and the rules; the
 panel only draws.
 
@@ -1710,7 +2212,7 @@ fits are in `atlasPlan.ts`.
   most, and a tap skips the walk. With less motion it is simply there.
 - It draws on its own small canvas, so the map under it is never painted again.
 - New roads are celebrated once: `owedUnlocks` compares the save with what was seen
-  (`fantasy-arena:atlas-seen:v1`).
+  (`fantasy-arena:atlas-seen:v2`).
 - **A new dungeon needs** a place in `data/atlasLayout.ts` and on the map
   (`lands.py`, `world` and `world_w`), and a close-up (`floor_<id>`), then
   `node export_atlas.cjs`, which writes `atlasSheets.ts`. `atlas.test.ts` fails
@@ -2000,6 +2502,11 @@ the screens:
 - **No Skip, and never a trap.** A try-it step whose control is missing
   becomes a Next button; a tap that leads nowhere is forgiven once, then the
   guide moves on; if the place closes under a guide it is dropped unseen.
+- **The order of the first visits** (2027-01-01): the seal and its story, then Collection, gear, the stall, the forge, the quest board, and only then the Compendium's shelves
+  (`justTold` keeps the `shelf` guide out of the visit the story was told in, and for as long as the book has news), Commander, Arena, Endless. One a visit, as ever.
+- **Going up a quality** (`rise`, card `i-rise`): the first time somebody of the warband has the milestones and the gold for it, from the pedestal to the second page of its panel. It ends beside the
+  button: paying is the player's. Not for anybody who has sent a unit up before (`risesNow`; the hero's free step does not count), so old saves never see it. Not in the replay list.
+- The boss card (`DELVE_TEXT.lair`) is where tapping is taught: TAP lights up over somebody, tap there.
 - No card during a fight. Cards never cost the player anything.
 - Saves from before v20 start with every guide seen and no gifts
   (`veteranGuides`). Settings → Guides replays any of them; a replay never
@@ -2054,6 +2561,23 @@ GameStateProvider" once. Reload the page; it is not a real error.
   drifts out of range they switch only when another enemy is in range, else they
   commit to chasing it (no flip-flop between two far targets). Fear is handled
   separately (feared units flee in MovementSystem, can't acquire targets).
+- **A fighter in a crowd stays on one of them** (`TargetingSystem.settled`, 2026-12-28). Melee units and ordinary monsters
+  used to turn to each foe in reach that landed a hit: 119 turns a minute with two or more on them, now about 12. They leave
+  theirs when it falls, gets away or hides, for a taunt or a boss's mark, or, once, when it is busy with others and somebody
+  else is really after them. Shooters still turn on whoever hits them (about once a second in a crowd), and so do bosses,
+  rares and the mimic (`standsFirm`). Ten bands, every boss and rare in every mode, 400 fights each: the wins stay the same
+  (mean +0.1 to +0.4). With the bosses in as well only the Elder Treant moves (Hard 60 to 54, Elite 34 to 25, Normal 83 to 89).
+- **How near two foes stand** (`engine/Reach.ts`, 2026-12-28). A unit's `radius` (32) dates from the big old art: right for the
+  pixel units above and below each other (they are 65 px tall), far too much side by side, where blows struck the air. So
+  between foes a step sideways counts for more: `bodyDist` / `strikeDist` instead of `dist` wherever two bodies touch or a
+  blow is measured, and the old numbers stay (64 touches, 80 is in reach). Blows from the side now land from 51 px instead of
+  72 (middle value), up and down as before. Friends keep their 64 all round, or they cover each other. `half` says how broad
+  somebody is: a new four-legged monster goes into `LONG`. **Bosses and rares get the room their picture takes up** (`ROOM`; the slimmer ones
+  share `SLIM`): the user found them too close, with units standing on the Bloater's belly and the Dire Alpha's head. A new broad
+  boss needs a row: the way from its middle to its side in the pictures facing east and west, less about 14. Arrows fly by
+  `dist` as ever. The parts of a Slime Knight on their way home do not push each other. Ten bands against every boss and rare in
+  every mode, 400 fights each: within 3 wins in 100 of before; the Bloater and Forge Golem (Hard), Rune Golem (Elite), Apex
+  Beast and Wildheart trimmed back in `BossStrength`. Spec: `reach.test.ts`.
 - **Melee units follow, they do not stutter** (`MovementSystem.follows`, 2026-12-26).
   In reach meant "stand", a hair out of reach meant "walk", so behind anybody who backed
   away a melee unit stopped and went up to 10 times a second. Now it swings, walks right up
@@ -2118,9 +2642,14 @@ GameStateProvider" once. Reload the page; it is not a real error.
   stunned/feared/polymorphed — kits that own their cast pipeline (Necromancer,
   Seraph) get it for free as long as they use `castTicks`/`castTicksMax`.
   Spec: `__tests__/spellFx.test.ts`; variants: `docs/spell-effects-mockups.md`.
+- **A Killing Spree is drawn by `engine/SpreeFx.ts`** (the Outlaw's and the Silencer's): the sim only puts him beside the next one every half second.
+  The smoke he leaves by begins four ticks before he goes, so he is gone in the thick of it; a smaller one is behind him where he comes out. Each hop is
+  a whole blow that lands as he arrives (`blowPhase`), stab and cut in turn, and he looks at whoever he struck. No smoke when nobody else is left.
+  "Immune" is written over him once a second at most.
 - **Summon entrances live in `engine/SummonFx.ts`** (skeletons rise from graves,
   imps step out of a fire rift, wolves form from leaves, the boar charges in, the
-  turret's crate drops and bursts, slime splits are flung out, the Mirror Image
+  turret's crate drops and bursts (every turret is a Deep Forge sentry in its own crate since 2027-01-02, the Ancient Automaton's too:
+  `DRAWN_AS`, `quickCrate` in `EntranceForge`; what it fires meanwhile leaves as the crate opens; the old one is in `docs/_archive/old-look`), slime splits are flung out, the Mirror Image
   slides off the Archmage, the Dire Alpha's pack runs in, the Wildheart's dryads
   rise from flowers). Same rules as MotionFx/SpellFx. The sim only stamps
   `Unit.spawnedBy` (the spawner's uid) in `flushSpawns`, for every kit
@@ -2233,8 +2762,7 @@ Two rules keep the slide between Home, Collection and Compendium smooth:
 ## Settings added 2026-12-22 (Graphics, motion, backup)
 
 All in `state/settings.ts` (own storage key, so a save reset or a restored
-backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
-`applyRootClasses` for CSS: `reduce-motion`.
+backup never touches them).
 
 - **`graphics: "high" | "low"`** replaced the old `ambientFx` toggle (a stored
   `ambientFx` is ignored). Low = no battlefield accents (`Renderer`), a 1x
@@ -2242,10 +2770,12 @@ backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
   (`useBattleEngine`; the sim and the sounds keep their pace), and no mist or moving
   flames in the menus (`weather` in `keep/clock.ts`). The pictures keep their
   resolution (fractional scaling ruins pixel art).
-- **`reduceMotion`** is the device's reduced-motion setting, asked for in the
-  game: `utils/motion.ts` `prefersReducedMotion()` is true for either, and
-  `html.reduce-motion` repeats the global `animation: none` rule. Anything
-  new that moves from JS must keep checking `prefersReducedMotion()`.
+- **No "Reduce motion"** (the user, 2027-01-01: "remove the reduce motion option, i want the game to
+  function how i intend it"). The option, `utils/motion.ts`, the CSS rules and the device's own
+  reduced-motion setting are all out: everybody gets the same game. It used to skip whole parts of
+  it (the chest on the floor, for a while even the choice of the way on), which players took for
+  bugs. Do not bring it back, and do not check `prefers-reduced-motion` anywhere. A stored
+  `reduceMotion` is ignored. Graphics Low and Screen shake stay.
 - **`screenShake`, `damageNumbers`** are read in `Renderer` only.
 - **`keepAwake`** → `hooks/useWakeLock` in `BattleScreen`. The browser may
   refuse (it does in the desktop preview pane); the game carries on.
@@ -2254,9 +2784,19 @@ backup never touches them). `reduceMotion` is mirrored as a class on `<html>` by
   and the battle canvas stayed put and the result looked uneven. Doing it
   properly means sizing those too.
 - **Save backup** (`state/backup.ts`, pure): `FA1:` + base64 of the save JSON.
-  A pasted code goes through `migrateSave`; a newer-version code is refused.
+  A pasted code goes through `migrateSave`; a newer-version code is refused, and so is one from
+  before the fresh start (next).
   The panel writes it and reloads in the same click, because the running game
   would otherwise write its own save back.
+- **The fresh start** (the user, 2027-01-01: "is there a way to reset progress on everyone's save?", "everything"; save v32).
+  Saves are on the players' own devices, so the game does it itself: `KEY` in `state/persistence.ts` names a new slot,
+  `fantasy-arena/save/v2`, and nobody's old one (`BEFORE`, v1) is read any more. Everybody begins anew once, name included;
+  the settings have a key of their own and stay. The old save lies on the device untouched, so reading `BEFORE` when there is
+  no v2 (and going through `migrateSave`, which still knows every version) would bring it back, and so would putting the old
+  build back. A tab with the old game still in it writes there and cannot touch the new save. Whoever had an old save is told
+  why on Home (`KeepFresh`, words in `freshPlan.ts`) before any guide speaks, until BEGIN is tapped (`fantasy-arena/fresh-start`).
+  Backup codes below v32 (`FRESH_START`) are refused. The atlas's "already celebrated" key went to v2 with it. Do not change the slot
+  again for a new version of the save: that is what `version` is for.
 - **The slow-device offer** (`meta/perfWatch.ts` + `components/PerfOffer`):
   three 4s windows in a row averaging over 26ms a frame, gaps over 250ms thrown
   away, and it stops after 3 minutes. Asked once (`lowGfxOffered`), on the hub

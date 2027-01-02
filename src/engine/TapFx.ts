@@ -3,6 +3,9 @@
 //
 //   Held            a ring of brass round it, one piece to a tap; it lights up piece by
 //                   piece and flies apart when the last one is in.
+//   The rift        the same ring round it (out of the ninth seal: ten taps shut it).
+//   Stabbed from    a brass ring at its feet and a shield over its head: turn round.
+//   behind
 //   In the wrong    a brass ring at its feet and two arrows over its head: up and away.
 //   place
 //
@@ -76,18 +79,22 @@ function tapWord(): HTMLCanvasElement {
 }
 
 const ARROW = ["....#....", "...###...", "..#####..", ".###.###.", "###...###", "##.....##"];
-let arrow: HTMLCanvasElement | null = null;
-function upArrow(): HTMLCanvasElement {
+/** A shield: it turns round and blocks. */
+const SHIELD = ["#####.#####", "##...#...##", "##...#...##", "##...#...##", "###########", "##...#...##", ".##..#..##.", "..##.#.##..", "...#####...", ".....#....."];
+const signs = new Map<readonly string[], HTMLCanvasElement>();
+function sign(rows: readonly string[]): HTMLCanvasElement {
+  let arrow = signs.get(rows);
   if (arrow) return arrow;
-  const made = canvas(20, 14);
+  const made = canvas(rows[0].length * 2 + 2, rows.length * 2 + 2);
   for (const [ink, spread] of [[INK, 1], [LIGHT, 0]] as const) {
-    ARROW.forEach((row, y) => [...row].forEach((ch, x) => {
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch !== "#") return;
-      made.c.fillStyle = ink === LIGHT && y > 3 ? BRASS : ink;
+      made.c.fillStyle = ink === LIGHT && y > rows.length / 2 ? BRASS : ink;
       made.c.fillRect(1 + x * 2 - spread, 1 + y * 2 - spread, 2 + spread * 2, 2 + spread * 2);
     }));
   }
-  return (arrow = made.cv);
+  signs.set(rows, (arrow = made.cv));
+  return arrow;
 }
 
 // --- what has happened to it ----------------------------------------------------
@@ -109,7 +116,9 @@ function observe(units: readonly Unit[], now: number, middleOf: (u: Unit) => Vec
     if (taps > (was?.taps ?? 0)) hits.set(u.uid, { taps, at: now });
     else if (was && !u.struggle) {
       hits.delete(u.uid);
-      if (u.thrown?.leap && u.state !== "dead") bursts.push({ at: now, p: middleOf(u), of: was.taps + 1 });
+      // (The rift, tapped shut: where it was.)
+      const rift = u.bossMove?.id === "cracked_seal" && u.bossMove.over?.how === "missed" && was.taps > 1 ? u.bossMove.spots![0] : null;
+      if (rift || (u.thrown?.leap && u.state !== "dead")) bursts.push({ at: now, p: rift ?? middleOf(u), of: was.taps + 1 });
     }
   }
   while (bursts.length > 0 && now - bursts[0].at > BURST_SEC) bursts.shift();
@@ -138,10 +147,10 @@ export function drawTaps(ctx: Ctx, k: number, units: readonly Unit[], frac: numb
       }
     });
   }
-  for (const { unit: u, use } of tappable(units)) {
-    const at = middleOf(u);
-    if (use === "free") {
-      const { taps, need } = u.struggle ?? { taps: 0, need: TAPS_TO_FREE };
+  for (const { unit: u, use, at: spot, need: often } of tappable(units)) {
+    const at = spot ?? middleOf(u);
+    if (use === "free" || use === "shut") {
+      const { taps, need } = u.struggle ?? { taps: 0, need: often ?? TAPS_TO_FREE };
       const fresh = now - (hits.get(u.uid)?.at ?? -1) < HIT_SEC;
       inPixels(ctx, at, k, (c) => {
         for (let i = 0; i < need; i++) c.drawImage(piece(i, need, i >= taps ? "dim" : fresh && i === taps - 1 ? "hot" : "lit"), -HALF, -HALF);
@@ -153,10 +162,10 @@ export function drawTaps(ctx: Ctx, k: number, units: readonly Unit[], frac: numb
     }
     const top = topOf(u);
     inPixels(ctx, { x: at.x, y: top }, k, (c) => {
-      const [a, w] = [upArrow(), tapWord()];
+      const [a, w] = [sign(use === "block" ? SHIELD : ARROW), tapWord()];
       const up = beat(now) * 3;
       c.drawImage(w, -(w.width >> 1), -21);
-      c.drawImage(a, -(a.width >> 1), -35 - up);
+      c.drawImage(a, -(a.width >> 1), -21 - a.height - up);
     });
   }
 }
@@ -164,7 +173,7 @@ export function drawTaps(ctx: Ctx, k: number, units: readonly Unit[], frac: numb
 /** At their feet, under everybody. */
 export function drawTapFeet(ctx: Ctx, k: number, units: readonly Unit[], frac: number, now: number): void {
   for (const { unit: u, use } of tappable(units)) {
-    if (use !== "leap") continue;
+    if (use !== "leap" && use !== "block") continue;
     const p = shownAt(u, frac, now);
     inPixels(ctx, { x: p.x, y: p.y + FEET }, k, (c) => {
       const [rx, ry] = [25 + beat(now), 11 + beat(now)];

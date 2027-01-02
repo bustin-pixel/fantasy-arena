@@ -671,6 +671,17 @@ _Fh[_fl] = _Fh[_fl][:, ::-1]
 if _HD.get("lip", True):
     P_HOOD["rf"][_lip] = RI["lip"]
 part("hollow", loft([_hood_ring(*r) for r in _HOLLOW], caps=(False, True)), "void", "void", group="head", m="H")
+def in_opening(p, k=0.96, kf=1.12):
+    """The fringe in front of the hood's edge stays as it is; whatever lies behind the edge keeps inside the opening and in the
+    front half of the head (it used to come through the hood's back as dots and through its side as a dash)."""
+    ly, rx, rz, cz, _, _ = _HOOD[-1]
+    x, y, z = p[0], min(p[1], 0.0), p[2] - cz
+    r = math.hypot(x / rx, z / (rz if z > 0 else rz * 0.90))
+    k = kf if y < ly else k
+    s = min(1.0, k / r) if r > 0 else 1.0
+    return (x * s, y, cz + z * s)
+
+
 # ---- the face in an open hood (the variants whose face is not lost in the hood's shadow), and a fringe of hair
 _FC = V["face"]
 if _FC:
@@ -679,8 +690,9 @@ if _FC:
     part("face", superellipsoid(_fs[0], _fs[1], _fs[2], 0.9, 0.9, U=16, V=10, c=_fc), "face", group="face", m="H")
     if _FC.get("hair"):          # a fringe under the hood's brim: (how far down the face it comes, how far it stands out)
         _hz, _hy = _FC["hair"]
-        part("hair", superellipsoid(_fs[0] * 1.05, _fs[1] * 0.96, _fs[2] * _hz, 0.9, 0.9, U=16, V=8,
-                                    c=(_fc[0], _fc[1] + _hy, _fc[2] + _fs[2] * (0.5 - _hz * 0.42))), "hair", group="face", m="H")
+        _hv, _hf = superellipsoid(_fs[0] * 1.05, _fs[1] * 0.96, _fs[2] * _hz, 0.9, 0.9, U=16, V=8,
+                                  c=(_fc[0], _fc[1] + _hy, _fc[2] + _fs[2] * (0.5 - _hz * 0.42)))
+        part("hair", ([in_opening(p) for p in _hv], _hf), "hair", group="face", m="H")
 _EYE_Y = (_fc[1] - 0.46 * _fs[1]) if _FC else _HOOD[-1][0] + 0.026      # on the face's own front; or back in the hood's dark
 EYES = [np.array([sx * 0.032, _EYE_Y, HOOD_CZ + (_FC.get("eye_z", 0.0) if _FC else -0.004)]) for sx in (1.0, -1.0)]      # his left eye, his right eye (head space)
 
@@ -1109,12 +1121,20 @@ ATK_BODY = {
 # this far from where it held the string (model space); ("carry", t) = on its way back to the carry.
 ATK_BOW = {1: (0.80, 0.42, 0.0, 0), 2: (1.00, 1.00, 0.0, 0), 3: (1.00, 0.0, 6.0, 1), 4: (1.00, 0.0, 12.0, 0),
            5: (0.94, 0.0, 10.0, 0), 6: (0.46, 0.0, 4.0, 0)}
-ATK_HAND = {1: ("nock", 0), 2: ("nock", 0), 3: ("back", (-0.012, 0.075, 0.016)), 4: ("back", (-0.020, 0.095, 0.006)),
-            5: ("carry", 0.30), 6: ("carry", 0.72)}
+# After the shot (3, 4, 5) the hand flies back past the jaw to OUTSIDE the hood, over the string shoulder, and the elbow
+# drops behind it: ("m", x, y, z) in model space. (It used to stop under the chin with the elbow high, and the whole arm
+# was gone in the hood and the mantle for three pictures: the user, 2026-12-28.)
+ATK_HAND = {1: ("nock", 0), 2: ("nock", 0), 3: ("m", (-0.190, 0.080, 0.775)), 4: ("m", (-0.212, 0.112, 0.758)),
+            5: ("carry", 0.22), 6: ("carry", 0.72)}
+ATK_HAND.update(V.get("atk_hand") or {})
+# A deep collar (the Hunter's fur) swallows the forearm at the full draw: "draw_over" = how much nearer to the camera the
+# forearm and the fist are taken then, so that they lie on the fur. It moves nothing on the picture (the camera is square on).
+NEAR_R = tuple(d[1] for d in ALL_DIRS if d[0] in ("s", "se", "e", "ne"))
+POLE_LOOSE = np.array(V.get("pole_loose") or (-0.60, 0.70, -0.45))     # the elbow then: out behind him, below the hand
 # The cloak / coat: (flare, degrees the front edges are thrown back, the hem's sway back)
 ATK_CLOAK = {1: (0.02, 8.0, 0.000), 2: (0.04, 14.0, 0.006), 3: (0.07, 16.0, -0.012), 4: (0.05, 14.0, -0.004), 5: (0.03, 10.0, 0.0),
              6: (0.01, 4.0, 0.0)}
-POLE_DRAW = np.array([-0.50, 0.40, 0.76])            # the string arm's elbow at the draw: high, behind the arrow (model space)
+POLE_DRAW = np.array(V.get("pole_draw") or [-0.80, -0.30, -0.80])            # the string arm's elbow at the draw: out and low, so that the forearm lies in sight (model space)
 
 
 # ---- THE WALKING SHOT (walk_attack). The game draws this strip in place of the attack while he shoots and MOVES, at
@@ -1257,11 +1277,15 @@ def channels(anim, f, view_deg):
         anchor = AIM_G - AIM_F * DRAW_LEN + AIM_U * ARROW_UP                     # where the string hand holds the full draw
         if how == "nock":
             C.update(nock=1.0, arrow=True, draw=draw, pole_r=POLE_DRAW)
-        elif how == "back":
-            C["R"] = dict(G=xform(Bi, anchor + np.array(val)))
-            C.update(pole_r=POLE_DRAW)
+            if view_deg in NEAR_R:
+                C.update(over_r=V.get("draw_over", 0.09))
+        elif how == "m":
+            C["R"] = dict(G=xform(Bi, np.array(val)))
+            C.update(pole_r=POLE_LOOSE)
         else:
-            C["R"] = dict(G=lerp(xform(Bi, anchor + np.array(ATK_HAND[4][1])), CARRY_R, ease(val)))
+            C["R"] = dict(G=lerp(xform(Bi, np.array(ATK_HAND[4][1])), CARRY_R, ease(val)))
+            if i == 5:
+                C.update(pole_r=POLE_LOOSE)
         fl_, op_, sy_ = ATK_CLOAK[i]
         C.update(flare=fl_, c_open=op_, sway=(0.0, sy_), hit=1 if i == 3 else 0, eyes=3 if i == 3 else 2)
     elif anim == "death":
@@ -1315,6 +1339,41 @@ def limb_m(S, E, ref=(0, -1, 0.3)):
 REACH_WARN = []
 LMAX = UA + FA + FIST - 0.004
 CELL_PAD = 5.0                 # px: as near as the falling bow's own shape may come to the cell's left or right edge
+
+
+# The tunic's skirt is a stiff ring round the hips and the thighs are wider than it: they stood out through the cloth as a
+# dark patch below the belt, a big one at every step. Now the cloth lies over them: whatever part of the skirt a thigh would
+# come through is moved out to just in front of it.
+TUNIC_OVER = P_COAT is None                    # the Archer, the Ranger and the Hunter; the Mystic Archer wears a robe
+OVER_THIGH = 0.007                             # how far the cloth stays clear of the leg
+_OT_R = np.linspace(0.05, 0.36, 125)
+_OT_T, _OT_W = (0.0, 0.080 / TH, 1.0), (0.066, 0.060, 0.051)      # the thigh's radius from hip to knee (_th)
+
+
+def over_thighs(Vs, legs):
+    """The skirt's vertices (pelvis space), out over the thighs; legs: (hip, knee) twice, in the same space."""
+    r0 = np.maximum(np.hypot(Vs[:, 0], Vs[:, 1]), 1e-6)
+    d = Vs[:, :2] / r0[:, None]
+    P = np.zeros((len(Vs), len(_OT_R), 3))
+    P[:, :, :2] = d[:, None, :] * _OT_R[None, :, None]
+    P[:, :, 2] = Vs[:, None, 2]
+    r = r0.copy()
+    for A, K in legs:
+        ax = K - A
+        t = np.clip((P - A) @ ax / float(ax @ ax), 0.0, 1.0)
+        hit = np.linalg.norm(P - A - t[..., None] * ax, axis=2) < np.interp(t, _OT_T, _OT_W) + OVER_THIGH
+        r = np.maximum(r, np.where(hit, _OT_R[None, :], 0.0).max(axis=1))
+    out = Vs.copy()
+    out[:, :2] = d * r[:, None]
+    return out
+
+
+def pouch_out(legs):
+    """How far the cloth under the belt pouch is moved out."""
+    a = math.atan2(-0.066, 0.102)
+    v = (SK_TOP - 0.450) / (SK_TOP - 0.374)
+    q = np.array([[(0.108 + 0.034 * v) * math.cos(a), (0.088 + 0.030 * v) * math.sin(a), 0.450]])
+    return over_thighs(q, legs)[0] - q[0]
 
 
 def pose(anim, f, view_deg):
@@ -1390,6 +1449,7 @@ def pose(anim, f, view_deg):
         M[f"ua_{n_}"] = limb_m(sho[n_], El)
         M[f"fa_{n_}"] = limb_m(El, Hd)
     # ---- legs
+    Pi, thighs = np.linalg.inv(Pm), []
     for n_, sgn, ft in (("l", 1.0, C["feet"][0]), ("r", -1.0, C["feet"][1])):
         x, y, z, toe, pit = ft
         Fm = T((x, y, z)) @ R4(rot("z", toe)) @ R4(rot("x", pit))
@@ -1397,6 +1457,7 @@ def pose(anim, f, view_deg):
         ank = xform(Fm, ANKLE)
         Kn, An = ik2(hip, ank, TH, SH, (sgn * 0.30, -1.0, 0.15))
         M[f"th_{n_}"] = limb_m(hip, Kn)
+        thighs.append((xform(Pi, hip), xform(Pi, Kn)))
         M[f"sh_{n_}"] = limb_m(Kn, An)
         M[f"foot_{n_}"] = Fm
 
@@ -1421,6 +1482,12 @@ def pose(anim, f, view_deg):
             Vr = xform(Pm, Vc) * (1.0 - w) + xform(hang, Vc) * w
         elif n == "bow":
             Vr = xform(bowm, bow_now)
+        elif anim in ("walk", "walk_attack") and P_COAT is not None and n[:3] in ("th_", "sh_"):
+            Vr = xform(M[p["m"]], p["V"] * (0.05, 0.05, 1.0))      # under a robe that hangs to the feet: next to no legs, or the knees break through the cloth
+        elif n == "tunic_skirt" and TUNIC_OVER:
+            Vr = xform(Pm, over_thighs(p["V"], thighs))
+        elif n == "pouch" and TUNIC_OVER:      # it hangs on the cloth and goes out with it
+            Vr = xform(Pm, p["V"] + pouch_out(thighs))
         else:
             Vr = xform(M[p["m"]], p["V"])
         isbody = GROUPS[p["group"]] != "bow"
@@ -1431,6 +1498,8 @@ def pose(anim, f, view_deg):
             Vr = Vr.copy()
             Vr[:, 2] = np.maximum(Vr[:, 2], 0.004)
         W[sl(n)] = xform(ROOT, Vr)
+        if C.get("over_r") and p["m"] == "fa_r":
+            W[sl(n)] += VIEW * C["over_r"]
         bow_v[sl(n)] = not isbody
     over = (BOT_ROW - 0.05 - AY) / S_PX + W @ UPV            # < 0: this vertex would fall below the ground row
     if fall != 0:            # a body lies where it fell: it is moved whole on to the ground row, never squashed
@@ -1879,6 +1948,15 @@ def shade(B, P, state=None):
     for dy, dx in N4:
         edge_b |= solid & ~bw_ & shifted(bw_, dy, dx, False) & (B["dep"] - shifted(B["dep"], dy, dx, 99.0) > 0.030) & (g != GROUPS.index("hand_l")) & (g != GROUPS.index("hand_r"))
     img[edge_b] = C_OUT
+
+    # ... and so does a forearm over the body, where glove, sleeve and straps are one brown (the Hunter: V["arm_edge"], a depth in metres)
+    if V.get("arm_edge") is not None:
+        arm_ = solid & np.isin(g, [GROUPS.index(n_) for n_ in ("arm_rf", "hand_r", "arm_lf", "hand_l")])
+        upper_ = np.isin(g, [GROUPS.index("arm_ru"), GROUPS.index("arm_lu")])
+        edge_a = np.zeros(solid.shape, dtype=bool)
+        for dy, dx in N4:
+            edge_a |= solid & ~arm_ & ~bw_ & ~upper_ & shifted(arm_, dy, dx, False) & (B["dep"] - shifted(B["dep"], dy, dx, 99.0) > V["arm_edge"])
+        img[edge_a] = C_OUT
 
     # ---- the eyes: a rigid pair on one pixel row, fitted to what they sit in (the dark of the hood, or the face)
     _eye_reg = (RI["void"], RI["face"]) if V["face"] and not V["face"].get("hide_eyes") else (RI["void"],)

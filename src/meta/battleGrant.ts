@@ -14,6 +14,10 @@
 import type { BattleMode } from "@/hooks/useBattleEngine"; // type-only: erased at runtime
 import { getDungeon, milestoneUnlocksFor } from "@/data/dungeons";
 import type { TierId } from "@/data/tiers";
+import type { Qualities } from "@/data/promotions";
+import type { Deeds } from "@/types";
+import { addDeeds, addPieces, type HeartSave } from "@/meta/promotion";
+import { foldSeals, sealNews, type SealSave } from "@/meta/seals";
 import { payUnits } from "@/meta/stones";
 import { addCommanderXp } from "@/meta/commander";
 import {
@@ -42,6 +46,7 @@ import {
 
 /** The save slice a battle grant folds into — PlayerSave satisfies it. */
 export interface BattleGrantSlice extends ChestGrantSlice {
+  unlockedUnits: string[];
   weeklyQuests: WeeklyQuestState;
   monthlySaga: MonthlySagaState;
   unitXp: Record<string, number>;
@@ -57,11 +62,15 @@ export interface BattleGrantSlice extends ChestGrantSlice {
       key?: number;
     }
   >;
-  questUnlocks: string[];
   endless: { bestWave: number };
   quests: QuestSaveState;
   itemPity: number;
   starmetal: number;
+  deeds: Record<string, Deeds>;
+  hearts: HeartSave;
+  unitQuality: Qualities;
+  seals: SealSave;
+  ambushes: string[];
 }
 
 /** What the fold needs to know about the match that just ended. */
@@ -73,6 +82,12 @@ export interface BattleGrantCtx {
   deck?: readonly string[];
   outcome?: "victory" | "defeat" | "draw";
   slain?: readonly string[];
+  /** Who joins with this victory besides the dungeon's gifts (data/rivals, data/survivors), and which rival
+   *  was beaten in it. */
+  recruits?: readonly string[];
+  beaten?: string | null;
+  /** What each of the band has done in it, won or lost (engine/Deeds battleDeeds). */
+  deeds?: Record<string, Deeds>;
   /** Enemy defIds FIELDED against the player this battle (the ledger's `seen`).
    *  Folded into the Compendium here — reveals ride the same atomic write as
    *  the rewards they pay out, so a crash can't record a discovery unpaid. */
@@ -81,6 +96,8 @@ export interface BattleGrantCtx {
    *  the first-clear fold: Normal marks highestClearedFloor + gifts; Hard/
    *  Elite flip their clearedTiers flag. */
   tier?: TierId;
+  /** This floor was the boss's: a win of it is a win of the dungeon. */
+  boss?: boolean;
   /** A treasure room, paid as it is entered: a win on the quest board, but no fight was
    *  won for it, so it neither pays double XP nor counts as one of the ten. */
   hoard?: boolean;
@@ -108,6 +125,7 @@ export function applyChestGrant<S extends BattleGrantSlice>(
     slain: [],
     wavesSurvived: 0,
     tier: "normal",
+    tiersUnlocked: false,
     goldEarned: folded.gold - save.gold,
   } as const;
   const pity = nextItemPity(save.itemPity, contents);
@@ -180,12 +198,11 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
       soulShards:
         save.soulShards + rewards.shards + (rewards.bestiary?.shards ?? 0),
       items: save.items,
-      unlockedUnits: save.unlockedUnits,
       pendingPicks: save.pendingPicks,
     },
     rewards.chest?.contents ?? []
   );
-  const unlocked = new Set(folded.unlockedUnits);
+  const unlocked = new Set(save.unlockedUnits);
   // Quest progress: fold this battle's facts into the accepted quests.
   const activeQuests = tickQuestProgress(save.quests.active, {
     mode: ctx.mode,
@@ -212,6 +229,7 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     slain: ctx.slain ?? [],
     wavesSurvived: ctx.wavesSurvived ?? 0,
     tier,
+    tiersUnlocked: weeklyCtx(save).tiersUnlocked,
     // Total gold this grant moved: flat battle gold, bestiary payouts, chest
     // gold and duplicate conversions all included, measured once as a delta.
     goldEarned: folded.gold - save.gold,
@@ -229,6 +247,8 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     ctx.mode === "endless"
       ? { bestWave: Math.max(save.endless.bestWave, ctx.wavesSurvived ?? 0) }
       : save.endless;
+  for (const id of ctx.recruits ?? []) unlocked.add(id);
+  const ambushes = ctx.beaten === "assassin" && !save.ambushes.includes(ctx.dungeonId) ? [...save.ambushes, ctx.dungeonId] : save.ambushes;
   let dungeons = save.dungeons;
   if (ctx.mode === "depths" && rewards.firstClear) {
     const prev = save.dungeons[ctx.dungeonId] ?? { highestClearedFloor: 0 };
@@ -265,10 +285,14 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
   }
   // A run at a key is over: the key turns.
   if (rewards.key) dungeons = turnKey(dungeons, ctx.dungeonId, rewards.key.to);
-  // Rare-spawn quest completion → the reward unit(s) become purchasable
-  // (the Sealed Vault quest pays out two from the one kill).
-  const questUnlocks = new Set(save.questUnlocks);
-  for (const id of rewards.questUnlocks ?? []) questUnlocks.add(id);
+  // The Nine Seals: one broken, and with the ninth the hero turns Legendary. (The battle
+  // screen has asked the same question of the same save, to show it.)
+  const sealed = foldSeals(
+    { seals: save.seals, unitQuality: save.unitQuality },
+    ctx.mode === "depths"
+      ? sealNews(save, { dungeonId: ctx.dungeonId, tier, boss: ctx.boss, won: ctx.outcome === "victory", deck: ctx.deck ?? [] })
+      : null
+  );
   return {
     ...save,
     gold: folded.gold,
@@ -281,13 +305,17 @@ export function applyBattleGrant<S extends BattleGrantSlice>(
     monsterKills,
     bestiary,
     unlockedUnits: [...unlocked],
+    ambushes,
     dungeons,
-    questUnlocks: [...questUnlocks],
     endless,
     quests,
     weeklyQuests,
     monthlySaga,
     pendingPicks: folded.pendingPicks,
+    seals: sealed.seals,
+    unitQuality: sealed.unitQuality,
+    deeds: ctx.deeds ? addDeeds(save.deeds, ctx.deeds) : save.deeds,
+    hearts: rewards.heartPieces ? addPieces(save.hearts, rewards.heartPieces, tier) : save.hearts,
     itemPity: nextItemPity(save.itemPity, rewards.chest?.contents ?? null),
   };
 }

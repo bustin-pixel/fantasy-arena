@@ -5,11 +5,10 @@
 //   Three Swipes — left, right, straight ahead, each lit first.
 import type { BossMove, MarkShape, Unit } from "@/types";
 import type { KitCtx } from "../UnitKit";
-import { getUnitDef } from "@/data/units";
 import { secToTicks } from "@/utils/constants";
 import { apexBeastKit } from "../apexBeast";
-import { inMark, throwClear } from "../../BossMoves";
-import { applyEffect, makeEffect } from "../../StatusEffectSystem";
+import { inMark, pushBack } from "../../BossMoves";
+import { applyEffect, makeEffect, unmoved } from "../../StatusEffectSystem";
 import { QUAKE_R, QUAKE_SLAMS, QUAKE_TICKS, RAGE_ROARS, RAGE_TICKS, SWIPE_AT, SWIPE_HALF, SWIPE_LIT, SWIPE_R, SWIPE_TICKS } from "./beats";
 import { at, blow, by, inReach, nearest, rareKit, up, wayTo, type Power } from "./moves";
 
@@ -27,7 +26,7 @@ function quake(unit: Unit, mv: BossMove, ctx: KitCtx): void {
     ctx.dealDamage(e, blow(unit, QUAKE), unit);
     if (!up(e)) continue;
     applyEffect(e, makeEffect("stun", { source: unit.uid, durationSec: QUAKE_DAZES, taps: true }));
-    if (!getUnitDef(e.defId).immovable && !e.heldBy) throwClear(e, unit.pos, 176);
+    if (!unmoved(e) && !e.heldBy) pushBack(e, unit.pos, 176);
   }
 }
 

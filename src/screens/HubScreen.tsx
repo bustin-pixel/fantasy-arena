@@ -13,14 +13,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DECKABLE_UNIT_IDS, getUnitDef } from "@/data/units";
-import { questForUnlock } from "@/data/dungeons";
+import { BORN_LEGENDARY, feudFor } from "@/data/feuds";
 import { rarityRank } from "@/data/rarities";
 import { parseItemKey, type ItemKey } from "@/data/items";
 import type { Rarity } from "@/types";
 import { levelFromXp } from "@/meta/leveling";
 import { UNLOCK_PRICES } from "@/meta/economy";
 import { availableCount, holdersOf } from "@/meta/inventory";
-import { dropInto, onlyTarget, placeInto, swapSlots, useLabel, useOutcome } from "@/meta/armoury";
+import { looksOf, qualityOf, roadOf } from "@/meta/promotion";
+import { dropInto, placeInto, swapSlots, useOutcome } from "@/meta/armoury";
 import { MAX_DECK } from "@/utils/constants";
 import { WARBAND_COUNT } from "@/state/persistence";
 import { useGameState } from "@/state/GameStateContext";
@@ -45,6 +46,9 @@ interface Toast {
 export function HubScreen() {
   const {
     save,
+    qualities,
+    rising,
+    promoteUnit,
     setDeck,
     setActiveWarband,
     purchaseUnit,
@@ -96,13 +100,8 @@ export function HubScreen() {
   };
   const say = (text: string, warn = false) => setToast({ text, warn });
 
-  /** A locked unit's price right now: its rarity price, or for a quest-gated
-   *  unit nothing until the quest is done, then the quest's own price. */
-  const priceOf = (id: string): number | null => {
-    const q = questForUnlock(id);
-    if (q) return save.questUnlocks.includes(id) ? q.price : null;
-    return UNLOCK_PRICES[getUnitDef(id).rarity];
-  };
+  /** A locked unit's price, or none: the ten born Legendary are won (data/feuds). */
+  const priceOf = (id: string): number | null => (BORN_LEGENDARY.has(id) ? null : UNLOCK_PRICES[getUnitDef(id).rarity]);
 
   // ---- the collection below the pedestals --------------------------------
   // Owned first, rarest first within each, data order on ties. The active
@@ -114,13 +113,13 @@ export function HubScreen() {
         : [...DECKABLE_UNIT_IDS];
     return base
       .filter((id) => !deck.includes(id))
-      .filter((id) => !rarity || getUnitDef(id).rarity === rarity)
+      .filter((id) => !rarity || qualityOf(qualities, id) === rarity)
       .sort(
         (a, b) =>
           Number(!unlockedUnits.includes(a)) - Number(!unlockedUnits.includes(b)) ||
-          rarityRank(getUnitDef(b).rarity) - rarityRank(getUnitDef(a).rarity)
+          rarityRank(qualityOf(qualities, b)) - rarityRank(qualityOf(qualities, a))
       );
-  }, [scope, rarity, deck, unlockedUnits]);
+  }, [scope, rarity, deck, unlockedUnits, qualities]);
 
   const unworn = useMemo(
     () =>
@@ -157,13 +156,6 @@ export function HubScreen() {
     const placing = place;
     reset();
     if (placing) {
-      const only = onlyTarget(deck, placing);
-      if (only && only !== id) {
-        playSfx("uiDeny");
-        setPlace(placing);
-        say(`Only one Legendary per warband. Tap ${nameOf(only)}.`, true);
-        return;
-      }
       const next = placeInto(deck, placing, id);
       if (!next) return;
       playSfx("deckAdd");
@@ -178,15 +170,7 @@ export function HubScreen() {
   };
 
   const tapEmptyPedestal = () => {
-    const placing = place;
     reset();
-    const only = placing ? onlyTarget(deck, placing) : null;
-    if (placing && only) {
-      playSfx("uiDeny");
-      setPlace(placing);
-      say(`Only one Legendary per warband. Tap ${nameOf(only)}.`, true);
-      return;
-    }
     playSfx("uiTap");
     say("Tap a unit below, then Use, to fill this slot");
   };
@@ -229,11 +213,6 @@ export function HubScreen() {
     const out = dropInto(deck, id, on);
     if (!out || !isOwned(id)) return;
     reset();
-    if ("only" in out) {
-      playSfx("uiDeny");
-      say(`Only one Legendary per warband. Drop it on ${nameOf(out.only)}.`, true);
-      return;
-    }
     playSfx("deckAdd");
     setDeck(out.deck);
     setFlash(id);
@@ -315,8 +294,6 @@ export function HubScreen() {
       return;
     }
     if (deck.length >= MAX_DECK) return;
-    if (getUnitDef(id).rarity === "legendary" && deck.some((d) => getUnitDef(d).rarity === "legendary"))
-      return;
     playSfx("deckAdd");
     setDeck([...deck, id]);
   };
@@ -335,7 +312,7 @@ export function HubScreen() {
       };
     }
     if (isOwned(id)) {
-      return { buttons: [info, { label: useLabel(deck, id), tone: "gold", onClick: () => use(id) }] };
+      return { buttons: [info, { label: "Use", tone: "gold", onClick: () => use(id) }] };
     }
     const price = priceOf(id);
     if (price == null) return { buttons: [info] };
@@ -362,27 +339,20 @@ export function HubScreen() {
       }
     : null;
 
-  const only = place ? onlyTarget(deck, place) : null;
-  const tip = place
-    ? only
-      ? `One Legendary per warband: tap ${nameOf(only)} to swap`
-      : `Tap a pedestal to put ${nameOf(place)} there`
-    : "";
+  const tip = place ? `Tap a pedestal to put ${nameOf(place)} there` : "";
 
-  // Detail-panel unlock state for a quest-gated unit, as before: a "how to
-  // earn it" hint until the quest is done, then its discounted price.
-  const detailQuest = detailId ? questForUnlock(detailId) : undefined;
-  const detailQuestDone =
-    detailQuest != null && !!detailId && save.questUnlocks.includes(detailId);
-  const detailLockHint = detailQuest && !detailQuestDone ? detailQuest.hint : undefined;
+  // The way to its next quality, for one that is owned.
+  const road = detailId ? roadOf({ ...save, unitQuality: qualities }, detailId) : null;
+  // (What they say about where one of the ten is to be won, in place of a price.)
+  const detailLockHint = detailId ? feudFor(detailId)?.clue : undefined;
 
   // Equip-mode rows: the active warband first (in order), then the rest.
   const equipUnits = useMemo(() => {
     const rest = DECKABLE_UNIT_IDS.filter(
       (id) => unlockedUnits.includes(id) && !deck.includes(id)
-    ).sort((a, b) => rarityRank(getUnitDef(b).rarity) - rarityRank(getUnitDef(a).rarity));
+    ).sort((a, b) => rarityRank(qualityOf(qualities, b)) - rarityRank(qualityOf(qualities, a)));
     return [...deck, ...rest];
-  }, [deck, unlockedUnits]);
+  }, [deck, unlockedUnits, qualities]);
 
   const pickScope = (s: "owned" | "all") => {
     playSfx("uiTap");
@@ -415,6 +385,8 @@ export function HubScreen() {
         <KeepBag
           items={save.items}
           loadouts={save.loadouts}
+          materials={save}
+          unitXp={save.unitXp}
           onPick={pickItem}
           onClose={() => { playSfx("uiClose"); setBagOpen(false); }}
         />
@@ -429,7 +401,6 @@ export function HubScreen() {
           locked={!isOwned(detailId)}
           gold={save.gold}
           onBuy={() => { playSfx("unlockFanfare"); purchaseUnit(detailId); }}
-          unlockPrice={detailQuest?.price}
           lockHint={detailLockHint}
           // Level UI only for owned units — a locked unit has no XP story yet.
           totalXp={isOwned(detailId) ? save.unitXp[detailId] ?? 0 : undefined}
@@ -439,6 +410,8 @@ export function HubScreen() {
           onEquip={(key) => equipItem(detailId, key)}
           onUnequip={(slot) => unequipItem(detailId, slot)}
           stones={{ bag: save.stones, unitXp: save.unitXp, boost: save.xpBoost, onUse: (id) => spendStone(id, detailId) }}
+          rise={road ? { road, gold: save.gold, onPromote: () => promoteUnit(detailId) } : undefined}
+          looks={looksOf({ ...save, unitQuality: qualities }, detailId)}
         />
       )}
     </>
@@ -470,10 +443,10 @@ export function HubScreen() {
         selected={sel}
         bar={pedestalBar ?? (sel ? cardBar(sel) : null)}
         placing={place}
-        onlyTarget={only}
         flash={flash}
         loadouts={save.loadouts}
         unworn={unworn}
+        rising={rising}
         gold={save.gold}
         shards={save.soulShards}
         tip={tip}

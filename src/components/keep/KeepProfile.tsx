@@ -4,6 +4,7 @@
 // earned and every icon. Its rules are components/profile/useProfile.
 // ============================================================================
 
+import { wornRarity } from "@/assets/wardrobe";
 import { useRef } from "react";
 import { NO_TITLES, useProfile } from "@/components/profile/useProfile";
 import { getAvatar, DEFAULT_AVATAR_ID } from "@/meta/avatars";
@@ -17,14 +18,14 @@ import { Box, boxStyle, Tap } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { FPS, usePicture } from "./art";
 import { FRAME } from "./atlasSheets";
-import { useClock, useMotion } from "./clock";
+import { useClock } from "./clock";
 import { NameField } from "./NameField";
 import { Overlay, Scroll } from "./Overlay";
 import { lines, MARK } from "./panelArt";
 import { usePage } from "./parts";
 import { head, iron } from "./sheetArt";
 import { EDGES, FOOT_H, FRAME_PIC, ICON, iconGrid, NAMED, OPENING, PAGE, pairFit, STAND, standAt, titlePlan } from "./sheetFit";
-import { drawFace, drawUnit, heightOf, reachOf } from "./sprites";
+import { drawFace, drawUnit, heightOf, paceOf, reachOf } from "./sprites";
 import { chip, glow, knob } from "./ui";
 
 export function KeepProfile({ onClose }: { onClose: () => void }) {
@@ -65,7 +66,7 @@ export function KeepProfile({ onClose }: { onClose: () => void }) {
                   g.save();
                   g.translate(2, 2);
                   if (on) glow(g, 0, 0, ICON.w, ICON.h);
-                  rarityFrame(g, 0, 0, ICON.w, ICON.h, def.rarity);
+                  rarityFrame(g, 0, 0, ICON.w, ICON.h, wornRarity(id));
                   // As tall as the frame is inside, and trimmed to its width.
                   drawFace(g, id, 2, 3, ICON.h - 5, -1);
                   g.restore();
@@ -176,19 +177,18 @@ interface PortraitProps {
  *  written and the title that is worn on a plate under it. */
 function Portrait({ id, wall, h, name, title, epoch }: PortraitProps) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const { life } = useMotion();
   const ours = canWrite(name);
   const w = Math.min(PAGE - 8, Math.max(ours ? textWidth(name) : 100, title ? textWidth(title) : 0) + 20);
   const plateH = title ? 24 : 15;
   const y = h - NAMED;
-  useClock(ref, life ? FPS : 0, (t) => {
+  useClock(ref, paceOf(FPS, [id]), (t) => {
     const g = ref.current?.getContext("2d");
     if (!g || !wall) return;
     g.drawImage(wall, 7, FRAME.h - h, PAGE, h, 0, 0, PAGE, h);
-    const at = standAt(heightOf(id), reachOf(id) ?? [0, 0]);
+    const at = standAt(heightOf(id, true), reachOf(id, true) ?? [0, 0]);
     clipped(g, OPENING.x, h - FRAME.h + OPENING.y, OPENING.w, OPENING.h, () => {
       ellipse(g, at.x, h - at.up, 20, 4, "K", 2);
-      drawUnit(g, id, at.x, h - at.up, t);
+      drawUnit(g, id, at.x, h - at.up, t, { boxed: true });
     });
     namePlate(g, STAND.x - (w >> 1), y, w, plateH, ours ? name : "", title);
   }, [id, wall, h, name, title, epoch]);

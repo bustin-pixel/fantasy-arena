@@ -8,11 +8,13 @@ import { canWrite, textWidth } from "@/components/pixel/font";
 import { BOONS } from "@/data/boons";
 import { DUNGEONS } from "@/data/dungeons";
 import { ITEM_LINES } from "@/data/items";
+import { SURVIVORS } from "@/data/survivors";
 import { getUnitDef, UNITS } from "@/data/units";
 import { GUIDES, MAX_SEEK } from "@/meta/guides";
 import { DEFAULT_SAVE, type PlayerSave } from "@/state/persistence";
 import { titleLines, type Picture } from "../bookArt";
-import { boonTags, BROAD, isBust, joined, layBook, lettered, plateFor, spotsOf, type Leaf, type Spot } from "../bookPages";
+import { lettered, type Spot } from "../bookInk";
+import { boonTags, BROAD, isBust, joined, layBook, plateFor, spotsOf, type Leaf } from "../bookPages";
 import { bookFit, MARGIN, pageAt } from "../bookShow";
 import { CLOSING, OPENING, shutBook, swingingCover, turningLeaf, type Sheet } from "../bookStage";
 import { fitPage, sidestep } from "../fit";
@@ -38,9 +40,11 @@ const VETERAN = {
   monsterKills: Object.fromEntries(Object.keys(UNITS).map((id, i) => [id, [0, 12, 148, 12345][i % 4]])),
 } as unknown as PlayerSave;
 const WITNESS = { ...VETERAN, bestiary: Object.fromEntries(Object.keys(UNITS).map((id) => [id, { encountered: true, defeated: false }])), unlockedUnits: [] } as unknown as PlayerSave;
-const PLAYERS = { NOVICE, VETERAN, WITNESS };
+/** Has found one of those who are lost, and another has joined. */
+const FINDER = { ...NOVICE, met: ["warrior", "fire_mage"], unlockedUnits: [...NOVICE.unlockedUnits, "warrior"] } as PlayerSave;
+const PLAYERS = { NOVICE, VETERAN, WITNESS, FINDER };
 
-const each = (f: (book: BookDef, leaves: Leaf[], fit: ReturnType<typeof bookFit>, who: string, save: PlayerSave) => void, players: (keyof typeof PLAYERS)[] = ["NOVICE", "VETERAN", "WITNESS"]) => {
+const each = (f: (book: BookDef, leaves: Leaf[], fit: ReturnType<typeof bookFit>, who: string, save: PlayerSave) => void, players: (keyof typeof PLAYERS)[] = ["NOVICE", "VETERAN", "WITNESS", "FINDER"]) => {
   for (const { name, over } of windows) {
     const fit = bookFit(over);
     for (const p of players) for (const book of buildBooks(PLAYERS[p])) f(book, layBook(book, PLAYERS[p], fit.room, MARGIN.spine), fit, `${book.id} for the ${p} in ${name}`, PLAYERS[p]);
@@ -190,6 +194,17 @@ describe("an open book", () => {
     for (const id of Object.keys(UNITS)) say(getUnitDef(id).name, cell);
     for (const l of Object.values(ITEM_LINES)) say(l.name, cell);
     for (const b of Object.values(BOONS)) for (const s of [b.name, b.description, boonTags(b.id)]) say(s, narrowest - 8);
+  });
+
+  it("lists the lost once the first of them is found, and names only who has been met", () => {
+    const pages = (save: PlayerSave) => buildBooks(save).find((b) => b.id === "heroes")!.spreads.flatMap((s) => [s.left, s.right]).filter((p) => p.lost);
+    expect(pages(NOVICE)).toEqual([]);
+    expect(pages(FINDER)[0].lost).toEqual(Object.values(SURVIVORS).flat().map((s) => s.unit));
+    each((book, leaves, _fit, who) => {
+      const list = leaves.filter((l) => l.heading === "The Lost Warbands");
+      expect(list.length > 0, who).toBe(book.id === "heroes");
+      for (const s of Object.values(SURVIVORS).flat()) if (book.id === "heroes") expect(list.map((l) => l.words).join(" "), who).toContain(s.clue);
+    }, ["FINDER"]);
   });
 
   it("has what its guides point at, in every window", () => {

@@ -18,7 +18,7 @@ export type ChestPhase = "closed" | "opening" | "open";
  *  the descent and the boss sits at a random depth, so it is the whole set, and
  *  only for Normal: the harder tiers' recruits are already owned. */
 export const giftsOf = (rewards: BattleRewards, mode: string, dungeonId: string, tier: TierId): string[] =>
-  mode === "depths" && rewards.firstClear && tier === "normal" ? Object.values(milestoneUnlocksFor(dungeonId)) : [];
+  [...new Set([...(mode === "depths" && rewards.firstClear && tier === "normal" ? Object.values(milestoneUnlocksFor(dungeonId)) : []), ...(rewards.recruits ?? [])])];
 
 /** The stings for recruits, quests and a chest worth a fanfare, kept clear of the
  *  victory music and of each other. */
@@ -26,14 +26,13 @@ export function useRewardStings(rewards: BattleRewards, gifts: number, chestPhas
   useEffect(() => {
     const timers: number[] = [];
     if (gifts) timers.push(window.setTimeout(() => playSfx("unlockFanfare"), 400));
-    if (rewards.questUnlocks?.length) timers.push(window.setTimeout(() => playSfx("questSting"), gifts ? 1100 : 400));
     return () => timers.forEach(clearTimeout);
     // Mount-only ceremony: rewards are frozen for this panel's lifetime.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
     if (chestPhase !== "open") return;
-    if (!rewards.chest?.contents.some((e) => e.kind === "unit" || e.kind === "item")) return;
+    if (!rewards.chest?.contents.some((e) => e.kind === "item")) return;
     const t = window.setTimeout(() => playSfx("unlockFanfare"), 450);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps

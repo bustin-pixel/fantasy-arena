@@ -11,6 +11,7 @@ export const DODGE_CHANCE = 0.5;
 /** Roll the dodge. True = the hit misses entirely (and "Dodge!" is shown). */
 export function rollDodge(unit: Unit, ctx: KitCtx): boolean {
   if (ctx.rng.next() >= DODGE_CHANCE) return false;
+  ctx.did?.("dodges");
   ctx.spawnFloatingText(unit, "Dodge!", "heal");
   return true;
 }

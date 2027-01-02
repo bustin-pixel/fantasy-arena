@@ -7,9 +7,10 @@
 // Pure (no storage, no DOM): the panel reads and writes the save itself. A
 // pasted code goes through migrateSave, the same path every load takes, so an
 // old backup is brought up to date and a damaged one cannot break the game.
+// One from before everybody started afresh (persistence FRESH_START) is refused.
 // ============================================================================
 
-import { DEFAULT_SAVE, migrateSave, type PlayerSave } from "./persistence";
+import { DEFAULT_SAVE, FRESH_START, migrateSave, type PlayerSave } from "./persistence";
 
 /** Marks a Fantasy Arena backup (and its format, should that ever change). */
 const PREFIX = "FA1:";
@@ -60,6 +61,12 @@ export function decodeBackup(code: string): BackupResult {
   const version = (parsed as { version?: unknown }).version;
   if (typeof version !== "number") {
     return { ok: false, error: "That code is damaged or incomplete." };
+  }
+  if (version < FRESH_START) {
+    return {
+      ok: false,
+      error: "That backup is from before everyone started afresh. It can't be used any more.",
+    };
   }
   if (version > DEFAULT_SAVE.version) {
     return {

@@ -10,7 +10,7 @@ export function tapper(sees = secToTicks(0.35), between = 3) {
   const since = new Map<string, number>();
   let ready = 0;
   let tick = 0;
-  const count = { free: 0, leap: 0 };
+  const count = { free: 0, leap: 0, block: 0, shut: 0 };
   return {
     count,
     /** Before every tick of the fight. */
@@ -25,7 +25,8 @@ export function tapper(sees = secToTicks(0.35), between = 3) {
       const marks = marksOf(units);
       const left = ({ unit, use }: (typeof all)[number]): number => {
         const m = use === "leap" ? threatTo(unit, marks, true) : null;
-        return m ? m.at - m.t : 1000;
+        // (A dagger in the back comes before anything that only holds somebody.)
+        return m ? m.at - m.t : use === "block" ? 20 : use === "free" ? 1000 : 2000;
       };
       const seen = all.filter((t) => tick - since.get(`${t.unit.uid}:${t.use}`)! >= sees).sort((a, b) => left(a) - left(b));
       if (!seen[0] || !mc.tapUnit(seen[0].unit.uid)) return;

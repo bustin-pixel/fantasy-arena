@@ -15,19 +15,57 @@ import { DECKABLE_UNIT_IDS, getUnitDef, UNITS } from "@/data/units";
 import { CHEST_LABEL } from "@/meta/economy";
 import type { ChestContent } from "@/meta/rewards";
 import { SPELLS } from "@/meta/commander";
+import { getDungeon } from "@/data/dungeons";
+import { TIER_IDS } from "@/data/tiers";
 import { resultWords } from "@/meta/resultWords";
 import { DEFAULT_SAVE } from "@/state/persistence";
+import { tagsOf } from "../WarBar";
 import { cast, GOLD, GREAT_ROWS } from "../art";
-import { spellWidth } from "../controls";
+import { SPEEDS_W, spellWidth } from "../controls";
 import { BAR, fitWar, reservesFit, reserveSpots, reserveWidth, SIDE_W, sideHand, sidesOf, SLIM_TRAY, slimTray, slimWidth, TRAY, WAR_W } from "../fit";
 import { boonChip, boonChipWidth, rowsOf } from "../Flow";
-import { CHAIN, PLATE_ROWS, RESERVES_HEAD, SCORE_H } from "../WarSides";
+import { CHAIN, PLATE_ROWS, RESERVES_HEAD, SCORE_H, SUM_AIR, sumsAt } from "../WarSides";
+import { boonsWide } from "../WarBoons";
+import { boonSums, type BoonsOwned } from "@/engine/BoonSums";
+import { identityTeamMods } from "@/engine/CombatSystem";
 
 vi.mock("@/engine/Renderer", () => ({ renderPortrait: () => {} }));
 
 const windows = pages.map(({ name, w, h, dpr }) => ({ name, w, h, dpr, k: fitWar(w, h, dpr), slim: slimTray(w, h) }));
 /** The four that ask for the most room: no hand can be wider. */
 const widest = (wide: (id: string) => number) => [...DECKABLE_UNIT_IDS].sort((a, b) => wide(b) - wide(a)).slice(0, 4);
+
+describe("the boons' box at a computer's side", () => {
+  /** Every line there is, with every boon finished, and the ones that climb as long as they can get. */
+  const all = (melee: number): BoonsOwned => ({
+    before: identityTeamMods(),
+    now: {
+      ...identityTeamMods(), dmgMult: 99.99, magicDmgMult: 3, atkDelayMult: 0.1, damageTakenMult: 0.1, shotDmg: 1, execute: 1.5, bossDmg: 2, bossGuard: 0.88, festering: 2, shieldFury: 2,
+      lastStand: 0.88, sweep: 2, tapShield: 2, killHealPct: 0.125, thornsFrac: 2, bountyPct: 0.0125, critEveryNth: 3, maxHpRend: 0.125, hitHeal: melee, shotHeal: 0.125, lastBreath: true, lastBreathAt: 0.3, summonStatPct: 10,
+      abilityCooldownMult: 0.1, onHitRiders: [{ effectType: "poison", everyNth: 1, durationSec: 4, ofBlow: 1 }, { effectType: "stun", everyNth: 2, durationSec: 1 }],
+    },
+    life: 99.99, regen: 0.125, shield: 2, climbs: { damage: true, speed: true }, companions: [{ defId: "wolf", count: 3 }, { defId: "turret", count: 3 }], rises: 3, spell: true,
+  });
+
+  it("has room for every line, name and number beside each other", () => {
+    const lines = [...boonSums(all(0.2)), ...boonSums(all(0.125)), ...boonSums({ ...all(0), rises: Infinity })];
+    expect(lines.filter((s) => textWidth(s.label) + textWidth(s.value) + 4 > SIDE_W - SUM_AIR * 2).map((s) => `${s.label} ${s.value}`)).toEqual([]);
+  });
+
+  it("stands clear of the boon pick, in every window that has the sides", () => {
+    for (const { name, w, h, k } of windows) {
+      const at = sidesOf(w, h, k, true);
+      if (!at) continue;
+      const view = Math.floor(w / k + 0.01);
+      const { x, over } = sumsAt(at, 3);
+      // (Only a window as small as a phone's may have no room beside the cards: it stays in the dark there.)
+      expect(over || w < 1000, name).toBe(true);
+      if (over) expect(x, name).toBeGreaterThanOrEqual((view + boonsWide(view, 3)) / 2);
+      expect(x + SIDE_W, name).toBeLessThanOrEqual(view);
+      expect(sumsAt(at, 0)).toEqual({ x: at.right, over: false });
+    }
+  });
+});
 
 describe("the battle's window", () => {
   it("always shows a phone's width, in whole pixels where there is room", () => {
@@ -89,6 +127,11 @@ describe("the panels at the arena's sides", () => {
     }
     for (const id of Object.keys(SPELLS) as (keyof typeof SPELLS)[]) expect(spellWidth(id), id).toBeLessThanOrEqual(SIDE_W + 12);
   });
+
+  it("leave the speeds their room, beside the longest spell on a phone too", () => {
+    expect(SPEEDS_W).toBeLessThanOrEqual(SIDE_W);
+    for (const id of Object.keys(SPELLS) as (keyof typeof SPELLS)[]) expect(3 + spellWidth(id) + SPEEDS_W + 3, id).toBeLessThan(WAR_W);
+  });
 });
 
 describe("the reserves", () => {
@@ -149,6 +192,17 @@ describe("the results", () => {
     expect(ends.map((e) => e.title)).toEqual(expect.arrayContaining(["Victory", "Defeat", "Draw", "Dungeon Cleared!", "Run Over", "Run Complete", "Endless Conquered"]));
   });
 
+  it("say it in the rift's and the yard's own words, and only when they are won", () => {
+    for (const id of ["rift", "yard"]) for (const tier of TIER_IDS) {
+      const won = getDungeon(id).won?.[tier];
+      const said = (phase: string) => resultWords({ mode: "depths", phase, isBoss: true, waves: 0, best: 0, retired: false, won });
+      expect(said("victory")).toMatchObject({ title: won!.title, tone: "crowned", say: [won!.say] });
+      expect(said("defeat").title).toBe("Defeat");
+      expect(canWrite(won!.title.toUpperCase() + won!.say), id).toBe(true);
+      expect(textWidth(won!.title.toUpperCase(), "bold"), id).toBeLessThanOrEqual(182 - 20 - 6);
+    }
+  });
+
   it("count waves right", () => {
     const say = (waves: number, best: number, retired = false) => resultWords({ mode: "endless", phase: "defeat", isBoss: false, waves, best, retired }).say.join("");
     expect(say(1, 4)).toBe("Your warband cleared 1 wave and fell on wave 2. Best: 4");
@@ -167,7 +221,7 @@ describe("the results", () => {
   it("lay a chest's contents out inside the room they are given", () => {
     const all: ChestContent[] = [
       { kind: "gold", amount: 1234 }, { kind: "item", lineId: "golem_core", quality: "legendary" }, { kind: "item", lineId: "hexblade", quality: "rare" },
-      { kind: "duplicate", unitId: "arcane_mage", gold: 300 }, { kind: "unit", unitId: "electric_mage" }, { kind: "shards", amount: 12 },
+      { kind: "item", lineId: "golem_core", quality: "epic" }, { kind: "shards", amount: 12 },
     ];
     // A third of the smallest phone, up to the whole of a panel.
     for (const w of [56, 84, 120, 150, 160, 172]) {
@@ -188,7 +242,7 @@ describe("the boons", () => {
       const { name, description } = BOONS[id];
       expect(canWrite(name) && canWrite(description), id).toBe(true);
       for (const l of wrapText(description, 118 - 14)) expect(textWidth(l), id).toBeLessThanOrEqual(118 - 14);
-      for (const s of boonStackSummary(id, 2, 9)) expect(canWrite(s), `${id}: ${s}`).toBe(true);
+      for (const s of boonStackSummary(id, 2)) expect(canWrite(s), `${id}: ${s}`).toBe(true);
     }
   });
 
@@ -225,4 +279,14 @@ describe("a piece's page", () => {
 
 it("every name on the strip can be written", () => {
   for (const id of DECKABLE_UNIT_IDS) expect(canWrite(getUnitDef(id).name), id).toBe(true);
+});
+
+describe("the bar over the field on a phone", () => {
+  it.each(["Wave 9", "Wave 54", "Wave 100", "Wave 188"])("%s has room between a horde and a warband of a dozen", (now) => {
+    const { w, foes, ours } = tagsOf(23, 12, now, true);
+    expect(textWidth(foes) + 2).toBeLessThanOrEqual(w);
+    expect(textWidth(ours) + 2).toBeLessThanOrEqual(w);
+    expect(2 * w + textWidth(now, "bold")).toBeLessThanOrEqual(149);
+  });
+  it("is as it was with a clock", () => expect(tagsOf(4, 4, "1:25", false)).toEqual({ w: 52, foes: "Enemy \u00b7 4", ours: "You \u00b7 4" }));
 });

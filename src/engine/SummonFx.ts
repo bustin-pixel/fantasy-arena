@@ -9,9 +9,10 @@
 //   rift   — a Void Imp steps out of a ring of fire, growing into its colour
 //   spirit — a Spirit Wolf forms from spiralling leaves as a glowing spirit
 //   charge — the Hunter's Boar barrels in from behind and skids to a stop
-//   crate  — a Turret's crate drops, bursts, and the turret ratchets up
+//   forged — a Turret: the Deep Forge's own crate, and a sentry in it
 //   goo    — a slime split arcs out of its parent and lands with a splat
 //   split  — a Mirror Image slides out of the Archmage with a shimmer
+//   visage — violet light flies out of the Mage's staff, and winds up into a ghost
 //   lope   — the Dire Alpha howls and its wolves run in from either side
 //   bloom  — the Wildheart's dryads rise out of flowers
 //
@@ -33,8 +34,9 @@ import { bigness } from "@/assets/bodies";
 import { SPLITS } from "@/engine/kits/rares/beats";
 import { getUnitDef, SUMMONED_UNIT_IDS } from "@/data/units";
 import type { BattleSnapshot, MatchPhase, Unit } from "@/types";
-import { prefersReducedMotion } from "@/utils/motion";
-import { inPixels } from "@/engine/EntrancePixels";
+import { fetchFirst } from "@/assets/imageSprites";
+import { QUICK_CRATE, quickBoards, quickCrate } from "@/engine/EntranceForge";
+import { inPixels, picture } from "@/engine/EntrancePixels";
 import { fireLight, fireRing, fireSparks, RED_FIRE } from "@/engine/FireRing";
 import { around, type Area } from "@/engine/PixelPass";
 
@@ -45,26 +47,31 @@ export type Entrance =
   | "rift"
   | "spirit"
   | "charge"
-  | "crate"
+  | "forged"
   | "goo"
   | "flung"
   | "split"
   | "lope"
   | "bloom"
+  | "visage"
   /** There all at once: whoever calls it draws how (engine/rareFx/archmage). */
   | "called";
 
 const ENTRANCE_BY_ID: Record<string, Entrance> = {
   skeleton: "grave",
+  raised_archer: "grave",
   void_imp: "rift",
   wolf: "spirit",
   boar: "charge",
-  turret: "crate",
+  turret: "forged",
   slime_clone: "goo",
   bloatling: "goo",
   slime_squire: "goo",
   sewn_limb: "flung",
   mirror_image: "split",
+  visage_ranger: "visage",
+  visage_knight: "visage",
+  visage_cleric: "visage",
   dire_wolf: "lope",
   dryad: "bloom",
   arcane_wisp: "called",
@@ -87,11 +94,6 @@ const SPIRIT_START = 0.1;
 const SPIRIT_GATHER = 0.24;
 const CHARGE = { dist: 56, dur: 0.3 };
 const LOPE = { dist: 60, dur: 0.34 };
-const CRATE_LAND = 0.2;
-const CRATE_OPEN = 0.28;
-const CRATE_DROP = 72;
-const TURRET_RISE = 0.24;
-const TURRET_DEPTH = 32;
 const GOO_FLY = 0.3;
 const GOO_ARC = 26;
 /** A piece of the Abomination: off his shoulders, over, and down. */
@@ -99,6 +101,8 @@ const FLUNG_FLY = 0.5;
 const FLUNG_FROM = 40;
 const FLUNG_ARC = 46;
 const SPLIT_SLIDE = 0.3;
+/** The Mage's light is there; the ghost it makes stands. */
+const VISAGE = { there: 0.26, done: 0.62 };
 const BLOOM = 0.24;
 const BLOOM_RISE = 0.34;
 const BLOOM_DEPTH = 48;
@@ -109,14 +113,17 @@ const SETTLE: Record<Entrance, number> = {
   rift: 0.38,
   spirit: 0.3,
   charge: 0.3,
-  crate: 0.5,
+  forged: QUICK_CRATE.out / 1000,
   goo: 0.3,
   flung: 0.5,
   split: 0.2,
   lope: 0.34,
   bloom: 0.58,
   called: 0.32,
+  visage: 0.55,
 };
+/** A turret that is on its way already catches up with itself, out of the crate. */
+const ROLLS_OUT = 0.35;
 /** Until the light out of which one of his pictures steps has flown there. */
 const DOUBLE_THERE = 0.24;
 
@@ -138,11 +145,6 @@ const LIME_LT = "190,242,100";
 const MOTE = "217,249,157";
 const SPIRIT_WHITE = "247,254,231";
 const LEAVES = ["101,163,13", "132,204,22", "77,124,15", "163,230,53"];
-const WOOD = "139,90,43";
-const WOOD_LT = "161,108,55";
-const WOOD_DK = "92,58,26";
-const STEEL = "156,163,175";
-const AMBER = "245,158,11";
 const SPARK = "251,191,36";
 const SNORT = "245,245,244";
 const ARCANE = "147,197,253";
@@ -186,8 +188,6 @@ let lastTick = -1;
 let lastWall = -Infinity;
 /** True for the first frame after a reset: what is on the field is just there. */
 let baseline = true;
-/** prefers-reduced-motion, read once per frame: summons simply appear. */
-let reduced = false;
 
 /** The part of the field any summon is arriving on; null when none is. (For the
  *  pixel look, which draws them through a small canvas.) */
@@ -248,6 +248,8 @@ export function entranceOf(u: Unit, phase: MatchPhase): Entrance | null {
   if (phase !== "battle") return null;
   const kind = ENTRANCE_BY_ID[u.defId];
   if (!kind) return null;
+  // (However it comes: with a wave of Endless, too.)
+  if (kind === "forged") return kind;
   return u.spawnedBy || SUMMONED_UNIT_IDS.has(u.defId) ? kind : null;
 }
 
@@ -260,7 +262,6 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
   if (snap.tick < lastTick || now - lastWall > 1) resetSummons();
   lastWall = now;
   lastTick = snap.tick;
-  reduced = prefersReducedMotion();
 
   const byUid = new Map(snap.units.map((u) => [u.uid, u]));
   for (const u of snap.units) {
@@ -269,7 +270,12 @@ export function observeSummons(snap: BattleSnapshot, now: number, entrances = fa
     const splits = !!u.rare && u.bossMove?.id === "four_of_him" && u.bossMove.t >= SPLITS && !arrivals.has(u.uid);
     if (seen.has(u.uid) && !splits) continue;
     seen.add(u.uid);
-    if (baseline || reduced || u.state === "dead") continue;
+    if (u.defId === "engineer") {
+      // What he will send for is on its way before he does.
+      fetchFirst(["sentry"]);
+      QUICK_CRATE.pictures.forEach(picture);
+    }
+    if (baseline || u.state === "dead") continue;
     // Already seen climbing out or walking in (engine/EntranceFx).
     if (entrances && u.entered && !splits) continue;
     const kind = splits ? "called" : entranceOf(u, snap.phase);
@@ -411,6 +417,20 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       }
       break;
     }
+    case "visage": {
+      if (s < VISAGE.there) {
+        out.hidden = true;
+        break;
+      }
+      // White at first, and floating down onto its feet.
+      const q = 1 - easeOut((s - VISAGE.there) / (VISAGE.done - VISAGE.there));
+      out.alpha = clamp01((s - VISAGE.there) / 0.2);
+      if (q > 0) {
+        out.lift = 7 * q;
+        out.tints.push({ color: "#f3e8ff", a: 0.95 * q });
+      }
+      break;
+    }
     case "charge":
     case "lope": {
       const { dist, dur } = a.kind === "charge" ? CHARGE : LOPE;
@@ -421,14 +441,12 @@ export function unitSummon(u: Unit, now: number): UnitSummonFrame {
       }
       break;
     }
-    case "crate": {
-      if (s < CRATE_OPEN) {
-        out.hidden = true; // drawSummonBack draws the crate
-        break;
-      }
-      const q = (s - CRATE_OPEN) / TURRET_RISE;
-      // easeOutBack overshoots: the turret ratchets up a touch too far, settles.
-      if (q < 1) out.sink = TURRET_DEPTH * (1 - easeOutBack(q));
+    case "forged": {
+      const since = s - QUICK_CRATE.out / 1000;
+      out.hidden = since < 0; // drawCrated draws it till then
+      // (An Engineer's has set off while the crate was still opening: it rolls out of it, and is where it is a moment later.)
+      const left = since < 0 ? 0 : 1 - easeOut(clamp01(since / ROLLS_OUT));
+      if (left > 0) [out.dx, out.dy] = [(a.x - u.pos.x) * left, (a.y - u.pos.y) * left];
       break;
     }
     case "flung": {
@@ -516,15 +534,6 @@ function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
       glow(ctx, u.pos.x, u.pos.y + 4, 28, LIME_LT, 0.5 * spirit * clamp01((s - SPIRIT_START) / 0.16));
       break;
     }
-    case "crate": {
-      if (s >= CRATE_OPEN) break;
-      let lift = 0;
-      let sq = 1;
-      if (s < CRATE_LAND) lift = CRATE_DROP * (1 - (s / CRATE_LAND) ** 2);
-      else sq = 1 - 0.16 * Math.sin((Math.PI * (s - CRATE_LAND)) / (CRATE_OPEN - CRATE_LAND));
-      crate(ctx, a.x, a.y + FEET, lift, sq);
-      break;
-    }
     case "bloom":
       if (s < BLOOM + 0.04) sprout(ctx, a.x, a.y + FEET, s);
       break;
@@ -532,6 +541,24 @@ function backOf(ctx: Ctx, a: Arrival, u: Unit, s: number): void {
 }
 
 // --- draw: ground ------------------------------------------------------------------
+
+/** An Engineer's crate and what climbs out of it. Whole pixels already, and it comes from
+ *  out of sight: not one for the small canvas the others are drawn on. `px`: screen pixels to
+ *  a sprite pixel; `ratio`: sprite pixels to one unit of the field; `top`: the field's y at the
+ *  top of the screen. False if it is not one of those. */
+export function drawCrated(ctx: Ctx, u: Unit, now: number, px: number, ratio: number, top: number): boolean {
+  const a = arrivals.get(u.uid);
+  if (a?.kind !== "forged") return false;
+  const t = (now - a.at) * 1000;
+  const feet = a.y + FEET;
+  if (t >= 0 && u.state !== "dead") inPixels(ctx, { x: a.x, y: feet }, px, (c) => quickCrate(c, t, Math.max(200, (feet - top) * ratio + 60), a.seed));
+  return true;
+}
+/** Still shut in its crate: what it shoots is not to be seen yet. */
+export function inCrate(uid: string, now: number): boolean {
+  const a = arrivals.get(uid);
+  return a?.kind === "forged" && (now - a.at) * 1000 < QUICK_CRATE.open;
+}
 
 /** Marks on the floor, under every unit. */
 export function drawSummonGround(ctx: Ctx, now: number): void {
@@ -567,21 +594,23 @@ function groundPass(ctx: Ctx, now: number): void {
         groundGlow(ctx, gx, gy, 22, 7.5, LIME, 0.45 * clamp01(s / 0.2) * (1 - clamp01((s - 0.4) / 0.6)));
         ring(ctx, gx, gy, (s - 0.22) / 0.55, 6, 34, LIME_LT, 1.5);
         break;
+      case "visage": {
+        const q = clamp01(s / VISAGE.there) * (1 - clamp01((s - 0.6) / 0.7));
+        groundGlow(ctx, gx, gy, 20, 7, VIOLET, 0.5 * q);
+        ring(ctx, gx, gy, (s - VISAGE.there) / 0.5, 5, 28, LILAC, 1.5);
+        break;
+      }
       case "charge":
         runGround(ctx, a, s, CHARGE.dist, CHARGE.dur);
         break;
       case "lope":
         runGround(ctx, a, s, LOPE.dist, LOPE.dur);
         break;
-      case "crate":
-        if (s < CRATE_OPEN) {
-          const q = clamp01(s / CRATE_LAND);
-          ctx.fillStyle = rgba("0,0,0", 0.12 + 0.2 * q);
-          ctx.beginPath();
-          ctx.ellipse(gx, gy, 5 + 8 * q, 2 + 2 * q, 0, 0, TAU);
-          ctx.fill();
-        }
-        dust(ctx, gx, gy, (s - CRATE_LAND) / 0.5);
+      case "forged":
+        if (s * 1000 < QUICK_CRATE.empty) break;
+        ctx.globalAlpha = 1 - clamp01((s - LIFE_SEC + 0.6) / 0.55);
+        onFeet(ctx, a, quickBoards);
+        ctx.globalAlpha = 1;
         break;
       case "goo":
         gooGround(ctx, a, s);
@@ -648,6 +677,9 @@ function overlayPass(ctx: Ctx, now: number): void {
       case "spirit":
         spiritOverlay(ctx, a, s);
         break;
+      case "visage":
+        visageOverlay(ctx, a, s);
+        break;
       case "charge":
         runSpray(ctx, a, s, CHARGE.dur);
         // Two snorts from the snout once it has stopped.
@@ -672,9 +704,6 @@ function overlayPass(ctx: Ctx, now: number): void {
         howl(ctx, a, s);
         break;
       }
-      case "crate":
-        crateOverlay(ctx, a, s);
-        break;
       case "goo": {
         bits(ctx, s, { x: gx, y: gy - 3, t0: GOO_FLY, n: 10, seed, vx: [-75, 75], vy: [30, 95], g: 420, life: 0.42, colors: [a.body, a.body, a.accent], size: 2.2, round: true });
         if (a.src) {
@@ -891,6 +920,31 @@ const onFeet = (ctx: Ctx, a: Arrival, draw: (c: Ctx) => void) => inPixels(ctx, {
 
 // spirit -------------------------------------------------------------------------
 
+/** Nine lights out of the staff, one after the other; then they wind up round the ghost. */
+function visageOverlay(ctx: Ctx, a: Arrival, s: number): void {
+  const [gx, gy] = [a.x, a.y + FEET];
+  for (let i = 0; i < 9; i++) {
+    const t = s - i * 0.02;
+    if (t < 0) continue;
+    if (t < VISAGE.there) {
+      if (!a.src) continue;
+      const q = easeOut(t / VISAGE.there);
+      const x = lerp(a.src.x, gx, q);
+      const y = lerp(a.src.y - 30, gy - 4, q) - Math.sin(Math.PI * q) * (10 + 16 * rnd(a.seed + i));
+      glow(ctx, x, y, 5, VIOLET, 0.55);
+      star(ctx, x, y, 2.6, LILAC, 0.95);
+      continue;
+    }
+    const up = (t - VISAGE.there) / 0.75;
+    if (up > 1) continue;
+    const th = (i / 9) * TAU + up * 7;
+    const r = 17 * (1 - 0.45 * up);
+    const [x, y] = [gx + Math.cos(th) * r, gy - 2 - up * 56 + Math.sin(th) * r * 0.35];
+    glow(ctx, x, y, 4, VIOLET, 0.45 * (1 - up));
+    star(ctx, x, y, 2.4 * (1 - up) + 0.6, LILAC, 0.9 * (1 - up));
+  }
+}
+
 function spiritOverlay(ctx: Ctx, a: Arrival, s: number): void {
   const cx = a.x;
   const cy = a.y + 4;
@@ -995,89 +1049,6 @@ function howl(ctx: Ctx, a: Arrival, s: number): void {
     ctx.arc(hx, hy, 6 + 30 * easeOut(p), a0, a1);
     ctx.stroke();
   }
-}
-
-// crate --------------------------------------------------------------------------
-
-/** A wooden supply crate standing on `feetY`, raised by `lift`, squashed by `sq`. */
-function crate(ctx: Ctx, x: number, feetY: number, lift: number, sq: number): void {
-  const w = 20 * (1 + (1 - sq) * 0.6);
-  const h = 17 * sq;
-  const bx = x - w / 2;
-  const by = feetY - h - lift;
-  ctx.fillStyle = rgba(WOOD, 1);
-  ctx.fillRect(bx, by, w, h);
-  ctx.fillStyle = rgba(WOOD_LT, 1);
-  ctx.fillRect(bx, by, w, 3 * sq);
-  ctx.strokeStyle = rgba(WOOD_DK, 1);
-  ctx.lineWidth = 1;
-  ctx.strokeRect(bx + 0.5, by + 0.5, w - 1, h - 1);
-  ctx.beginPath();
-  ctx.moveTo(bx + 1, by + 3 * sq);
-  ctx.lineTo(bx + w - 1, by + h - 1);
-  ctx.moveTo(bx + w - 1, by + 3 * sq);
-  ctx.lineTo(bx + 1, by + h - 1);
-  ctx.stroke();
-  ctx.fillStyle = rgba(STEEL, 1);
-  for (const [cx, cy] of [
-    [bx, by],
-    [bx + w - 2.5, by],
-    [bx, by + h - 2.5],
-    [bx + w - 2.5, by + h - 2.5],
-  ]) {
-    ctx.fillRect(cx, cy, 2.5, 2.5);
-  }
-  ctx.fillStyle = rgba(AMBER, 1);
-  ctx.beginPath();
-  ctx.arc(x, by + h * 0.58, 1.8, 0, TAU);
-  ctx.fill();
-}
-
-const BOARDS = [
-  { vx: -60, vy: -70, w: 3, h: 15, r: -7, x: -8, yo: 0 },
-  { vx: 62, vy: -66, w: 3, h: 15, r: 7, x: 8, yo: 0 },
-  { vx: 12, vy: -120, w: 20, h: 3, r: 10, x: 0, yo: -10 },
-  { vx: -24, vy: -45, w: 14, h: 3, r: -4, x: -2, yo: -2 },
-];
-
-function crateOverlay(ctx: Ctx, a: Arrival, s: number): void {
-  const feet = a.y + FEET;
-  const t = s - CRATE_OPEN;
-  if (t >= 0 && t < 0.55) {
-    // The crate's boards fly apart.
-    for (const b of BOARDS) {
-      ctx.save();
-      ctx.translate(a.x + b.x + b.vx * t, feet - 8 + b.yo + b.vy * t + 230 * t * t);
-      ctx.rotate(b.r * t);
-      ctx.fillStyle = rgba(WOOD, 1 - t / 0.55);
-      ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      ctx.strokeStyle = rgba(WOOD_DK, 1 - t / 0.55);
-      ctx.lineWidth = 0.6;
-      ctx.strokeRect(-b.w / 2, -b.h / 2, b.w, b.h);
-      ctx.restore();
-    }
-    // Sparks.
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 11; i++) {
-      const tt = t - rnd(a.seed + i) * 0.05;
-      if (tt < 0 || tt > 0.32) continue;
-      const ang = -Math.PI * (0.08 + 0.84 * rnd(a.seed + i + 4));
-      const v = 70 + rnd(a.seed + i + 8) * 75;
-      const x = a.x + Math.cos(ang) * v * tt;
-      const y = feet - 10 + Math.sin(ang) * v * tt + 200 * tt * tt;
-      const vx = Math.cos(ang) * v;
-      const vy = Math.sin(ang) * v + 400 * tt;
-      ctx.strokeStyle = rgba(i % 2 ? SPARK : GOLD_LT, 1 - tt / 0.32);
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x - vx * 0.03, y - vy * 0.03);
-      ctx.stroke();
-    }
-    glow(ctx, a.x, feet - 10, 16, SPARK, 0.6 * (1 - clamp01(t / 0.18)));
-  }
-  // A glint as it locks into place.
-  const g = (s - 0.5) / 0.3;
-  if (g > 0 && g < 1) star(ctx, a.x + 3, a.y - 8, 5 * Math.sin(Math.PI * g), "255,251,235", 0.95);
 }
 
 // goo ----------------------------------------------------------------------------

@@ -41,7 +41,9 @@ describe("the packs", () => {
     expect(made.map((p) => p.path)).toEqual(["sprites/pixel/stances.pack", ...Object.keys(manifest).map((id) => `sprites/pixel/${id}.pack`), "arenas/fx.pack"]);
     // A unit may not take the name of the one they share.
     expect(manifest.stances).toBeUndefined();
-    expect(made[0].files.map((f) => f.name)).toEqual(Object.values(manifest).map((m) => (m as { idle: { s: { file: string } } }).idle.s.file));
+    // (With what plays round them as they face us, for whoever has that.)
+    type Stands = { idle: { s: { file: string } }; aura?: { layers: { file: string; dir?: string }[] } };
+    expect(made[0].files.map((f) => f.name)).toEqual((Object.values(manifest) as unknown as Stands[]).flatMap((m) => [m.idle.s.file, ...(m.aura?.layers ?? []).filter((l) => !l.dir || l.dir === "s").map((l) => l.file)]));
     expect(made[0].stamp).toBe("?v=abc");
     for (const p of made) if (p.unit) expect(p.stamp, p.unit).toBe(`?v=${manifest[p.unit].version}`);
   });

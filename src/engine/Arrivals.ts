@@ -20,6 +20,9 @@
 import type { Arrival, EntranceKind, Unit, Vec2 } from "@/types";
 import { getUnitDef } from "@/data/units";
 import { FIELD_WIDTH, secToTicks } from "@/utils/constants";
+import { CLIMBS } from "./kits/demonGiantBeats";
+import { BEARERS_IN, JESTER_IN, PRIESTESS_IN } from "./kits/rares/princeBeats";
+import { GIANT_POS } from "./Rift";
 import type { SimState } from "./CombatSystem";
 
 /** The line monsters used to appear on; every entrance is timed against it. */
@@ -30,7 +33,7 @@ export const DROP_Y = 34;
 /** Seconds from "this one is coming" to standing in front of the far gate. */
 const GATE_SEC = 1.5;
 /** A side gate shows only the last stretch of the wait. */
-const SIDE_SHOW_SEC = 1.2;
+export const SIDE_SHOW_SEC = 1.2;
 /** The side gates' own height on the field, and how far in one stops. */
 const SIDE_Y = 334;
 const SIDE_IN = 70;
@@ -43,7 +46,7 @@ const SIDE_MIN_SPEED = 60;
 const GATE_MAX_SCALE = 1.25;
 
 /** Coming up out of the floor: how long it takes, and the stretch it uses. */
-const GRAVE: Record<string, { kind?: EntranceKind; sec: number; y: [number, number] }> = {
+const GRAVE: Record<string, { kind?: EntranceKind; sec: number; y: [number, number]; x?: [number, number] }> = {
   zombie_shambler: { sec: 1.8, y: [80, 125] },
   skeleton: { sec: 1.6, y: [130, 200] },
   skeleton_archer: { sec: 1.65, y: [134, 190] },
@@ -73,6 +76,14 @@ const GRAVE: Record<string, { kind?: EntranceKind; sec: number; y: [number, numb
   // Over the top of the wall, and down a rope.
   cutpurse: { kind: "rooftop", sec: 2.05, y: [122, 182] },
   knife_thrower: { kind: "rope", sec: 2.5, y: [116, 170] },
+  // The rift's, when it is not their masters who call them: paw prints come burning down from the way
+  // ahead, a ring of fire, a shadow with wings, sparks, a pool of lava, and two fists.
+  hellhound: { kind: "prints", sec: 1.7, y: [150, 214] },
+  rift_imp: { kind: "portal", sec: 2.15, y: [128, 182] },
+  winged_fiend: { kind: "glide", sec: 3, y: [128, 168], x: [116, 364] },
+  lost_soul: { kind: "rift_sparks", sec: 1.6, y: [118, 176] },
+  lava_spitter: { kind: "lava_pool", sec: 1.9, y: [112, 156] },
+  pit_brute: { kind: "two_fists", sec: 2.6, y: [138, 172], x: [110, 370] },
 };
 /** Out of the trees at the nearer side, and over in one bound. */
 const LEAP = { sec: 1.3, in: 92, y: [150, 262] as [number, number] };
@@ -136,9 +147,20 @@ const TELEGRAPHED: Record<string, { kind: EntranceKind; sec: number; shown?: num
   silencer: { kind: "behind", sec: 4.6, shown: 4.4, at: (roll) => ({ x: Math.max(150, Math.min(330, roll)), y: 140 }) },
   // Two guards, and then he climbs out of a door far too small for him.
   bandit_king: { kind: "retinue", sec: 7.7, shown: 7.6, at: () => ({ x: FIELD_WIDTH / 2, y: 148 }) },
+  // On his throne since before anybody came in; his eyes light up, and he stands.
+  demon_king: { kind: "throne", sec: 5.6, at: () => ({ x: FIELD_WIDTH / 2, y: KING_Y }) },
+  // A portal cracks open in the floor, fire erupts, and he rises up out of it, slowly.
+  demon_prince: { kind: "hell_portal", sec: 5.6, at: (roll) => ({ x: Math.max(170, Math.min(310, roll)), y: 172 }) },
+  // He has stood there since they came out of the gate, in his cloak; then he throws it open.
+  kings_hand: { kind: "cloaked", sec: 4.6, at: () => ({ x: FIELD_WIDTH / 2, y: HAND_Y }) },
   // Three arrows of light; he kneels where the third one strikes.
   eclipse_warden: { kind: "arrows", sec: 5.3, shown: 5.1, at: () => ({ x: FIELD_WIDTH / 2, y: 148 }) },
 };
+
+/** Where the Fallen King stands when he has got up from his throne. */
+export const KING_Y = 232;
+/** …and where the King's Hand waits in front of the keep. */
+export const HAND_Y = 176;
 
 /** True for the ones whose entrance IS the announcement (see above). */
 export function entersOnTelegraph(defId: string): boolean {
@@ -178,7 +200,7 @@ function clearSpot(state: SimState, x: number, roll: number, y: [number, number]
 
 function planGrave(state: SimState, defId: string, roll: number, speed: number): Plan {
   const g = GRAVE[defId];
-  const pos = clearSpot(state, roll, roll, g.y);
+  const pos = clearSpot(state, g.x ? Math.max(g.x[0], Math.min(g.x[1], roll)) : roll, roll, g.y);
   const shown = secToTicks(g.sec);
   const from = g.kind === "shade" ? (roll < FIELD_WIDTH / 2 ? "w" : "e") : undefined;
   return { kind: g.kind ?? "grave", from, pos, shown, ticks: Math.max(shown, secToTicks((pos.y - SPAWN_Y) / speed)) };
@@ -253,7 +275,10 @@ export function sendIn(state: SimState, unit: Unit, roll: number): void {
 /** Those a boss calls in the middle of the fight: the first guard kicks the far gate in,
  *  the second comes through behind him; two thieves jump off the wall. (The Penitent's:
  *  one bursts through the doors, one rises from the grave.) */
-export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister" | "guard_west" | "guard_east";
+export type CalledIn = "guard" | "second_guard" | "hunter" | "second_hunter" | "zealot" | "chorister" | "guard_west" | "guard_east"
+  | "hound_1" | "hound_2" | "hound_3" | "imp_1" | "imp_2" | "imp_3" | "imp_4" | "fiend"
+  | "giant" | "crawler_1" | "crawler_2" | "crawler_3" | "soul_1" | "soul_2" | "soul_3" | "soul_4" | "soul_5" | "brute" | "spitter_1" | "spitter_2"
+  | "priestess" | "bearer_1" | "bearer_2" | "bat_1" | "bat_2" | "bat_3" | "bat_4" | "jester" | "out_of_rift";
 const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number; from?: Arrival["from"] }> = {
   guard: { kind: "kick", at: { x: FIELD_WIDTH / 2 - 34, y: 104 } },
   second_guard: { kind: "north", at: { x: FIELD_WIDTH / 2 + 34, y: 104 }, shown: secToTicks(1.2) },
@@ -261,15 +286,51 @@ const CALLED_IN: Record<CalledIn, { kind: EntranceKind; at: Vec2; shown?: number
   second_hunter: { kind: "rooftop", at: { x: FIELD_WIDTH - 130, y: 146 } },
   zealot: { kind: "storm", at: { x: FIELD_WIDTH / 2, y: 136 } },
   chorister: { kind: "wail", at: { x: 128, y: 168 } },
+  // The Fallen King's: burning paw prints from behind his throne, rings of fire, a shadow.
+  hound_1: { kind: "prints", at: { x: 92, y: 292 } },
+  hound_2: { kind: "prints", at: { x: FIELD_WIDTH - 92, y: 292 } },
+  hound_3: { kind: "prints", at: { x: 168, y: 330 } },
+  imp_1: { kind: "portal", at: { x: 96, y: 196 } },
+  imp_2: { kind: "portal", at: { x: FIELD_WIDTH - 96, y: 196 } },
+  imp_3: { kind: "portal", at: { x: 58, y: 250 } },
+  imp_4: { kind: "portal", at: { x: FIELD_WIDTH - 58, y: 250 } },
+  fiend: { kind: "glide", at: { x: FIELD_WIDTH - 118, y: 232 } },
+  // What the King becomes: he climbs out of the hole he fell into. His own come over its edge, up
+  // out of its fire, and through the floor.
+  giant: { kind: "climb", at: GIANT_POS, shown: CLIMBS },
+  crawler_1: { kind: "over_edge", at: { x: 176, y: 292 }, shown: secToTicks(1.3) },
+  crawler_2: { kind: "over_edge", at: { x: FIELD_WIDTH - 176, y: 292 }, shown: secToTicks(1.3) },
+  crawler_3: { kind: "over_edge", at: { x: FIELD_WIDTH / 2, y: 292 }, shown: secToTicks(1.3) },
+  soul_1: { kind: "rift_sparks", at: { x: 128, y: 262 }, shown: secToTicks(1.6) },
+  soul_2: { kind: "rift_sparks", at: { x: FIELD_WIDTH - 128, y: 262 }, shown: secToTicks(1.6) },
+  soul_3: { kind: "rift_sparks", at: { x: 72, y: 296 }, shown: secToTicks(1.6) },
+  soul_4: { kind: "rift_sparks", at: { x: FIELD_WIDTH - 72, y: 296 }, shown: secToTicks(1.6) },
+  soul_5: { kind: "rift_sparks", at: { x: FIELD_WIDTH / 2, y: 300 }, shown: secToTicks(1.6) },
+  brute: { kind: "two_fists", at: { x: FIELD_WIDTH / 2, y: 470 }, shown: secToTicks(2.6) },
+  spitter_1: { kind: "lava_pool", at: { x: 62, y: 352 }, shown: secToTicks(1.9) },
+  spitter_2: { kind: "lava_pool", at: { x: FIELD_WIDTH - 62, y: 352 }, shown: secToTicks(1.9) },
+  // The Fallen Prince's: she steps out of a whirl of bats; two shields come through a line of flames
+  // before him; every drop off his blade grows wings; and a grin in a tall flame.
+  priestess: { kind: "bat_cloud", at: { x: 84, y: 226 }, shown: PRIESTESS_IN },
+  bearer_1: { kind: "fire_wall", at: { x: FIELD_WIDTH / 2 - 34, y: 236 }, shown: BEARERS_IN },
+  bearer_2: { kind: "fire_wall", at: { x: FIELD_WIDTH / 2 + 34, y: 236 }, shown: BEARERS_IN },
+  bat_1: { kind: "blood_drop", at: { x: 150, y: 240 } },
+  bat_2: { kind: "blood_drop", at: { x: 210, y: 250 } },
+  bat_3: { kind: "blood_drop", at: { x: 270, y: 250 } },
+  bat_4: { kind: "blood_drop", at: { x: 330, y: 240 } },
+  jester: { kind: "tall_flame", at: { x: FIELD_WIDTH - 110, y: 200 }, shown: JESTER_IN },
+  // An imp climbs out of the ninth seal (it is told where the rift is).
+  out_of_rift: { kind: "out_of_rift", at: { x: FIELD_WIDTH / 2, y: 260 } },
   // A key's bodyguards (engine/Twists): one by each side way, whoever they are.
   guard_west: { kind: "west", at: { x: SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "w" },
   guard_east: { kind: "east", at: { x: FIELD_WIDTH - SIDE_IN, y: SIDE_Y }, shown: secToTicks(SIDE_SHOW_SEC), from: "e" },
 };
-export function callIn(state: SimState, unit: Unit, who: CalledIn, ticks: number): void {
+export function callIn(state: SimState, unit: Unit, who: CalledIn, ticks: number, at?: Vec2): void {
   const c = CALLED_IN[who];
-  unit.pos = { x: c.at.x, y: c.at.y };
+  unit.pos = { ...(at ?? c.at) };
   unit.entered = true;
-  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: Math.min(ticks, c.shown ?? ticks), from: c.from ?? "n" });
+  const by = unit.master ? state.units.find((u) => u.uid === unit.master) : undefined;
+  state.arrivals.push({ unit, kind: c.kind, age: 0, ticks, shown: Math.min(ticks, c.shown ?? ticks), from: c.from ?? "n", ...(by && { off: { ...(c.kind === "out_of_rift" ? by.bossMove?.spots?.[0] ?? by.pos : by.pos) } }) });
 }
 
 /** One tick for everybody still on the way in; those who have arrived join the
@@ -278,6 +339,8 @@ export function stepArrivals(state: SimState): void {
   if (state.arrivals.length === 0) return;
   const waiting: Arrival[] = [];
   for (const a of state.arrivals) {
+    // (Whoever was called by one who has fallen since does not come.)
+    if (a.unit.master && !state.units.some((u) => u.uid === a.unit.master && u.state !== "dead")) continue;
     a.age++;
     if (a.age >= a.ticks) state.units.push(a.unit);
     else waiting.push(a);

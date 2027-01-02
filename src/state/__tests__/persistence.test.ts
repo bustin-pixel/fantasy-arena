@@ -17,7 +17,8 @@ import {
   type PlayerSave,
 } from "@/state/persistence";
 import { DECKABLE_UNIT_IDS, UNITS } from "@/data/units";
-import { DUNGEONS, QUEST_LOCKED_UNITS } from "@/data/dungeons";
+import { DUNGEONS } from "@/data/dungeons";
+import { BORN_LEGENDARY } from "@/data/feuds";
 import { DEFAULT_AVATAR_ID } from "@/meta/avatars";
 import { BESTIARY_REWARDS, STARTER_UNIT_IDS } from "@/meta/economy";
 import {
@@ -33,9 +34,9 @@ type LegacySave = Partial<PlayerSave> & {
   depths?: { highestClearedFloor?: number };
 };
 
-/** Deckables minus quest-locked units — the grandfather grant withholds those. */
+/** Deckables minus the ten born Legendary: the grandfather grant withholds those. */
 const GRANDFATHERED_UNITS = DECKABLE_UNIT_IDS.filter(
-  (id) => !QUEST_LOCKED_UNITS.has(id)
+  (id) => !BORN_LEGENDARY.has(id)
 );
 
 /** A realistic pre-economy (v2) save, as written by the Compendium slice. */
@@ -53,7 +54,7 @@ function v2Save(): Partial<PlayerSave> {
 describe("migrateSave", () => {
   it("null (new player) → defaults: starter units, 0 gold, floor 0", () => {
     const save = migrateSave(null);
-    expect(save.version).toBe(24);
+    expect(save.version).toBe(32);
     expect(save.warbands).toEqual([DEFAULT_SAVE.deck, [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.shop).toEqual({ day: -1, rerolls: 0, bought: [] });
@@ -80,7 +81,6 @@ describe("migrateSave", () => {
     expect(save.gold).toBe(0);
     expect(save.dungeons.depths.highestClearedFloor).toBe(0);
     expect(save.dungeons.bonefields.highestClearedFloor).toBe(0);
-    expect(save.questUnlocks).toEqual([]);
     expect(save.endless.bestWave).toBe(0);
     expect(save.unitXp).toEqual({});
     expect([...save.unlockedUnits].sort()).toEqual(
@@ -89,14 +89,13 @@ describe("migrateSave", () => {
     expect(save.deck).toEqual(DEFAULT_SAVE.deck);
   });
 
-  it("grandfathers a v2 save: all deckable units EXCEPT quest-locked ones", () => {
+  it("grandfathers a v2 save: all deckable units EXCEPT the ten who are won", () => {
     const save = migrateSave(v2Save());
     expect([...save.unlockedUnits].sort()).toEqual([...GRANDFATHERED_UNITS].sort());
-    // Quest-locked units must still be earned via their quest, even here.
-    for (const id of QUEST_LOCKED_UNITS) {
+    // (They must be won, even here: data/feuds.)
+    for (const id of BORN_LEGENDARY) {
       expect(save.unlockedUnits).not.toContain(id);
     }
-    expect(save.questUnlocks).toEqual([]);
     // Gold is NOT 0: this v2 fixture already had the Bloater (a dungeon boss)
     // defeated, so the v16 bestiary retro-grant pays that page once — boss
     // encounter + boss defeat + its shard. See the retro spec below.
@@ -105,31 +104,6 @@ describe("migrateSave", () => {
     );
     expect(save.soulShards).toBe(BESTIARY_REWARDS.bossDefeatShards);
     expect(save.dungeons.depths.highestClearedFloor).toBe(0);
-  });
-
-  it("keeps valid questUnlocks and drops junk / non-quest ids", () => {
-    const questUnit = [...QUEST_LOCKED_UNITS][0];
-    const save = migrateSave({
-      version: 5,
-      questUnlocks: [questUnit, "ogre", "not_a_unit"],
-    });
-    expect(save.questUnlocks).toEqual([questUnit]);
-  });
-
-  it("v13: a completed Sealed Vault quest retroactively unlocks the Archmage", () => {
-    // Aegis Knight buyable (quest done, not yet bought) → Archmage buyable too.
-    const buyable = migrateSave({ version: 12, questUnlocks: ["aegis_knight"] });
-    expect(buyable.questUnlocks).toContain("archmage");
-    // Aegis Knight already OWNED (quest done and bought) → same grandfather.
-    const owned = migrateSave({
-      version: 12,
-      unlockedUnits: ["aegis_knight"],
-    });
-    expect(owned.questUnlocks).toContain("archmage");
-    // Untouched quest → no free Archmage; and the grant is idempotent.
-    expect(migrateSave({ version: 12 }).questUnlocks).not.toContain("archmage");
-    const again = migrateSave(buyable);
-    expect(again.questUnlocks.filter((id) => id === "archmage").length).toBe(1);
   });
 
   it("keeps a grandfathered deck untouched (sanitize is a no-op)", () => {
@@ -206,15 +180,31 @@ describe("migrateSave", () => {
     }
   });
 
+  it("v25: a new player starts with the Knight, the Cleric, the Archer and the Mage; an older one keeps the Warrior", () => {
+    const fresh = migrateSave(null);
+    expect(fresh.deck).toEqual(["knight", "healer", "archer", "mage"]);
+    expect(fresh.warbands).toEqual([["knight", "healer", "archer", "mage"], [], []]);
+    expect(fresh.unlockedUnits).not.toContain("warrior");
+    // ...and does not find him there after a reload, but for clearing The Depths.
+    expect(migrateSave(fresh).unlockedUnits).not.toContain("warrior");
+    const cleared = migrateSave({ ...fresh, dungeons: { ...fresh.dungeons, depths: { highestClearedFloor: DUNGEONS.depths.floors } } });
+    expect(cleared.unlockedUnits).toEqual(expect.arrayContaining(["warrior", "fire_mage", "berserker"]));
+    // Before v25: his warband stands as it was, and the Cleric comes on top.
+    const four = ["knight", "archer", "warrior", "mage"];
+    const old = migrateSave({ version: 24, deck: four, warbands: [four, [], []], activeWarband: 0, unlockedUnits: four });
+    expect(old.deck).toEqual(four);
+    expect([...old.unlockedUnits].sort()).toEqual(["archer", "healer", "knight", "mage", "warrior"]);
+  });
+
   it("v12: retro-grants per-dungeon gifts for floors already cleared", () => {
     const save = migrateSave({
       version: 11,
       dungeons: {
-        depths: { highestClearedFloor: 3 }, // gifts at F2 (healer) + F3 (fire_mage)
+        depths: { highestClearedFloor: 3 }, // gifts at F2 (warrior) + F3 (fire_mage)
         bonefields: { highestClearedFloor: 5 }, // gift at F5 (holy_knight)
       },
     });
-    expect(save.unlockedUnits).toContain("healer"); // depths F2 — cleared
+    expect(save.unlockedUnits).toContain("warrior"); // depths F2 — cleared
     expect(save.unlockedUnits).toContain("fire_mage"); // depths F3 — cleared
     expect(save.unlockedUnits).not.toContain("berserker"); // depths F5 — not yet
     expect(save.unlockedUnits).toContain("holy_knight"); // bonefields F5 — cleared
@@ -461,7 +451,7 @@ describe("migrateSave", () => {
       deck: ["ogre", "warrior"],
       unlockedUnits: ["ogre"],
     });
-    expect(save.version).toBe(24);
+    expect(save.version).toBe(32);
     expect(save.warbands).toEqual([["ogre", "warrior"], [], []]);
     expect(save.activeWarband).toBe(0);
     expect(save.deck).toEqual(["ogre", "warrior"]);
@@ -502,7 +492,7 @@ describe("migrateSave", () => {
     expect(save.deck).toEqual(["warrior"]);
   });
 
-  it("v19: sanitizes every warband (locked, unknown, dupes, one Legendary, max 4)", () => {
+  it("v19: sanitizes every warband (locked, unknown, dupes, max 4)", () => {
     const legendaries = DECKABLE_UNIT_IDS.filter((id) => UNITS[id].rarity === "legendary");
     expect(legendaries.length).toBeGreaterThanOrEqual(2);
     const [l1, l2] = legendaries;
@@ -517,7 +507,7 @@ describe("migrateSave", () => {
       activeWarband: 2,
     });
     expect(save.warbands[0]).toEqual(["ogre", "summoner"]);
-    expect(save.warbands[1]).toEqual([l1, "archer"]);
+    expect(save.warbands[1]).toEqual([l1, l2, "archer"]);
     expect(save.warbands[2]).toEqual(["warrior", "knight", "archer", "mage"]);
     expect(save.deck).toEqual(save.warbands[2]);
     // Locked units are dropped per warband, too.
@@ -661,7 +651,7 @@ describe("migrateSave", () => {
     const old = migrateSave({ version: 21 });
     expect([old.stones, old.xpBoost]).toEqual([{}, {}]);
     const save = migrateSave({
-      version: 24,
+      version: 25,
       stones: { small: 2, great: 1.9, large: -3, double: "x", pebble: 9 } as never,
       xpBoost: { knight: 7, rogue: 0, giant_rat: 4 },
     });
@@ -674,6 +664,43 @@ describe("migrateSave", () => {
     expect(migrateSave({ version: 21, starmetal: 3 }).starmetal).toBe(3);
     expect(migrateSave({ version: 21, starmetal: -2.5 }).starmetal).toBe(0);
     expect(migrateSave({ version: 21, starmetal: "lots" as unknown as number }).starmetal).toBe(0);
+  });
+
+  it("v28: an older save starts counting deeds; a newer one keeps them, and the copies are gone", () => {
+    const old = migrateSave({ version: 25, unlockedUnits: ["knight"] });
+    expect([old.deeds, old.hearts]).toEqual([{}, { held: 0, pieces: 0, won: 0 }]);
+    const mine = { deeds: { knight: { taunts: 46, bosses: 2 }, rogue: { dodges: 3 } }, hearts: { held: 1, won: 4 }, unitQuality: { knight: "epic" as const } };
+    const kept = migrateSave({ version: 28, ...mine, unitCopies: { knight: 46 }, hardWins: { knight: ["depths"] } } as never);
+    expect(kept).toMatchObject(mine);
+    expect(["unitCopies", "hardWins"].filter((k) => k in kept)).toEqual([]);
+    // Nobody but a unit of the player's, nothing that is not counted, no more pieces than make a heart, no quality it cannot have.
+    const odd = migrateSave({ version: 30, deeds: { knight: { taunts: -4, juggled: 9 }, bloater: { kills: 9 }, archer: { kills: 2.7, hits: "all" } }, hearts: { held: 2.5, pieces: 7, won: -2 }, unitQuality: { slime_knight: "legendary", knight: "mythic", hunter: "rare", bloater: "epic" } } as never);
+    // Who has heard the Fallen King out, and where.
+    expect([old.kingHeard, migrateSave({ version: 30, kingHeard: ["elite", "mythic", "normal", "elite"] } as never).kingHeard, migrateSave({ version: 30, kingHeard: "all" } as never).kingHeard]).toEqual([[], ["normal", "elite"], []]);
+    expect([old.kingLast, migrateSave({ version: 30, kingLast: ["elite", "hard", "no"] } as never).kingLast]).toEqual([[], ["hard", "elite"]]);
+    expect([odd.deeds, odd.hearts, odd.unitQuality]).toEqual([{ archer: { kills: 2 } }, { held: 2, pieces: 2, won: 0 }, {}]);
+  });
+
+  it("v31: an older save has held the materials it holds now; what was written down is kept, and only what there is", () => {
+    expect(migrateSave(null).everHeld).toEqual([]);
+    expect(migrateSave({ version: 30, gold: 5 }).everHeld).toEqual([]);
+    const old = migrateSave({ version: 30, starmetal: 2, stones: { double: 1, small: 0 }, hearts: { held: 0, pieces: 3, won: 0 } } as never);
+    expect(old.everHeld).toEqual(["heart", "starmetal", "double"]);
+    // All of it used since: still listed. And nothing that is no material.
+    expect(migrateSave({ version: 31, everHeld: ["great", "starmetal", "gold", "great"] } as never).everHeld).toEqual(["starmetal", "great"]);
+    expect(migrateSave({ version: 31, everHeld: "starmetal" } as never).everHeld).toEqual([]);
+    // A copy of the defaults, never the defaults themselves.
+    expect(migrateSave(null).everHeld).not.toBe(DEFAULT_SAVE.everHeld);
+  });
+
+  it("v29: whoever is owned already stays Rare or Epic; what comes later, and a new player's, starts Uncommon", () => {
+    const old = migrateSave({ version: 28, unlockedUnits: ["knight", "archer", "ogre", "priest", "hunter"], unitQuality: { knight: "legendary" } } as never);
+    expect(old.unitQuality).toEqual({ knight: "legendary", healer: "rare", archer: "rare", mage: "rare", ogre: "epic", priest: "epic" });
+    // …but only the once.
+    const later = migrateSave({ ...old, unlockedUnits: [...old.unlockedUnits, "orc"] });
+    expect(later.unitQuality).toEqual(old.unitQuality);
+    expect(migrateSave(null).unitQuality).toEqual({});
+    for (const id of DECKABLE_UNIT_IDS) expect(["uncommon", "legendary"], id).toContain(UNITS[id].rarity);
   });
 
   it("v24: an older save meets a smith who has yet to learn; a newer one keeps his", () => {
@@ -795,7 +822,7 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
     dungeons,
   });
 
-  it("2x and 3x open once the dungeon is beaten, on each difficulty by itself", () => {
+  it("2.5x opens once the dungeon is beaten, on each difficulty by itself", () => {
     const none = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors - 1 } });
     expect(speedsOpen(none, "depths", "depths", "normal")).toBe(false);
     const normal = withDungeons({ depths: { highestClearedFloor: DUNGEONS.depths.floors } });
@@ -820,14 +847,21 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
     expect(isTierCleared(save, "bonefields", "hard")).toBe(false);
   });
 
-  it("highestUnlockedTier walks the per-dungeon ladder", () => {
+  it("highestUnlockedTier is as far as the last boss has been beaten, everywhere at once", () => {
+    const rift = (clearedTiers?: { hard?: boolean; elite?: boolean }) => withDungeons({ rift: { highestClearedFloor: 5, ...(clearedTiers && { clearedTiers }) } });
+    for (const id of ["depths", "wilds"]) {
+      expect([rift(), rift({ hard: true }), rift({ hard: true, elite: true })].map((s) => highestUnlockedTier(s, id)), id).toEqual(["hard", "elite", "elite"]);
+    }
+  });
+
+  it("a dungeon's own wins open nothing more by themselves", () => {
     expect(highestUnlockedTier(migrateSave(null), "depths")).toBe("normal");
     expect(
       highestUnlockedTier(
         withDungeons({ depths: { highestClearedFloor: 5 } }),
         "depths"
       )
-    ).toBe("hard");
+    ).toBe("normal");
     expect(
       highestUnlockedTier(
         withDungeons({
@@ -835,7 +869,7 @@ describe("tier ladder helpers (isTierCleared / highestUnlockedTier)", () => {
         }),
         "depths"
       )
-    ).toBe("elite");
+    ).toBe("hard");
     expect(
       highestUnlockedTier(
         withDungeons({
@@ -857,13 +891,12 @@ describe("sanitizeDeck", () => {
     expect(sanitizeDeck(["ogre", "summoner"], ["ogre"])).toEqual(["ogre"]);
   });
 
-  it("still enforces dupes + the one-legendary rule", () => {
+  it("still enforces dupes, and lets several Legendaries stand together", () => {
     const deck = sanitizeDeck(
       ["summoner", "summoner", "aegis_knight", "ogre", "archer"],
       allUnlocked
     );
-    // summoner + aegis_knight are both legendary → only the first survives.
-    expect(deck).toEqual(["summoner", "ogre", "archer"]);
+    expect(deck).toEqual(["summoner", "aegis_knight", "ogre", "archer"]);
   });
 
   it("returns [] for an empty deck — Clear must actually clear", () => {
@@ -917,5 +950,18 @@ describe("sanitizeAvatarId", () => {
     expect(sanitizeAvatarId(undefined, DECKABLE_UNIT_IDS)).toBe(
       DEFAULT_AVATAR_ID
     );
+  });
+});
+
+describe("who has been met on the way (data/survivors, data/rivals)", () => {
+  it("is kept over a reload, and nonsense is left out", () => {
+    const saved = { ...DEFAULT_SAVE, met: ["ogre", "assassin:1", "nobody"], ambushes: ["wilds", "wilds", "nowhere"] };
+    const back = migrateSave(JSON.parse(JSON.stringify(saved)));
+    expect([back.met, back.ambushes]).toEqual([["ogre", "assassin:1"], ["wilds"]]);
+  });
+
+  it("is nobody in a save from before, and in a new one", () => {
+    const { met: _m, ambushes: _a, ...old } = DEFAULT_SAVE;
+    for (const save of [migrateSave(old as PlayerSave), migrateSave(null)]) expect([save.met, save.ambushes]).toEqual([[], []]);
   });
 });

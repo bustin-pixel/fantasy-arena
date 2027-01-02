@@ -15,6 +15,8 @@ import {
   stepSimulation,
 } from "@/engine/CombatSystem";
 import { battleState, place, makeDummy, digest } from "./helpers";
+import { entranceOf } from "@/engine/SummonFx";
+import { secToTicks } from "@/utils/constants";
 import { RNG } from "@/utils/rng";
 import {
   BOONS,
@@ -24,30 +26,46 @@ import {
   boonStackFraction,
   boonStackStep,
   ENDLESS_MYTHIC_WAVE,
+  boonDescription,
   boonStackSummary,
+  EXECUTE_BELOW,
+  LAST_STAND_BELOW,
   rollBoonOffers,
+  SWEEP_EVERY,
+  type BandTraits,
 } from "@/data/boons";
 import { DUNGEON_IDS, getDungeon } from "@/data/dungeons";
 import {
   BOUNTY_TOTAL_CAP_FRAC,
   ENDLESS_FINAL_WAVE,
   ENDLESS_MIN_DAMAGE_TAKEN,
-  ENDLESS_PEAK_WAVE,
-  ENDLESS_RAMP_START,
+  ENDLESS_MOMENTUM_MAX,
+  ENDLESS_MOMENTUM_PER_WAVE,
   ENDLESS_RARE_POOL,
-  ENDLESS_RATE_EARLY,
-  ENDLESS_RATE_PEAK,
-  ENDLESS_RATE_SUSTAIN,
-  ENDLESS_TAPER_END,
-  endlessBoonDefenseScale,
-  endlessBoonOffenseScale,
+  endlessFodder,
+  endlessPauses,
+  endlessRiftFloor,
+  endlessStage,
+  endlessStep,
   endlessWaveGrowthRate,
+  endlessWaveKind,
+  ENDLESS_STALL_TIME_SEC,
   endlessWaveStatMultipliers,
   endlessWaveToughness,
+  ENDLESS_EACH,
+  ENDLESS_ENEMY_ACTIVE_DEEP,
+  endlessEnemyActive,
+  endlessGroup,
+  endlessWaveStatMultipliers as hardness,
+  endlessWaveToughness as toughness,
 } from "@/data/endless";
 import { getUnitDef } from "@/data/units";
 
 const DECK = ["ogre", "knight", "berserker", "archer"];
+/** As grown as whoever has beaten the story on Normal, and a little more. */
+const RUN = { mode: "endless" as const, unitLevels: Object.fromEntries(DECK.map((id) => [id, 50])) };
+/** A warband that can use every boon there is. */
+const ALL: BandTraits = { spell: true, magic: true, melee: true, ranged: true, helpers: true };
 
 /** Drive a full endless run, answering each intermission via `choose`. Records the
  *  banner kinds seen per wave and guards the never-victory / reserves invariants. */
@@ -62,7 +80,7 @@ function drive(
   bannersByWave: Map<number, Set<string>>;
   reservesEverZero: boolean;
 } {
-  const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+  const mc = new MatchController(seed, DECK, [], RUN);
   const bannersByWave = new Map<number, Set<string>>();
   let reservesEverZero = false;
   let guard = 0;
@@ -114,7 +132,7 @@ function driveGodMode(
   reservesEverZero: boolean;
   maxWave: number;
 } {
-  const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+  const mc = new MatchController(seed, DECK, [], RUN);
   const bannersByWave = new Map<number, Set<string>>();
   let reservesEverZero = false;
   let maxWave = 0;
@@ -172,7 +190,7 @@ describe("endless — determinism", () => {
 
   it("the offer sequence is deterministic from the seed", () => {
     const firstOffers = (seed: number): string[] => {
-      const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+      const mc = new MatchController(seed, DECK, [], RUN);
       for (let i = 0; i < 8000; i++) {
         mc.tick();
         const st = mc.endlessStatus();
@@ -197,7 +215,7 @@ describe("endless — reroll + skip determinism", () => {
   /** Drive a run answering each intermission from a scripted ACTION log, using
    *  the same sentinels the real input log uses: >=0 pick, -1 reroll, -2 skip. */
   function driveActions(seed: number, actions: number[], tickCap = 8000) {
-    const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+    const mc = new MatchController(seed, DECK, [], RUN);
     let i = 0;
     let guard = 0;
     while (
@@ -240,7 +258,7 @@ describe("endless — reroll + skip determinism", () => {
     // The sneaky failure mode: if a refused reroll still drew from the stream,
     // a run that merely ATTEMPTED one would diverge from one that never tried.
     const drainThenPick = (seed: number, attempt: boolean) => {
-      const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+      const mc = new MatchController(seed, DECK, [], RUN);
       let guard = 0;
       let spent = false;
       while (mc.phase !== "defeat" && guard < 8000) {
@@ -264,7 +282,7 @@ describe("endless — reroll + skip determinism", () => {
   });
 
   it("skipping heals the warband instead of granting a boon", () => {
-    const mc = new MatchController(777, DECK, [], { mode: "endless" });
+    const mc = new MatchController(777, DECK, [], RUN);
     let guard = 0;
     while (guard < 8000 && !mc.endlessStatus()?.intermission) {
       mc.tick();
@@ -288,7 +306,7 @@ describe("endless — reroll + skip determinism", () => {
 
 describe("endless — frozen intermission", () => {
   it("ticking during an intermission does not advance the sim", () => {
-    const mc = new MatchController(777, DECK, [], { mode: "endless" });
+    const mc = new MatchController(777, DECK, [], RUN);
     let guard = 0;
     while (guard < 8000 && !mc.endlessStatus()?.intermission) {
       mc.tick();
@@ -327,7 +345,7 @@ describe("endless — cadence + win-condition safety", () => {
   it("endless monsters stay level 1 (dungeon monster levels never apply here)", () => {
     // Endless borrows dungeon pools per cycle but its own wave curve is the sole
     // difficulty driver — Dungeon.levels must not leak into its spawns.
-    const mc = new MatchController(4242, DECK, [], { mode: "endless" });
+    const mc = new MatchController(4242, DECK, [], RUN);
     let sawEnemy = false;
     let leveledEnemy: string | null = null;
     let guard = 0;
@@ -498,12 +516,12 @@ describe("endless — boon offer gating", () => {
       .map((b) => b.id);
     expect(mythics.length).toBeGreaterThan(0);
     for (let seed = 1; seed <= 60; seed++) {
-      const early = rollBoonOffers(30, new RNG(seed), false, [], true);
+      const early = rollBoonOffers(30, new RNG(seed), false, [], ALL);
       for (const id of early) expect(mythics).not.toContain(id);
     }
     let sawMythic = false;
     for (let seed = 1; seed <= 400 && !sawMythic; seed++) {
-      sawMythic = rollBoonOffers(60, new RNG(seed), false, [], true).some(
+      sawMythic = rollBoonOffers(60, new RNG(seed), false, [], ALL).some(
         (id) => mythics.includes(id)
       );
     }
@@ -516,14 +534,14 @@ describe("endless — boon offer gating", () => {
       .map((b) => b.id);
     expect(legendaries.length).toBeGreaterThan(0);
     for (let seed = 1; seed <= 60; seed++) {
-      for (const id of rollBoonOffers(10, new RNG(seed), false, [], true)) {
+      for (const id of rollBoonOffers(10, new RNG(seed), false, [], ALL)) {
         expect(legendaries).not.toContain(id);
       }
     }
     // …and they do show up deep.
     let sawMythic = false;
     for (let seed = 1; seed <= 200 && !sawMythic; seed++) {
-      sawMythic = rollBoonOffers(45, new RNG(seed), false, [], true).some(
+      sawMythic = rollBoonOffers(45, new RNG(seed), false, [], ALL).some(
         (id) => legendaries.includes(id)
       );
     }
@@ -532,12 +550,12 @@ describe("endless — boon offer gating", () => {
 
   it("Warlord's Horn is never offered without a battle spell to recharge", () => {
     for (let seed = 1; seed <= 120; seed++) {
-      const noSpell = rollBoonOffers(45, new RNG(seed), false, [], false);
+      const noSpell = rollBoonOffers(45, new RNG(seed), false, [], { ...ALL, spell: false });
       expect(noSpell).not.toContain("warlords_horn");
     }
     let sawHorn = false;
     for (let seed = 1; seed <= 400 && !sawHorn; seed++) {
-      sawHorn = rollBoonOffers(45, new RNG(seed), false, [], true).includes(
+      sawHorn = rollBoonOffers(45, new RNG(seed), false, [], ALL).includes(
         "warlords_horn"
       );
     }
@@ -552,7 +570,7 @@ describe("endless — boon offer gating", () => {
     const uniques = Object.values(BOONS)
       .filter(
         (b) =>
-          boonMaxStacks(b) === 1 && b.offerIf == null && (b.minWave ?? 0) <= 12
+          boonMaxStacks(b) === 1 && b.offerIf == null && !b.needs && (b.minWave ?? 0) <= 12
       )
       .map((b) => b.id);
     expect(uniques.length).toBeGreaterThan(0);
@@ -588,7 +606,7 @@ describe("endless — boon offer gating", () => {
     const complete = Array(boonMaxStacks(ranked!)).fill(id);
     for (let seed = 1; seed <= 200; seed++) {
       expect(rollBoonOffers(12, new RNG(seed), false, complete)).not.toContain(id);
-      expect(rollBoonOffers(70, new RNG(seed), false, complete, true)).not.toContain(id);
+      expect(rollBoonOffers(70, new RNG(seed), false, complete, ALL)).not.toContain(id);
     }
   });
 
@@ -627,7 +645,7 @@ describe("endless — exclusive legendary/mythic tier slots", () => {
     const mythics = idsOfRarity("mythic");
     let sawMythic = false;
     for (let seed = 1; seed <= 200; seed++) {
-      const offers = rollBoonOffers(70, new RNG(seed), false, ["ascendant"], true);
+      const offers = rollBoonOffers(70, new RNG(seed), false, ["ascendant"], ALL);
       for (const id of offers) expect(legendaries).not.toContain(id);
       if (offers.some((id) => mythics.includes(id))) sawMythic = true;
     }
@@ -639,7 +657,7 @@ describe("endless — exclusive legendary/mythic tier slots", () => {
     const mythics = idsOfRarity("mythic");
     let sawLegendary = false;
     for (let seed = 1; seed <= 200; seed++) {
-      const offers = rollBoonOffers(70, new RNG(seed), false, ["worldbreaker"], true);
+      const offers = rollBoonOffers(70, new RNG(seed), false, ["worldbreaker"], ALL);
       for (const id of offers) expect(mythics).not.toContain(id);
       if (offers.some((id) => legendaries.includes(id))) sawLegendary = true;
     }
@@ -659,7 +677,7 @@ describe("endless — exclusive legendary/mythic tier slots", () => {
         new RNG(seed),
         false,
         ["ascendant", "worldbreaker"],
-        true
+        ALL
       );
       expect(offers.length).toBe(3);
       expect(new Set(offers).size).toBe(3);
@@ -688,7 +706,7 @@ describe("endless — exclusive legendary/mythic tier slots", () => {
         new RNG(seed),
         true,
         ["ascendant", "worldbreaker"],
-        true
+        ALL
       );
       expect(offers).toContain("second_chance");
       expect(offers.length).toBe(3);
@@ -714,27 +732,9 @@ describe("endless — exclusive legendary/mythic tier slots", () => {
 });
 
 describe("endless — the wave curve", () => {
-  it("waves 1–9 stay a warm-up, then the rate ramps and settles", () => {
-    // Endless unlocks mid-progression, so the opening waves are deliberately a
-    // warm-up a fresh, ungeared warband can survive: flat at the base rate until
-    // the ramp starts. After that the rate climbs to its peak and tapers to the
-    // sustain rate it keeps forever.
-    for (let w = 1; w <= ENDLESS_RAMP_START; w++) {
-      expect(endlessWaveGrowthRate(w)).toBeCloseTo(ENDLESS_RATE_EARLY, 9);
-    }
-    expect(endlessWaveGrowthRate(ENDLESS_RAMP_START + 1)).toBeGreaterThan(
-      ENDLESS_RATE_EARLY
-    );
-    expect(endlessWaveGrowthRate(ENDLESS_PEAK_WAVE)).toBeCloseTo(
-      ENDLESS_RATE_PEAK,
-      9
-    );
-    for (const w of [ENDLESS_TAPER_END, 80, 150, 400]) {
-      expect(endlessWaveGrowthRate(w)).toBeCloseTo(ENDLESS_RATE_SUSTAIN, 9);
-    }
-    // Strictly positive forever — this is what guarantees a bounded warband
-    // eventually loses, now that the curve no longer accelerates without limit.
-    expect(ENDLESS_RATE_SUSTAIN).toBeGreaterThan(0);
+  it("climbs with every wave, for ever", () => {
+    // Strictly positive forever: this is what guarantees that a bounded warband loses in the end.
+    for (const w of [1, 10, 20, 21, 40, 41, 60, 61, 99, 150, 400]) expect(endlessWaveGrowthRate(w)).toBeGreaterThan(0);
   });
 
   it("the multiplier climbs monotonically and never runs away", () => {
@@ -777,84 +777,6 @@ describe("endless — the wave curve", () => {
     expect(bossAt(150)).toBeLessThan(2 ** 53 / 1000);
   });
 
-  it("the first ten waves are the same fight they always were", () => {
-    // A retune of the deep end must not quietly move the early game a fresh
-    // warband is balanced against.
-    expect(endlessWaveStatMultipliers(1).hp).toBeCloseTo(1, 9);
-    expect(endlessWaveStatMultipliers(10).hp).toBeCloseTo(
-      Math.exp(9 * ENDLESS_RATE_EARLY),
-      9
-    );
-  });
-});
-
-describe("endless — flat boons scale with the wave", () => {
-  it("the defense/offense anchors grow, so a flat boon keeps its real value", () => {
-    // The whole point: Bulwark's flat HP is a few skeleton hits at wave 1 and a
-    // rounding error at wave 50 unless it rides the curve.
-    expect(endlessBoonDefenseScale(1)).toBeCloseTo(1, 5);
-    expect(endlessBoonDefenseScale(40)).toBeGreaterThan(
-      endlessBoonDefenseScale(20)
-    );
-    expect(endlessBoonOffenseScale(40)).toBeGreaterThan(
-      endlessBoonOffenseScale(20)
-    );
-  });
-
-  it("boonStackSummary reports the LIVE value at a wave, not the base number", () => {
-    // Rank 1 of 3 owns a quarter of Bulwark's 155 HP headline; the panel quotes
-    // that share against the wave's anchor, not the completed number and not the
-    // wave-1 number. Derived from the data so a rebalance can't rot the spec.
-    const headline = (BOONS.bulwark.effects[0] as { amount: number }).amount;
-    const share = boonStackFraction(BOONS.bulwark, 1);
-    const w1 = boonStackSummary("bulwark", 1, 1).join(" ");
-    const w40 = boonStackSummary("bulwark", 1, 40).join(" ");
-    expect(w1).toContain(`${Math.round(headline * share)} HP shield`);
-    expect(w40).not.toBe(w1);
-    // The wave-40 figure is that same share times the wave's defense anchor.
-    const scaled = Math.round(headline * share * endlessBoonDefenseScale(40));
-    expect(w40).toContain(`${scaled} HP shield`);
-    // And a completed Bulwark is the whole headline.
-    expect(boonStackSummary("bulwark", 3, 1).join(" ")).toContain(
-      `${headline} HP shield`
-    );
-  });
-
-  it("a Bulwark taken on wave 1 is still worth its full value much later", () => {
-    // Drive a real run, always taking Bulwark when offered, and check the shield
-    // the controller actually stamps on the warband tracks the current wave.
-    const mc = new MatchController(31337, DECK, [], { mode: "endless" });
-    let guard = 0;
-    let sawScaled = false;
-    while (guard < 40000 && !sawScaled) {
-      mc.tick();
-      guard++;
-      for (const u of mc.state.units) {
-        if (u.team === "player" && u.state !== "dead") metaHeal(mc.state, u, u.maxHp);
-      }
-      const st = mc.endlessStatus();
-      if (st?.intermission) {
-        const idx = st.intermission.offers.findIndex((o) => o.id === "bulwark");
-        mc.pickBoon(idx >= 0 ? idx : 0);
-        const owned = mc
-          .endlessStatus()!
-          .boonsPicked.find((b) => b.id === "bulwark");
-        if (owned && mc.endlessStatus()!.wave >= 6) {
-          // The ranks bought so far, against this wave's anchor.
-          const base = (BOONS.bulwark.effects[0] as { amount: number }).amount;
-          const held = base * boonStackFraction(BOONS.bulwark, owned.count);
-          const expected = Math.round(
-            held * endlessBoonDefenseScale(mc.endlessStatus()!.wave)
-          );
-          const shielded = mc.state.units.find(
-            (u) => u.team === "player" && u.shieldHp >= expected
-          );
-          if (expected > held && shielded) sawScaled = true;
-        }
-      }
-    }
-    expect(sawScaled).toBe(true);
-  });
 });
 
 describe("endless — once-per-battle passives re-arm each wave", () => {
@@ -915,7 +837,7 @@ describe("endless — the wave-100 capstone", () => {
    *  capstone, so this harness removes the fight entirely and tests only the
    *  capstone plumbing. */
   function driveToWave(seed: number, target: number) {
-    const mc = new MatchController(seed, DECK, [], { mode: "endless" });
+    const mc = new MatchController(seed, DECK, [], RUN);
     let guard = 0;
     while (
       mc.phase !== "defeat" &&
@@ -925,25 +847,12 @@ describe("endless — the wave-100 capstone", () => {
     ) {
       mc.tick();
       guard++;
-      for (const u of mc.state.units) {
-        if (u.team === "player") {
-          if (u.state !== "dead") metaHeal(mc.state, u, u.maxHp);
-        } else if (u.state !== "dead") {
-          u.hp = 0;
-          u.state = "dead";
-        }
-      }
+      hurry(mc);
       // Stop AT the target intermission rather than answering it — otherwise
       // the pick advances to the next wave and the choice beat is missed.
       const inter = mc.endlessStatus()?.intermission;
       if (inter) {
         if (mc.wavesSurvived() >= target) break;
-        // Past roughly wave 70 a picks-everything run has COMPLETED the entire
-        // boon pool — every boon capped, both deep slots spent — and the
-        // intermission legitimately has nothing left to offer. That is the
-        // intended terminal state of a bounded economy, not a stall, so take the
-        // heal and press on. (Before the rank caps this loop could pick forever,
-        // which is exactly the unbounded growth the curve can no longer afford.)
         if (inter.offers.length > 0) mc.pickBoon(0);
         else mc.skipBoon();
       }
@@ -952,7 +861,7 @@ describe("endless — the wave-100 capstone", () => {
   }
 
   it("finishing is refused before the capstone falls", () => {
-    const mc = new MatchController(4242, DECK, [], { mode: "endless" });
+    const mc = new MatchController(4242, DECK, [], RUN);
     expect(mc.finishEndless()).toBe(false); // not even in an intermission
     let guard = 0;
     while (guard < 8000 && !mc.endlessStatus()?.intermission) {
@@ -1006,7 +915,7 @@ describe("endless — the wave-100 capstone", () => {
 
 describe("endless — retire", () => {
   it("retiring is only legal at an intermission; it ends the run keeping the score", () => {
-    const mc = new MatchController(777, DECK, [], { mode: "endless" });
+    const mc = new MatchController(777, DECK, [], RUN);
     expect(mc.retireEndless()).toBe(false); // mid-wave: refused
     let guard = 0;
     while (guard < 8000 && !mc.endlessStatus()?.intermission) {
@@ -1037,7 +946,7 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
   it("Executioner adds damage only vs targets below the execute threshold", () => {
     const hit = (bonus: number, hpFrac: number): number => {
       const s = battleState(31);
-      s.teamMods.player.executeBonus = bonus;
+      s.teamMods.player.execute = bonus;
       place(s, "berserker", "player", 200, 300); // base 14 dmg at full HP
       const dummy = place(s, "skeleton", "enemy", 200, 350);
       dummy.moveSpeed = 0;
@@ -1214,7 +1123,7 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
       guard++;
     }
     expect(victim.state).not.toBe("dead");
-    expect(victim.hp).toBe(1);
+    expect(victim.hp).toBe(1); // (a commander's talent; the boon leaves more, see below)
     expect(victim.cheatDeathReady).toBe(false);
     // Next lethal blow finishes it (charge is spent).
     guard = 0;
@@ -1225,32 +1134,21 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
     expect(victim.state).toBe("dead");
   });
 
-  it("Overheal Ward banks lifesteal overflow as shield", () => {
-    const s = battleState(38);
-    s.teamMods.player.overheal = true;
-    s.teamMods.player.lifestealBonus = 3; // heals 3x damage — guaranteed overflow
-    const zerk = place(s, "berserker", "player", 200, 300); // spawns at full HP
-    const dummy = makeDummy(place(s, "skeleton", "enemy", 200, 350));
-    let guard = 0;
-    while (zerk.shieldHp === 0 && guard < 200) {
-      stepSimulation(s);
-      guard++;
+  it("Vampirism and Marksman's Focus give a part of max HP back with every attack, each to its own", () => {
+    for (const [id, mine, others] of [["berserker", "hitHeal", "shotHeal"], ["archer", "shotHeal", "hitHeal"]] as const) {
+      const healed = (field: "hitHeal" | "shotHeal"): number => {
+        const s = battleState(39);
+        s.teamMods.player[field] = 0.1;
+        const unit = place(s, id, "player", 200, 300);
+        unit.maxHp = 1000;
+        unit.hp = 10;
+        makeDummy(place(s, "skeleton", "enemy", 200, 350));
+        for (let i = 0; i < 200 && unit.attackCount === 0; i++) stepSimulation(s);
+        return unit.hp - 10;
+      };
+      expect(healed(mine)).toBe(100);
+      expect(healed(others)).toBe(0);
     }
-    expect(zerk.shieldHp).toBeGreaterThan(0);
-  });
-
-  it("Marksman's Focus heals a ranged attacker on hit", () => {
-    const s = battleState(39);
-    s.teamMods.player.rangedLifesteal = 0.5;
-    const archer = place(s, "archer", "player", 200, 300);
-    archer.hp = 10; // wounded so the heal is observable
-    const dummy = makeDummy(place(s, "skeleton", "enemy", 200, 380));
-    let guard = 0;
-    while (archer.hp === 10 && guard < 200) {
-      stepSimulation(s);
-      guard++;
-    }
-    expect(archer.hp).toBeGreaterThan(10);
   });
 
   it("Kennel Master / War Machine summon defIds are real units", () => {
@@ -1261,16 +1159,14 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
   it("picking a summon boon puts pets on the field at the next wave", () => {
     // God-mode survival so the run reaches deep-enough offers to be shown a summon
     // boon, then pick it and confirm wolves/turrets appear on the player team.
-    const mc = new MatchController(9182, DECK, [], { mode: "endless" });
+    const mc = new MatchController(9182, DECK, [], RUN);
     let guard = 0;
     let pickedSummon = false;
     let sawPet = false;
     while (guard < 40000) {
       mc.tick();
       guard++;
-      for (const u of mc.state.units) {
-        if (u.team === "player" && u.state !== "dead") metaHeal(mc.state, u, u.maxHp);
-      }
+      hurry(mc);
       if (
         mc.state.units.some(
           (u) => u.team === "player" && (u.defId === "wolf" || u.defId === "turret")
@@ -1297,9 +1193,8 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
   });
 
   it("a boon's pets take no place from the ones the warband calls up itself", () => {
-    const mc = new MatchController(77, ["summoner", "warlock", "knight", "priest"], [], { mode: "endless" });
+    const mc = new MatchController(77, ["summoner", "necromancer", "knight", "priest"], [], { mode: "endless" });
     const run = Object.values(mc).find((v) => Array.isArray(v?.summons)) as { summons: { defId: string; count: number }[] };
-    // Both boons, every rank: with the four of the warband that is more than the limit.
     run.summons.push({ defId: "wolf", count: 2 }, { defId: "turret", count: 2 });
     let [most, lent] = [0, 0];
     for (let t = 0; t < 2400 && !mc.endlessStatus()?.intermission; t++) {
@@ -1311,7 +1206,578 @@ describe("endless — proc boon mechanics (via teamMods funnels)", () => {
       lent = Math.max(lent, mine.length - called - 4);
     }
     expect(lent).toBe(4);
-    // As many as without any boon, and no more than that.
-    expect(most).toBe(3);
+    // The Druid's three and the Necromancer's, as without any boon.
+    expect(most).toBe(6);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// One climb through the whole game (2027-01-01, NOTES 4r)
+// ---------------------------------------------------------------------------
+
+/** A run taken to the start of `wave` without a fight; `take` answers the pauses. */
+function runTo(wave: number, opts: { deck?: string[]; level?: number; take?: (offers: string[]) => number } = {}): MatchController {
+  const deck = opts.deck ?? DECK;
+  const mc = new MatchController(4242, deck, [], { mode: "endless", unitLevels: Object.fromEntries(deck.map((id) => [id, opts.level ?? 1])) });
+  for (let t = 0; t < 60000 && (mc.endlessStatus()?.wave ?? 1) < wave; t++) {
+    mc.tick();
+    if (mc.endlessStatus()!.wave >= wave) break;
+    hurry(mc);
+    const inter = mc.endlessStatus()?.intermission;
+    if (!inter) continue;
+    if (opts.take) mc.pickBoon(opts.take(inter.offers.map((o) => o.id)));
+    else mc.skipBoon();
+  }
+  expect(mc.endlessStatus()!.wave).toBe(wave);
+  return mc;
+}
+/** …and nobody more of this wave is to come. */
+function hurry(mc: MatchController): void {
+  const run = (mc as unknown as { endless: { queue: string[]; telegraphTicks: number } }).endless;
+  run.queue = [];
+  run.telegraphTicks = 0;
+  mc.state.arrivals = [];
+  fell(mc);
+}
+function fell(mc: MatchController): void {
+  for (const u of mc.state.units) {
+    if (u.team === "player") {
+      if (u.state !== "dead") u.hp = u.maxHp;
+    } else if (u.state !== "dead") {
+      u.hp = 0;
+      u.state = "dead";
+    }
+  }
+}
+const band = (mc: MatchController) => mc.state.units.filter((u) => u.team === "player" && DECK.includes(u.defId));
+const foes = (mc: MatchController) => mc.state.units.filter((u) => u.team === "enemy" && u.state !== "dead");
+/** Ticks until somebody of the enemy stands there. */
+function firstFoe(mc: MatchController, id?: string) {
+  for (let t = 0; t < 1200; t++) {
+    const u = foes(mc).find((x) => !id || x.defId === id);
+    if (u) return u;
+    mc.tick();
+  }
+  throw new Error(`nobody came (${id ?? "anybody"})`);
+}
+
+describe("endless — one climb through the whole game", () => {
+  it("is Normal, Hard, Elite and then the keys, whoever plays it", () => {
+    const at = (w: number) => { const s = endlessStage(w); return s.key ? `${s.tier}+${s.key}` : s.tier; };
+    expect([1, 20, 21, 40, 41, 60, 61, 65, 66, 96, 100].map(at)).toEqual(["normal", "normal", "hard", "hard", "elite", "elite", "elite+1", "elite+1", "elite+2", "elite+8", "elite+8"]);
+    expect([1, 2, 21, 22, 41, 61, 66].map(endlessStep)).toEqual([null, null, "Hard", null, "Elite", "Elite +1", "Elite +2"]);
+  });
+
+  it("sends the same horde against a warband of level 1 and one of level 99", () => {
+    const [one, top] = [1, 99].map((level) => firstFoe(runTo(21, { level })));
+    expect([top.defId, top.maxHp, top.damage, top.level]).toEqual([one.defId, one.maxHp, one.damage, 1]);
+  });
+
+  it("has his Hard moves for a boss of Hard, and a key's twists from +2 on", () => {
+    expect(firstFoe(runTo(5)).bossTier).toBe("normal");
+    expect(firstFoe(runTo(25)).bossTier).toBe("hard");
+    expect(firstFoe(runTo(45)).bossTier).toBe("elite");
+    expect(runTo(61).state.twists).toEqual([]);
+    expect(runTo(66).state.twists.length).toBeGreaterThan(0);
+  });
+
+  it("says so when it gets harder: on the wave's band, and in the pause before it", () => {
+    const mc = runTo(20);
+    for (let t = 0; t < 4000 && !mc.endlessStatus()!.intermission; t++) { mc.tick(); hurry(mc); }
+    expect(mc.endlessStatus()!.intermission!.ahead[0]).toBe("Ahead: Hard");
+    mc.skipBoon();
+    expect(mc.state.waveBanner).toMatchObject({ name: "Wave 21", news: "Hard from here on" });
+    expect(runTo(22).state.waveBanner?.news).toBeUndefined();
+    expect(runTo(56).state.waveBanner?.news).toBe("Into the Burning Rift");
+  });
+
+  it("stops for a boon after a rare and after a boss, and goes on by itself after any other wave", () => {
+    expect([1, 2, 3, 4, 5, 6].map(endlessPauses)).toEqual([false, false, true, false, true, false]);
+    const mc = new MatchController(4242, DECK, [], RUN);
+    const pauses: number[] = [];
+    for (let t = 0; t < 12000 && mc.endlessStatus()!.wave < 11; t++) {
+      mc.tick();
+      hurry(mc);
+      if (mc.endlessStatus()!.intermission) { pauses.push(mc.wavesSurvived()); mc.skipBoon(); }
+    }
+    expect(pauses).toEqual([3, 5, 8, 10]);
+  });
+
+  it("waits until somebody big has gone down before it stops, and nothing burns on meanwhile", () => {
+    const mc = runTo(5);
+    firstFoe(mc);
+    mc.state.fires.push({ ...({} as (typeof mc.state.fires)[number]) });
+    fell(mc);
+    mc.tick();
+    expect(mc.endlessStatus()!.intermission).toBeNull();
+    expect(mc.state.fires).toEqual([]);
+    let t = 0;
+    for (; t < 200 && !mc.endlessStatus()!.intermission; t++) mc.tick();
+    expect(t).toBeGreaterThan(20);
+    expect(t).toBeLessThan(60);
+  });
+});
+
+describe("endless — the clock knows who is winning", () => {
+  it("a boss who becomes two and is whole again is no standstill: every blow on them counts", () => {
+    const mc = runTo(5);
+    const boss = firstFoe(mc);
+    boss.hp = Math.round(boss.maxHp / 2);
+    mc.tick();
+    // Somebody else beside him, and he himself mended (the Eclipse Warden's Two Wardens).
+    const two = { ...structuredClone(boss), uid: "u_two", hp: boss.maxHp };
+    boss.hp = boss.maxHp;
+    mc.state.units.push(two);
+    mc.tick();
+    mc.state.clockTicks = 10;
+    two.hp -= 5;
+    mc.tick();
+    expect(mc.state.clockTicks).toBeGreaterThan(secToTicks(ENDLESS_STALL_TIME_SEC) - 5);
+  });
+
+  it("but healing up again and again is one", () => {
+    const mc = runTo(5);
+    const boss = firstFoe(mc);
+    mc.state.units = mc.state.units.filter((u) => u === boss || u.team === "player");
+    boss.hp = Math.round(boss.maxHp / 2);
+    mc.tick();
+    boss.hp = boss.maxHp;
+    mc.state.clockTicks = 100;
+    mc.tick();
+    expect(mc.state.clockTicks).toBeLessThan(100);
+  });
+});
+
+describe("endless — the rift in the deep waves", () => {
+  const rift = getDungeon("rift");
+
+  it("leads through its rooms in waves 56-60, 76-80 and 96-100, and nowhere else", () => {
+    const rooms = Array.from({ length: 120 }, (_, i) => i + 1).filter((w) => endlessRiftFloor(w) > 0);
+    expect(rooms.filter((w) => w <= ENDLESS_FINAL_WAVE)).toEqual([56, 57, 58, 59, 60, 76, 77, 78, 79, 80, 96, 97, 98, 99, 100]);
+    expect(endlessRiftFloor(ENDLESS_FINAL_WAVE)).toBe(rift.floors);
+  });
+
+  it("has the Prince or the King's Hand for its rare, and the King at its end - and no Giant after him", () => {
+    expect(firstFoe(runTo(58)).defId).toBe("demon_prince");
+    expect(firstFoe(runTo(78)).defId).toBe("kings_hand");
+    const mc = runTo(60);
+    const king = firstFoe(mc);
+    expect(king.defId).toBe("demon_king");
+    // (Struck down: that is when the Giant climbs out in his own room, from Hard on.)
+    for (let t = 0; t < 2400 && king.state !== "dead"; t++) {
+      king.marks = [];
+      king.hp = Math.min(king.hp, 1);
+      for (const u of band(mc)) u.hp = u.maxHp;
+      mc.tick();
+    }
+    expect([king.bossTier, king.state]).toEqual(["elite", "dead"]);
+    for (let t = 0; t < 400 && !mc.endlessStatus()!.intermission; t++) {
+      mc.tick();
+      expect(mc.state.arrivals.length + foes(mc).filter((u) => u.defId === "demon_giant").length).toBe(0);
+    }
+    expect(mc.endlessStatus()!.intermission).not.toBeNull();
+  });
+
+  it("puts the warband back where it took its stand when the room changes", () => {
+    const mc = new MatchController(4242, DECK, [], RUN);
+    for (let t = 0; t < 400 && mc.state.phase !== "battle"; t++) mc.tick();
+    const marks = new Map(mc.state.units.filter((u) => u.team === "player").map((u) => [u.uid, { ...u.pos }]));
+    for (let t = 0; t < 60000 && mc.endlessStatus()!.wave < 56; t++) {
+      mc.tick();
+      hurry(mc);
+      if (mc.endlessStatus()!.intermission) {
+        for (const u of mc.state.units) if (u.team === "player") u.pos = { x: 200, y: 200 };
+        mc.skipBoon();
+      }
+    }
+    expect(mc.endlessStatus()!.wave).toBe(56);
+    for (const u of mc.state.units) if (marks.has(u.uid)) expect(u.pos).toEqual(marks.get(u.uid));
+  });
+
+  it("has his demons among everybody else's hordes once the keys begin", () => {
+    const demons = new Set(rift.tiers.flatMap((t) => Object.keys(t.monsters)));
+    const seen = (wave: number): boolean => {
+      const mc = runTo(wave);
+      const queue = (Object.values(mc).find((v) => Array.isArray(v?.queue)) as { queue: string[] }).queue;
+      return queue.some((id) => demons.has(id));
+    };
+    expect([62, 71].map(seen)).toEqual([true, true]);
+    expect([42, 51].map(seen)).toEqual([false, false]);
+    for (const id of Object.keys(endlessFodder(rift, 56))) expect(() => getUnitDef(id)).not.toThrow();
+  });
+});
+
+describe("endless — every card is of use", () => {
+  it("never offers what nobody in the warband could use, nor half of a pair without the other", () => {
+    for (let seed = 1; seed <= 200; seed++) {
+      for (const id of rollBoonOffers(45, new RNG(seed), false, [], {})) expect([BOONS[id].offerIf, BOONS[id].needs]).toEqual([undefined, undefined]);
+    }
+    for (const b of Object.values(BOONS)) {
+      if (!b.needs) continue;
+      expect(BOONS[b.needs]).toBeDefined();
+      let saw = false;
+      for (let seed = 1; seed <= 600 && !saw; seed++) saw = rollBoonOffers(45, new RNG(seed), false, [b.needs], ALL).includes(b.id);
+      expect(saw, b.id).toBe(true);
+    }
+  });
+
+  it("knows who is in the warband", () => {
+    const offered = (deck: string[]): Set<string> => {
+      const all = new Set<string>();
+      runTo(56, { deck, take: (o) => { o.forEach((id) => all.add(id)); return 0; } });
+      return all;
+    };
+    const steel = offered(["knight", "berserker", "ogre", "warrior"]);
+    for (const id of ["marksmans_focus", "arcane_flood"]) expect(steel.has(id), id).toBe(false);
+  });
+
+  it("there are far more ranks than a run has picks", () => {
+    const ranks = Object.values(BOONS).reduce((n, b) => n + boonMaxStacks(b), 0);
+    const picks = Array.from({ length: ENDLESS_FINAL_WAVE }, (_, i) => i + 1).filter(endlessPauses).length;
+    expect(picks).toBe(40);
+    expect(ranks).toBeGreaterThan(picks * 2);
+  });
+
+  it("a card quotes its rank's own share, and the list what has been bought", () => {
+    const whole = boonDescription("war_banner"), first = boonDescription("war_banner", boonStackStep(BOONS.war_banner, 0));
+    expect(first).not.toBe(whole);
+    expect(whole).toBe(BOONS.war_banner.description);
+    for (const b of Object.values(BOONS)) {
+      expect(!!b.describe, b.id).toBe(boonMaxStacks(b) > 1);
+      expect(b.description).not.toMatch(/NaN|undefined/);
+      for (let n = 1; n <= boonMaxStacks(b); n++) {
+        const said = boonStackSummary(b.id, n);
+        expect(said.length, b.id).toBeGreaterThan(0);
+        for (const s of said) expect(s).not.toMatch(/NaN|undefined/);
+      }
+    }
+  });
+});
+
+describe("endless — what the new boons do in a fight", () => {
+  type Mods = ReturnType<typeof battleState>["teamMods"]["player"];
+  /** What a berserker's next blow takes from a monster that stands still. */
+  const blow = (mods: Partial<Mods>, set: (me: ReturnType<typeof place>, foe: ReturnType<typeof place>) => void = () => {}): number => {
+    const s = battleState(50);
+    Object.assign(s.teamMods.player, mods);
+    const me = place(s, "berserker", "player", 200, 300), foe = makeDummy(place(s, "skeleton", "enemy", 200, 350));
+    foe.maxHp = foe.hp = 100000;
+    set(me, foe);
+    const was = foe.hp;
+    for (let i = 0; i < 300 && foe.hp === was; i++) stepSimulation(s);
+    return was - foe.hp;
+  };
+  const plain = blow({});
+
+  it("Trophy Hunter: only against a boss or a rare, and only from one", () => {
+    expect(blow({ bossDmg: 1 })).toBe(plain);
+    expect(blow({ bossDmg: 1 }, (_, foe) => { foe.fierce = 1; })).toBe(plain * 2);
+    const taken = (bossGuard: number, fierce?: number): number => {
+      const s = battleState(51);
+      s.teamMods.player.bossGuard = bossGuard;
+      const me = makeDummy(place(s, "skeleton", "player", 200, 350)), foe = place(s, "berserker", "enemy", 200, 300);
+      me.maxHp = me.hp = 100000;
+      foe.fierce = fierce;
+      for (let i = 0; i < 300 && me.hp === me.maxHp; i++) stepSimulation(s);
+      return me.maxHp - me.hp;
+    };
+    expect(taken(0.5)).toBe(taken(0));
+    expect(taken(0.5, 1)).toBe(Math.round(taken(0, 1) / 2));
+  });
+
+  it("Executioner, Festering Wounds, Shield Wall and Marksman's Focus: when it is so, and not else", () => {
+    expect(blow({ execute: 1 }, (_, foe) => { foe.hp = foe.maxHp * (EXECUTE_BELOW + 0.1); })).toBe(plain);
+    expect(blow({ execute: 1 }, (_, foe) => { foe.hp = foe.maxHp * (EXECUTE_BELOW - 0.1); })).toBe(plain * 2);
+    expect(blow({ shieldFury: 1 })).toBe(plain);
+    expect(blow({ shieldFury: 1 }, (me) => { me.shieldHp = me.shieldHpMax = 50; })).toBe(plain * 2);
+    expect(blow({ festering: 1 })).toBe(plain);
+    expect(blow({ festering: 1 }, (_, foe) => { foe.effects.push({ type: "poison", ticksLeft: 9999, source: "x" } as never); })).toBe(plain * 2);
+    expect(blow({ shotDmg: 1 })).toBe(plain);
+  });
+
+  it("Last Stand: less damage once somebody is low", () => {
+    const taken = (lastStand: number, frac: number): number => {
+      const s = battleState(52);
+      s.teamMods.player.lastStand = lastStand;
+      const me = makeDummy(place(s, "skeleton", "player", 200, 350));
+      place(s, "berserker", "enemy", 200, 300);
+      me.maxHp = 100000;
+      me.hp = Math.round(me.maxHp * frac);
+      const was = me.hp;
+      for (let i = 0; i < 300 && me.hp === was; i++) stepSimulation(s);
+      return was - me.hp;
+    };
+    expect(taken(0.5, LAST_STAND_BELOW + 0.1)).toBe(taken(0, LAST_STAND_BELOW + 0.1));
+    expect(taken(0.5, LAST_STAND_BELOW - 0.1)).toBe(Math.round(taken(0, LAST_STAND_BELOW - 0.1) / 2));
+  });
+
+  it("Sweeping Blows: every so many attacks strikes those close to the target too", () => {
+    const s = battleState(53);
+    s.teamMods.player.sweep = 1;
+    const me = place(s, "archer", "player", 200, 300);
+    const [foe, near, far] = [[200, 380], [230, 380], [380, 380]].map(([x, y]) => makeDummy(place(s, "skeleton", "enemy", x, y)));
+    for (const u of [foe, near, far]) u.maxHp = u.hp = 100000;
+    for (let i = 0; i < 600 && me.attackCount < SWEEP_EVERY - 1; i++) stepSimulation(s);
+    const struck = near.hp < near.maxHp;
+    for (let i = 0; i < 600 && me.attackCount < SWEEP_EVERY; i++) stepSimulation(s);
+    expect([struck, near.hp < near.maxHp, far.hp < far.maxHp]).toEqual([false, true, false]);
+  });
+
+  it("Venom Coating bites every second although the blows keep coming, for a part of the blow", () => {
+    const s = battleState(54);
+    s.teamMods.player.onHitRiders = [{ effectType: "poison", everyNth: 1, durationSec: 4, ofBlow: 0.5 }];
+    const me = place(s, "berserker", "player", 200, 300), foe = makeDummy(place(s, "skeleton", "enemy", 200, 350));
+    foe.maxHp = foe.hp = 100000;
+    for (let i = 0; i < 100 && me.attackCount === 0; i++) stepSimulation(s);
+    const poison = foe.effects.find((e) => e.type === "poison")!;
+    expect(poison.damagePerTick).toBe(Math.round(me.damage * 0.5));
+    // (Begun anew by every blow, it would never have got to its first bite.)
+    const left = poison.ticksLeft;
+    for (let i = 0; i < 30; i++) stepSimulation(s);
+    expect(foe.effects.find((e) => e.type === "poison")!.ticksLeft).toBe(left - 30);
+  });
+
+  it("Thunderclap strikes again whoever cannot be stunned", () => {
+    const struck = (id: string): number => {
+      const s = battleState(55);
+      s.teamMods.player.onHitRiders = [{ effectType: "stun", everyNth: 1, durationSec: 1, elseAgain: true }];
+      const me = place(s, "berserker", "player", 200, 300), foe = makeDummy(place(s, id, "enemy", 200, 350));
+      foe.maxHp = foe.hp = 100000;
+      for (let i = 0; i < 300 && me.attackCount === 0; i++) stepSimulation(s);
+      return foe.maxHp - foe.hp;
+    };
+    expect(struck("bloater")).toBe(struck("skeleton") * 2);
+  });
+
+  it("Steady Hands: whoever is tapped out of danger brings everybody a shield", () => {
+    const s = battleState(56);
+    s.teamMods.player.tapShield = 0.5;
+    const [held, other] = [place(s, "knight", "player", 200, 500), place(s, "archer", "player", 300, 500)];
+    place(s, "skeleton", "enemy", 200, 60);
+    held.effects.push({ type: "stun", ticksLeft: 400, source: "x", taps: true } as never);
+    for (let i = 0; i < 40 && held.effects.some((e) => e.taps); i++) { s.pendingTaps.push(held.uid); stepSimulation(s); }
+    for (const u of [held, other]) expect(u.shieldHp).toBe(Math.round(u.maxHp * 0.5));
+  });
+
+  it("Last Breath leaves the part of his life its card says", () => {
+    const s = battleState(57);
+    Object.assign(s.teamMods.player, { lastBreath: true, lastBreathAt: 0.6 });
+    const me = makeDummy(place(s, "skeleton", "player", 200, 350));
+    me.maxHp = 1000;
+    me.hp = 1;
+    me.cheatDeathReady = true;
+    place(s, "berserker", "enemy", 200, 300);
+    for (let i = 0; i < 300 && me.cheatDeathReady; i++) stepSimulation(s);
+    expect(me.hp).toBe(600);
+  });
+});
+
+describe("endless — what the new boons do over a run", () => {
+  interface Inner { applyBoon(s: unknown, b: unknown, step: unknown): void }
+  const give = (mc: MatchController, id: string, ranks = boonMaxStacks(BOONS[id])): void => {
+    const inner = (mc as unknown as { endless: Inner }).endless;
+    for (let k = 0; k < ranks; k++) inner.applyBoon(mc.state, BOONS[id], boonStackStep(BOONS[id], k));
+  };
+  const next = (mc: MatchController): void => { const w = mc.endlessStatus()!.wave; for (let t = 0; t < 4000 && mc.endlessStatus()!.wave === w; t++) { mc.tick(); hurry(mc); if (mc.endlessStatus()!.intermission) mc.skipBoon(); } };
+
+  it("Bulwark and Mending Aura are parts of each one's own health", () => {
+    const mc = runTo(6);
+    give(mc, "bulwark");
+    give(mc, "mending_aura");
+    next(mc);
+    for (const u of band(mc)) {
+      const { pct } = BOONS.bulwark.effects[0] as { pct: number }, { pctPerSec } = BOONS.mending_aura.effects[0] as { pctPerSec: number };
+      expect(u.shieldHp).toBe(Math.round(u.maxHp * pct));
+      expect(u.effects.find((e) => e.type === "regen")!.healPerTick).toBeCloseTo(u.maxHp * pctPerSec, 6);
+    }
+  });
+
+  it("Phoenix Pact raises so many in a wave and no more; Undying Legion as long as one stands", () => {
+    const rises = (id: string, falls: number): number => {
+      const mc = runTo(6);
+      give(mc, id);
+      let n = 0;
+      for (let k = 0; k < falls; k++) {
+        const u = band(mc)[k % 3];
+        u.hp = 0;
+        u.state = "dead";
+        for (let t = 0; t < 80 && u.hp <= 0; t++) { mc.tick(); for (const x of band(mc)) if (x !== u && x.hp > 0) x.hp = x.maxHp; }
+        if (u.hp > 0) n++;
+        else { u.state = "idle"; u.hp = u.maxHp; }
+      }
+      return n;
+    };
+    expect(rises("phoenix_pact", 4)).toBe((BOONS.phoenix_pact.effects[0] as { times?: number }).times);
+    expect(rises("undying_legion", 4)).toBe(4);
+  });
+
+  it("whoever is raised runs back to where it took its stand, and only then fights on", () => {
+    const mc = runTo(6);
+    give(mc, "phoenix_pact");
+    const u = band(mc)[0];
+    const mark = (mc as unknown as { endless: { stands: Map<string, { x: number; y: number }> } }).endless.stands.get(u.uid)!;
+    u.pos = { x: 240, y: 120 };
+    u.hp = 0;
+    u.state = "dead";
+    const keep = () => { for (const x of mc.state.units) if (x.state !== "dead" && x.hp > 0) x.hp = x.maxHp; };
+    for (let t = 0; t < 200 && u.hp <= 0; t++) { mc.tick(); keep(); }
+    expect(u.runsBack).toBeDefined();
+    const shots = u.attackCount;
+    for (let t = 0; t < 200 && u.runsBack; t++) { mc.tick(); keep(); }
+    expect(Math.hypot(u.pos.x - mark.x, u.pos.y - mark.y)).toBeLessThan(40);
+    expect([u.attackCount, u.post]).toEqual([shots, undefined]);
+  });
+
+  it("and so does the one a Seraph raises", () => {
+    const mc = runTo(6);
+    const u = band(mc)[0];
+    u.pos = { x: 240, y: 120 };
+    u.hp = 0;
+    u.state = "dead";
+    for (let t = 0; t < 5; t++) mc.tick();
+    reviveUnit(mc.state, u, 0.5);
+    mc.tick();
+    expect(u.runsBack).toBeDefined();
+  });
+
+  it("and so does the one a Second Chance brings back, as the next wave begins", () => {
+    const mc = runTo(8);
+    const u = band(mc)[0];
+    for (let t = 0; t < 2000 && !mc.endlessStatus()!.intermission; t++) { mc.tick(); hurry(mc); u.pos = { x: 240, y: 120 }; u.hp = 0; u.state = "dead"; }
+    const offers = mc.endlessStatus()!.intermission!.offers.map((o) => o.id);
+    expect(offers).toContain("second_chance");
+    mc.pickBoon(offers.indexOf("second_chance"));
+    expect([u.state, u.runsBack !== undefined]).toEqual(["idle", true]);
+    const from = u.pos.y;
+    for (let t = 0; t < 60; t++) mc.tick();
+    expect(u.pos.y).toBeGreaterThan(from + 100);
+  });
+
+  it("once the last enemy is down, what was still on its way hurts nobody", () => {
+    const mc = runTo(6);
+    const u = band(mc)[0];
+    const foe = firstFoe(mc);
+    const hit = () => mc.state.projectiles.push({ id: "late", pos: { ...u.pos }, target: { ...u.pos }, targetUid: u.uid, speed: 400, damage: 5, team: "enemy", sourceUid: foe.uid, ability: "none" as never, color: "#fff", angle: 0, alive: true });
+    u.shieldHp = 0;
+    const before = u.hp;
+    hit();
+    mc.tick();
+    expect(u.hp).toBeLessThan(before);
+    for (let t = 0; t < 4000 && !mc.state.waveWon; t++) { hurry(mc); mc.tick(); }
+    expect(mc.state.waveWon).toBe(true);
+    u.shieldHp = 0;
+    const was = u.hp;
+    hit();
+    for (let t = 0; t < 10; t++) mc.tick();
+    expect(u.hp).toBeGreaterThanOrEqual(was);
+    for (let t = 0; t < 400 && mc.endlessStatus()!.wave === 6; t++) mc.tick();
+    expect(mc.state.waveWon).toBe(false);
+  });
+
+  it("every boon shows in what they all come to, and the numbers are the fight's own", () => {
+    for (const id of Object.keys(BOONS)) {
+      if (id === "second_chance") continue; // (Done once it is picked.)
+      const mc = runTo(6);
+      expect(mc.boonSums(), id).toEqual([]);
+      give(mc, id);
+      expect(mc.boonSums().length, id).toBeGreaterThan(0);
+    }
+    const mc = runTo(6);
+    const hp = band(mc)[0].maxHp;
+    for (const id of ["sharpened", "war_banner", "hardy", "juggernaut", "quickened", "stoneskin", "aegis"]) give(mc, id);
+    const line = (label: string) => parseFloat(mc.boonSums().find((s) => s.label === label)!.value) / 100;
+    const mods = mc.state.teamMods.player;
+    expect(line("Damage")).toBeCloseTo(mods.dmgMult - 1, 1);
+    expect(line("Attack speed")).toBeCloseTo(1 / mods.atkDelayMult - 1, 1);
+    expect(line("Damage taken")).toBeCloseTo(mods.damageTakenMult - 1, 1);
+    expect(line("Max HP")).toBeCloseTo(band(mc)[0].maxHp / hp - 1, 1);
+    // What climbs by itself climbs here as well.
+    give(mc, "siege_train");
+    const was = line("Damage");
+    firstFoe(mc);
+    for (let t = 0; t < 100; t++) mc.tick();
+    expect(line("Damage")).toBeGreaterThan(was);
+  });
+
+  it("whatever grows by itself has a ceiling", () => {
+    const mc = runTo(6);
+    give(mc, "momentum");
+    const was = mc.state.teamMods.player.dmgMult;
+    for (let i = 0; i < 50; i++) next(mc);
+    expect(mc.endlessStatus()!.momentumStacks).toBe(Math.round(ENDLESS_MOMENTUM_MAX / ENDLESS_MOMENTUM_PER_WAVE));
+    expect(mc.state.teamMods.player.dmgMult / was).toBeCloseTo(1 + ENDLESS_MOMENTUM_MAX, 6);
+  });
+
+  it("a wolf starts beside where the units started, and goes on from wave to wave; only the fallen are replaced", () => {
+    const mc = runTo(6);
+    const marks = [...(mc as unknown as { endless: { stands: Map<string, { x: number; y: number }> } }).endless.stands.values()];
+    give(mc, "kennel_master");
+    for (const u of band(mc)) u.pos = { x: 240, y: 200 };
+    next(mc);
+    const wolves = () => mc.state.units.filter((u) => u.defId === "wolf" && u.boonPet && u.state !== "dead");
+    const first = wolves();
+    expect(first.length).toBe((BOONS.kennel_master.effects[0] as { count: number }).count);
+    for (const w of first) expect(Math.min(...marks.map((m) => Math.hypot(m.x - w.pos.x, m.y - w.pos.y)))).toBeLessThan(60);
+    first[0].hp = 0;
+    first[0].state = "dead";
+    next(mc);
+    const then = wolves().map((u) => u.uid);
+    expect(then.length).toBe(first.length);
+    expect(then).not.toContain(first[0].uid);
+    for (const w of first.slice(1)) expect(then).toContain(w.uid);
+  });
+
+  it("a turret drops in its crate beside one of the units, and rolls along with them", () => {
+    const mc = runTo(6);
+    give(mc, "war_machine");
+    next(mc);
+    const turret = mc.state.units.find((u) => u.defId === "turret")!;
+    expect(Math.min(...band(mc).map((u) => Math.hypot(turret.pos.x - u.pos.x, turret.pos.y - u.pos.y)))).toBeLessThan(60);
+    // (The Engineer's crate and his sentry, which has wheels to roll on.)
+    expect(entranceOf(turret, "battle")).toBe("forged");
+    for (const u of [turret, ...band(mc)]) u.pos = { x: u.pos.x, y: 640 };
+    const from = turret.pos.y;
+    for (let t = 0; t < 400 && turret.pos.y > from - 100; t++) { mc.tick(); for (const u of foes(mc)) u.hp = u.maxHp; turret.hp = turret.maxHp; }
+    expect(turret.pos.y).toBeLessThanOrEqual(from - 100);
+  });
+
+  it("companions are as strong as the warband is by then", () => {
+    const wolf = (richer: boolean): number => {
+      const mc = runTo(6);
+      give(mc, "kennel_master");
+      if (richer) give(mc, "juggernaut");
+      next(mc);
+      return mc.state.units.find((u) => u.defId === "wolf" && u.boonPet)!.maxHp;
+    };
+    const { pct } = BOONS.juggernaut.effects[0] as { pct: number };
+    expect(wolf(true) / wolf(false)).toBeGreaterThan(1 + pct * 0.9);
+  });
+});
+
+// The user, 2027-01-01: "the amount of monsters coming per wave isn't enough", "I want more on screen as well".
+describe("the hordes come in groups", () => {
+  const foesOf = (mc: MatchController) => mc.state.units.filter((u) => u.team === "enemy" && u.state !== "dead");
+  it.each([7, 22, 47])("wave %i comes in many at a time, and never past what there is room for", (wave) => {
+    const mc = runTo(wave), room = endlessEnemyActive(wave), up: number[] = [];
+    for (let t = 0; t < secToTicks(12); t++) {
+      mc.tick();
+      for (const u of mc.state.units) if (u.team === "player" && u.state !== "dead") u.hp = u.maxHp;
+      up.push(foesOf(mc).length + mc.state.arrivals.length);
+    }
+    // (The next group waits until all of it fits: a warband that kills slowly has less to face at once.)
+    expect(Math.max(...up)).toBeGreaterThan(room / 2);
+    expect(up.slice(0, secToTicks(4)).some((n) => n >= endlessGroup(wave))).toBe(true);
+    // (Cut in two, a slime is two: those are the few above it.)
+    expect(Math.max(...up)).toBeLessThanOrEqual(ENDLESS_ENEMY_ACTIVE_DEEP + 1);
+  });
+  it("each of them is weaker than its wave, and only they", () => {
+    const mc = runTo(22);
+    for (let t = 0; t < secToTicks(8) && !foesOf(mc).length; t++) mc.tick();
+    const u = foesOf(mc)[0];
+    expect(u.horde!.hp).toBeCloseTo(toughness(22).shownHpMult * ENDLESS_EACH.hp);
+    expect(u.horde!.dmg).toBeCloseTo(hardness(22).dmg * ENDLESS_EACH.dmg);
+    const rare = runTo(23);
+    for (let t = 0; t < secToTicks(12) && !foesOf(rare).length; t++) rare.tick();
+    expect(foesOf(rare)[0].horde!.hp).toBeGreaterThanOrEqual(toughness(23).shownHpMult);
   });
 });

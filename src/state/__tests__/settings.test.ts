@@ -35,7 +35,6 @@ describe("the settings added with Graphics: Low", () => {
     const { getSettings, lowGraphics } = await freshSettings();
     expect(getSettings()).toMatchObject({
       graphics: "high",
-      reduceMotion: false,
       screenShake: true,
       damageNumbers: true,
       keepAwake: true,
@@ -45,10 +44,11 @@ describe("the settings added with Graphics: Low", () => {
   });
 
   it("fill in for a player whose stored settings predate them", async () => {
-    // The old "Ambient effects" toggle is gone (Graphics decides it now), and so
-    // is "Pixel sprites": there is only the one look.
+    // The old "Ambient effects" toggle is gone (Graphics decides it now), and so are
+    // "Pixel sprites" (there is only the one look) and "Reduce motion" (everybody gets
+    // the game as it is meant to be).
     installStorage({
-      [KEY]: JSON.stringify({ musicVol: 0.3, ambientFx: false, pixelArt: false }),
+      [KEY]: JSON.stringify({ musicVol: 0.3, ambientFx: false, pixelArt: false, reduceMotion: true }),
     });
     const { getSettings } = await freshSettings();
     expect(getSettings().graphics).toBe("high");
@@ -56,6 +56,7 @@ describe("the settings added with Graphics: Low", () => {
     expect(getSettings().musicVol).toBe(0.3);
     expect("ambientFx" in getSettings()).toBe(false);
     expect("pixelArt" in getSettings()).toBe(false);
+    expect("reduceMotion" in getSettings()).toBe(false);
   });
 
   it("survive a reload, and junk falls back to the defaults", async () => {
@@ -69,5 +70,29 @@ describe("the settings added with Graphics: Low", () => {
     map.set(KEY, JSON.stringify({ graphics: "ultra", screenShake: "yes", keepAwake: 0 }));
     const junk = await freshSettings();
     expect(junk.getSettings()).toMatchObject({ graphics: "high", screenShake: true, keepAwake: true });
+  });
+});
+
+describe("how fast a battle is watched", () => {
+  it("is 1x until the player says otherwise, and 1.5x can be the default like the others", async () => {
+    installStorage();
+    expect((await freshSettings()).getSettings().defaultSpeed).toBe(1);
+    for (const speed of [1, 1.5, 2.5]) {
+      installStorage({ [KEY]: JSON.stringify({ defaultSpeed: speed }) });
+      expect((await freshSettings()).getSettings().defaultSpeed).toBe(speed);
+    }
+    // 2x and 3x are no more: whoever had one of them gets the fast one there is.
+    for (const speed of [2, 3]) {
+      installStorage({ [KEY]: JSON.stringify({ defaultSpeed: speed }) });
+      expect((await freshSettings()).getSettings().defaultSpeed).toBe(2.5);
+    }
+    installStorage({ [KEY]: JSON.stringify({ defaultSpeed: 1.1 }) });
+    expect((await freshSettings()).getSettings().defaultSpeed).toBe(1);
+  });
+
+  it("locks 2.5x until the dungeon is beaten, never 1x or 1.5x", async () => {
+    const { SPEEDS, speedOpen } = await freshSettings();
+    expect(SPEEDS.filter((s) => speedOpen(s, false))).toEqual([1, 1.5]);
+    expect(SPEEDS.filter((s) => speedOpen(s, true))).toEqual([1, 1.5, 2.5]);
   });
 });

@@ -413,11 +413,36 @@ const KNIFE: Look = {
   },
 };
 
+/** The Cleric's: it shines, it does not spin, and the long rays stay upright. [rim, glow, light, tips, middle] */
+const holyStar = ([rim, glow, light, tips, middle]: readonly [string, string, string, string, string]): Look => ({
+  ...sun(2.2, 4.6, [rim, glow, light, middle], {}, 4),
+  frames: 2, ms: 90,
+  paint(p: Paint, frame: number) {
+    for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i <= 6 - frame; i++) {
+      p.at(x * i, y * i, i > 3 ? tips : light);
+      if (i < 3) for (const d of [-1, 1]) p.at(x * i + y * d, y * i + x * d, light);
+    }
+    if (frame) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) p.at(x * 2, y * 2, tips);
+    p.fill(round(1.4), middle);
+    p.edge(rim);
+  },
+});
+
 /** Everything there is to shoot. */
 export const LOOKS = {
   // Bows. Each arrow is the one that lay on the string a moment ago.
   arrow_archer: arrow(["#3e2a00", "#ded4b4", "#ffe08a", "#d3a236"], ["#ded4b4", "#e8bf4c", "#8a5a42"]),
+  // (The one that pins a leg: red feathers, to be told from the others in the air.)
+  arrow_pin: arrow(["#3a0d06", "#ded4b4", "#ffd9c0", "#d8452e"], ["#ffb29c", "#d8452e", "#8a2414"], 3),
+  // (As sharp as they get, on the same foe for a while: a white head and a long bright trail.)
+  arrow_true: arrow(["#4a2f08", "#ffe9b0", "#ffffff", "#f0b429"], ["#ffffff", "#ffe08a", "#d3a236"], 8),
+  arrow_ghost: arrow(["#28144e", "#a78bfa", "#f6f0ff", "#7c4ff0"], VIOLET, 6),
   arrow_ranger: arrow(["#291508", "#c59361", "#f4d6b4", "#b87f52"], ["#e0b48c", "#c59361", "#63350a"]),
+  // (The Phantom's, off a string that glows: a dark one with a burning point, and one that is all light.)
+  arrow_phantom: arrow(["#0a100e", "#565b69", "#8ff0b0", "#2c9460"], ["#dcffe4", "#55c98a", "#1c6a45"], 3),
+  arrow_spirit: arrow(["#0d2a1d", "#55c98a", "#dcffe4", "#2c9460"], ["#dcffe4", "#55c98a", "#2c9460"], 7),
+  // (His, off one foe and on to the next: brighter still, and quick to be seen.)
+  arrow_glance: arrow(["#0d2a1d", "#8ff0b0", "#ffffff", "#55c98a"], ["#ffffff", "#8ff0b0", "#2c9460"], 8),
   arrow_hunter: arrow(["#1e1b0b", "#a89e7f", "#f4ecd2", "#94875f"], ["#ded4b4", "#a89e7f", "#5b3f26"]),
   arrow_skeleton: arrow(["#392925", "#b58f74", "#dbe2ec", "#7fb8ee"], ["#cbc4b0", "#9bd0ff", "#7a5248"]),
   arrow_light: arrow(["#4a2f08", "#ffe9b0", "#fff6d0", "#f0b429"], GOLDEN, 5),
@@ -431,6 +456,10 @@ export const LOOKS = {
   fireball: flame(7.2, 22, FIRE, { trail: 16, arc: 0.08 }),
   hellfire: flame(3.8, 12, ["#4a0502", "#d10002", "#ff6832", "#ffd9c0"]),
   imp_flame: flame(2.6, 9, ["#9f3600", "#f97316", "#ffaf7c", "#fff0c4"]),
+  imp_coal: flame(2.6, 9, ["#2a1614", "#c24a10", "#f5821f", "#fff0c4"], { bits: ["#141014", "#f5821f"] }),
+  lava_gob: flame(4.6, 11, ["#4a1208", "#c44210", "#f5821f", "#ffd76a"], { bits: ["#2a1614", "#f5821f", "#c44210"], drift: 9 }),
+  // A handful of it, in one long drop.
+  blood_gob: flame(3.6, 10, ["#4a090f", "#7a0f18", "#c01f2a", "#f0545a"], { bits: ["#7a0f18", "#c01f2a", "#4a090f"], drift: 11 }),
   imp_blue: flame(2.6, 9, ["#1d4ed8", "#38bdf8", "#a5f3fc", "#ffffff"]),
   soul: flame(5, 17, ["#3a0057", "#8700bf", "#e03edd", "#fdf0ff"], { drift: -8 }),
   ash_light: flame(4.4, 14, ["#3f4f94", "#7f9cf0", "#c3d3ff", "#ffffff"], { bits: ["#eef4ff", "#9db8ff", "#6e5850", "#d2622a"], drift: 10 }),
@@ -488,20 +517,8 @@ export const LOOKS = {
       p.edge("#4f2d79");
     },
   },
-  holy_star: {
-    ...sun(2.2, 4.6, ["#8a5a1a", "#ffd76a", "#fde68a", "#ffffff"], {}, 4),
-    frames: 2, ms: 90,
-    // It shines, it does not spin: the long rays stay upright.
-    paint(p: Paint, frame: number) {
-      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (let i = 0; i <= 6 - frame; i++) {
-        p.at(x * i, y * i, i > 3 ? "#ebc483" : "#fde68a");
-        if (i < 3) for (const d of [-1, 1]) p.at(x * i + y * d, y * i + x * d, "#fde68a");
-      }
-      if (frame) for (const [x, y] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) p.at(x * 2, y * 2, "#ebc483");
-      p.fill(round(1.4), "#ffffff");
-      p.edge("#8a5a1a");
-    },
-  },
+  holy_star: holyStar(["#8a5a1a", "#ffd76a", "#fde68a", "#ebc483", "#ffffff"]),
+  holy_star_ghost: holyStar(["#4f2d79", "#a78bfa", "#c4b5fd", "#a78bfa", "#ffffff"]),
   holy_cross: {
     half: 8, frames: 2, ms: 90, turns: false, arc: 0.06, bits: ["#ffffff", "#ffe08a", "#e3c06f"], trail: 5, drift: 0, wide: 3,
     paint(p: Paint, frame: number) {
@@ -585,15 +602,6 @@ export const LOOKS = {
   // Iron.
   slug: slug(5, 3, ["#3d2405", "#c98a2a", "#f0b84a", "#fff0c4"]),
   hot_bolt: slug(9, 3, ["#6b2f02", "#f59e0b", "#ffc04a", "#fff6d0"]),
-  cannonball: {
-    ...still, turns: false, half: 7, arc: 0.1, bits: ["#fff0c4", "#f59e0b", "#8d97a6"], trail: 6, drift: -8, wide: 2,
-    paint(p: Paint) {
-      p.fill(round(3), "#4a4f5c");
-      p.fill((u, v) => round(3)(u, v) && u + v < -0.8, "#747c8c");
-      p.at(-1, -1, "#dfe5ee");
-      p.edge("#14110f");
-    },
-  },
   knife: KNIFE,
   knife_poison: { ...KNIFE, bits: ["#d9f99d", "#a3e635", "#4d7c0f"], trail: 7, drift: 14 },
 } satisfies Record<string, Look>;
@@ -604,8 +612,11 @@ export type LookId = keyof typeof LOOKS;
 export const SHOT_OF: Readonly<Record<string, LookId | { light: LookId; dark: LookId }>> = {
   archer: "arrow_archer",
   ranger: "arrow_ranger",
+  visage_ranger: "arrow_ghost",
+  visage_cleric: "holy_star_ghost",
   hunter: "arrow_hunter",
   skeleton_archer: "arrow_skeleton",
+  raised_archer: "arrow_skeleton",
   mystic_archer: { light: "arrow_light", dark: "arrow_dark" },
   eclipse_warden: { light: "arrow_sun", dark: "arrow_dusk" },
   dusk_warden: { light: "arrow_sun", dark: "arrow_dusk" },
@@ -623,8 +634,11 @@ export const SHOT_OF: Readonly<Record<string, LookId | { light: LookId; dark: Lo
   summoner: "leaf",
   seraph: "sunlet",
   engineer: "slug",
-  turret: "cannonball",
+  turret: "hot_bolt",
   void_imp: "imp_flame",
+  rift_imp: "imp_coal",
+  lava_spitter: "lava_gob",
+  blood_priestess: "blood_gob",
   imp: "imp_blue",
   bonecaller: "bone",
   lich: "soul",
@@ -640,8 +654,12 @@ export const SHOT_OF: Readonly<Record<string, LookId | { light: LookId; dark: Lo
   fallen_seraph: "burning_star",
   knife_thrower: "knife",
 };
-/** The same when it carries something: a burn, a frost, poison. */
-export const LOADED: Readonly<Record<string, LookId>> = { fire_mage: "fire_hot", ice_mage: "ice_hard", knife_thrower: "knife_poison" };
+/** …and what flies off the bow that a promotion puts in its hand, by its new body (data/promotions). */
+export const RAISED_SHOT: Readonly<Record<string, LookId | undefined>> = { ranger_epic: "arrow_phantom", ranger_legendary: "arrow_spirit" };
+/** The same when it carries something: a burn, a frost, poison, or pins a leg. */
+export const LOADED: Readonly<Record<string, LookId>> = { archer: "arrow_pin", fire_mage: "fire_hot", ice_mage: "ice_hard", knife_thrower: "knife_poison" };
+/** The same when it hits as hard as it can (Steady Aim). */
+export const SHARP: Readonly<Record<string, LookId>> = { archer: "arrow_true" };
 /** What a spell throws, whoever casts it. */
 export const SPELL_SHOT: Readonly<Record<string, LookId>> = { fireball: "fireball", frost_blast: "frost_blast", arcane_barrage: "arcane_missile" };
 

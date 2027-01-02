@@ -14,9 +14,9 @@ import {
   recommendedLevel,
 } from "@/data/dungeons";
 import {
-  isTierUnlocked,
+  nextTier,
+  prevTier,
   TIER_IDS,
-  type TierId,
 } from "@/data/tiers";
 import { LEVEL_CAP } from "@/meta/leveling";
 
@@ -116,7 +116,7 @@ describe("monster levels", () => {
       expect(d.levels.elite, id).toBeGreaterThan(d.levels.hard);
     }
     // Hard starts where Normal ends, Elite where Hard does.
-    const all = (t: TierId) => DUNGEON_IDS.map((id) => getDungeon(id).levels[t]);
+    const all = (t: (typeof TIER_IDS)[number]) => DUNGEON_IDS.map((id) => getDungeon(id).levels[t]);
     expect(Math.min(...all("hard"))).toBeGreaterThan(Math.max(...all("normal")));
     expect(Math.min(...all("elite"))).toBeGreaterThan(Math.max(...all("hard")));
   });
@@ -144,17 +144,9 @@ describe("monster levels", () => {
 });
 
 describe("difficulty tiers", () => {
-  it("isTierUnlocked walks the per-dungeon ladder (truth table)", () => {
-    const cleared = (done: TierId[]) => (t: TierId) => done.includes(t);
-    // Nothing cleared: only Normal.
-    expect(isTierUnlocked("normal", cleared([]))).toBe(true);
-    expect(isTierUnlocked("hard", cleared([]))).toBe(false);
-    expect(isTierUnlocked("elite", cleared([]))).toBe(false);
-    // Normal cleared: Hard opens, Elite stays shut.
-    expect(isTierUnlocked("hard", cleared(["normal"]))).toBe(true);
-    expect(isTierUnlocked("elite", cleared(["normal"]))).toBe(false);
-    // Hard cleared too: the whole ladder is open.
-    expect(isTierUnlocked("elite", cleared(["normal", "hard"]))).toBe(true);
+  it("stand in one row (what opens them is the last boss: seals.test)", () => {
+    expect(TIER_IDS.map(prevTier)).toEqual([null, "normal", "hard"]);
+    expect(TIER_IDS.map(nextTier)).toEqual(["hard", "elite", null]);
   });
 });
 

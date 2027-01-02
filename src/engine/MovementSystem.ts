@@ -7,7 +7,7 @@
 // Deterministic: processes units in a fixed order, no randomness.
 // ============================================================================
 
-import { getUnitDef, standsFirm } from "@/data/units";
+import { getUnitDef, GROUND_GIVEN, holdsGround, standsFirm } from "@/data/units";
 import type { FloorMark, Team, Unit, Vec2 } from "@/types";
 import {
   FIELD_HEIGHT,
@@ -16,15 +16,22 @@ import {
   SEC_PER_TICK,
 } from "@/utils/constants";
 import { clamp, dir, dist } from "@/utils/math";
+import { along, bodyDist, sideways, strikeDist } from "./Reach";
 import { isAirborne, stepsInto, wayRound } from "./BossMoves";
-import { isStealthed, moveSpeedMultiplier } from "./StatusEffectSystem";
+import { keepRing } from "./Duel";
+import { isGiant, keepOut } from "./Rift";
+import { isFeared, isStealthed, moveSpeedMultiplier, unstoppable } from "./StatusEffectSystem";
 import type { TeamMods } from "./CombatSystem";
 
 // Overlap (px) left uncorrected by collision resolution, so units at rest in a
 // crowd don't get shoved a sub-pixel amount every tick (which looked like jitter).
 const COLLISION_SLOP = 1.5;
+/** A knight who finds himself under a boss slides out from there, so far a tick. */
+const MAKES_WAY = 5;
 /** A rare is half again as tall: its head is not to be up in the wall. */
 const RARE_HEADROOM = 104;
+/** In a Bladestorm the Warrior goes so much faster. */
+const STORM_PACE = 1.45;
 
 /** Count how many enemies are already in melee contact with `target`. */
 function meleeAttackerCount(
@@ -37,25 +44,31 @@ function meleeAttackerCount(
   for (const u of units) {
     if (u.uid === excludeUid) continue;
     if (u.state === "dead" || u.team === target.team) continue;
-    if (dist(u.pos, target.pos) <= contact) count++;
+    if (bodyDist(u, target) <= contact) count++;
   }
   return count;
 }
 
 /** Nobody bumps into who is in the air, nor into a piece of the Abomination: those
- *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it. */
-const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
+ *  crawl between everybody's feet. Whoever sits in a cage of roots is inside it, and whoever climbs out of
+ *  a Warlock's rift still in that; and a Warlock's bat that is full of blood flies over everybody's head, right
+ *  up to him. (The Fallen Prince's never get nearer to him than anybody else, and so he never drinks: with that
+ *  put right he wins about 52 fights in 100 where it is 42. Left alone until the user has a say.) */
+const apart = (u: Unit, caged: ReadonlySet<string>): boolean => u.state === "dead" || !!u.climbs || (!!u.raised?.leap && unstoppable(u)) || (!!u.comesHome && u.defId === "pact_bat") || isAirborne(u) || !!u.limb || u.growth?.kind === "plate" || caged.has(u.uid);
 
 /** Resolve overlap between all living units by pushing them apart. A boss or
  *  a rare (`standsFirm`) stays put and the other one gives way all the way;
- *  two of them still split it, or they would stand inside each other. */
+ *  two of them still split it, or they would stand inside each other.
+ *  A knight who stands still (`holdsGround`) is moved only a part of the way by an enemy, who gives way
+ *  for the rest of it. His own side he makes room for like anybody. */
 function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
   const firm = units.map(standsFirm);
+  const holds = units.map(holdsGround);
   // (Nor does whoever the Bandit King holds in front of him, sits in the Slime's belly or
-  // hangs in one of the mimic's arms; nor the mimic itself while it sits on somebody.)
+  // hangs in one of the mimic's arms, or waits for the Prince's sword; nor the mimic itself while it sits on somebody.)
   const caged = new Set(
     units.flatMap((u) => {
-      const held = u.growth?.holds ?? (u.bossMove?.id === "hostage" || u.bossMove?.id === "swallow" ? u.bossMove.preyUid : undefined);
+      const held = u.growth?.holds ?? (["hostage", "swallow", "sacrifice"].includes(u.bossMove?.id ?? "") ? u.bossMove!.preyUid : undefined);
       if (u.state === "dead") return [];
       if (u.bossMove?.id === "too_many_arms") return u.bossMove.ties ?? [];
       return held ? [held] : u.bossMove?.id === "spider_crawl" ? [u.uid] : [];
@@ -67,10 +80,17 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
     for (let j = i + 1; j < units.length; j++) {
       const b = units[j];
       if (apart(b, caged)) continue;
+      // (The parts of one Slime Knight run together: they do not keep each other from it.)
+      if (a.homeAnchor && b.homeAnchor) continue;
+      // (A Bladestorm goes through everybody but whoever stands firm.)
+      if ((unstoppable(a) && !firm[j]) || (unstoppable(b) && !firm[i])) continue;
+      // (The Chained Giant's own climb out between his arms.)
+      if (a.team === b.team && (isGiant(a) || isGiant(b))) continue;
       const dx = b.pos.x - a.pos.x;
       const dy = b.pos.y - a.pos.y;
       const minDist = a.radius + b.radius;
-      let d = Math.hypot(dx, dy);
+      const real = Math.hypot(dx, dy);
+      let d = Math.hypot(dx * sideways(a, b), dy);
       if (d === 0) {
         // Deterministic nudge based on uid ordering.
         if (firm[j] && !firm[i]) a.pos.x -= 0.5;
@@ -79,12 +99,25 @@ function resolveCollisions(units: Unit[], posts: readonly Post[] = []): void {
       }
       // Ignore tiny overlaps (slop) so units settled in a crowd aren't shoved a
       // fraction of a pixel every tick — that micro-correction read as jitter.
-      const penetration = minDist - d;
+      const penetration = (minDist - d) * (real > 0 ? real / d : 1);
       if (penetration > COLLISION_SLOP) {
-        const aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
-        const bShare = penetration - aShare;
-        const nx = dx / d;
-        const ny = dy / d;
+        let aShare = firm[i] === firm[j] ? penetration / 2 : firm[i] ? 0 : penetration;
+        let bShare = penetration - aShare;
+        const nx = dx / (real || d);
+        const ny = dy / (real || d);
+        if (a.team !== b.team && holds[i] !== holds[j]) {
+          const [knight, other] = holds[i] ? [a, b] : [b, a];
+          const boss = firm[i] || firm[j];
+          const given = (penetration / 2) * GROUND_GIVEN;
+          const [gives, rest] = boss ? [Math.min(penetration, MAKES_WAY), 0] : [given, penetration - given];
+          [aShare, bShare] = holds[i] ? [gives, rest] : [rest, gives];
+          if (!boss) {
+            // (Dead ahead of him one would only push: off to the side, if it is on its way past him; and the
+            // first of a row that queues up straight behind it makes a start, so that the row comes round him.)
+            const past = other.targetUid !== knight.uid && other.state === "moving";
+            if (Math.abs(nx) < (past ? 0.25 : 0.03)) other.pos.x += (other.pos.x < knight.pos.x ? -1 : 1) * (past ? 1.2 : 0.5);
+          }
+        }
         a.pos.x -= nx * aShare;
         a.pos.y -= ny * aShare;
         b.pos.x += nx * bShare;
@@ -140,6 +173,7 @@ export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reac
   if (unit.state === "moving" && d > Math.max(near, reach - EDGE)) return true;
   const v = dir(unit.pos, target.pos);
   const pace = Math.hypot(target.stride.x, target.stride.y);
+  const gains = Math.hypot(target.stride.x * sideways(unit, target), target.stride.y);
   // Already walking, it goes by how fast the other one is: somebody who runs in a
   // circle gets nearer one tick and farther the next.
   const walking = unit.state === "moving";
@@ -147,7 +181,7 @@ export function follows(unit: Unit, target: Unit, units: Unit[], d: number, reac
   const left = unit.attackCooldown;
   const every = Math.max(unit.swingEvery ?? left, 1);
   // Time to raise the weapon, if the target will still be in reach by then.
-  if (left <= every * PLANT && d + pace * left <= reach) return false;
+  if (left <= every * PLANT && d + gains * left <= reach) return false;
   if (walking) {
     // Right behind them it walks on for as long as that takes it anywhere.
     const own = unit.stride ? Math.hypot(unit.stride.x, unit.stride.y) : 0;
@@ -189,6 +223,9 @@ function itemMoveMult(unit: Unit): number {
   return unit.itemMods?.moveSpeedMult ?? 1;
 }
 
+/** Whoever has risen runs back to its place this much faster than it walks. */
+const RUNS_BACK = 1.6;
+
 /**
  * Advance movement for one tick. A unit moves only if it is in the `moving`
  * state (the CombatSystem decides state each tick before this runs).
@@ -199,8 +236,9 @@ export function stepMovement(ctx: MovementContext): void {
 
   for (const unit of units) {
     // An Orc mid-charge has its movement driven by CombatSystem (stepCharge);
-    // skip it here so the dash isn't applied twice in one tick.
-    if (unit.chargeTicks > 0) continue;
+    // skip it here so the dash isn't applied twice in one tick. In fear nobody
+    // drives it: then it flees like anybody else, and charges on afterwards.
+    if (unit.chargeTicks > 0 && !isFeared(unit)) continue;
 
     // An Outlaw mid-Killing-Spree is teleported by CombatSystem (stepKillingSpree);
     // skip it here so normal movement never fights the blink.
@@ -249,6 +287,7 @@ export function stepMovement(ctx: MovementContext): void {
       moveSpeedMultiplier(unit) *
       teamMoveMult(unit.team, teamMods) *
       itemMoveMult(unit) *
+      (unstoppable(unit) ? STORM_PACE : 1) *
       SEC_PER_TICK;
 
     // --- Out of a marked patch of floor, by the way it picked --------------
@@ -264,7 +303,7 @@ export function stepMovement(ctx: MovementContext): void {
 
     // --- To its post, and back to it when it is pushed off -----------------
     if (unit.post) {
-      const step = Math.min(dist(unit.pos, unit.post), speed);
+      const step = Math.min(dist(unit.pos, unit.post), speed * (unit.runsBack ? RUNS_BACK : 1));
       const v = dir(unit.pos, unit.post);
       unit.pos.x += v.x * step;
       unit.pos.y += v.y * step;
@@ -288,7 +327,7 @@ export function stepMovement(ctx: MovementContext): void {
     const target = unit.targetUid ? unitsByUid.get(unit.targetUid) : null;
     if (!target || target.state === "dead") continue;
 
-    const d = dist(unit.pos, target.pos);
+    const d = strikeDist(unit, target);
     const stopDist = unit.range + unit.radius * 0.5;
 
     const isMeleeRange = unit.range <= 80;
@@ -378,7 +417,7 @@ export function stepMovement(ctx: MovementContext): void {
     ) {
       const v = dir(unit.pos, target.pos);
       // Right behind somebody (`follows`) it keeps their pace.
-      const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, d - desiredStop) : speed;
+      const step = isMeleeRange && d <= unit.range + unit.radius ? Math.min(speed, along(unit, target, v, d - desiredStop)) : speed;
       const on = { x: unit.pos.x + v.x * step, y: unit.pos.y + v.y * step };
       const to = stepsInto(unit, marks, unit.pos, on) ? wayRound(unit, marks, unit.pos, on, target.pos) : on;
       if (!to) continue;
@@ -389,4 +428,6 @@ export function stepMovement(ctx: MovementContext): void {
 
   units.forEach((u, i) => (u.stride = { x: u.pos.x - were[i].x, y: u.pos.y - were[i].y }));
   resolveCollisions(units, ctx.posts);
+  keepOut(units);
+  keepRing(units);
 }

@@ -9,7 +9,8 @@ import { textWidth } from "@/components/pixel/font";
 import { rect, text } from "@/components/pixel/kit";
 import type { Place } from "@/components/pixel/page";
 import { boardEdge, foreEdge, frontCover, halfBoard, insideCover, parchment, ribbonTail, sheet, skinOf, spine, type Picture } from "./bookArt";
-import { drawLeaf, type Leaf, type PageArt, type Room } from "./bookPages";
+import type { PageArt, Room } from "./bookInk";
+import { drawLeaf, type Leaf } from "./bookPages";
 import { castShadows, CLOSING, drawDust, drawSheets, during, dust, OPENING, settle, shutBook, smooth, SPIN, swing, swingingCover, turningLeaf, TURN_MS, type Mote, type Sheet, type View } from "./bookStage";
 import type { PageFit } from "./fit";
 
@@ -80,7 +81,7 @@ export interface BookArt {
 
 type Still = Omit<BookArt, "page" | "half" | "warm" | "ahead"> & { paper: (left: boolean, n: number) => Picture };
 /** All but the writing: it stays when the pages are laid out or drawn again. */
-export function bindBook(book: BookDef, { page, board }: BookFit): Still {
+export function bindBook(book: BookDef, { page, board }: BookFit, nine: HTMLImageElement | null = null): Still {
   const skin = skinOf(book);
   const seed = book.id.length * 13 + book.id.charCodeAt(1);
   const place = { ...page, top: RIM };
@@ -92,7 +93,7 @@ export function bindBook(book: BookDef, { page, board }: BookFit): Still {
   };
   const paper = (left: boolean, n: number) => once(`paper ${left} ${n % 3}`, () => parchment(page.w, page.h, left ? "right" : "left", seed + (n % 3) * 31 + (left ? 7 : 0)));
   return {
-    get cover() { return once("cover", () => frontCover(book, skin, board.w, board.h)); },
+    get cover() { return once("cover", () => frontCover(book, skin, board.w, board.h, nine)); },
     get inside() { return once("inside", () => insideCover(skin, board.w, board.h, place)); },
     get spine() { return once("spine", () => spine(skin, DEEP, board.h)); },
     get fore() { return once("fore", () => foreEdge(DEEP - 6, page.h)); },

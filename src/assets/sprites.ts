@@ -8,14 +8,15 @@
 // ============================================================================
 
 import type { Unit } from "@/types";
-import { getUnitDef } from "@/data/units";
+import { demonOf, getUnitDef, VISAGE_IDS } from "@/data/units";
 import { bigness, bodyOf } from "@/assets/bodies";
 import { inRage } from "@/engine/rareFx/apex";
-import { burnsOrange, inOrange } from "@/engine/RuneFx";
+import { burnsOrange, inOrange, inViolet } from "@/engine/RuneFx";
 import { twisted } from "@/engine/TwistFx";
 import { heatIn, inHeat } from "@/engine/ForgeFx";
 import { bodyLeft } from "@/engine/WardenFx";
-import { allHere, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { allHere, auraOf, getMoveFrame, getPixelFrame, type PixelFrame } from "@/assets/imageSprites";
+import { inLight } from "@/assets/glow";
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -43,10 +44,15 @@ interface DrawOpts {
    *  Selects the walk_attack strip during an attack; units without that art
    *  fall back to the plain attack strip inside getPixelFrame. */
   displacing: boolean;
+  /** On its way at a run and not at a walk (engine/Gait). */
+  running?: boolean;
   /** Walking again, but the blow it has just struck is still to be seen. */
   struck?: boolean;
   /** Between two blows, with time to spare: it stands, or walks if it is on the move. */
   resting?: boolean;
+  /** Which of its attacks the last blow was and the next will be, if it does not take them
+   *  in turn (engine/MysticShots). */
+  turn?: { landed: number; next: number } | null;
   /** Drawn as a sheep? The battle says so itself: the body changes inside the
    *  smoke, a moment after the spell (engine/SheepFx). */
   sheep: boolean;
@@ -59,6 +65,10 @@ interface DrawOpts {
   turned?: boolean;
   /** No shadow: a piece of a body that is drawn already. */
   bare?: boolean;
+  /** Only what plays round it behind it (its shadow too), only itself, or only what plays before it. */
+  part?: "under" | "body" | "over";
+  /** Milliseconds, for what plays round it on a clock of its own (assets/imageSprites auraOf). */
+  clock: number;
 }
 
 /** Ground-shadow ellipse at the humanoid foot line — the default for most units. */
@@ -75,6 +85,13 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
   // Same 1.25× call-site scaling as the Abomination.
   fallen_seraph: { y: 28, rx: 22, ry: 6.5 },
   bandit_king: { y: 28, rx: 22, ry: 6.5 },
+  demon_king: { y: 27, rx: 36, ry: 9 },
+  // He stands in the rift: there is no floor for a shadow of his.
+  demon_giant: { y: 26, rx: 0, ry: 0 },
+  // On the wing, broad.
+  winged_fiend: { y: 26, rx: 21, ry: 5 },
+  blood_bat: { y: 26, rx: 10, ry: 3 },
+  shield_bearer: { y: 26, rx: 20, ry: 6 },
   // Airborne — it hovers, so the shadow sits on the ground below the talons.
   gargoyle: { y: 24, rx: 12, ry: 4 },
   // Hunched grappler; feet bottom out around y23.5.
@@ -86,7 +103,7 @@ const SHADOW_BY_ID: Record<string, typeof DEFAULT_SHADOW> = {
 };
 
 /** How far under a unit's own spot its feet stand on the field. */
-export const footOf = (defId: string): number => (SHADOW_BY_ID[defId] ?? DEFAULT_SHADOW).y;
+export const footOf = (defId: string): number => (SHADOW_BY_ID[demonOf(defId)] ?? DEFAULT_SHADOW).y;
 
 /** The body it is on; till all of that is here, the one it came with. */
 function bodyHere(unit: Unit): string {
@@ -122,7 +139,7 @@ function bodyHere(unit: Unit): string {
  * already that big: such a sprite draws at the same multiple as the ordinary
  * units beside it.
  */
-function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number, turned = false): void {
+function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: number, turned = false, shrinks = false): void {
   const m = ctx.getTransform();
   // Local (0, footY) through [a c e; b d f].
   const anchorDX = m.c * footY + m.e;
@@ -137,6 +154,8 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
     const unitK = Math.max(1, Math.round(raw / bossScale + 1e-6));
     k = bossScale > 1 ? unitK : unitK / frame.authoredScale;
   }
+  // On the way from a big body down to a small one: whole pixels would make a single jump of it.
+  if (shrinks) k = (Math.max(1, Math.round(raw / bossScale)) * bossScale) / frame.authoredScale;
 
   ctx.save();
   // save/restore covers the transform AND imageSmoothingEnabled; globalAlpha is
@@ -144,11 +163,12 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   // A fractional multiple only arises for boss-size art shown small; smoothing
   // is the lesser evil there (nearest-neighbour would drop whole pixel rows).
-  ctx.imageSmoothingEnabled = !Number.isInteger(k);
+  ctx.imageSmoothingEnabled = !(shrinks && k > 1) && !Number.isInteger(k);
   // Geometry comes off the FRAME, not the module constants — the manifest is
   // the source of truth for how big a cell is and where its foot anchor sits,
   // so widening the cell needs no change here and two units may differ.
   const { cell, ax, ay } = frame;
+  const high = frame.high ?? cell;
   if (turned) {
     ctx.translate(Math.round(anchorDX), Math.round(anchorDY) - MIDDLE * k);
     ctx.rotate(-Math.PI / 2);
@@ -161,11 +181,11 @@ function blitPixelFrame(ctx: Ctx, frame: PixelFrame, footY: number, bossScale: n
     frame.sx,
     0,
     cell,
-    cell,
+    high,
     Math.round(anchorDX - ax * k),
     Math.round(anchorDY - ay * k),
     cell * k,
-    cell * k
+    high * k
   );
   ctx.restore();
 }
@@ -185,14 +205,12 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
   //     and no attack, because a sheep only stands there (or falls over).
   //   - Bear Form has its own body under the id `summoner_bear`.
   //   - Mirror Image is a translucent 0.95× copy of the Archmage, so it borrows
-  //     the Archmage's strips (see the mirror handling at the blit below).
+  //     the Archmage's strips (assets/bodies; see the mirror handling at the blit below).
   const artId = opts.sheep
     ? "sheep"
     : def.id === "summoner" && unit.transformed
       ? "summoner_bear"
-      : def.id === "mirror_image" && !unit.asBig
-        ? "archmage"
-        : bodyHere(unit);
+      : bodyHere(unit);
 
   // UnitState is idle/moving/attacking/casting/stunned/dead. A cast is an
   // attack as far as the art is concerned; stunned holds the idle pose.
@@ -210,16 +228,18 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
               ? "walk_attack"
               : "attack"
           : unit.animState === "moving"
-            ? "walk"
+            ? opts.running
+              ? "run"
+              : "walk"
             : "idle";
   const frame =
     (opts.move && getMoveFrame(artId, opts.dir8, opts.move.clip, opts.move.frame)) ||
-    getPixelFrame(artId, opts.dir8, state, opts.animPhase, unit.attackCount ?? 0);
+    getPixelFrame(artId, opts.dir8, state, opts.animPhase, opts.turn ?? unit.attackCount ?? 0);
 
   // ⚠ The clips carry all of a body's own motion. A lunge on top of them was
   // tried and the reviewer rejected it ("I do not like the lunge"); do not
   // reintroduce it without asking.
-  const sh = SHADOW_BY_ID[def.id] ?? DEFAULT_SHADOW;
+  const sh = SHADOW_BY_ID[demonOf(def.id)] ?? DEFAULT_SHADOW;
   ctx.save();
   // Anchor an enlarged boss by its feet (shadow line) so it stands on the same
   // spot a normal unit would — the extra height rises UPWARD instead of sinking
@@ -229,7 +249,7 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
 
   // Drawn BEFORE the lift below, so it stays on the ground under a hop. It is
   // also all there is of a unit whose pictures are still on their way.
-  const shrink = opts.bare ? 0 : Math.max(0.4, 1 - opts.lift / 80);
+  const shrink = opts.bare || (opts.part && opts.part !== "under") ? 0 : Math.max(0.4, 1 - opts.lift / 80);
   ctx.save();
   ctx.globalAlpha = 0.25 * shrink * bodyLeft(unit);
   ctx.fillStyle = "#000";
@@ -245,9 +265,17 @@ export function drawUnitSprite(ctx: Ctx, unit: Unit, cx: number, cy: number, opt
       ctx.globalAlpha *= 0.65;
       ctx.scale(0.95, 0.95);
     }
+    const ghost = VISAGE_IDS.has(def.id) && !opts.sheep;
+    if (ghost) ctx.globalAlpha *= 0.72;
     const hot = opts.sheep ? 0 : heatIn(unit);
-    const as = hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
-    blitPixelFrame(ctx, twisted(unit, as), sh.y, scale, opts.turned);
+    const as = ghost ? inViolet(frame, def.id) : hot > 0 ? inHeat(frame, hot) : burnsOrange(unit) && !opts.sheep ? inOrange(frame) : unit.rare?.rage && unit.bossMove && !opts.sheep ? inRage(frame) : frame;
+    // (A Trickster's shadow of itself has no shadows of its own.)
+    const round = opts.bare || opts.turned || def.id === "shadow_clone" ? null : auraOf(frame, opts.clock);
+    const { part } = opts;
+    const shrinks = unit.shrunk !== undefined;
+    if (!part || part === "under") for (const f of round?.under ?? []) blitPixelFrame(ctx, f, sh.y, scale, false, shrinks);
+    if (!part || part === "body") blitPixelFrame(ctx, twisted(unit, round?.glow ? inLight(as, round.glow) : as), sh.y, scale, opts.turned, shrinks);
+    if (!part || part === "over") for (const f of round?.over ?? []) blitPixelFrame(ctx, f, sh.y, scale, false, shrinks);
   }
   ctx.restore();
 }

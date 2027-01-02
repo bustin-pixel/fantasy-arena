@@ -102,8 +102,7 @@ const isOffense = (id: string): boolean =>
   has(
     id,
     (e) =>
-      (e.type === "teamMod" && (e.field === "dmgMult" || e.field === "atkDelayMult")) ||
-      e.type === "execute" ||
+      (e.type === "teamMod" && e.value > 0 && !["damageTakenMult", "hitHeal", "shotHeal", "bossGuard", "lastStand"].includes(e.field)) ||
       e.type === "crit" ||
       e.type === "momentum" ||
       e.type === "rhythm" ||
@@ -114,17 +113,13 @@ const isDefense = (id: string): boolean =>
   has(
     id,
     (e) =>
-      (e.type === "teamMod" &&
-        (e.field === "damageTakenMult" || e.field === "lifestealBonus")) ||
+      (e.type === "teamMod" && e.value > 0 && ["damageTakenMult", "hitHeal", "shotHeal", "bossGuard", "lastStand"].includes(e.field)) ||
       e.type === "maxHp" ||
       e.type === "waveShield" ||
       e.type === "regen" ||
-      e.type === "intermissionHeal" ||
       e.type === "killHeal" ||
       e.type === "lastBreath" ||
-      e.type === "overheal" ||
-      e.type === "revive" ||
-      e.type === "rangedLifesteal"
+      e.type === "revive"
   );
 
 /** Rank by rarity, breaking ties on a stable id sort (never RNG). */

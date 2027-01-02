@@ -51,9 +51,13 @@ function fight(dungeonId: string, tier: Mode, who: "boss" | "rare", seed: number
 }
 
 describe("the table", () => {
-  it("has a row for every dungeon's boss and rare, and for nobody else", () => {
-    const all = [...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].quest!.spawnId)];
+  it("has a row for every dungeon's boss and rare, the three in the rift, the one in the yard, and for nobody else", () => {
+    const all = ["demon_king", "demon_giant", "demon_prince", "kings_hand", ...BOSS_IDS, ...DUNGEON_IDS.map((d) => DUNGEONS[d].rare!.spawnId)];
     expect(Object.keys(STRENGTH).sort()).toEqual([...new Set(all)].sort());
+  });
+
+  it("makes the King's Hand and the Prince stronger on every difficulty: a band of Legendaries meets them on Elite", () => {
+    for (const id of ["demon_prince", "kings_hand"]) for (const row of [STRENGTH[id].life, STRENGTH[id].blow]) expect(row[0] < row[1] && row[1] < row[2], id).toBe(true);
   });
 
   it("puts a boss's marks in order, highest first, and gives a harder mode no fewer of them", () => {
@@ -61,7 +65,9 @@ describe("the table", () => {
       const many = MODES.map((mode) => {
         const { b } = boss(id, mode);
         const at = b.marks!.map((m) => m.at);
-        expect(at.length, id).toBeGreaterThan(0);
+        // (The Chained Giant never comes on Normal.)
+        if (id === "demon_giant" && mode === "normal") expect(at).toEqual([]);
+        else expect(at.length, id).toBeGreaterThan(0);
         expect(at, id).toEqual([...at].sort((p, q) => q - p));
         for (const a of at) expect(a > 0 && a < 1, id).toBe(true);
         return at.length;
@@ -168,6 +174,37 @@ describe("the modes", () => {
     }
     expect(s.units.length).toBeGreaterThan(1);
     for (const u of s.units) expect(!!u.marks, u.defId).toBe(u.defId === "bloater");
+  });
+});
+
+// (Two players, 2026-12: a band of melee units was struck down in a moment at the Abomination's hook. Nobody
+// stood far enough away for it, and he made his other move at every tick instead.)
+describe("with nobody but melee units round him", () => {
+  it.each([...BOSS_IDS].filter((id) => Array.isArray(STRENGTH[id]?.marks)))("no mark makes a storm of blows: %s", (id) => {
+    for (const mode of MODES)
+      for (const k of boss(id, mode).b.marks!.keys()) {
+        const { s, b } = boss(id, mode);
+        b.marks = b.marks!.slice(k);
+        b.hp = holdsAt(b);
+        const band = [[-30, 40], [30, 40], [-62, 0], [62, 0]].map(([x, y]) => place(s, "knight", "player", b.pos.x + x, b.pos.y + y, 20));
+        for (const u of band) u.maxHp = u.hp = 1e6;
+        const strikes = b.damage;
+        for (let i = 0; i < secToTicks(4.5); i++) stepSimulation(s);
+        expect(band.reduce((sum, u) => sum + u.maxHp - u.hp, 0) / strikes, `${mode}, mark ${k}`).toBeLessThan(20);
+      }
+  });
+
+  it("the Abomination throws his hook as soon as somebody steps back", () => {
+    const { s, b } = boss("abomination", "normal");
+    b.marks = b.marks!.slice(1);
+    b.hp = holdsAt(b);
+    const near = place(s, "knight", "player", 240, 250, 20);
+    near.maxHp = near.hp = 1e6;
+    for (let i = 0; i < 30; i++) stepSimulation(s);
+    expect([b.bossMove?.id, b.marks!.length]).toEqual([undefined, 1]);
+    place(s, "archer", "player", 240, 420, 20).moveSpeed = 0;
+    for (let i = 0; i < 20 && !b.bossMove; i++) stepSimulation(s);
+    expect(b.bossMove?.id).toBe("hook_and_drag");
   });
 });
 

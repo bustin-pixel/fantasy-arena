@@ -32,17 +32,24 @@ function trunkCleared(): Record<string, number> {
 }
 
 describe("world trail data", () => {
-  it("WORLD_POINTS and DUNGEONS are a bijection", () => {
-    expect(Object.keys(WORLD_POINTS).sort()).toEqual(
-      Object.keys(DUNGEONS).sort()
-    );
+  it("WORLD_POINTS has every dungeon, the rift, and nothing else", () => {
+    expect(Object.keys(WORLD_POINTS).sort()).toEqual([...Object.keys(DUNGEONS), "rift"].sort());
+  });
+
+  it("the rift is on the map once its mountain has opened, not before", () => {
+    const every = (id: string) => getDungeon(id).floors;
+    expect(worldNodes(every).map((n) => n.id)).not.toContain("rift");
+    expect(worldNodes((id) => (id === "rift" ? 0 : every(id)), true).find((n) => n.id === "rift")?.state).toBe("current");
+    expect(worldNodes(every, true).find((n) => n.id === "rift")?.state).toBe("completed");
   });
 
   it("all world points are inside the normalized box", () => {
-    for (const p of Object.values(WORLD_POINTS)) {
+    for (const [id, p] of Object.entries(WORLD_POINTS)) {
       expect(p.x).toBeGreaterThan(0);
       expect(p.x).toBeLessThan(1);
-      expect(p.y).toBeGreaterThan(0);
+      // (The rift lies in the mountains over the old top of it.)
+      if (id === "rift") expect(p.y).toBeLessThan(0);
+      else expect(p.y).toBeGreaterThan(0);
       expect(p.y).toBeLessThan(1);
     }
   });

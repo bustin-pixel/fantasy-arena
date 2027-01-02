@@ -49,6 +49,7 @@ VARIANT = dict(
     cloak=dict(on=True, open=88.0, hem=0.135, back_drop=0.030, r_sho=(0.190, 0.152), r_hem=(0.236, 0.204),
                notches=[(150, 26, 0.040), (-120, 22, 0.030)], folds=(7, 0.060)),
     mantle=dict(drop=0.066, back=0.030, front=0.018, r=(0.170, 0.136), rag=0.35, teeth=7),
+    arm_edge=-0.060,      # a dark line round the forearm and hand where they cross the body, as on the Hunter
     straps=[dict(slope=0.55, z=0.612, w=0.032)],              # the satchel's strap: from his left shoulder to his right hip
     belt=dict(buckle=0.020, pouch=False),
     bow=dict(len=0.455, profile=[(0.0, 0.0), (0.26, 0.030), (0.56, 0.100), (0.80, 0.160), (0.93, 0.162), (1.0, 0.118)],

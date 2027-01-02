@@ -4,12 +4,12 @@
 // (onWouldDie); this exercises the whole thing end-to-end.
 import { describe, it, expect } from "vitest";
 import { stepSimulation } from "@/engine/CombatSystem";
-import { battleState, place } from "./helpers";
+import { battleState, place, raise } from "./helpers";
 
 describe("Ogre — Second Wind", () => {
   it("surges back to full on the blow that would break it, then only once", () => {
     const s = battleState(7);
-    const ogre = place(s, "ogre", "player", 240, 560);
+    const ogre = raise(place(s, "ogre", "player", 240, 560), "rare");
     ogre.hp = 30; // already under 25% of 200 — the next hit triggers Second Wind
     const atk = place(s, "archer", "enemy", 240, 460); // ranged; chips then kills
     atk.hp = atk.maxHp = 100000; // survives the ogre so it keeps firing

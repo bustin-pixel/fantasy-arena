@@ -8,14 +8,15 @@
 // from it is how much of its way is left.
 // ============================================================================
 
+import { demonOf } from "@/data/units";
 import type { BattleSnapshot, Projectile, Unit, Vec2 } from "@/types";
-import { isVaultMage } from "@/assets/bodies";
-import { LOADED, LOOKS, paintShot, SHOT_OF, SPELL_SHOT, WAYS, type Look, type LookId } from "@/assets/shots";
+import { bodyOf, isVaultMage } from "@/assets/bodies";
+import { LOADED, LOOKS, paintShot, RAISED_SHOT, SHARP, SHOT_OF, SPELL_SHOT, WAYS, type Look, type LookId } from "@/assets/shots";
 import { clamp01, hash } from "@/engine/EntrancePixels";
 import { inSpritePixels } from "@/engine/PixelPass";
+import { inCrate } from "@/engine/SummonFx";
 import { disc } from "@/engine/pixels";
 import { TICK_RATE } from "@/utils/constants";
-import { prefersReducedMotion } from "@/utils/motion";
 
 type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -31,8 +32,8 @@ const FEET = 26;
 
 /** What the picture of a unit knows about it, on the field. */
 export interface Bodies {
-  /** Where its shot leaves it; null for whoever has no such place. */
-  tip(u: Unit): Vec2 | null;
+  /** Where its shot leaves it, or its spell; null for whoever has no such place. */
+  tip(u: Unit, spell?: boolean): Vec2 | null;
   /** The middle of its body, where shots go. */
   heart(u: Unit): Vec2;
 }
@@ -71,12 +72,15 @@ interface Shot {
 }
 
 const shots = new Map<string, Shot>();
+/** Shots of somebody who is not out of his crate yet. */
+const kept = new Set<string>();
 let lastTick = -1;
 let lastWall = -Infinity;
 let count = 0;
 
 export function resetShots(): void {
   shots.clear();
+  kept.clear();
   lastTick = -1;
 }
 
@@ -86,9 +90,10 @@ const mix = (a: number, b: number, k: number): number => a + (b - a) * k;
 export function lookOf(p: Projectile, by: Unit | undefined): LookId {
   const spell = SPELL_SHOT[p.ability];
   if (spell) return spell;
+  if (p.glanced) return "arrow_glance";
   if (!by) return "spark";
   if (isVaultMage(by)) return "mage_wheel_big";
-  const own = (p.rider && LOADED[by.defId]) || SHOT_OF[by.defId];
+  const own = (p.rider && LOADED[by.defId]) || ((p.sharp ?? 0) > 0.45 && SHARP[by.defId]) || RAISED_SHOT[bodyOf(by)] || SHOT_OF[demonOf(by.defId)];
   if (typeof own !== "object") return own ?? "spark";
   // (A shot of light or dark keeps the colour of the moment it was fired in.)
   const light = p.ability === "mystic_shift" ? p.color === "#fcd34d" : by.mysticForm !== "dark";
@@ -110,11 +115,12 @@ function face(s: Shot, angle: number): void {
   if (s.turn < 0 || off > 0.7) s.turn = Math.round(at) % WAYS;
 }
 
-function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: Unit | undefined, left: number, bodies: Bodies): Shot {
+function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: Unit | undefined, left: number, bodies: Bodies, late: boolean): Shot {
   const id = lookOf(p, by);
   const look: Look = LOOKS[id];
   const heart = by ? bodies.heart(by) : { x: p.pos.x, y: p.pos.y };
-  let from = (by && bodies.tip(by)) ?? heart;
+  // (What has glanced off somebody leaves him, and no bow.)
+  let from = (by && !p.glanced && bodies.tip(by, p.ability in SPELL_SHOT)) || heart;
   const aim = at ? bodies.heart(at) : { ...p.target };
   const [dx, dy] = [aim.x - heart.x, aim.y - heart.y];
   const gap = Math.hypot(dx, dy) || 1;
@@ -134,7 +140,7 @@ function launch(p: Projectile, snap: BattleSnapshot, by: Unit | undefined, at: U
   const bend = id === "arcane_missile" ? [3.4, -2.2, 1][others.length % 3] : 1;
   const step = p.speed / TICK_RATE;
   // First seen in mid-air (the game was out of sight for a while): it has come this far already.
-  const gone = by ? Math.hypot(p.pos.x - by.pos.x, p.pos.y - by.pos.y) : 0;
+  const gone = by && !late ? Math.hypot(p.pos.x - by.pos.x, p.pos.y - by.pos.y) : 0;
   const far = Math.max(1, left + (gone > 3 * step ? gone : 0));
   return {
     id, way, from, off, far, step, left,
@@ -159,7 +165,7 @@ function follow(snap: BattleSnapshot, bodies: Bodies, frac: number, now: number)
   const since = Math.min(0.1, Math.max(0, now - lastWall));
   lastTick = snap.tick;
   lastWall = now;
-  const fighting = snap.phase === "battle";
+  const fighting = snap.phase === "battle" || !!snap.staged;
   const units = new Map(snap.units.map((u) => [u.uid, u]));
   const here = new Set<string>();
   for (const p of snap.projectiles) {
@@ -171,7 +177,12 @@ function follow(snap: BattleSnapshot, bodies: Bodies, frac: number, now: number)
     let s = shots.get(p.id);
     if (!s) {
       if (!fighting) continue;
-      s = launch(p, snap, units.get(p.sourceUid), at, left, bodies);
+      // It is shot while its crate is still falling: it leaves as the crate opens, and makes up the time.
+      if (inCrate(p.sourceUid, now)) {
+        kept.add(p.id);
+        continue;
+      }
+      s = launch(p, snap, units.get(p.glanced ?? p.sourceUid), at, left, bodies, kept.delete(p.id));
       shots.set(p.id, s);
     } else if (at && s.lands) {
       const to = bodies.heart(at);
@@ -277,7 +288,6 @@ function drawCrumbs(g: Ctx, s: Shot, look: Look, ratio: number, now: number): vo
  *  unit of the field. */
 export function shotsInAir(ctx: Ctx, px: number, ratio: number, snap: BattleSnapshot, bodies: Bodies, frac: number, now: number): { y: number; draw: () => void }[] {
   follow(snap, bodies, frac, now);
-  const calm = prefersReducedMotion();
   const out: { y: number; draw: () => void }[] = [];
   for (const s of shots.values()) {
     const look: Look = LOOKS[s.id];
@@ -292,13 +302,13 @@ export function shotsInAir(ctx: Ctx, px: number, ratio: number, snap: BattleSnap
       y,
       draw: () =>
         inSpritePixels(ctx, px, s.from.x, s.from.y, (g) => {
-          if (!calm) drawTrail(g, s, look, ratio, now);
+          drawTrail(g, s, look, ratio, now);
           if (s.over !== null) {
-            if (!calm) drawCrumbs(g, s, look, ratio, now);
+            drawCrumbs(g, s, look, ratio, now);
             return;
           }
           let angle = heading(s, s.k);
-          if (look.tumble && !calm) {
+          if (look.tumble) {
             const rest = (1 - s.k) * Math.hypot(s.aim.x - s.from.x, s.aim.y - s.from.y) * ratio;
             angle -= (s.aim.x < s.from.x ? -1 : 1) * (rest / 100) * look.tumble * TAU;
           }
@@ -320,7 +330,7 @@ export function boltStart(v: BattleSnapshot["vfx"][number], by: Unit | undefined
   let at = starts.get(v.id);
   if (!at) {
     if (starts.size > 40) starts.clear();
-    at = (by && bodies.tip(by)) ?? v.pos;
+    at = (by && bodies.tip(by, true)) ?? v.pos;
     starts.set(v.id, at);
   }
   return at;

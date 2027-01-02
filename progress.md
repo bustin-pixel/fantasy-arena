@@ -595,6 +595,85 @@ Ideas offered and not picked: what goes up or down before a swap in the info pan
 taking a piece straight off another unit, a mark on gear not looked at yet, stepping to the next unit
 without closing the panel.
 
+### One foe at a time (2026-12-28; in the local game, not merged yet)
+
+The user saw the Knight "spin in circles trying to retaliate to every single hit". Melee units and ordinary monsters now see one
+foe through (NOTES, "A fighter in a crowd stays on one of them"). Bosses and shooters are as they were (the user on the bosses: "Leave bosses").
+
+### Closer fighting (2026-12-28; in the local game, not merged yet)
+
+The user saw the gap between two who fight side by side. Foes now stand a third closer sideways, so weapons land; up and down and
+between friends nothing changed. How: `engine/Reach.ts`, NOTES (How near two foes stand). Awaiting the verdict in play.
+
+The same day the user found that boss fights need more space: bosses and rares now get as much room as their picture is broad
+("Yes, more room"), with five of them trimmed to stay as hard.
+
+### Second attacks and runs (drawn 2026-12-28; all of them in the local game since the same day, not merged yet)
+
+**All in (2026-12-28, local, not merged yet; the user: "Yes, all of them"):** the other 25 second attacks, in turn with the first, and
+the 17 runs. When somebody runs: `engine/Gait.ts`, NOTES (Runs). Looks only, no fight changes. What follows is how it came about.
+
+A second attack for the 32 playable units and summons that only had one, a run for the 17 that fight hand to hand (the four of the
+rogue family only got the run). So far they are only drawings: the strips lie in `tools/blender-sprites/<builder>/moves/out/<id>/`,
+brief and tools in `sheets/briefs/` (`MOVES-BRIEF.md`, `movecheck.cjs`, `movegif.cjs`). To put them in: `attack_alts` in the manifest (the
+rotation exists), a second walking shot (`walk_attack` does not rotate yet), release points from `<id>_release.json` for the projectiles,
+a `run` clip and a rule for when a melee unit runs instead of walks (neither exists yet), then squeeze and pack.
+
+After the user's first look (2026-12-28, local, not merged yet): the Mystic Archer's (on the shot that sets an enemy off) and the
+Ranger's (every second shot) are in the local game, walking ones too; `check/install_second.cjs` puts one in, tips in `SECOND`
+(`shotTips.ts`). Redrawn, shown as GIFs and in the local game since (see below): the Electric Mage (throws a bolt from the free hand, no staff slam), the Druid (the same throw with green light and leaves, no staff stamp),
+the Holy Knight (the cut carries on round to his sword side). The rogue family (the user: the daggers are "upside down" from the front):
+both daggers right side up in every direction, standing, walking, running, in both attacks and falling. Those strips lie in
+`tools/blender-sprites/rogues/upright/out/<id>/` (in the game since, see below); how to draw and install them: `rogues/FAMILY-NOTES.md`.
+The four archers' string arm (2026-12-28, local, not merged yet; the user: "their arm is disappearing"): in the first attack, standing
+and walking, it slid under hood, fur and robe while they drew and after they let go. Now it stays in sight in every view that
+faces it (66 strips; `archers/archer.py`, `ATK_HAND` and `draw_over`; the old strips in `archers/arm/before/`).
+The Mystic Archer's knees no longer poke through his robe (2026-12-28, local, not merged yet): walk and both walking shots, 24 strips;
+the old ones in `archers/knees/before/`. The user likes both (2026-12-28).
+The dark patch at the hip of the Archer and the Ranger is gone (2026-12-28, local, not merged yet; the user, with a picture: "could be
+clipping"): their thighs stood out through the tunic, standing, walking, shooting and falling. The Hunter had the same in brown and got
+the same fix (the user: "Yes, fix him too"). 184 pictures; the old ones in `archers/hip/before/game/`. The waiting second shots of the
+Archer and the Hunter (`archers/moves/out/`) were drawn before it: draw them again before they go in.
+The Hunter's hand got lost in his sleeve when he moved (the user, with a picture): a dark line now runs round his forearm and hand, picked
+from three (dark line, lighter glove, both). 56 pictures, local, not merged yet; the old ones in `archers/line/before/`.
+All 102 sprites were then measured for the same fault (2026-12-28, check only): arms on the Warlock, Lich, Berserker, Bonecaller,
+Necromancer, Ranger and Trickster, legs from the side on the Assassin and the Engineer. The user looked: "these look okay actually". They stay as they are, except the Ranger: he got the Hunter's dark line the same day on request
+(72 pictures, local, not merged yet; the old ones in `archers/line/before_ranger/`), and the Archer after him (56 pictures, `archers/line/before_archer/`). The Archer's hair no longer comes through the hood (`archers/hood/before/`). Tool: `check/edges/`.
+The rogue family's daggers right side up are in the local game (2026-12-28, not merged yet; the user: "this version of the rogues are good"): 56
+strips each for all four, without the run; the old ones in `rogues/upright/before_game/`. The Rogue's elbow no longer
+comes through his cloak in the attacks (nor the Trickster's and the Outlaw's); before: `rogues/upright/out_before_elbow/`.
+The second attacks of the Druid, the Electric Mage and the Holy Knight are in the local game too (2026-12-28, not merged yet; the user: "I like
+all of these ... put those in now"), in turn with the first; the Druid's and the mage's walking ones as well.
+The Cleric's is in the local game too (2026-12-28), at random: about every third attack, never twice running (`engine/MixedSwings.ts`);
+his heal keeps the raised staff. The user also asked for all the new attacks' shots to be "rigged right": all 19 shooters looked at in
+eight views, standing and walking. Wrong were the Hunter's walking shot (6 to 8 px too low) and where the Archer's and the Hunter's
+arrow starts (the grip, not the nose); put right. The release points of all of them are in `shotTips.ts`, those not in the game yet too.
+The Engineer's right arm was lost facing up-right (2026-12-28, the user with a screenshot; approved, not merged yet): navy sleeve on navy
+coat, forearm and gun in front of his belly. There he now holds the gun level at his right side with both hands, the sleeve has a dark line and
+a light edge. Eight pictures, the other seven directions untouched. The user asked whether it fits "the rest of the angles, all animations":
+lay all eight directions side by side before showing a fix to one. Builder: `engineer/engineer.py` (now with the second attack); old ones in `engineer/arm/before/`.
+Open: on a computer the health bar crosses the two archers' raised bows seen from behind (`REACHES_UP` in `imageSprites.ts` would lift it).
+
+### The Engineer's turrets are the Deep Forge's (built 2026-12-28, not merged yet)
+
+Asked for: his turrets are drawn as the Sentry and come down in its crate, in under a second (NOTES, summon entrances). Looks only:
+health, damage, range and the first shot are what they were. Since 2027-01-02 every turret looks and comes like that, the Ancient Automaton's too: the old one is out (kept in docs/_archive/old-look).
+
+### A new player starts with Knight, Cleric, Archer and Mage (built 2026-12-28, not merged yet)
+
+The user's pick; it was Knight, Archer, Warrior and Mage. The Cleric was The Depths' gift, so the Warrior is that now.
+Players from before keep the Warrior and get the Cleric as well (save v25). 60 fights a step at levels 1 to 5, bare: the four
+rooms won as before but 6 to 10 s longer, the Bloater 82-90 % → 97-100 % with nobody tapping.
+
+### Three speeds: 1x, 1.5x always open, 2.5x once beaten (built 2026-12-31, local)
+
+The user asked whether a faster base speed would feel better, saw 1x, 1.25x and 1.5x side by side, played at 1.25x and 1.1x, then:
+"lets keep everything at 1x but give the option for 1.5x without having to beat the dungeon". So 1x is real 1x, 1.5x stands beside it
+without a padlock (also as the default speed in Settings). Then "just have 1x 1.5x and 2.5x": 2x and 3x are gone, 2.5x has their
+padlock until the dungeon is beaten on that difficulty; a stored default of 2x or 3x becomes 2.5x. With
+somebody to tap it drops to 1x like the others. NOTES (the taps section). The same day: the 3, 2, 1 before a battle can be tapped or
+clicked along, one number a tap (`hurryStart`).
+
 ### 2x and 3x only where you have won before (built 2026-12-28, merged in PR #87 the same day)
 
 Asked for: in a dungeon, 2x and 3x stay locked until it has been beaten on that difficulty. They carry a padlock, a tap
@@ -624,7 +703,7 @@ leap clear, XP Stones, keystones after Elite. The user's picks, what was measure
 and Endless wave 100. Rooms past Normal mostly pay gold and XP; every boss leaves a piece. Hard, Elite and the keys were set again for
 bands in that gear. Picks, numbers and tables: `docs/gear-ladder.md`; code: NOTES §4o. Added the same day: Uncommon
 (green) gear, every piece a step below Rare; two ★★★ make a Rare ★. Then ("Too many rares and epics are still dropping") most of what
-drops became green: 3 Rares an hour in Normal instead of 16, an Epic every two hours or so past it. Commissions are Uncommon ★ for 1,000
+drops became green: 3 Rares an hour in Normal instead of 16, an Epic every two hours or so past it. Commissions are Uncommon ★ for 250 (since 2026-12-30, with dearer Rare, Epic and Legendary work; first 1,000)
 gold and only of pieces already found; Arms & Relics keeps a piece dark and nameless until it is found, and each quality's numbers until
 one that good was held (save v23). Then the forge ("another look at the failing system"): fails 25 / 30 / 40 / 50 % by quality, a crack
 costs a step instead of the piece, half the shards of a failed Legendary come back, Starmetal from 1 boss in 300; and the smith has 20 levels
@@ -647,7 +726,170 @@ Starmetal keeps its rarity and stands in for the missing twin in a merge that ma
 Every number, the order of building and what is still to do (measuring the prices, the forge screen at a computer's
 width): `docs/upgrade-system-plan.md`. Mockup `public/mockups/survivor.html`. Build only on the user's go.
 
-### Unit promotions (PLANNED 2026-12-28, nothing built)
+### Unit promotions (PLANNED 2026-12-28; the Knight built the same day, copies and the promotion to Epic 2026-12-29, not merged)
+
+**The Cleric's way up, 2026-12-30, in PR #88, not merged yet.** Mercy (Epic) and Miracle (Legendary) are built and tried (`clericMoves.test.ts`), and so are his
+looks, the Bishop (`healer_epic`, `healer_legendary`; `public/mockups/cleric-looks.html`): he can go all the way up, and carry the lamp in the Nine Seals quest.
+**The Archer's and the Mage's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`archerMoves.test.ts`, `mageMoves.test.ts`; Steady Aim, Falcon,
+Visage of a Knight, Visage of a Cleric), and so are the looks the user picked: the Archer in a Robin Hood hat, tan at Epic and light green at Legendary, and the Mage as
+the Stargazer (`archer_epic`, `mage_epic`, …). All four starters can go up to Legendary now, and carry the lamp in the Nine Seals quest.
+**The Warrior's and the Warlock's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`warriorMoves.test.ts`, `warlockMoves.test.ts`; Bladestorm,
+Maelstrom, Dark Pact, Call of the Rift: any of the rift's eleven demons, four fifths as strong, each up out of the rift facing its foe). The Warlock wears the Horned Skull (`warlock_epic`, `warlock_legendary`) and can go up to Legendary. The Warrior is the Executioner
+with the Warbringer's sword (`warrior_epic`, `warrior_legendary`), and can go up to Legendary too. All three of him hold the sword edge first.
+**The Ranger's and the Orc's, 2026-12-30, in PR #88, not merged yet.** The four moves are built and tried (`rangerOrcMoves.test.ts`; Full Quiver, Ricochet, Thick Skin, War Cry).
+Three looks each are drawn and shown (`public/mockups/ranger-looks.html`, `orc-looks.html`). The Orc's is picked and in (`orc_epic`, `orc_legendary`): the Iron Warlord, his axe and banner red, the horn beside
+the axe cut short under a gold cap; it can go up to Legendary. Its Epic step brings a second move, Execute (the user: "an execute ... like a big glowing axe that executes under 25% HP"). The Ranger's three were turned down the same night ("Im not a fan of the rangers you chose"); the Phantom, picked from five ideas told in words, is his look now, in the local game with green arrows of his own; he can go up to Legendary.
+
+**The Berserker's and the Ogre's, 2026-12-31, in PR #88, not merged yet.** The four moves are built and tried (`berserkerOgreMoves.test.ts`; Last Stand, Undying Rage, Wide Swing,
+Ground Breaker). The Berserker is the Unchained (`berserker_epic`, `berserker_legendary`), the Ogre the Mountain, bigger at every quality on the user's wish (`ogre`, `ogre_rare`, `ogre_epic`,
+`ogre_legendary`), both with new swings at every quality. All three Orcs swing the whole axe now (it was cut at the floor). Ten units can go up to Legendary.
+**The Electric Mage's, 2026-12-31, in PR #88, not merged yet.** The Living Storm (`electric_mage_epic`, `electric_mage_legendary`), with Bouncing Bolt and Thundercloud (`electricMoves.test.ts`), their sounds
+and a timer. Lightning runs round him all the time, whatever he does, on the field and in the menus (NOTES, `aura`). Eleven units could go up to Legendary then.
+**The Fire, Ice and Arcane Mage's, the Assassin's and the Priest's, 2026-12-31, in PR #88, not merged yet.** The Burning Crown, the Frost King, the Golden Mask, the Night Lord and the Cardinal
+(`<unit>_epic`, `<unit>_legendary`), with their ten moves (`fiveMoves.test.ts`), sounds and timers. Sixteen units can go up to Legendary now.
+**The Trickster's and the Holy Knight's, 2026-12-31, in PR #88, not merged yet.** The Nightmare and the Vigil (`<unit>_epic`, `<unit>_legendary`), with Decoy (a shadow demon that taunts) and Shadow Clones,
+Cleansing and Holy Ground (`shadowAndLight.test.ts`), sounds and timers. Eighteen units can go up to Legendary now.
+**Stand Your Ground is half a push, 2027-01-01, on the branch of PR #88, not merged yet** ("less push back not no push back at all"): what is said below about no push at all is now half of it (`GROUND_GIVEN`, NOTES §8b).
+
+**Stand Your Ground, 2026-12-31, in PR #88, not merged yet.** The knights (Knight, Holy Knight, Aegis Knight, Slime Knight, and the Mage's ghost of a Knight) cannot be pushed back by enemies while they stand or
+strike; on the move they give way like anybody (`standYourGround.test.ts`, NOTES §8b). The Knight has 230 health for it instead of 200 (the user's yes).
+
+**The Rogue's, 2026-12-31, in PR #88, not merged yet.** The Venomborn (`rogue_epic`, `rogue_legendary`), with Deep Poison and Toxic Cloud (`venomMoves.test.ts`), sounds and a timer. With it all nineteen
+units that start Uncommon can go up to Legendary.
+
+**For later, asked for on 2026-12-30: skins.** The looks that were drawn and not picked are kept to be unlocked or bought one day: 52. Pictures and a list of what each
+still needs: `docs/_archive/skins/README.md` (local, not committed). Since 2027-01-01 a Legendary can already EARN the 51 that have a Legendary form, one milestone a look
+(below). How a skin is worn, shown or chosen is not decided; the skin system itself is not built.
+
+**Built 2027-01-01, in PR #88, not merged: milestones past Legendary.** Asked for by the user ("new milestones for units that already are legendary for future skin unlocks
+from the unused legendary upgrades"). A Legendary unit's Milestones page lists its spare looks (two for the Knight, eight for the Warrior, one for the Berserker and the Ogre),
+each with one milestone: one of the unit's own three, counted on (the first look a quarter past the Legendary number, the next a half, and so on). Nothing is paid, nothing can
+be worn yet. The ten born Legendary have none. Numbers, order and words are Claude's: awaiting the verdict. NOTES §8b.
+
+**Built 2027-01-01, in PR #88, not merged: the bag's Materials tab.** The user asked whether Demon Heart pieces should have a place in the bag, then "build it". A fourth tab
+in the Collection's bag: Demon Hearts and their pieces, Starmetal, XP Stones; a tap says what each is for and where more come from. A material shows only once the player has
+had one, and the tab is missing until then (save v31, `everHeld`). Words are Claude's: awaiting the verdict. NOTES §11b.
+
+**Built 2027-01-01, in PR #88, not merged: the Necromancer raises two skeletons at once.** Asked for by the user ("one ranged skeleton and one melee"). Every 5 s one with a
+sword in front and one with a bow beside him, up to the same summon cap of three as before. He is much stronger for it: in the Arena with the Knight, Cleric and Archer 87 to 93 %
+placed first and 59 to 84 % placed last, duels 68 to 83 % (against Legendaries 36 to 70 %); rooms of the Sealed Vault at the monsters' level 24 to 88 %. With weaker skeletons
+(bow 25 health / 4 damage, sword 30 / 5) he would be about where he was (75, 69, 71 and 42 %). Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88, not merged: bosses and rares are harder, above all when a tap is missed** ("maybe make the tap damage more punishing if you
+don't tap", then "yes both"). Own numbers for each of the nine bosses and nine rares, found with the warband a player really has by then; what a tap would
+have prevented strikes harder still, and no blow of theirs kills from full life (rules, tool and win rates in NOTES §4m). Left alone: the last fight, the King's
+Hand, the Prince, the mimic. Key bosses came into line with it (untapped 53 % at +1, 22 % at +15). Awaiting the verdict.
+
+**Built 2027-01-01, not committed: units are found, not drawn.** ("out of chests is kind of boring, maybe tie it into the lore", "I like all of this, can you build it in with a
+basically a scripted scene as well?", then "Build the rest") Eleven survivors of lost warbands, a scene each in their own dungeon: they walk along, and join when the boss falls. Four who are
+not lost: the Orc storms into a fight in The Wilds and counts kills against you (his arena fight is out again, "I like kill contest"), the Assassin comes for the lamp three times and then changes sides, the Ice Mage is thawed by the Fire Mage, the Warlock waits in
+The Fallen Cathedral. Chests pay gold instead of units. The Archivist keeps a list. NOTES §4s, plan in `docs/survivors-plan.md`. Awaiting the verdict. Open: whether units can still be
+bought for 400 gold.
+
+**Built 2027-01-02, not committed: the ten born Legendary are won on Hard only, from the rare one they are fighting** ("earned only on hard difficulty from the rares of the
+respected legendary but have a similar unique scripted scene where theyre fighting the rare already and they aid you"). Nine scenes, one a dungeon. The user's picks: met by luck
+as before, with any warband, and they join for nothing. The old way (the right unit in the warband, then 2,500 gold) is out. In the Sealed Vault the Archmage and the Aegis
+Knight join together. The rooms measured as hard as before. NOTES §4s (Feuds).
+After the owner had played them (2027-01-02, built the same night, not committed): all ten say at the fire that they go ahead to the keep, and leave at the bottom; the Archmage
+shrinks back to his own size by a spell; the Engineer works on the sleeping Automaton until it backfires and wakes; the Outlaw really dodges (new pictures); Killing Spree with
+smoke and real blows, for the Silencer and the Outlaw; the Engineer keeps his gun at the shoulder while he goes on firing (his shot from the hip is out), and his turrets roll along with the fight; the Seraph heals and shields far less; the old turret is gone everywhere; the Mystic Archer's room a little harder, the Seraph's clearly. Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88 (not merged yet): Endless is one climb through the whole game** ("rebalance endless … with normal elite hard etc even +keys"; "one mode that can
+be won with good boon picks"). Waves 1-20 Normal, 21-40 Hard, 41-60 Elite, then the keys from +1 to +8, the same for everybody; a boon only after every rare and every boss;
+the boon list rebuilt (45: five gone, nine new, finishing one pays most); the Burning Rift at 56-60, 76-80 and 96-100 with the Prince, the King's Hand and the Fallen King (no
+Chained Giant, the user's wish) and his demons among the hordes from 61. Wolves start beside the warband, turrets drop in and roll along, whoever is raised runs back to its
+place first. Measured with good picks: 24 of 48 runs won by the strongest warbands, 14 of 48 by those who have just finished Elite, random picks 1 of 96. Two faults put
+right on the way: the clock ended runs that were winning against the Eclipse Warden, and blows still on their way went on hurting after the last enemy fell. NOTES §4r.
+On a computer a box at the right adds up what all the boons give ("combined stats of boons on the side screen").
+Awaiting the verdict. Possible next, not started: every cycle in its own dungeon's room.
+
+**Built 2027-01-01, in PR #88 (not merged yet): three places for each summoner** ("allow each unit to have a maximum of three units at a time everywhere"): its own three instead
+of three for the whole side, ghosts, demons and shadows counted too; boon companions of Endless on top (NOTES §4). Then a quarter less health for everybody called, but for the
+Warlock's demons of the rift ("make them more fragile").
+
+**Built 2027-01-01, in PR #88 (not merged yet): bigger hordes in Endless** ("the amount of monsters coming per wave isn't enough", "I want more on screen as well"): in groups instead of one by
+one, 12 to 20 at once instead of 3 to 7, almost twice as many in all, each a bit weaker; runs end where they did (NOTES 4r).
+
+**Built 2027-01-01, in PR #88 (not merged yet): Endless opens only once the Normal story is beaten** ("also want endless to only activate after beating the normal story").
+With the last boss of Normal, together with Hard (one rule, `storyBeaten`); it was the boss of the Depths. The sign says "Defeat the last boss", the Archivist speaks of it
+when it opens, Endless quests wait for it, and the monthly saga's Endless stage counts a dungeon floor as three waves until then, so nobody is stuck. Also puts audit
+finding 12 right (the sign named floor 5, which did not open it). Words and the three waves are Claude's. Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88, not merged: everybody starts afresh once** ("is there a way to reset progress on everyone's save?", "everything"). It happens by itself the
+first time each player opens the new version, so for the live game when PR #88 is merged: units, gear, gold, levels, dungeons and the name go, the settings stay, and a plate on
+Home says why. The old save stays on the device, unread; backup codes from before are refused. Save v32, NOTES ("The fresh start"). The words are Claude's. It also puts audit
+finding 4 right (an old tab writing over the new save). Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88 (a35b74b6): the late rooms can be lost again** ("yes rooms too"). Plain rooms from the Deep Forge on Hard onward and all of Elite: 9 to 21 %
+more life and damage (`Dungeon.rooms`, NOTES §8), from 99–100 % won back to about 93–95; the key rooms came into line with their plan by that alone. Whole runs by the
+possible warbands, quick finger / nobody tapping: Normal 76 / 66, Hard 69 / 40, Elite 71 / 22 % cleared. Left alone: cursed rooms, the rift's, the mimic, everything on Normal
+and the first five dungeons on Hard. Known, not touched: the Wilds on Hard stay a wall for two of six warbands (65 % of rooms). Awaiting the verdict.
+
+**Built 2027-01-01, in PR #88, not merged: the Commander's talent points are locked for now** ("lock commander points for now", "also hide the commander
+tutorial while it's locked"). One switch, `TALENTS_SHUT` (NOTES); for everybody, those with points already spent too, and nothing is lost. Bosses at the
+stage's warband, nobody tapping, 30 fights each: with the points 99 / 100 / 100 % won on Normal / Hard / Elite, without 97 / 90 / 91 (aims 85 / 60 / 35).
+`src/__verify__/mine/commander-lock.test.ts`. Opening it again is the user's word.
+
+**Built 2027-01-01, in PR #88, not merged: the Warlock calls one imp at a time.** Asked for by the user ("change warlock to summon only one imp at a time"), read as one per
+cast, every 10 s: a second and a third still join while the first lives. Duels against units of the same quality 65 / 66 / 61 / 67 % before (Uncommon to Legendary), 50 / 41 / 32 / 40 %
+now; Arena with the Knight, Cleric and Archer 69 / 65 / 59 / 66 before, 59 / 49 / 31 / 46 now; rooms of the Sealed Vault on Normal 80 / 79 / 81 / 74 before, 47 / 39 / 39 / 41 now, the
+Deep Forge on Hard 97 to 100 before, 90 to 95 now. His milestones follow (imps called 150 / 3,000 / 13,500, their kills 90 / 1,900 / 8,000), so the time they take stays. Awaiting the verdict.
+
+**Audit of 2027-01-01: notes only, nothing fixed.** The user asked overnight for a full audit of the code, the balance of units, monsters and bosses, and possible bugs,
+with nothing in the game changed. The report, in plain words and with a number on every finding, is `docs/audit-2027-01-01/audit.html`; the readers' full notes are beside it in
+`notes/`, and the proof fights are in `src/__verify__/audit2/` (all local, not committed; each proof passes WHILE its fault exists, so a fix turns it round or deletes it; the
+balance ones run only with `AUDIT=1`). The biggest: a boss's room is won on the clock by counting heads, with the boss alive; the Fallen King, the Chained Giant and the Bloater
+make moves back to back at a mark (the Abomination's fault, still in those three kits); Seraphiel raises the Cathedral's rare in the boss room; a damaged save is replaced at once
+with no copy; an old tab can write a v24 save over a v31 one once PR #88 is live; bosses are far easier on Hard and Elite than the aims once the warband grows in quality (the
+sweeps play everybody as Uncommon). Units, measured one by one (numbers 50 to 61 of the page): a warband with the Seraph cannot lose a dungeon fight; the Aegis Knight is
+the weakest of all 29; the Hunter wins Arena fights alone; one unit going from Epic to Legendary costs its warband rooms for 18 of the 19 (its move +6.7 points, the hidden tenth
+-13.6); five Rare and Epic moves change nothing in dungeons; in the Arena the starters score 20 to 64 % by who stands in front and how far that unit is raised, and the game's own
+reinforcement comes 1.2 s after the rival's. The page has 61 findings. Many of the combat and save findings are the 2026-12-22 audit's, back because its fixes were undone.
+**Fix only what the user names by number.**
+
+**Built 2026-12-30, in PR #88, not merged yet: the green start.** Every unit but the ten Legendaries starts Uncommon with one move and goes up through Rare (about 45 minutes and
+250 gold since 2026-12-31, in PR #88, not merged; it was 4 hours and 1,000; "Bosses beaten" counts for the whole warband, the fallen too), Epic and Legendary by its milestones. All 19 can reach Rare: eleven get back a move they had, eight have a new one (Steadfast, Shared Mend, Pinning Arrow,
+Visage of a Ranger, No Arrow Wasted, Fighting Spirit, Soul Link, Quick Hands). Players keep the quality of what they own. The info panel has two pages, Abilities (with the stats) and Milestones.
+Save v29, NOTES §8b. Next, only on the user's word: the Epic and Legendary moves and looks, a few units at a time (every move is picked: the two tables in
+`docs/unit-promotions-plan.md`).
+
+**Built 2026-12-30, in PR #88, not merged yet: milestones instead of copies** (the user: "it should be like milestones like you said before about healing 1,000 times").
+Every unit has three of its own (Knight: foes taunted, blows taken, bosses beaten), about 15 hours of fighting for Epic and 60 for Legendary; Epic takes 5,000 gold,
+Legendary 40,000 gold and a Demon Heart from the Fallen King, who is two levels stronger after each win. All 19 count already; past Rare only the Knight and the Cleric have forms to turn
+into. The hero of the Nine Seals turns Legendary at the ninth seal, for nothing. Save v28. Rules: NOTES §8b, `data/milestones.ts`. The rift, the King, the Giant
+and the Prince below were committed on 2026-12-29 (`8535035e`, not pushed).
+
+**Built 2026-12-31, in PR #88, not merged: the Fallen King speaks, and has his own music.** Dark music while he sits on his
+throne; he tells the seals' story in bubbles (once per difficulty, then one line); "No King But Me" (King 2, the user's pick)
+from the moment he stands. On Hard and on Elite he has last words as he clings to the edge of the hole, others on each: the last of
+his chain breaks, and the Giant who climbs out is he himself. Then it is quiet, and "Out of the Pit" (Giant 2, the user's pick) begins as the Chained Giant's first hand comes down. NOTES §4p.
+
+**Built 2026-12-31, in PR #88, not merged: three rounds.** The user: "you must defeat the entire 9 and the last boss to unlock the next difficulty to hard and then elite", and the quest again on each, with another starter.
+Normal, Hard, Elite; each round is the nine dungeons, the stranger and the last boss in the Burning Rift, and only his end opens the next difficulty. Normal: the King alone. Hard: he climbs back as the Giant with four moves.
+Elite: as it was, almost unbeatable. The stranger leaves a chest with what he took from earlier warbands: one Legendary piece of the player's choice, with one star (since 2027-01-01; before that the Archivist gave it after the last boss). Demon Hearts come in pieces below Elite (1, 2; five make one). Save v30; old saves keep what stood open.
+Story and bosses' words are new for each round. The stranger has to be fought: he wants 1,000,000 gold, and takes no gear any more (the user, same day). The rift on Normal is level 39 (was 36), for people who grind first. NOTES §4q (with the win rates) and §8b.
+
+**Built 2027-01-01, in PR #88, not merged: a new beginning.** The first boss leaves a broken seal nobody can explain; the Archivist is startled, opens the black book and tells how the Fallen King came to be (four new pages with pictures).
+Only then somebody takes the lamp, and the first seal makes them Rare for nothing. He leads the player to the lamp and says that all nine seals make the one who carries it Legendary; that there is a Legendary item at the end stays a surprise (the user's wish). The sign over the gate names the next seal's dungeon, gear, stall and forge are
+introduced sooner, and a new guide shows the first step from Uncommon to Rare. The second dungeon stays as hard as it was ("do not ease the start of the second dungeon"). NOTES §4q and §12.
+
+**Built 2026-12-31, in PR #88, not merged: a whole warband of Legendaries.** Any four may go together; with at least one of them a dungeon's plain monsters are 10 % stronger, once (the player is never told), arena rivals bring one fewer than the player, and the
+last boss on Elite is a good deal stronger (about one win in ten at level 88 with four raised Legendaries). NOTES "No limit on Legendaries".
+
+**Built 2026-12-29, in PR #88, not merged yet: the Nine Seals quest.** The black book on the Archivist's desk, the choice of the hero (so far the Knight or the Cleric), a seal under eight
+of the bosses with words of their own, the stranger at the gate who has the ninth (fight him, or since 2026-12-31 pay a million gold; he is the King's Hand in the yard at night),
+the rift tearing open, and the hero turning Legendary at the ninth seal (since 2026-12-30). NOTES §4q. Recruitment was set aside by the user on 2026-12-30, nothing built. Next, only on the user's word: the
+looks and moves of the Archer and the Mage, who can then be chosen too.
+
+**Built:** the Epic and Legendary Knight behind a test switch ("dev" button, local build only): both looks with their own run and both
+attacks, Intercept, Oathkeeper, the arena rule, bars and marks in the party boxes. He runs for anybody under 70% health, not 40%
+(at 40% he hardly ever ran). Nothing changes for normal play. Rules and measurements: "Built to try" in the plan doc. Everything below
+is still the plan, except how a promotion is earned (milestones, above) and the first Legendary, which comes through the Nine Seals: `docs/road-to-legendary-plan.md`.
+Built of it to try (2026-12-29, in PR #88, not merged yet): the whole last fight. The Fallen King with his throne room, hellhounds, coal-black imps and
+Winged Fiend; then the Chained Giant with Sweep, Crushing Fist, The Deal and his four demons. And the Fallen Prince with his four demons in a hall of his own
+before the throne; the piece of his crown takes a quarter of the King's life. And the **Burning Rift on the atlas** (same day, in PR #88, not merged yet): the mountains above the
+Cathedral lie under cloud with a red glow until all nine seals are broken, then the mountain splits and a demon castle in flames comes up in it. Four rooms (the Burning Pass, the Nine Cells, the Fallen Heroes, the
+Prince's hall; he is at home in 15 %) and the throne, one way (every difficulty since 2026-12-31). NOTES §4p. Not built: Recruitment, the rift's own music and its Compendium pages.
 
 Units go from Rare to Epic to Legendary: the 7 born Rare twice, the 12 born Epic once (26 promotions), each with one new
 move, a new look and the next shelf of a small talent page (three shelves, about 10 points). The user's picks: the arena
@@ -659,6 +901,16 @@ damage. Measured with the game's own chest code: 8 to 33 units an hour out of ch
 hour 13 to 19 and the first unit's for Legendary at about 53 with paths taken at random. The two prices are not measured
 yet. Every number, the rules for the looks and what they cost (about 1,400 new pictures), the order of building (the
 Knight first) and what is still open: `docs/unit-promotions-plan.md`. Build only on the user's go.
+
+**The Knight's looks (2026-12-28):** mocked up three ways and the user picked row 1, the Crusader: a blue surcoat with
+his cross on the back for Epic, a cloak with a rolled hood and a horse-tail crest for Legendary. Mockups only, not in the
+game: the builder is `tools/blender-sprites/knight2/knight_looks.py` (`--look epic1` and `--look leg1`; `--look rare`
+matches the game's pictures pixel for pixel), the page `public/mockups/knight-looks.html` (gitignored). The user
+approved all three looks as they are the same day ("I like all three rare epic and legendary versions of the crusader
+style"). **His two new moves, picked the same day: Intercept (Epic) and Oathkeeper (Legendary),** from six options
+(the others: Shield Bash, Cover, Challenge, Sunder). Their rules, checked against the engine, what building them means
+and what is to be measured are in the plan under "The Knight's two new moves". Nothing is built; the numbers are first
+guesses. Next is the user's word on what to do first: build him to watch, a shield-slam animation, or his talent page.
 
 ### Changing gear at the fire (built 2026-12-27, merged in PR #87 on 2026-12-28)
 
@@ -794,8 +1046,7 @@ gifts. Invariants and "adding a guide" are in NOTES §12; the looks that were no
   nothing unless they replay from Settings → Guides.
 
 **Still open:**
-- Never checked: real touch through every guide on a phone, and the
-  reduced-motion setting.
+- Never checked: real touch through every guide on a phone.
 - A player who loses their very first battle gets no chest, so the Bag guide
   waits for their next one.
 - Polish: the Continue Deeper ring appears ~0.4s before the Victory card fades
@@ -822,7 +1073,7 @@ never inside a page-sized SVG.
 ### Settings: graphics, comfort and save backup ✅ SHIPPED (PR #78 merged 2026-12-22)
 Record in NOTES "Settings added
 2026-12-22". New in the Settings menu: **Graphics High / Low** (replaces the
-"Ambient effects" toggle), **Reduce motion**, **Screen shake**,
+"Ambient effects" toggle), **Reduce motion** (taken out again 2027-01-01), **Screen shake**,
 **Damage numbers**, **Keep screen awake** in battles, **Save backup** (copy a
 code, restore from a code), and a build line at the bottom. Plus a one-time
 offer of Low graphics when the game notices the device is struggling.
@@ -872,7 +1123,7 @@ What the fixes were:
 - **Battle screen + sound:** one tap on ✕ leaves a live battle; the canvas
   reads the wrong finger on multi-touch; a render-loop error freezes the battle
   instead of showing the error screen; Reduce motion skips the between-floor
-  path choice; forge music does not come back after a quality-up.
+  path choice (fixed 2027-01-01, and the option itself is gone); forge music does not come back after a quality-up.
 
 **Balance, measured (30 seeds, reference deck with a Berserker):** the combat
 fixes make dungeons much easier — Deep Forge F4 13% → 77%, Wilds F4 13% → 53%,

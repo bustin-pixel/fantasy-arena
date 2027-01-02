@@ -25,7 +25,7 @@ export const CHEST_FOOT = 71;
 /** Where the loot lies in it. */
 const LOOT = 53;
 /** Sparks are gone this long after the lid has landed. */
-export const CHEST_REST = 2600;
+const CHEST_REST = 2600;
 
 interface Light {
   glow: string;

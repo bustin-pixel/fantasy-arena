@@ -21,7 +21,7 @@ import { along, inMark, isAirborne, MARK_DEPTH, onAir } from "../BossMoves";
 import { owes, whole } from "../BossStrength";
 import { applyEffect, isSilenced, isStunned, makeEffect } from "../StatusEffectSystem";
 import { fullest } from "./direAlpha";
-import { seraphTurn } from "./seraph";
+import { FORSWORN_SANCTUARY, seraphTurn } from "./seraph";
 import {
   ALOFT, BEAM_FALLS, BEAM_STOPS, CHOIR_CALLS, CHOIR_TICKS, CRASH_GLOWS, CRASH_R, CRASHES, FLIGHT_TICKS, flownAt, JUDGE_TICKS, LANE_BURNS, LANE_COUNT, LANE_FLOWN,
   LANE_GLOWS, LANE_R, OVER_MIDDLE, PILLAR_R, PILLAR_STRIKES, PRAYER_HEARD, PRAYER_KNEELS, PRAYER_TICKS, REEL_TICKS, SINGER_GONE, SINGS_AT, SONG_ENDS, WINGS_BEAT,
@@ -212,7 +212,7 @@ export const fallenSeraphKit: UnitKit = {
   // The bubbles and the one Resurrection; the rest of his turn is anybody's.
   onActTick(unit, ctx) {
     const praying = unit.castTicks > 0;
-    seraphTurn(unit, ctx, false);
+    seraphTurn(unit, ctx, false, FORSWORN_SANCTUARY);
     return praying || unit.castTicks > 0;
   },
 

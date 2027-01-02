@@ -131,7 +131,9 @@ export function assignOmens(
   allowRareSpawn: boolean = true,
   /** Whether a treasure ROOM may lie behind one of them. The caller passes false
    *  once the run has had its mimic: from then on that path is a plain road. */
-  allowTreasureRoom: boolean = true
+  allowTreasureRoom: boolean = true,
+  /** How likely that rare is, if it may. */
+  rareChance: number = RARE_QUARRY_CHANCE
 ): Record<OmenDir, OmenArrow> {
   /** An honest arrow: it shows exactly what it leads to. */
   const shown = (kind: EncounterKind): OmenArrow => ({
@@ -172,7 +174,7 @@ export function assignOmens(
   // the safe road as readily as an ominous path, and the treasure it disguises
   // itself as never arrives. (Drawn last so the visible omens above stay a pure
   // function of the first rolls.)
-  if (allowRareSpawn && dungeon.quest != null && rng.next() < RARE_QUARRY_CHANCE) {
+  if (allowRareSpawn && dungeon.rare != null && rng.next() < rareChance) {
     const host = rng.pick<OmenDir>(["up", "left", "right"]);
     arrows[host] = { kind: "rare_spawn", omen: arrows[host].omen };
   }

@@ -10,7 +10,7 @@ import { button, clipped, dither, dot, ellipse, plate, rect, text as write, text
 import { Box, boxStyle } from "@/components/pixel/page";
 import { PixelCanvas } from "@/components/pixel/PixelCanvas";
 import { usePicture } from "@/components/keep/art";
-import { useClock, useMotion } from "@/components/keep/clock";
+import { useClock, useWeather } from "@/components/keep/clock";
 import { fitShell } from "@/components/keep/fit";
 import { iron } from "@/components/keep/sheetArt";
 import { ALCOVE, BOARD, BUTTON, buttonWidth, cardPlan, FACE, FACE_FPS, faceAt, LINE, plainText, SIGN, signWordsX, SPEAKER_NAME, talkFor, type CardPlan, type Run } from "./cardPlan";
@@ -143,18 +143,18 @@ function dots(g: Ctx, n: number, on: number): void {
 function Portrait({ who, words: said, x, rows }: { who: Speaker; words: string; x: number; rows: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const art = usePicture("guides");
-  const { life, weather } = useMotion();
+  const weather = useWeather();
   const until = useRef(0);
   useLayoutEffect(() => {
     until.current = performance.now() / 1000 + talkFor(said);
   }, [who, said]);
   const w = ALCOVE - 2;
   useClock(
-    ref, life ? FACE_FPS : 0,
+    ref, FACE_FPS,
     (t) => {
       const g = ref.current?.getContext("2d");
       if (!g || !art) return;
-      const f = life ? faceAt(who, t, t < until.current, weather) : 0;
+      const f = faceAt(who, t, t < until.current, weather);
       g.clearRect(0, 0, w, rows);
       g.drawImage(art, f * FACE.w + ((FACE.w - w) >> 1), FACE.row[who] * FACE.h, w, rows, 0, 0, w, rows);
     },

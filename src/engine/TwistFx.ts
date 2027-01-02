@@ -9,7 +9,7 @@
 //   Burning Ground  small flames on a scorched patch: they lick up, stand, and die down.
 // ============================================================================
 import type { PixelFrame } from "@/assets/imageSprites";
-import type { BattleSnapshot, Unit } from "@/types";
+import type { BattleSnapshot, Unit, Vec2 } from "@/types";
 import { MARK_DEPTH } from "./BossMoves";
 import { disc, flame } from "./EntranceBones";
 import { inPixels, type Ctx } from "./EntrancePixels";
@@ -62,6 +62,49 @@ export function grown(f: PixelFrame): PixelFrame {
   return { ...f, img, sx: 0, cell: big, ax: f.ax * 1.5, ay: f.ay * 1.5, authoredScale: 1.5 };
 }
 
+/** Where the crown of a head is in a doubled picture, in sprite pixels from the ground under it. */
+const crowns = new WeakMap<object, Vec2>();
+/** The same of everybody who wears one now, as it was last drawn (rareFx/prince sets the crown there). */
+export const crownOf = new Map<string, Vec2>();
+/** The head is over the feet, more or less: so far to either side it is looked for (a mace goes up beside it). */
+const NEAR_HEAD = 9;
+
+/** Twice as big, edges kept sharp ("Scale2x"): the Fallen Prince's champion. */
+export function doubled(f: PixelFrame): PixelFrame {
+  const n = f.cell;
+  let head: Vec2 | null = null;
+  const img = kept("doubled", f, n * 2, (c) => {
+    c.drawImage(f.img, f.sx, 0, n, n, 0, 0, n, n);
+    const a = new Uint32Array(c.getImageData(0, 0, n, n).data.buffer);
+    const out = c.createImageData(n * 2, n * 2);
+    const o = new Uint32Array(out.data.buffer);
+    const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= n || y >= n ? 0 : a[y * n + x]);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const e = at(x, y);
+        const [b, d, g, h] = [at(x, y - 1), at(x - 1, y), at(x + 1, y), at(x, y + 1)];
+        const i = y * 2 * n * 2 + x * 2;
+        const edge = b !== h && d !== g;
+        o[i] = edge && d === b ? d : e;
+        o[i + 1] = edge && b === g ? g : e;
+        o[i + n * 2] = edge && d === h ? d : e;
+        o[i + n * 2 + 1] = edge && h === g ? g : e;
+        if (e && !head && Math.abs(x - f.ax) <= NEAR_HEAD) {
+          // (The middle of what is there in the rows below its highest spot.)
+          let [sum, many] = [0, 0];
+          for (let q = 0; q < 6; q++) for (let p = f.ax - NEAR_HEAD - 4; p <= f.ax + NEAR_HEAD + 4; p++) if (at(p, y + q)) [sum, many] = [sum + p, many + 1];
+          head = { x: Math.round((sum / many - f.ax) * 2), y: (y - f.ay) * 2 };
+        }
+      }
+    }
+    c.clearRect(0, 0, n * 2, n * 2);
+    c.putImageData(out, 0, 0);
+  });
+  if (head) crowns.set(img, head);
+  return { ...f, img, sx: 0, cell: n * 2, ax: f.ax * 2, ay: f.ay * 2, authoredScale: 2 };
+}
+const bigger = (u: Unit, f: PixelFrame): PixelFrame => (!u.bulk ? f : u.bulk >= 2 ? doubled(f) : grown(f));
+
 // --- ringed, and redder ---------------------------------------------------------------
 
 const SHIELD = { line: [168, 216, 236], mote: "#dff4ff", glow: "rgba(150,210,236,0.28)" } as const;
@@ -104,8 +147,9 @@ function reddened(f: PixelFrame): PixelFrame {
 
 /** The picture of this one, as a twist makes it look. */
 export function twisted(u: Unit, f: PixelFrame): PixelFrame {
-  if (u.state === "dead") return u.bulk ? grown(f) : f;
-  let out = u.bulk ? grown(f) : f;
+  let out = bigger(u, f);
+  if (u.state === "dead") return out;
+  if (u.crowned) crownOf.set(u.uid, crowns.get(out.img) ?? { x: 0, y: -100 });
   if (u.raging) out = reddened(out);
   return u.guarded || u.shields ? ringed(out) : out;
 }

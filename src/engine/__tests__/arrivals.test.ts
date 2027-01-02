@@ -175,7 +175,7 @@ describe("arrivals — how each one comes in", () => {
   });
 
   it("a boss that enters on its banner joins no sooner than banner and walk together", () => {
-    for (const id of ["slime", "bloater", "abomination", "lich", "dire_alpha", "apex_beast", "wildheart", "elder_treant", "archmage", "rune_golem", "ancient_automaton", "forge_golem", "eclipse_herald", "eclipse_warden", "penitent", "fallen_seraph", "silencer", "bandit_king"]) {
+    for (const id of ["slime", "bloater", "abomination", "lich", "dire_alpha", "apex_beast", "wildheart", "elder_treant", "archmage", "rune_golem", "ancient_automaton", "forge_golem", "eclipse_herald", "eclipse_warden", "penitent", "fallen_seraph", "silencer", "bandit_king", "demon_prince"]) {
       expect(entersOnTelegraph(id)).toBe(true);
       const [a] = send(id, 240).arrivals;
       const walk = (a.unit.pos.y - SPAWN_Y) / getUnitDef(id).moveSpeed;

@@ -8,6 +8,7 @@ import { glyph, textWidth, type Face } from "@/components/pixel/font";
 import { clipped, dither, dot, ellipse, icon, rect, text, type Ctx, type Ink } from "@/components/pixel/kit";
 
 export const WAR_MARK = {
+  lamp: ["..GGG..", ".G...G.", ".GGGGG.", ".GHFHG.", ".GFFFG.", ".GHFHG.", ".GGGGG.", "..xxx.."],
   sound: ["....D...", "...DD..D", "DDDDD.D.", "DDDDD.DD", "DDDDD.D.", "...DD..D", "....D..."],
   mute: ["....6....", "...66....", "66666Q..Q", "66666.QQ.", "66666.QQ.", "...66Q..Q", "....6...."],
   close: ["66...66", "666.666", ".66666.", "..666..", ".66666.", "666.666", "66...66"],

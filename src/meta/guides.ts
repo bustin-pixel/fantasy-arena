@@ -23,19 +23,18 @@ import {
   makeItemKey,
   parseItemKey,
 } from "@/data/items";
-import {
-  commanderLevelFromXp,
-  pointsSpent,
-  talentPointsForLevel,
-  type TalentAllocation,
-} from "./commander";
+import { freeTalentPoints, TALENTS_SHUT, type TalentAllocation } from "./commander";
 import { COMMISSION_PRICE } from "./economy";
 import {
   WELCOME_QUEST_ID,
   type ActiveQuest,
   type QuestSaveState,
 } from "./quests";
+import { promotable, type PromotionSlice } from "./promotion";
+import { deskCalls, knocking, lampWaits, roundOver, strangerWaits, type SealSave, type SealSlice } from "./seals";
 import { smithPoints, smithPointsSpent, type SmithSave } from "./smith";
+import { storyBeaten } from "@/data/rift";
+import { getUnitDef } from "@/data/units";
 
 // ---------------------------------------------------------------------------
 // Save state (save v20)
@@ -73,15 +72,17 @@ export interface GuideSaveSlice {
   items: Record<string, number>;
   commanderXp: number;
   talents: TalentAllocation;
-  dungeons: Record<string, { highestClearedFloor: number } | undefined>;
+  dungeons: SealSlice["dungeons"];
   quests: QuestSaveState;
   /** Optional so plain slices and tests need not carry it; PlayerSave does. */
   smith?: SmithSave;
+  seals?: SealSave;
+  deck?: readonly string[];
+  unlockedUnits?: readonly string[];
+  deeds?: PromotionSlice["deeds"];
+  hearts?: PromotionSlice["hearts"];
+  unitQuality?: PromotionSlice["unitQuality"];
 }
-
-/** Endless opens at Depths floor 5 (useHomeStatus.ENDLESS_GATE_FLOOR twin —
- *  meta/ cannot import screens/; keep in sync). */
-const ENDLESS_GATE_FLOOR = 5;
 
 // ---------------------------------------------------------------------------
 // The welcome quest (the quest board's gift)
@@ -140,12 +141,23 @@ export interface GuideStep {
   anyTap?: boolean;
 }
 
+/** Somebody of the warband who could go up a quality this very moment, where the player has never
+ *  yet sent anybody up (whoever carries the lamp does not count: a seal did that). */
+function risesNow(s: GuideSaveSlice): string | null {
+  const { seals, unlockedUnits, deeds, hearts, unitQuality } = s;
+  if (!seals || !unlockedUnits || !deeds || !hearts || !unitQuality) return null;
+  if (Object.keys(unitQuality).some((id) => id !== seals.hero && !seals.before.includes(id))) return null;
+  const can = promotable({ gold: s.gold, seals, unlockedUnits, deeds, hearts, unitQuality });
+  return s.deck?.find((id) => can.includes(id)) ?? null;
+}
+
+/** The story has been told since the last battle: that is the one new thing of this visit, and the
+ *  library behind it can wait. */
+const justTold = (s: GuideSaveSlice): boolean =>
+  !!s.seals && (deskCalls({ seals: s.seals, dungeons: s.dungeons }) || (seen(s, "i-knock") && !seen(s, "i-comp") && s.guides.introAt === s.guides.battles));
+
 const totalItems = (s: GuideSaveSlice) =>
   Object.values(s.items).reduce((n, c) => n + c, 0);
-
-const freeTalentPoints = (s: GuideSaveSlice) =>
-  talentPointsForLevel(commanderLevelFromXp(s.commanderXp)) -
-  pointsSpent(s.talents);
 
 const hasWelcomeQuest = (s: GuideSaveSlice) =>
   s.quests.active.some(
@@ -187,6 +199,7 @@ export const PLACES: Record<string, string> = {
   forge: ".smith-screen",
   compendium: ".pager-tab:nth-child(3).active",
   book: ".book-tome",
+  lamp: ".nine-lamp",
   commander: ".cmd-head",
 };
 
@@ -226,7 +239,7 @@ export interface GuideDef {
 const seen = (s: GuideSaveSlice, id: string) => s.guides.seen.includes(id);
 
 const DUNGEON_BOOK =
-  '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"])';
+  '.book-tome:not([aria-label^="Heroes"]):not([aria-label^="The Book of"]):not([aria-label^="Arms"]):not([aria-label="The Nine Seals"])';
 const NEXT_PAGES = '.book-nav button[aria-label="Next pages"]';
 /** Equip on the bar under a selected pedestal unit (always its first button). */
 const EQUIP_BUTTON = ".armoury-bar-anchor .armoury-bar-row > button:first-child";
@@ -305,6 +318,51 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
+    // The first time somebody of the warband has all it takes for the next quality: from the
+    // pedestal to its second page. What it costs is the player's to spend: the guide stops there.
+    id: "rise",
+    title: "Going up a quality",
+    place: "collection",
+    root: PLACES.collection,
+    settle: 650,
+    intro: "i-rise",
+    when: (s) => seen(s, "unit") && risesNow(s) !== null,
+    noReplay: true,
+    steps: (s) => {
+      const id = risesNow(s) ?? s.deck?.[0] ?? "knight";
+      const name = getUnitDef(id).name;
+      return [
+        {
+          text: `The mark over your <b>${name}</b> means it can go up a quality. Tap it.`,
+          anchor: `.armoury-stand[data-unit="${id}"]`,
+          tap: true,
+        },
+        {
+          text: "<b>Equip</b> opens its page.",
+          anchor: EQUIP_BUTTON,
+          tap: true,
+          settle: 250,
+        },
+        {
+          text: "Its <b>Milestones</b> are on the second page.",
+          anchor: '.detail-pages button[aria-label^="Milestones"]',
+          tap: true,
+          settle: 350,
+        },
+        {
+          text: "Three things to do in battle, won or lost. They count by themselves. These three are full.",
+          anchor: ".detail-deed",
+          all: true,
+          settle: 250,
+        },
+        {
+          text: "For the gold it goes up: stronger, with a <b>new move</b>. The button shows you first. Paying is up to you.",
+          anchor: ".detail-rise",
+        },
+      ];
+    },
+  },
+  {
     // Starts when the player taps a Legendary that is still a rumor, whichever
     // one it is. Its own place (the tapped card), so it can play in a
     // Collection visit that has already had its guide.
@@ -315,7 +373,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 350,
     steps: () => [
       {
-        text: "A <b>Legendary</b>: the rarest of units. Only one may stand in a warband, and gold alone won't buy it. Each must be earned first.",
+        text: "A <b>Legendary</b>: the rarest of units. No gold buys it. Each must be won.",
         anchor: TAPPED_LEGENDARY,
       },
       {
@@ -395,7 +453,7 @@ export const GUIDES: readonly GuideDef[] = [
         fallback: ".book-page .comp-card",
       },
       {
-        text: "Last come the <b>Rare Sighting</b> and the <b>Boss</b>. The rare one's page names the unit it unlocks.",
+        text: "Last come the <b>Rare Sighting</b> and the <b>Boss</b>. The rare one's page names the <b>Legendary</b> you can win there.",
         anchor: ".book-page .book-bossbox",
         all: true,
         seek: NEXT_PAGES,
@@ -411,12 +469,17 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Every hero in the game, from Rare to Legend. You meet them as rivals in the <b>Arena</b>.",
+        text: "Every hero in the game, from Uncommon to Legend. You meet them as rivals in the <b>Arena</b>.",
         anchor: ".book-page .book-cards",
+        // (The list of the lost may lie before them.)
+        seek: NEXT_PAGES,
+        settle: 1100,
       },
       {
         text: "Defeat one there and I record its page. Tap it then to read its stats and abilities before you recruit it.",
         anchor: ".book-page .comp-card",
+        seek: NEXT_PAGES,
+        settle: 1100,
       },
     ],
   },
@@ -453,7 +516,7 @@ export const GUIDES: readonly GuideDef[] = [
     settle: 1900,
     steps: () => [
       {
-        text: "Boons belong to <b>Endless</b>. After each wave you're offered three. Keep one for the rest of the run.",
+        text: "Boons belong to <b>Endless</b>. Beat a rare or a boss there and you're offered three. Keep one for the rest of the run.",
         anchor: ".book-page .book-page-note",
       },
       {
@@ -488,6 +551,42 @@ export const GUIDES: readonly GuideDef[] = [
     ],
   },
   {
+    // The lamp's page of the black book, the first time it lies open: what the one who takes it
+    // gets out of it, and how. (The user, 2027-01-01: "doesn't explain or guide the player to the
+    // selection of the lamp, maybe it should explain how the unit can become a legendary hero but
+    // nothing about any legendary item".)
+    id: "lamp",
+    title: "The lamp",
+    place: "lamp",
+    root: PLACES.lamp,
+    settle: 700,
+    when: (s) => !!s.seals && s.seals.round === "normal" && !s.seals.hero && knocking({ seals: s.seals, dungeons: s.dungeons }),
+    noReplay: true,
+    steps: () => [
+      {
+        text: "This is the <b>lamp</b>. One of your first four has to carry it down to the seals.",
+        anchor: ".nine-hero",
+        all: true,
+      },
+      {
+        text: "What a seal held goes into your hero. One makes them <b>Rare</b>. All nine make them <b>Legendary</b>.",
+        anchor: ".nine-hero",
+        all: true,
+      },
+      {
+        text: "They only have to be in your <b>warband</b> when a dungeon's boss falls. Any place will do.",
+        anchor: ".nine-hero",
+        all: true,
+      },
+      {
+        text: "So, who goes? Tap one of them, then <b>Give the lamp</b>. It is for good.",
+        anchor: ".nine-hero",
+        all: true,
+        tap: true,
+      },
+    ],
+  },
+  {
     id: "atlas2",
     title: "Reading the atlas",
     place: "atlas",
@@ -501,7 +600,7 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".atlas-info-title",
       },
       {
-        text: "<b>Normal</b> first. Beat the boss to open Hard, then Elite. The recommended level is advice, not a lock.",
+        text: "<b>Normal</b> first. Hard opens once every dungeon is beaten, and what waits behind them. The level is advice, not a lock.",
         anchor: ".atlas-tier-pills, .atlas-info-sub",
         all: true,
       },
@@ -510,7 +609,7 @@ export const GUIDES: readonly GuideDef[] = [
         anchor: ".atlas-enemies",
       },
       {
-        text: "What the boss is worth: its chest, and new recruits the first time. The last line is a rumor: a secret this dungeon keeps.",
+        text: "What the boss is worth: its chest. Then who was lost down there, if anybody was. The last line is a rumor: a secret this dungeon keeps.",
         anchor: ".atlas-rewards, .atlas-quest-hint",
         all: true,
       },
@@ -774,6 +873,7 @@ export const GUIDES: readonly GuideDef[] = [
     title: "The Compendium",
     place: "compendium",
     root: PLACES.compendium,
+    when: (s) => !justTold(s),
     settle: 650,
     intro: "i-comp",
     steps: () => [
@@ -802,6 +902,9 @@ export const GUIDES: readonly GuideDef[] = [
     place: "commander",
     root: ".cmd-head",
     intro: "i-cmd",
+    // Nothing to teach while the talents are shut; the lessons come back with them.
+    when: () => !TALENTS_SHUT,
+    noReplay: TALENTS_SHUT,
     steps: () => [
       {
         text: "This one is about you. Every battle earns Commander XP, and each level gives one talent point.",
@@ -853,6 +956,45 @@ export interface IntroDef {
 /** In priority order: when several are ready the earliest goes first and the
  *  rest wait for later battles. */
 export const INTROS: readonly IntroDef[] = [
+  // The Nine Seals (meta/seals): the story goes before everything else.
+  {
+    id: "i-knock",
+    anchor: ".pager-tab:nth-child(3)",
+    text: () => "Wait. What have you got there? Bring that to my desk, in the <b>Compendium</b>. Now.",
+    ready: (s) => !!s.seals && s.seals.round === "normal" && !s.seals.hero && knocking({ seals: s.seals, dungeons: s.dungeons }),
+  },
+  {
+    // The story is told, and the book was shut again with nobody chosen.
+    id: "i-lamp",
+    anchor: ".pager-tab:nth-child(3)",
+    text: () => "The <b>lamp</b> is still on my desk, and somebody has to carry it. Come to the <b>Compendium</b>.",
+    ready: (s) => !!s.seals && s.seals.round === "normal" && !s.seals.hero && lampWaits({ seals: s.seals, dungeons: s.dungeons }),
+  },
+  {
+    id: "i-back",
+    anchor: ".pager-tab:nth-child(3)",
+    text: () => "You came back up! Come to my desk in the <b>Compendium</b>. I want to hear all of it.",
+    ready: (s) => !!s.seals && s.seals.round === "normal" && roundOver(s.seals),
+  },
+  {
+    id: "i-knock-again",
+    anchor: ".pager-tab:nth-child(3)",
+    text: () => "The <b>knocking</b> is back. Come to my desk in the <b>Compendium</b>, and bring somebody else.",
+    ready: (s) => !!s.seals && s.seals.round !== "normal" && !s.seals.hero,
+  },
+  {
+    id: "i-stranger",
+    anchor: ".gatehouse-hit.stranger",
+    text: () => "There is a man leaning beside our <b>gate</b>. He was not there this morning.",
+    ready: (s) => !!s.seals && strangerWaits(s.seals),
+  },
+  {
+    id: "i-rise",
+    anchor: ".pager-tab:nth-child(1)",
+    guide: "rise",
+    text: (s) => `Your <b>${getUnitDef(risesNow(s) ?? "knight").name}</b> has earned something. Open <b>Collection</b>.`,
+    ready: (s) => seen(s, "unit") && risesNow(s) !== null,
+  },
   {
     id: "i-warband",
     anchor: ".pager-tab:nth-child(1)",
@@ -861,11 +1003,11 @@ export const INTROS: readonly IntroDef[] = [
     ready: (s) => s.guides.battles >= 1,
   },
   {
-    id: "i-quests",
-    anchor: ".gatehouse-hit.quests",
-    guide: "quests",
-    text: () => "There's work posted on the <b>board</b>. Take a look.",
-    ready: (s) => s.guides.battles >= 2,
+    id: "i-gear",
+    anchor: ".pager-tab:nth-child(1)",
+    guide: "gear",
+    text: () => "You have gear now. Open <b>Collection</b> and put it on someone.",
+    ready: (s) => totalItems(s) > 0,
   },
   {
     id: "i-shop",
@@ -878,14 +1020,7 @@ export const INTROS: readonly IntroDef[] = [
     // With the gift it is worth a visit at once; without it, wait until the
     // player can afford the cheapest piece.
     ready: (s) =>
-      s.guides.battles >= 3 && (s.guides.gifts.shop || s.gold >= 250),
-  },
-  {
-    id: "i-gear",
-    anchor: ".pager-tab:nth-child(1)",
-    guide: "gear",
-    text: () => "You have gear now. Open <b>Collection</b> and put it on someone.",
-    ready: (s) => totalItems(s) > 0,
+      s.guides.battles >= 2 && (s.guides.gifts.shop || s.gold >= 250),
   },
   {
     id: "i-forge",
@@ -896,6 +1031,13 @@ export const INTROS: readonly IntroDef[] = [
         ? "That gear can be made better. The <b>smith</b> will do your first forge for free."
         : "That gear can be made better. Pay the <b>smith</b> a visit.",
     ready: (s) => seen(s, "gear") && totalItems(s) > 0,
+  },
+  {
+    id: "i-quests",
+    anchor: ".gatehouse-hit.quests",
+    guide: "quests",
+    text: () => "There's work posted on the <b>board</b>. Take a look.",
+    ready: (s) => s.guides.battles >= 3,
   },
   {
     id: "i-comp",
@@ -922,9 +1064,8 @@ export const INTROS: readonly IntroDef[] = [
     id: "i-endless",
     anchor: ".gatehouse-hit.endless",
     text: () =>
-      "The seal is broken. The <b>Endless</b> pit goes down as far as you can last. I never found the bottom.",
-    ready: (s) =>
-      (s.dungeons["depths"]?.highestClearedFloor ?? 0) >= ENDLESS_GATE_FLOOR,
+      "The King fell, and the lock on the <b>Endless</b> pit broke. How deep can you go? I never found the bottom.",
+    ready: (s) => storyBeaten(s.dungeons),
   },
 ];
 
@@ -951,7 +1092,7 @@ export const DELVE_TEXT = {
   pathsFirst:
     "Your warband heals at the fire. Now pick a way down: each sign shows what's that way.",
   pathsNew: "A sign you haven't met:",
-  lair: "The boss is next. Beat it and the dungeon is cleared. Lose, and I still have ink.",
+  lair: "The boss is next. When <b>TAP</b> lights up over somebody, tap there, fast: it spoils the boss's move. Lose, and I still have ink.",
 } as const;
 
 /** One line per sign. Never mentions the hidden rare quarry: the signs are
@@ -1011,6 +1152,9 @@ const DELVE_IDS: readonly string[] = [
   DELVE.hoard,
   ...OMEN_ORDER.map(DELVE.sign),
 ];
+
+/** What belongs to the story: nobody has had it before it happens to them. */
+const STORY_IDS: readonly string[] = ["i-knock", "i-lamp", "lamp", "i-back", "i-knock-again", "i-stranger"];
 
 /** Every id the save may hold. */
 export const ALL_GUIDE_IDS: readonly string[] = [
@@ -1164,7 +1308,7 @@ export function freshGuides(): GuideSaveState {
 export function veteranGuides(battles: number): GuideSaveState {
   const n = Number.isFinite(battles) ? Math.max(0, Math.floor(battles)) : 0;
   return {
-    seen: [...ALL_GUIDE_IDS],
+    seen: ALL_GUIDE_IDS.filter((id) => !STORY_IDS.includes(id)),
     battles: n,
     introAt: n,
     gifts: { quest: false, shop: false, forge: false },
